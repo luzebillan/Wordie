@@ -1,0 +1,85 @@
+id: S-007
+title: "Design the Practice Rewrite test set: case schema, metrics, generation method, and visible/hidden split"
+phase: 0
+kind: governance
+implementer: argon     # Executed by Argon per owner instruction (Claude quota reached)
+verifier: argon        # Independent Argon verifier in a fresh conversation
+depends_on: [S-006]
+uses_holdout: false
+
+goal: >
+  Record the complete Rewrite evaluation design in docs/adr/0006-rewrite-test-set-design.md and
+  define the machine-checkable JSON Schema in eval/case-schema.json so step S-008 can generate
+  the visible and hidden test sets from the archived v2 card bank and Phase 1 (S-101/S-102) can
+  measure retrieval and Rewrite quality deterministically.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/process/PHASE_GATE_TEMPLATE.md
+  - docs/SPEC.md
+  - docs/DATA_INVENTORY.md
+  - docs/adr/0000-template.md
+  - docs/adr/0002-rewrite-two-pass-edit-lists.md
+  - docs/adr/0003-technology-stack.md
+  - docs/adr/0005-archive-policy-and-prompt-overrides.md
+
+reuse:
+  - "docs/SPEC.md §5 (RW-1..RW-25, RW-E1, RW-E2): Pass A and Pass B requirements and acceptance examples"
+  - "docs/DATA_INVENTORY.md: card counts and usable card types in wordie.sqlite (1,066 cards)"
+  - "docs/adr/0002-rewrite-two-pass-edit-lists.md: two-pass structured edit architecture"
+  - "docs/adr/0005-archive-policy-and-prompt-overrides.md: holdout path C:\\Users\\luzeb\\Documents\\wordie-holdout\\ and privacy constraints"
+
+allowed_paths:
+  - "docs/adr/0006-rewrite-test-set-design.md"
+  - "eval/case-schema.json"
+
+diff_budget: 400
+
+out_of_scope:
+  - "Generating the actual test cases (deferred to S-008)"
+  - "Creating files in C:\\Users\\luzeb\\Documents\\wordie-holdout\\ (deferred to S-008)"
+  - "Modifying any existing ADR or SPEC.md"
+
+acceptance:
+  - cmd: "python -c \"import json, pathlib, sys; schema = json.loads(pathlib.Path('eval/case-schema.json').read_text(encoding='utf-8')); adr = pathlib.Path('docs/adr/0006-rewrite-test-set-design.md').read_text(encoding='utf-8'); req_props = {'id','split','category','draft','cleanDraft','expectedCorrections','acceptableEdits','forbiddenCardIds','notes'}; item_props = set(schema.get('items', schema).get('properties', {}).keys()); missing_props = sorted(req_props - item_props); cats = set(schema.get('items', schema).get('properties', {}).get('category', {}).get('enum', [])); req_cats = {'positive_fit','collision_trap','zero_fit','real_regression'}; missing_cats = sorted(req_cats - cats); must_terms = ['RW-10','RW-20','RW-21','RW-22','RW-23','RW-E1','RW-E2','Recall@K','Precision','wordie-holdout','eval/rewrite-visible.json','rewrite-hidden.json']; missing_terms = [t for t in must_terms if t not in adr]; ok = (not missing_props and not missing_cats and not missing_terms); print(f'missing_props={missing_props} missing_cats={missing_cats} missing_terms={missing_terms}'); sys.exit(0 if ok else 1)\""
+    expect: "exit 0; missing_props=[] missing_cats=[] missing_terms=[]"
+
+escalate_if:
+  - "A metric or case schema requirement conflicts with SPEC.md §5 or ADR-0002"
+
+notes: >
+  The design in docs/adr/0006-rewrite-test-set-design.md and eval/case-schema.json must specify:
+  1. Case Schema (eval/case-schema.json):
+     - Root: JSON array of test-case objects (or object with version + cases array, matching schema).
+     - Each case has:
+       * id (string, e.g. 'RW-VIS-001', 'RW-HID-001')
+       * split ('visible' | 'hidden')
+       * category ('positive_fit' | 'collision_trap' | 'zero_fit' | 'real_regression')
+       * draft (raw user-typed English text; may contain grammar/spelling errors for Pass A)
+       * cleanDraft (reference corrected English text; used as ground truth for Pass A and as direct input when evaluating retrieval / Pass B in isolation)
+       * expectedCorrections: array of {span, acceptableReplacements: string[], errorType: 'grammar' | 'spelling' | 'punctuation' | 'fragment'} (empty [] when draft == cleanDraft)
+       * acceptableEdits: array of {targetSpan (exact substring of cleanDraft), acceptableCardIds: int[] (SQLite IDs from wordie.sqlite), referenceReplacements: string[], cardKind: 'useful_expression' | 'daily_word' | 'glossary' | 'ready_version'} (empty [] for zero_fit and pure collision_trap cases)
+       * forbiddenCardIds: int[] (SQLite IDs that must NOT be proposed, e.g. surface-word collision traps like card 198 '(China) hand' on literal 'China')
+       * notes: string (rationale / source)
+  2. Generation Method for S-008:
+     - Source pool: archived wordie.sqlite (1,066 cards), excluding anomalous rows SQLite id = 11 ('[Image Only]') and id = 725 (reversed 'son-in-law').
+     - Stratified card sampling across all 4 card kinds using a fixed seed, partitioning target cards disjointly between visible and hidden splits so no positive_fit target card appears in both splits (while retrieval always searches the full 1,066-card bank).
+     - For positive_fit cases: start from 1-2 sampled target cards, compose a natural 2-4 sentence context where the card expression fits (goldText), then replace the card expression with a plain lower-register paraphrase (targetSpan) that shares ZERO content lemmas with the card's expression (enforcing RW-22) to obtain cleanDraft. Inject realistic typing/grammar errors into ~50% of drafts to form draft.
+     - Deterministic invariants checked by S-008 generator: every targetSpan is an exact substring of cleanDraft; every expectedCorrections[i].span is an exact substring of draft; every acceptableCardId and forbiddenCardId exists in wordie.sqlite; for positive_fit cases, no target card expression already appears in targetSpan.
+     - Mandatory inclusion of RW-E1 and RW-E2 from SPEC.md §5 in the visible set.
+  3. Visible / Hidden Split & Scale:
+     - 50 visible cases in eval/rewrite-visible.json (tracked in repo, locked in Phase 3) + 50 hidden cases in C:\Users\luzeb\Documents\wordie-holdout\rewrite-hidden.json (outside repo per WORKFLOW.md §6 and ADR-0005).
+     - Balanced distribution per 50-case split: 30 positive_fit (spanning all 4 card kinds), 10 collision_trap, 10 zero_fit (with RW-E1 and RW-E2 in visible).
+     - S-009 human spot-check samples 20 cases (10 visible + 10 hidden) for owner inspection.
+  4. Metrics & Thresholds:
+     - Retrieval (Phase 1 spike): Recall@K (K=5, 10, 20) on positive_fit cleanDraft; TrapLeakRate@K on collision_trap; p95 latency.
+     - Pass A (RW-10..12): CorrectionRecall on expectedCorrections; FalseCorrectionRate on clean drafts/spans.
+     - Pass B (RW-20..25):
+       * Deterministic RW-21a..c & RW-22 validation compliance: 100% of surfaced edits must pass code validation.
+       * Vocabulary Precision (primary metric, RW-23): >= 80%.
+       * Vocabulary Recall on positive_fit cases: >= 50%.
+       * TrapViolationRate on forbiddenCardIds / RW-E1 no-ops: 0% (hard gate).
+       * ZeroFitFalsePositiveRate on zero_fit cases: <= 15%.
+       * Composite 0-100 score formula for Phase Gate traffic lights (hidden score must be within 10 points of visible score per PHASE_GATE_TEMPLATE.md).

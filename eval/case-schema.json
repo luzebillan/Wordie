@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wordie.local/schemas/eval/case-schema.json",
+  "title": "Wordie v3 Practice Rewrite Evaluation Test Set",
+  "description": "Schema for visible (eval/rewrite-visible.json) and hidden (C:\\Users\\luzeb\\Documents\\wordie-holdout\\rewrite-hidden.json) Practice Rewrite test sets defined in ADR-0006.",
+  "type": "array",
+  "minItems": 1,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "id",
+      "split",
+      "category",
+      "draft",
+      "cleanDraft",
+      "expectedCorrections",
+      "acceptableEdits",
+      "forbiddenCardIds",
+      "notes"
+    ],
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^RW-(VIS|HID)-[0-9]{3}$",
+        "description": "Stable case ID (RW-VIS-001..050 for visible, RW-HID-001..050 for hidden)."
+      },
+      "split": {
+        "type": "string",
+        "enum": ["visible", "hidden"],
+        "description": "Dataset partition: visible (tracked in repo) or hidden (holdout outside repo)."
+      },
+      "category": {
+        "type": "string",
+        "enum": ["positive_fit", "collision_trap", "zero_fit", "real_regression"],
+        "description": "Evaluation scenario category."
+      },
+      "draft": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Raw user-typed English text passed to Pass A; equals cleanDraft when expectedCorrections is empty."
+      },
+      "cleanDraft": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Reference corrected English text: ground-truth target for Pass A and direct input when evaluating retrieval or Pass B in isolation."
+      },
+      "expectedCorrections": {
+        "type": "array",
+        "description": "Ground-truth Pass A grammar/spelling/punctuation/fragment corrections (RW-10..RW-12).",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["span", "acceptableReplacements", "errorType"],
+          "properties": {
+            "span": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Exact substring in draft requiring correction."
+            },
+            "acceptableReplacements": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "Acceptable corrected replacements for span."
+            },
+            "errorType": {
+              "type": "string",
+              "enum": ["grammar", "spelling", "punctuation", "fragment"],
+              "description": "Error category under RW-10."
+            }
+          }
+        }
+      },
+      "acceptableEdits": {
+        "type": "array",
+        "description": "Ground-truth Pass B vocabulary replacement opportunities in cleanDraft (RW-20..RW-25).",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "targetSpan",
+            "acceptableCardIds",
+            "referenceReplacements",
+            "cardKind"
+          ],
+          "properties": {
+            "targetSpan": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Exact substring in cleanDraft that can be replaced by a card expression."
+            },
+            "acceptableCardIds": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1066
+              },
+              "description": "SQLite card IDs from wordie.sqlite that validly polish targetSpan."
+            },
+            "referenceReplacements": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "Reference inflected surface strings using the target card expression(s)."
+            },
+            "cardKind": {
+              "type": "string",
+              "enum": [
+                "useful_expression",
+                "daily_word",
+                "glossary",
+                "ready_version"
+              ],
+              "description": "Card kind of the primary target card (SPEC BANK-2)."
+            }
+          }
+        }
+      },
+      "forbiddenCardIds": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1066
+        },
+        "description": "SQLite card IDs from wordie.sqlite that must not be proposed for this draft (e.g., surface-word collision traps)."
+      },
+      "notes": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Rationale, source card summary, or regression provenance."
+      }
+    }
+  }
+}

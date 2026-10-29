@@ -13,7 +13,7 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-004 | Feature inventory of v2 (`docs/FEATURE_INVENTORY.md`) | research | Flash | Argon | S-003 | done |
 | S-005 | Data inventory and JSON↔SQLite reconciliation (`docs/DATA_INVENTORY.md`) | research | Argon | Argon | S-003 | done |
 | S-006 | Complete SPEC.md; final keep/change/drop decisions | governance | Argon | Argon + owner (gate) | S-004, S-005 | done |
-| S-007 | Rewrite test-set design: case schema, metrics, generation method, visible/hidden split | governance | Claude | — | S-006 | todo |
+| S-007 | Rewrite test-set design: case schema, metrics, generation method, visible/hidden split | governance | Argon | Argon | S-006 | done |
 | S-008 | Generate Rewrite test cases from real cards (visible + hidden) | build | Argon | Argon | S-007 | todo |
 | S-009 | Owner spot-checks 20 test cases | human | owner | — | S-008 | todo |
 | G0 | Phase gate 0 | audit | Claude | owner | S-009 | todo |
