@@ -1,0 +1,40 @@
+# Step brief template. Copy to docs/steps/S-xxx.yaml.
+# A brief must be self-contained: an agent with no memory of earlier conversations
+# must be able to execute it using only this file and the files listed in read_first.
+
+id: S-000
+title: "<imperative, specific: 'Implement CardRepository.insert per contracts/cards.ts'>"
+phase: 0
+kind: build            # build | test-author | governance | research | audit
+implementer: flash     # flash | argon | claude  (see WORKFLOW.md §1 eligibility)
+verifier: argon        # never the same conversation as the implementer
+depends_on: []         # step IDs that must be 'done'
+uses_holdout: false    # true only for verifier/audit runs of the hidden test set
+
+goal: >
+  One or two sentences: what exists after this step that did not exist before.
+
+read_first:            # files the agent must read before starting
+  - AGENTS.md
+  - docs/process/GUARDRAILS.md
+
+reuse:                 # existing modules to use instead of re-implementing
+  - "<path>: <what it provides>"
+
+allowed_paths:         # glob patterns; CI scope guard fails on anything else
+  - "<glob>"
+
+diff_budget: 200       # max changed lines (added + removed), excluding generated files
+
+out_of_scope:          # things the agent must NOT do even if they look useful
+  - "<explicit exclusion>"
+
+acceptance:            # commands + expected results; the verifier reruns all of them
+  - cmd: "<command>"
+    expect: "<exit 0 / specific output / metric threshold>"
+
+escalate_if:           # step-specific escalation triggers, on top of AGENTS.md §3
+  - "<condition>"
+
+notes: >
+  Optional context: API excerpts for pinned library versions, edge cases, links to decision records.

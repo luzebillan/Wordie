@@ -1,0 +1,52 @@
+id: S-005
+title: "Profile the archived v2 data and reconcile cards_backup.json against wordie.sqlite"
+phase: 0
+kind: research
+implementer: argon
+verifier: argon
+depends_on: [S-003]
+uses_holdout: false
+
+goal: >
+  docs/DATA_INVENTORY.md describes, with measured counts, every format actually present in the user's v2
+  data, and explains every difference between the JSON backup and the SQLite database. This is the
+  input for the v3 schema and migration design.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/adr/0004-legacy-data-and-migration-source.md
+
+reuse:
+  - "Archive (read-only): C:\\Users\\luzeb\\Documents\\wordie-archive-2026-10-27\\ (copy files to a temp dir before opening them)"
+  - "../Wordie-legacy/electron/main/db/*.ts: how v2 wrote each field"
+
+allowed_paths:
+  - "docs/DATA_INVENTORY.md"
+  - "scripts/profile_v2_data.py"
+
+diff_budget: 800
+
+out_of_scope:
+  - "Writing to the archive folder"
+  - "Copying any card content verbatim into the repo beyond at most 3 short illustrative examples per format"
+  - "Designing the v3 schema"
+
+acceptance:
+  - cmd: "python scripts/profile_v2_data.py <temp copy of archive>"
+    expect: "exit 0; prints the counts used in DATA_INVENTORY.md; rerunning gives identical output"
+  - cmd: "verifier: every number in DATA_INVENTORY.md appears in the script output"
+    expect: "no number without a source"
+  - cmd: "verifier: the Daily Words reconciliation accounts for all 716 JSON rows (migrated, merged into card X, or unexplained)"
+    expect: "unexplained = 0, or each unexplained row listed by id and escalated"
+
+escalate_if:
+  - "Rows exist in the JSON with no counterpart in SQLite and no merge explanation (possible data loss)"
+  - "Settings contain fields whose meaning cannot be determined from legacy code"
+
+notes: >
+  Cover, per card type: field usage (which columns are used and how), every distinct encoding found in
+  front/back (multi-line, slash/semicolon lists, parentheses, markdown, JSON blobs), language mix,
+  empty or anomalous values, duplicates. Also cover card_tags, review_logs, settings (key names and value
+  shapes only; never write API keys into the repo), images, and the SRS field value distribution.
+  Note: the console encoding on this machine may garble Chinese; read files as UTF-8 in Python.

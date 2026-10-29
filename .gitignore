@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dist-electron/
+out/
+release/
+coverage/
+reports/
+.userData/
+*.log
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
