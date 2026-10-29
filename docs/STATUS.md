@@ -2,10 +2,10 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-10-29 (S-003)
+- **Last updated:** 2026-10-29 (S-004)
 - **Phase:** 0 (Gather)
-- **Last completed step:** S-003, process foundation
-- **Ready steps:** S-004 (feature inventory, Flash), S-005 (data inventory, Argon). They're independent and can run in parallel.
+- **Last completed step:** S-004, v2 feature inventory (`docs/FEATURE_INVENTORY.md`)
+- **Ready steps:** S-005 (data inventory, Argon).
 - **Guardrail enforcement:** manual (verifier) until the Phase 3 tooling lands.
 
 ## Key facts (don't re-derive)
