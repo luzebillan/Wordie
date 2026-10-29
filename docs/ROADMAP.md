@@ -11,7 +11,7 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-002 | Reset repo: `legacy/v2` branch, clean `v3` branch, legacy worktree | ops | Claude | owner | — | done |
 | S-003 | Process foundation: AGENTS.md, WORKFLOW, GUARDRAILS, checklist, templates, ADR 0001–0004, SPEC skeleton | governance | Claude | owner | S-001, S-002 | done |
 | S-004 | Feature inventory of v2 (`docs/FEATURE_INVENTORY.md`) | research | Flash | Argon | S-003 | done |
-| S-005 | Data inventory and JSON↔SQLite reconciliation (`docs/DATA_INVENTORY.md`) | research | Argon | Argon | S-003 | ready |
+| S-005 | Data inventory and JSON↔SQLite reconciliation (`docs/DATA_INVENTORY.md`) | research | Argon | Argon | S-003 | done |
 | S-006 | Complete SPEC.md; final keep/change/drop decisions | governance | Claude | owner (gate) | S-004, S-005 | todo |
 | S-007 | Rewrite test-set design: case schema, metrics, generation method, visible/hidden split | governance | Claude | — | S-006 | todo |
 | S-008 | Generate Rewrite test cases from real cards (visible + hidden) | build | Argon | Argon | S-007 | todo |
