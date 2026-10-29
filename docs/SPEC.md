@@ -1,6 +1,6 @@
 # Wordie v3 Product Specification
 
-Status: **Skeleton.** Sections marked _TBD_ are filled by step S-006 using the feature inventory (S-004) and the data inventory (S-005).
+Status: **Accepted (S-006).** Complete v3.0 product specification derived from the feature inventory (`docs/FEATURE_INVENTORY.md`, S-004), data inventory (`docs/DATA_INVENTORY.md`, S-005), and architecture decisions (`docs/adr/0001`..`0005`).
 Requirement IDs (`RW-1`, `LIB-3`, …) are stable: tests, decision records and verifier reports cite them. Never renumber; deprecate instead.
 
 ## 0. Product summary
@@ -11,13 +11,56 @@ Wordie is a personal, offline-first desktop app for building and actively using 
 - **Users:** a single local user. No accounts, no sync in v3.0.
 - **LLM:** a user-configured, OpenAI-compatible endpoint (currently `https://bboluo.com/v1`, model `gemini-3.8-flash`). The app must work, in degraded but declared form, when the LLM is unreachable.
 
-## 1. Card bank (`BANK`): _TBD (S-006)_
+### Application shell and window lifecycle (`APP`)
+- **APP-1** Single-window Electron desktop shell with a custom frameless draggable titlebar providing minimize, maximize/restore, and close controls (`F-047`). The insecure legacy multi-window helper (`open-win`, `F-052`) is dropped.
+- **APP-2** Animated startup splash screen displaying a current-date greeting, cards due for review, and cards reviewed today (`F-048`), bypassed when `skipSplashScreen` is enabled (`F-040`).
+- **APP-3** Main navigation shell (`Dashboard` and `Sidebar`) hosting view routing across New Cards, Library, Search Results, Revision, and Practice, toast notifications, and global keyboard navigation shortcuts (`F-049`).
+- **APP-4** Application updater supporting manual update checks and optional automatic background downloads (`autoDownloadUpdates`), download progress reporting, download cancellation, and quit-and-install restart (`F-050`).
+- **APP-5** Main-process IPC health check (`ping` returning `'pong'`, `F-051`).
 
-## 2. Library and search (`LIB`, `SRCH`): _TBD (S-006)_
+## 1. Card bank (`BANK`)
 
-## 3. Revision / spaced repetition (`REV`): _TBD (S-006)_
+- **BANK-1** All vocabulary records are stored in a single SQLite database (`better-sqlite3` + Kysely, ADR-0003) and exposed across IPC and UI as unified, strictly typed card entities (`F-008`). Legacy v2 free-text `front`/`back` overload and dual raw/entity representations are eliminated so no module splits strings on `\n` or `/` or guesses language with regexes (GUARDRAILS W4).
+- **BANK-2** Every card record carries:
+  - `id` (integer primary key), `languagePair` (`'zh-en'` at launch), and `kind` (`'useful_expression' | 'daily_word' | 'glossary' | 'ready_version'`).
+  - Usage counters (`encounterCount`, `useCount`, `manualReviewCount`, all integers `>= 0`) and timestamps (`createdAt`, `updatedAt` in UTC ISO-8601).
+  - Spaced-repetition state (`state`: `0` New, `1` Learning, `2` Review, `3` Relearning/Memorized; `repetitions`; `interval` in days; `easeFactor`; `lapses`; `nextReviewDate` in UTC ISO-8601).
+  - Local vector embedding stored as a `Float32` `BLOB` column in the same SQLite transaction boundary (ADR-0003; no separate LanceDB store).
+- **BANK-3** Card-kind structural invariants (enforced by zod at every boundary):
+  - *Useful Expressions*: target-language expression (`en`, non-empty single line), target-language explanation/definition (`en`), optional nuance/examples, and mandatory register `style` (`'General' | 'Formal' | 'Informal' | 'Academic' | 'Spoken' | 'Written'`).
+  - *Daily Words*: source-language concept prompt (`zh`, optional only when an image asset is attached), 1..N distinct target-language candidate expressions stored as structured list items (never slash-delimited text), and optional local image filename (`img_<13-digit-ts>_<8-hex>.(png|jpg|jpeg|webp)`). At least one of text prompt or valid local image file must be present; placeholder strings such as `"[Image Only]"` are rejected.
+  - *Glossary*: source-language term (`termCn`), target-language term (`termEn`), source-language definition (`defCn`), target-language definition (`defEn`), and 0..N hierarchical `(domain, field)` tags stored relationally in `card_tags` as the single source of truth.
+  - *Ready Versions*: source-language phrase or sentence (`zh`), 1..N target-language translations (`en`), and mandatory syntactic category (`'Noun Phrase' | 'Verb Phrase' | 'Adjective Phrase' | 'Sentence'`).
 
-## 4. New-card creation flows (`NEW`): _TBD (S-006)_
+## 2. Library and search (`LIB`, `SRCH`)
+
+### Library (`LIB`)
+- **LIB-1** Library view displays all cards across all four card kinds and toggles between a responsive card grid and a dense table layout (`F-001`).
+- **LIB-2** Advanced filter bar filters the library by card kind, SRS status stage (`New`, `Learning`, `Review`, `Memorized` with live counts), hierarchical taxonomy `Domain/Field` badges (`F-034`), and text query (`F-002`).
+- **LIB-3** Users can act on individual cards via row/card context menu (`F-005`) or on multiple selected cards via the batch toolbar to permanently delete cards after a confirmation modal (`F-003`) or reset SRS progress back to `New` (`state = 0`, `repetitions = 0`, `interval = 0`, `lapses = 0`, `easeFactor = 2.5`; `F-004`).
+- **LIB-4** Card preview modal (`Escape` / `modal.close` to dismiss) shows full structured card fields, taxonomy badges, encounter/use/manual-review counters, Web Speech synthesis pronunciation playback, and semantically similar cards (`F-006`).
+- **LIB-5** Inline type-specific edit form (`Ctrl+Enter` / `card.submit` to save) validates and updates card fields, register style, syntactic category, or taxonomy tags according to BANK-3 (`F-007`).
+
+### Search (`SRCH`)
+- **SRCH-1** Pressing `Ctrl+K` (`nav.search`) from any screen focuses the global sidebar search box and displays an instant debounced popup of up to 15 top matching cards (`F-009`).
+- **SRCH-2** Full search results view supports structured filter operators (such as `is:due`, `tag:<field>`, `type:<kind>`) combined with SQLite FTS5 full-text indexing that handles CJK unigrams and Latin diacritics (`F-010`, ADR-0003).
+- **SRCH-3** Users can open card preview, reset SRS progress in batch, and permanently delete selected cards with confirmation directly from the search results view (`F-011`).
+
+## 3. Revision / spaced repetition (`REV`)
+
+- **REV-1** Opening Revision (`nav.revision`) starts a daily spaced-repetition session preloaded with all due cards (`nextReviewDate <= now`), showing remaining queue count and a session progress bar (`F-012`). Users can also launch a targeted single-card review drill directly from any Library or Search card (`F-019`).
+- **REV-2** During review, `Space` (`revision.flip`) flips the card to reveal the answer and marks it remembered (`F-013`), computing the next interval and ease factor from elapsed response time against `easyThreshold` and `goodThreshold` (scaled by `srsReward`). Pressing `F` (`revision.forget`) marks the card forgotten (`F-014`), scales the interval by `srsPenalty`, increments `lapses`, updates `state`, and requeues the card in the current session. Every review atomically updates the card and inserts a `review_logs` row recording `previousState`.
+- **REV-3** Pressing `Ctrl+Z` (`revision.undo`) reverts the most recent review action in the current session by restoring `previousState` from `review_logs` and stepping back in the queue (`F-015`). Pressing `Ctrl+Tab` (`revision.shuffle`) randomizes remaining unreviewed cards in the session queue and resets flip state (`F-016`).
+- **REV-4** Pressing `E` (`revision.edit`) enters inline card text quick-editing mode during review; `Ctrl+S` (`revision.save`) validates and persists updated fields to SQLite, and `Escape` (`revision.cancel`) cancels edits (`F-017`).
+- **REV-5** On-demand AI cloze generation (`generate-revision-cloze`) synthesizes a contextual fill-in-the-blank sentence for the current card via the structured LLM gateway and plays an audio chime when ready (`F-018`).
+- **REV-6** Prompt/answer reversal toggle in Revision switches practice direction (`zh → en` vs `en → zh`) for Glossary and Ready Versions cards (`F-020`).
+
+## 4. New-card creation flows (`NEW`)
+
+- **NEW-1** The New Cards workspace (`nav.newCards`) provides a top tab bar switching among `Useful Expressions`, `Daily Words`, `Glossary`, and `Ready Versions`, displaying daily reviewed/unreviewed counts per card kind (`F-029`) and supporting `Ctrl+Enter` (`card.submit`) to save and `card.clear` to reset the active form.
+- **NEW-2** Useful Expressions creation (`F-030`) accepts a target-language expression and optional context, calls `generate-expression` through the structured LLM gateway to propose a definition, nuance note, examples, and register style (`General`, `Formal`, `Informal`, `Academic`, `Spoken`, `Written`), and saves the validated card. Manual entry works when the LLM is unreachable.
+- **NEW-3** As the user types in any creation form, a live similarity panel (`FuzzyMatchList`) queries FTS5 and vector search (`find-similar-cards`) to surface existing near-duplicate cards, or shows a random sample (`get-random-cards`) when the input is blank (`F-037`).
+- **NEW-4** Each card in the similarity panel provides one-click counter buttons (`+1`) to increment `encounterCount`, `manualReviewCount`, or `useCount` on the existing card instead of creating a duplicate (`F-038`).
 
 ## 5. Practice → Rewrite (`RW`)
 
@@ -42,7 +85,7 @@ Wordie is a personal, offline-first desktop app for building and actively using 
 - **RW-22** Candidate expressions are found by **meaning** (what the draft is trying to say ↔ what the expression means), not by shared surface words. An expression whose words already appear in the span is not a candidate for that span.
 - **RW-23** Precision matters more than the number of edits. Zero edits is a valid result when no card fits. The user is then told why ("no expressions in your bank fit this draft"), and an empty result never looks the same as a failure.
 - **RW-24** Failures (LLM unreachable, invalid response after one repair attempt) are shown as errors and never presented as "no changes".
-- **RW-25** Edits are displayed inline, highlighted, and linked to their card. _UI details: TBD (S-006)._
+- **RW-25** Edits are displayed inline, highlighted with distinct styling for Pass A grammar corrections (`kind: correction`) and Pass B vocabulary edits (`kind: vocabulary`, `F-023`). Clicking any highlighted vocabulary edit chip opens `CardPreviewModal` for its `cardId` (`F-028`), and applying a vocabulary edit increments that card's `useCount`. The obsolete prototype IPC channel `ai-rewrite-practice` (`F-024`) is dropped.
 
 ### Acceptance examples
 - **RW-E1 (regression, from the v2.3 bug report):** the bank contains `(China) hand`, and the draft contains "China". Required: no edit replaces "China" with "China" or any other no-op. `(China) hand` may only be used if the draft actually talks about an expert on China.
@@ -54,9 +97,38 @@ Wordie is a personal, offline-first desktop app for building and actively using 
   - Pass B makes only edits that satisfy RW-21. Plausible card uses (from a keyword scan, to be confirmed by the search spike): "brush off" (#977) for "neglect"; "mushroom" (#1449) for spreading pollution.
   - Few edits is acceptable. Wrong edits are not.
 
-## 6. Daily Words, Glossary, Ready Versions: _TBD (S-006)_
+### Companion Practice modes and workspace controls (`PRAC`)
+- **PRAC-1** Practice workspace (`nav.practice`) tracks lifetime completed practice sessions (`practiceUsageCount`) and displays an achievement progress bar toward 50-session milestones (`F-021`).
+- **PRAC-2** Pure Listener mode (`practice-pure-listener`) provides structured AI feedback on draft comprehension, logic, and natural tone from a listener's perspective without substituting card-bank vocabulary (`F-022`).
+- **PRAC-3** AI Version mode (`practice-ai-version`) generates a high-register, idiomatic native-speaker rewrite of the user's draft for comparative learning (`F-025`).
+- **PRAC-4** Pressing `Ctrl+Q` (`practice.clear`) clears draft inputs and AI results atomically across Practice tabs (`F-026`). Pressing `Ctrl+N` (`card.new`) opens `NewCardModal` in an overlay so the user can save new expressions without leaving Practice (`F-027`).
 
-## 7. Settings (`SET`): _TBD (S-006)_
+## 6. Daily Words, Glossary, Ready Versions (`DW`, `GLOS`, `RV`)
 
-## 8. Data migration from v2 (`MIG`): _TBD (S-005, S-006)_
-- **MIG-1** All v2 cards, taxonomy tags, review history and settings are migrated from the archived v2 data (ADR-0004). Nothing is silently dropped: every source row is either migrated or listed in a migration report with a reason.
+- **DW-1** Daily Words creation (`F-031`) accepts a source Chinese concept prompt and optional context, calls `generate-daily-word` to return 2–3 structured English candidate expressions with nuance notes, and stores the chosen candidates as discrete array items on the card.
+- **DW-2** Daily Words supports attaching a visual image via local file upload (`upload-local-image`) or remote URL download (`download-image`), validating image type (`.png`, `.jpg`, `.jpeg`, `.webp`) and caching the file in app data `images/` as `img_<13-digit-ts>_<8-hex>.<ext>` (`F-032`).
+- **GLOS-1** Glossary creation (`F-033`) accepts a Chinese or English term, generates structured bilingual terms (`termCn`, `termEn`) and bilingual technical definitions (`defCn`, `defEn`) via `generate-glossary`, and assigns one or more hierarchical `(domain, field)` tags.
+- **GLOS-2** `GlossaryTaxonomySelector` and `TaxonomyTagBadge` allow selecting existing `Domain / Field` tags or creating new fields under a domain inline during card creation and editing (`F-034`).
+- **RV-1** Ready Versions creation (`F-035`) captures curated bilingual phrase/sentence pairs (`zh` source and `en` translations) with a mandatory syntactic category (`Noun Phrase`, `Verb Phrase`, `Adjective Phrase`, `Sentence`).
+- **RV-2** Ready Versions exposes AI translation pair generation (`generate-ready-version`) in the UI so users can draft idiomatic translation candidates and category tags via the structured LLM gateway before saving (`F-036`).
+
+## 7. Settings and data backup (`SET`, `DATA`)
+
+- **SET-1** Settings modal (`Ctrl+,` / `nav.settings`) provides tabbed configuration across General, API, Prompts, Shortcuts, Taxonomy, and Data (`F-039`), including general preferences `skipSplashScreen` (default `false`), `theme` (`'system' | 'light' | 'dark'`, default `'system'`), and `themeColor` (default `'monochrome'`, `F-040`).
+- **SET-2** API settings configure and verify Sketch Engine credentials (`sketchEngineUrl`, `sketchEngineKey`, `sketchEngineValidUntil` via `validate-sketch-engine`, `F-041`) and the OpenAI-compatible LLM endpoint (`aiUrl` default `'https://bboluo.com/v1'`, `aiKey`, `aiModel` default `'gemini-3.8-flash'` via `validate-ai-api`, `F-042`).
+- **SET-3** Algorithm settings configure SRS and semantic retrieval parameters (`semanticMatchDistance` default `1.4`, `srsReward` default `2.5`, `srsPenalty` default `0.2`, `rewriteDivider` default `20`, `easyThreshold` default `2`, `goodThreshold` default `30`, `F-043`) with zod numeric range validation at the settings boundary.
+- **SET-4** Custom AI prompt overrides (`F-044`, ADR-0005) allow users to edit prompt templates for AI pipelines (`promptGlossary`, `promptDailyWord`, `promptExpression`, `promptRevisionCloze`, `promptPureListener`, `promptAiVersion`, and the Pass A / Pass B Rewrite prompts) and reset any prompt to its built-in default. Every customized prompt still runs through `callStructured(promptId, input, zodSchema)` and must satisfy the pipeline's fixed zod response schema. The Settings Prompts UI must display a clear warning/disclaimer explaining how prompts interact with strict structured output validation, advising users against modifying them unnecessarily, and cautioning them to edit with care.
+- **SET-5** Keyboard shortcut settings (`customShortcuts`, `F-045`) support interactive key-chord recording, persistent keybinding overrides, and resetting shortcuts to defaults.
+- **SET-6** Glossary Taxonomy Manager (`GlossaryTaxonomyManager`, `F-046`) provides full CRUD and reordering for domains and fields, displays per-tag card counts (`get-taxonomy-counts`), migrates cards across renamed/merged domains or fields (`migrate-glossary-domain`, `migrate-glossary-field`), and batch-remaps orphaned tags (`get-orphaned-glossary-tags`, `batch-migrate-glossary-tags`).
+- **DATA-1** Data management in Settings supports exporting a full backup (`export-data`, `F-053`), importing a backup (`import-data`, `F-054`), and wiping all cards and review history after confirmation (`clear-data` via `ConfirmDialog`, `F-055`). Per ADR-0005, v3 backups must be self-contained archives that bundle local image files (`images/*`) alongside `cards` (preserving all SRS fields including `state` and `lapses`), `card_tags`, `review_logs`, and non-secret settings.
+
+## 8. Data migration from v2 (`MIG`)
+
+- **MIG-1** All v2 cards, taxonomy tags, review history and settings are migrated from the archived v2 data (`appdata-wordie/wordie.sqlite` and `appdata-wordie/config.json`, ADR-0004, ADR-0005). Nothing is silently dropped: every source row is either migrated or listed in a migration report with a reason.
+- **MIG-2** Per ADR-0005, the v2 archive is treated as a reference and baseline dataset, and v3 must not contain bespoke recovery code for v2 archive quirks: migration reads `wordie.sqlite` directly without joining `cards_backup.json` to patch zeroed `state`/`lapses`, and without synthesizing prompts or recovering missing image files for `[Image Only]` rows.
+- **MIG-3** Deterministic v2→v3 row mapping from `wordie.sqlite` (`1,066` cards, `598` `card_tags`, `3` `review_logs`, `settings` + `config.json` per `docs/DATA_INVENTORY.md`):
+  - `Useful Expressions` (`360` rows): `front` → `expression`, `back` → `definition` (normalizing the mid-sentence newline in `SQLite id = 413`), `style` → `style`.
+  - `Daily Words` (`248` rows): `247` text-prompt rows map `front` → Chinese prompt and `back` → structured candidate list; `SQLite id = 11` (`front = '[Image Only]'` with missing image file) and `SQLite id = 725` (`front = 'son-in-law'`, `back = '女婿'`) are recorded in the migration report; the `187` rows referencing missing files in the empty `appdata-wordie/images/` directory have their broken image reference cleared and logged in the migration report.
+  - `Glossary` (`394` rows): 2-line `front` splits on `\n` into `(termCn, termEn)` and 2-line `back` splits on `\n` into `(defCn, defEn)`; `598` `card_tags` rows migrate 1-to-1 (`SQLite id = 867` with `label = NULL` migrates with `0` tags and is noted in the report).
+  - `Ready Versions` (`64` rows): `front` → Chinese source, `back` → English translation list, `label` → syntactic category.
+  - `review_logs` (`3` rows) and non-secret settings migrate 1-to-1; embeddings are regenerated using the v3 local embedding model selected in Phase 1 (ADR-0003).

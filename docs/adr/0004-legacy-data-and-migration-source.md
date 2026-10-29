@@ -1,6 +1,6 @@
 # ADR-0004: Legacy data handling and migration source
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0005
 - **Date:** 2026-10-29
 - **Deciders:** Project owner, Claude
 

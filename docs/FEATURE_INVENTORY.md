@@ -2,13 +2,13 @@
 
 This document provides a comprehensive inventory of all user-visible features, keyboard shortcuts, settings keys, and IPC channels present in Wordie v2.3 (reference codebase at `../Wordie-legacy`).
 
-Every feature is classified with a proposed status (`keep` | `change` | `drop` | `unclear`) for the v3 rewrite. Final scoping decisions will be ratified in step S-006.
+Every feature is classified with a ratified status (`keep` | `change` | `drop`) for the v3 rewrite (ratified in step S-006; see `docs/SPEC.md` and `docs/adr/0005-archive-policy-and-prompt-overrides.md`).
 
 ---
 
 ## 1. Library
 
-| ID | Feature (user-visible behavior, one sentence) | Entry points | Legacy evidence | Proposed status | Notes |
+| ID | Feature (user-visible behavior, one sentence) | Entry points | Legacy evidence | Status | Notes |
 |---|---|---|---|---|---|
 | F-001 | Browse and toggle view between table and grid displays for all vocabulary cards. | `Library`, `get-cards`, `Sidebar` | src/pages/Library.tsx:53 | keep | Displays cards across all 4 types with responsive grid and dense table options. |
 | F-002 | Filter card library by card type, review stage status, taxonomy labels, and text query. | `Library`, `AdvancedFilterBar`, `TaxonomyTagBadge` | src/components/AdvancedFilterBar.tsx:37 | keep | Status counts (New, Learning, Review, Memorized) and label badges update live. |
@@ -23,7 +23,7 @@ Every feature is classified with a proposed status (`keep` | `change` | `drop` |
 
 ## 2. Search
 
-| ID | Feature (user-visible behavior, one sentence) | Entry points | Legacy evidence | Proposed status | Notes |
+| ID | Feature (user-visible behavior, one sentence) | Entry points | Legacy evidence | Status | Notes |
 |---|---|---|---|---|---|
 | F-009 | Focus global search bar from anywhere via keyboard shortcut and view instant debounced matches. | `Sidebar`, `search-cards`, `nav.search` | src/components/Sidebar.tsx:54 | keep | Ctrl+K focuses sidebar search input; floating popup displays up to 15 top matching cards. |
 | F-010 | Full search results view with support for search syntax filters and CJK FTS5 full-text indexing. | `SearchResults`, `search-cards`, `AdvancedFilterBar` | src/pages/SearchResults.tsx:45 | keep | Supports syntax like `is:due`, `tag:field` and Chinese character search via FTS5 CJK unigram. |
@@ -33,7 +33,7 @@ Every feature is classified with a proposed status (`keep` | `change` | `drop` |
 
 ## 3. Revision
 
-| ID | Feature (user-visible behavior, one sentence) | Entry points | Legacy evidence | Proposed status | Notes |
+| ID | Feature (user-visible behavior, one sentence) | Entry points | Legacy evidence | Status | Notes |
 |---|---|---|---|---|---|
 | F-012 | Start daily spaced repetition review session with auto-loaded due cards. | `Revision`, `get-due-cards`, `get-revision-stats`, `nav.revision`, `revision` | src/pages/Revision.tsx:118 | keep | Loads cards with `nextReviewDate <= now` and displays remaining queue count and progress bar. |
 | F-013 | Flip flashcard to reveal answer and mark card as remembered with Space key. | `Revision`, `revision.flip`, `review-card` | src/pages/Revision.tsx:499 | keep | Space key flips card or marks it known; computes new interval using elapsed time vs thresholds. |
@@ -49,7 +49,7 @@ Every feature is classified with a proposed status (`keep` | `change` | `drop` |
 
 ## 4. Practice
 
-| ID | Feature (user-visible behavior, one sentence) | Entry points | Legacy evidence | Proposed status | Notes |
+| ID | Feature (user-visible behavior, one sentence) | Entry points | Legacy evidence | Status | Notes |
 |---|---|---|---|---|---|
 | F-021 | Track lifetime writing practice usage and milestone achievement progress. | `Practice`, `nav.practice`, `practice` | src/pages/Practice.tsx:15 | keep | Visual achievement bar shows progress toward 50-text practice milestones. |
 | F-022 | Pure Listener mode: get AI feedback on draft comprehension, logic, and natural tone. | `Practice`, `practice-pure-listener` | src/pages/Practice.tsx:128 | keep | Evaluates user draft from listener perspective without inserting vocabulary bank words. |
@@ -64,7 +64,7 @@ Every feature is classified with a proposed status (`keep` | `change` | `drop` |
 
 ## 5. New cards: Daily Words / Glossary / Useful Expressions / Ready Versions
 
-| ID | Feature (user-visible behavior, one sentence) | Entry points | Legacy evidence | Proposed status | Notes |
+| ID | Feature (user-visible behavior, one sentence) | Entry points | Legacy evidence | Status | Notes |
 |---|---|---|---|---|---|
 | F-029 | New cards tab navigation bar with daily reviewed/unreviewed progress bar. | `Dashboard`, `get-stats-by-type`, `nav.newCards` | src/pages/Dashboard.tsx:32 | keep | Top tab switch between 4 creation forms; updates review stats per card type. |
 | F-030 | Useful Expressions creation with AI explanation, nuance, examples, and register style selector. | `UsefulExpressions`, `generate-expression`, `create-card`, `card.submit`, `card.clear` | src/components/NewCards/UsefulExpressions.tsx:43 | keep | Generates bilingual definition and style tag (General, Academic, Spoken, Written). |
@@ -81,14 +81,14 @@ Every feature is classified with a proposed status (`keep` | `change` | `drop` |
 
 ## 6. Settings
 
-| ID | Feature (user-visible behavior, one sentence) | Entry points | Legacy evidence | Proposed status | Notes |
+| ID | Feature (user-visible behavior, one sentence) | Entry points | Legacy evidence | Status | Notes |
 |---|---|---|---|---|---|
 | F-039 | Settings modal dialog with tabbed configuration interface. | `SettingsModal`, `Modal`, `get-settings`, `save-settings`, `nav.settings` | src/components/SettingsModal.tsx:15 | keep | Ctrl+, opens Settings modal across General, API, Prompts, Shortcuts, Taxonomy, and Data. |
 | F-040 | General app preferences: splash screen display, theme mode, and theme color. | `SettingsModal` | src/components/SettingsModal.tsx:133 | keep | Keys: `skipSplashScreen` (default `'false'`), `theme` (default `'system'`), `themeColor` (default `'monochrome'`). |
 | F-041 | Sketch Engine API credentials and validity verification. | `SettingsModal`, `validate-sketch-engine` | src/components/SettingsModal.tsx:244 | keep | Keys: `sketchEngineUrl` (default `'https://api.sketchengine.eu/bonito/run.cgi'`), `sketchEngineKey` (default `''`), `sketchEngineValidUntil` (default `''`). |
 | F-042 | OpenAI-compatible AI API endpoint, API key, and model configuration with test button. | `SettingsModal`, `validate-ai-api` | src/components/SettingsModal.tsx:265 | keep | Keys: `aiUrl` (default `'https://api.openai.com/v1'`), `aiKey` (default `''`), `aiModel` (default `'gpt-4o'`). Note v3 SPEC §0 defaults to `https://bboluo.com/v1` and `gemini-3.8-flash`. |
 | F-043 | Advanced algorithm parameter configuration for SRS and semantic matching. | `SettingsModal` | src/components/SettingsModal.tsx:137 | keep | Keys: `semanticMatchDistance` (default `'1.4'`), `srsReward` (default `'2.5'`), `srsPenalty` (default `'0.2'`), `rewriteDivider` (default `'20'`), `easyThreshold` (default `'2'`), `goodThreshold` (default `'30'`), `practiceUsageCount` (default `'0'`). |
-| F-044 | Custom AI prompt template overrides for all AI generation pipelines. | `SettingsModal` | src/components/SettingsModal.tsx:143 | keep | Keys: `promptGlossary`, `promptDailyWord`, `promptRewrite`, `promptExpression`, `promptRevisionCloze`, `promptPureListener`, `promptPracticeExtract`, `promptPracticeRewrite`, `promptAiVersion`, `promptSynonyms` (all default to constants in `constants/prompts.ts`). |
+| F-044 | Custom AI prompt template overrides for all AI generation pipelines. | `SettingsModal` | src/components/SettingsModal.tsx:143 | change | Keys: `promptGlossary`, `promptDailyWord`, `promptRewrite`, `promptExpression`, `promptRevisionCloze`, `promptPureListener`, `promptPracticeExtract`, `promptPracticeRewrite`, `promptAiVersion`, `promptSynonyms` (defaults in `constants/prompts.ts`). In v3 (ADR-0005), overrides still validate against fixed zod schemas and Settings Prompts UI displays a warning/disclaimer advising caution. |
 | F-045 | Custom shortcut key recording, persistent keybinding overrides, and reset to defaults. | `SettingsModal` | src/components/SettingsModal.tsx:180 | keep | Key: `customShortcuts` (default serialized `DEFAULT_SHORTCUTS`). Records keyboard events directly in settings UI. |
 | F-046 | Glossary taxonomy manager for domain/field CRUD and batch tag migration. | `GlossaryTaxonomyManager`, `get-taxonomy-counts`, `migrate-glossary-domain`, `migrate-glossary-field`, `get-orphaned-glossary-tags`, `batch-migrate-glossary-tags` | src/components/GlossaryTaxonomyManager.tsx:25 | keep | Full UI to add/rename/delete domains/fields, reorder domains, view counts, and re-map orphaned legacy tags. |
 
@@ -96,7 +96,7 @@ Every feature is classified with a proposed status (`keep` | `change` | `drop` |
 
 ## 7. Window/App
 
-| ID | Feature (user-visible behavior, one sentence) | Entry points | Legacy evidence | Proposed status | Notes |
+| ID | Feature (user-visible behavior, one sentence) | Entry points | Legacy evidence | Status | Notes |
 |---|---|---|---|---|---|
 | F-047 | Frameless titlebar with window control buttons and maximize state tracking. | `Titlebar`, `window-minimize`, `window-maximize`, `window-maximized`, `window-close` | src/components/Titlebar.tsx:22 | keep | Custom draggable titlebar with minimize, maximize/restore down, and close buttons. |
 | F-048 | Animated splash screen with current date greeting and review statistics summary. | `Splash`, `get-stats` | src/pages/Splash.tsx:42 | keep | Displays formatted date, cards to review count, cards reviewed count, with smooth fade animation into main app. |
@@ -109,8 +109,8 @@ Every feature is classified with a proposed status (`keep` | `change` | `drop` |
 
 ## 8. Data import/export
 
-| ID | Feature (user-visible behavior, one sentence) | Entry points | Legacy evidence | Proposed status | Notes |
+| ID | Feature (user-visible behavior, one sentence) | Entry points | Legacy evidence | Status | Notes |
 |---|---|---|---|---|---|
-| F-053 | Full database export to JSON backup file. | `SettingsModal`, `export-data` | electron/main/index.ts:265 | keep | Opens native save dialog to dump cards, review logs, and settings to JSON file. |
-| F-054 | Import database backup from JSON file. | `SettingsModal`, `import-data` | electron/main/index.ts:283 | keep | Native open file dialog; merges or restores cards, review history, and taxonomy from JSON. |
+| F-053 | Full database and local media export to self-contained backup archive. | `SettingsModal`, `export-data` | electron/main/index.ts:265 | change | Opens native save dialog; in v3 (ADR-0005), bundles local `images/` files alongside cards, `card_tags`, `review_logs`, and non-secret settings into a self-contained backup. |
+| F-054 | Import database and local media backup from self-contained archive. | `SettingsModal`, `import-data` | electron/main/index.ts:283 | change | Native open file dialog; in v3 (ADR-0005), validates backup with zod and restores cards (preserving `state` and `lapses`), review history, taxonomy, and bundled local images. |
 | F-055 | Clear all database cards and review history with confirmation warning. | `SettingsModal`, `clear-data`, `ConfirmDialog` | electron/main/index.ts:303 | keep | Danger zone action in settings; requires modal confirmation before wiping user data. |

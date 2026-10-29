@@ -2,27 +2,28 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-10-29 (S-005)
+- **Last updated:** 2026-10-29 (S-006)
 - **Phase:** 0 (Gather)
-- **Last completed step:** S-005, data inventory & JSON↔SQLite reconciliation (`docs/DATA_INVENTORY.md`, verified + escalated to S-006/owner)
-- **Ready steps:** Next is **S-006** (`kind: governance`, Implementer: **Claude** — resolves S-005 data-loss escalation, updates ADR-0004, and completes `docs/SPEC.md`).
+- **Last completed step:** S-006, complete `docs/SPEC.md`, ratify `docs/FEATURE_INVENTORY.md` statuses (`55/55`), and record S-005 data & prompt decisions in `docs/adr/0005-archive-policy-and-prompt-overrides.md`
+- **Ready steps:** Next is **S-007** (`kind: governance`, Rewrite test-set design: case schema, metrics, generation method, visible/hidden split).
 - **Guardrail enforcement:** manual (verifier) until the Phase 3 tooling lands.
 
 ## Key facts (don't re-derive)
 - Branch `v3` = rewrite. `legacy/v2` + tag `v2.3.0` = frozen v2, checked out at `../Wordie-legacy`.
-- v2 data archive: `C:\Users\luzeb\Documents\wordie-archive-2026-10-27\` (read-only; ADR-0004).
+- v2 data archive: `C:\Users\luzeb\Documents\wordie-archive-2026-10-27\` (read-only; ADR-0005).
 - Hidden test set location (not yet created): `C:\Users\luzeb\Documents\wordie-holdout\`.
 - App LLM endpoint: OpenAI-compatible `https://bboluo.com/v1`, model `gemini-3.8-flash`.
-- **S-005 reconciliation result:** `wordie.sqlite` (1,066 cards) was created on 2026-10-15 by importing `cards_backup.json` (1,535 rows) via `settingsRepo.importCards`, which deduplicated on `(front, type)`: **468** `[Image Only]` `Daily Words` rows collided with `SQLite id = 11` and were silently dropped (not merged), 1 duplicate `Glossary` row (`JSON id = 1229`) was dropped, and `state` (1,060 rows) / `lapses` (439 rows) were reset to `0`. `appdata-wordie/images/` is empty (`0` files for 655 `imageUrl` refs).
+- **S-005 & S-006 data/backup policy (ADR-0005):** The archived v2 data is treated as a reference and evaluation dataset; v3 must not contain bespoke code for v2 archive quirks (missing local images or `importCards` zeroed `state`/`lapses`). v3 designs a clean storage format and self-contained backup archives (bundling DB records + `images/*` + all SRS fields).
+- **S-006 prompt override policy (ADR-0005, `SET-4`):** Custom AI prompt overrides in Settings (`F-044`) are retained with a mandatory UI caution/disclaimer banner, and still go through `callStructured(promptId, input, zodSchema)` validation.
 
-## Questions for the human (S-005 escalation → S-006)
-1. **Missing `images/` files & 469 `[Image Only]` `Daily Words` cards (468 dropped in JSON + `SQLite id = 11`):** `appdata-wordie/images/` has 0 files. Do you have another copy of the old `images/` folder on disk? If not, should v3 migration (a) import those 467 distinct English `back` terms from `cards_backup.json` and generate/backfill text prompts, or (b) drop image-only cards that have no image file and list them in the migration report?
-2. **SRS `state` & `lapses` recovery:** Should v3 migration join `wordie.sqlite` with `cards_backup.json` on `(type, front)` to restore the `state` (1,060 rows) and `lapses` (439 rows) that v2's `importCards` zeroed out (preserving the 3 cards reviewed on 2026-10-20)?
+## Questions for the human
+- None currently queued (S-005 escalations resolved in S-006 / ADR-0005).
 
 ## Known risks
 | Risk | Mitigation | Owner |
 |---|---|---|
-| v2 `importCards` dropped 468 `[Image Only]` rows & zeroed `state`/`lapses`; `images/` is empty | Verified in S-005 (`docs/DATA_INVENTORY.md`); resolve migration policy in S-006 + ADR-0004 update | Claude + owner |
+| v2 backups omitted cached `images/` and `state`/`lapses` | Self-contained v3 backup archive (`DATA-1`, ADR-0005) verified by integration tests | Claude + Argon |
+| Custom user prompt overrides could break structured JSON output | Mandatory caution banner in Settings (`SET-4`) + `callStructured` zod validation and typed error reporting (ADR-0005) | Claude + Argon |
 | The bank may contain few good fits for typical drafts, capping Rewrite quality | Precision-first metric (RW-23); spike measures actual coverage | Claude |
 | Third-party LLM relay: privacy and inconsistent JSON-mode support | Gateway validation + repair (ADR-0002/0003); owner informed | Claude |
 | Verifier and implementer share Gemini blind spots | Hidden test set, mutation testing, Claude phase audits | Claude |
