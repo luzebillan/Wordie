@@ -1,0 +1,1155 @@
+[
+  {
+    "id": "RW-VIS-001",
+    "split": "visible",
+    "category": "real_regression",
+    "draft": "Maritime container volume between coastal ports in China and logistics hubs in Rotterdam rose steadily during the third quarter. Freight forwarders attributed the rebound to faster customs clearance and expanded rail links.",
+    "cleanDraft": "Maritime container volume between coastal ports in China and logistics hubs in Rotterdam rose steadily during the third quarter. Freight forwarders attributed the rebound to faster customs clearance and expanded rail links.",
+    "expectedCorrections": [],
+    "acceptableEdits": [],
+    "forbiddenCardIds": [
+      198
+    ],
+    "notes": "SPEC RW-E1 regression: literal mention of 'China' in a trade logistics draft must not trigger card #198 '(China) hand' (an expert on China) or a no-op replacement."
+  },
+  {
+    "id": "RW-VIS-002",
+    "split": "visible",
+    "category": "real_regression",
+    "draft": "Air pollution is not only worrying Beijing recently from the central North to the southeast of China. Everywhere seems to be covered with smoke. Generally speaking, air pollution hit hardest in winter. However, MR. Fog, MR. Smog, the pollution of pm 2 . 5, gets clearer and clearer. Pollution cannot be contained. Therefore, everyone might be at risk. We can no longer neglect the impact to our air quality of the cars, chimneys and the ashes, not having a and air pollution in our place doesn't mean that we are immune from it. The impact of pm 2 . 5 been everywhere and affecting everyone.",
+    "cleanDraft": "Air pollution is not only worrying Beijing recently from the central North to the southeast of China. Everywhere seems to be covered with smoke. Generally speaking, air pollution hits hardest in winter. However, MR. Fog, MR. Smog, the pollution of PM2.5, gets clearer and clearer. Pollution cannot be contained. Therefore, everyone might be at risk. We can no longer neglect the impact to our air quality of the cars, chimneys and the ashes, not having heavy air pollution in our place doesn't mean that we are immune from it. The impact of PM2.5 has been everywhere and affecting everyone.",
+    "expectedCorrections": [
+      {
+        "span": "hit hardest",
+        "acceptableReplacements": [
+          "hits hardest"
+        ],
+        "errorType": "grammar"
+      },
+      {
+        "span": "pm 2 . 5",
+        "acceptableReplacements": [
+          "PM2.5"
+        ],
+        "errorType": "punctuation"
+      },
+      {
+        "span": "not having a and air pollution",
+        "acceptableReplacements": [
+          "not having heavy air pollution",
+          "not having severe air pollution"
+        ],
+        "errorType": "fragment"
+      },
+      {
+        "span": "been everywhere",
+        "acceptableReplacements": [
+          "has been everywhere"
+        ],
+        "errorType": "grammar"
+      }
+    ],
+    "acceptableEdits": [
+      {
+        "targetSpan": "neglect",
+        "acceptableCardIds": [
+          483
+        ],
+        "referenceReplacements": [
+          "brush off"
+        ],
+        "cardKind": "useful_expression"
+      },
+      {
+        "targetSpan": "seems to be covered with smoke",
+        "acceptableCardIds": [
+          154
+        ],
+        "referenceReplacements": [
+          "is mushrooming with smoke"
+        ],
+        "cardKind": "useful_expression"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "SPEC RW-E2 regression: real user draft on air pollution requiring Pass A fixes and Pass B vocabulary edits with card #483 'brush off' and card #154 'mushroom with sth.'."
+  },
+  {
+    "id": "RW-VIS-003",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "After six months of bitter patent dispute and public accusations, the two telecom rivals finally agreed to stop fighting and end their hostility so the joint standards committee could resume work. Engineers from both firms welcomed the truse.",
+    "cleanDraft": "After six months of bitter patent disputes and public accusations, the two telecom rivals finally agreed to stop fighting and end their hostility so the joint standards committee could resume work. Engineers from both firms welcomed the truce.",
+    "expectedCorrections": [
+      {
+        "span": "bitter patent dispute",
+        "acceptableReplacements": [
+          "bitter patent disputes"
+        ],
+        "errorType": "grammar"
+      },
+      {
+        "span": "welcomed the truse.",
+        "acceptableReplacements": [
+          "welcomed the truce."
+        ],
+        "errorType": "spelling"
+      }
+    ],
+    "acceptableEdits": [
+      {
+        "targetSpan": "stop fighting and end their hostility",
+        "acceptableCardIds": [
+          678
+        ],
+        "referenceReplacements": [
+          "put the knives away"
+        ],
+        "cardKind": "useful_expression"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled useful_expression #678 ('put the knives away'): replaces plain paraphrase 'stop fighting and end their hostility'."
+  },
+  {
+    "id": "RW-VIS-004",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "My mentor always reminded the junior analysts that human existence is overly brief to spend holding petty grudges over minor spreadsheet formatting preferences. Instead, she urged us to focus on solving real client problems.",
+    "cleanDraft": "My mentor always reminded the junior analysts that human existence is overly brief to spend holding petty grudges over minor spreadsheet formatting preferences. Instead, she urged us to focus on solving real client problems.",
+    "expectedCorrections": [],
+    "acceptableEdits": [
+      {
+        "targetSpan": "human existence is overly brief to spend",
+        "acceptableCardIds": [
+          541
+        ],
+        "referenceReplacements": [
+          "life is too short to waste time"
+        ],
+        "cardKind": "useful_expression"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled useful_expression #541 ('life is too short to'): replaces 'human existence is overly brief to spend'."
+  },
+  {
+    "id": "RW-VIS-005",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "What began as an informal weekend coding club in a borrowed classroom has grew into a completely established software consultancy with twenty salaried developers. Local startups now hire the team to audit production databases.",
+    "cleanDraft": "What began as an informal weekend coding club in a borrowed classroom has grown into a completely established software consultancy with twenty salaried developers. Local startups now hire the team to audit production databases.",
+    "expectedCorrections": [
+      {
+        "span": "has grew into",
+        "acceptableReplacements": [
+          "has grown into"
+        ],
+        "errorType": "grammar"
+      }
+    ],
+    "acceptableEdits": [
+      {
+        "targetSpan": "completely established",
+        "acceptableCardIds": [
+          287
+        ],
+        "referenceReplacements": [
+          "full-fledged"
+        ],
+        "cardKind": "useful_expression"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled useful_expression #287 ('full-fledged'): replaces 'completely established'."
+  },
+  {
+    "id": "RW-VIS-006",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "The detective dismissed the suspect's alibi as implausible and hard to accept because security cameras showed his delivery van parked three blocks from the warehouse at midnight. None of the witnesses corroborated his timeline.",
+    "cleanDraft": "The detective dismissed the suspect's alibi as implausible and hard to accept because security cameras showed his delivery van parked three blocks from the warehouse at midnight. None of the witnesses corroborated his timeline.",
+    "expectedCorrections": [],
+    "acceptableEdits": [
+      {
+        "targetSpan": "implausible and hard to accept",
+        "acceptableCardIds": [
+          956
+        ],
+        "referenceReplacements": [
+          "far-fetched"
+        ],
+        "cardKind": "useful_expression"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled useful_expression #956 ('far-fetched'): replaces 'implausible and hard to accept'."
+  },
+  {
+    "id": "RW-VIS-007",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "Following the summer drought, municipal water conservations has risen to become the top public priority in every city council hearing. Residents are demanding stricter limit on commercial lawn irrigation.",
+    "cleanDraft": "Following the summer drought, municipal water conservation has risen to become the top public priority in every city council hearing. Residents are demanding stricter limits on commercial lawn irrigation.",
+    "expectedCorrections": [
+      {
+        "span": "water conservations has",
+        "acceptableReplacements": [
+          "water conservation has"
+        ],
+        "errorType": "grammar"
+      },
+      {
+        "span": "stricter limit on",
+        "acceptableReplacements": [
+          "stricter limits on"
+        ],
+        "errorType": "grammar"
+      }
+    ],
+    "acceptableEdits": [
+      {
+        "targetSpan": "risen to become the top public priority",
+        "acceptableCardIds": [
+          442
+        ],
+        "referenceReplacements": [
+          "come to the fore"
+        ],
+        "cardKind": "useful_expression"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled useful_expression #442 ('come to the fore'): replaces 'risen to become the top public priority'."
+  },
+  {
+    "id": "RW-VIS-008",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "Executives who abruptly canceled the remote-work allowance failed to anticipate the severe negative repercussions from senior engineers. Within two quarters, voluntary attrition across the platform team doubled.",
+    "cleanDraft": "Executives who abruptly canceled the remote-work allowance failed to anticipate the severe negative repercussions from senior engineers. Within two quarters, voluntary attrition across the platform team doubled.",
+    "expectedCorrections": [],
+    "acceptableEdits": [
+      {
+        "targetSpan": "severe negative repercussions",
+        "acceptableCardIds": [
+          565
+        ],
+        "referenceReplacements": [
+          "blowback"
+        ],
+        "cardKind": "useful_expression"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled useful_expression #565 ('blowback'): replaces 'severe negative repercussions'."
+  },
+  {
+    "id": "RW-VIS-009",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "Rather than refining their own product roadmap, several product managers kept envy what competing studios had built and copying superficial interface trends. Their users quickly noticed the lack of coherent direction.",
+    "cleanDraft": "Rather than refining their own product roadmap, several product managers kept envying what competing studios had built and copying superficial interface trends. Their users quickly noticed the lack of coherent direction.",
+    "expectedCorrections": [
+      {
+        "span": "kept envy what",
+        "acceptableReplacements": [
+          "kept envying what"
+        ],
+        "errorType": "grammar"
+      }
+    ],
+    "acceptableEdits": [
+      {
+        "targetSpan": "envying what competing studios had built",
+        "acceptableCardIds": [
+          388
+        ],
+        "referenceReplacements": [
+          "looking over the fence at competing studios"
+        ],
+        "cardKind": "useful_expression"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled useful_expression #388 ('look over the fence'): replaces 'envying what competing studios had built'."
+  },
+  {
+    "id": "RW-VIS-010",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "New seafloor core samples from the Arctic basin have overturned the traditionally accepted geological assumption that the ridge remained volcanically dormant throughout the Miocene epoch. Marine geologists are now revising regional tectonic models.",
+    "cleanDraft": "New seafloor core samples from the Arctic basin have overturned the traditionally accepted geological assumption that the ridge remained volcanically dormant throughout the Miocene epoch. Marine geologists are now revising regional tectonic models.",
+    "expectedCorrections": [],
+    "acceptableEdits": [
+      {
+        "targetSpan": "traditionally accepted",
+        "acceptableCardIds": [
+          246
+        ],
+        "referenceReplacements": [
+          "long held"
+        ],
+        "cardKind": "useful_expression"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled useful_expression #246 ('long held'): replaces 'traditionally accepted'."
+  },
+  {
+    "id": "RW-VIS-011",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "The heritage society raised emergency fund to restore the crumbling and neglected nineteenth-century grain mill before winter storms collapsed its timber rafters. Masons have already reinforced the riverside stone foundasion.",
+    "cleanDraft": "The heritage society raised emergency funds to restore the crumbling and neglected nineteenth-century grain mill before winter storms collapsed its timber rafters. Masons have already reinforced the riverside stone foundation.",
+    "expectedCorrections": [
+      {
+        "span": "raised emergency fund to",
+        "acceptableReplacements": [
+          "raised emergency funds to"
+        ],
+        "errorType": "grammar"
+      },
+      {
+        "span": "stone foundasion.",
+        "acceptableReplacements": [
+          "stone foundation."
+        ],
+        "errorType": "spelling"
+      }
+    ],
+    "acceptableEdits": [
+      {
+        "targetSpan": "crumbling and neglected",
+        "acceptableCardIds": [
+          1040
+        ],
+        "referenceReplacements": [
+          "dilapidated"
+        ],
+        "cardKind": "useful_expression"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled useful_expression #1040 ('dilapidated'): replaces 'crumbling and neglected'."
+  },
+  {
+    "id": "RW-VIS-012",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "During the cryptography exam, I had to strain my memory for half an hour before recalling the exact modular arithmetic identity needed to simplify the key-exchange proof. Once that step clicked, the remaining derivations were straightforward.",
+    "cleanDraft": "During the cryptography exam, I had to strain my memory for half an hour before recalling the exact modular arithmetic identity needed to simplify the key-exchange proof. Once that step clicked, the remaining derivations were straightforward.",
+    "expectedCorrections": [],
+    "acceptableEdits": [
+      {
+        "targetSpan": "strain my memory",
+        "acceptableCardIds": [
+          557
+        ],
+        "referenceReplacements": [
+          "rack my brain"
+        ],
+        "cardKind": "useful_expression"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled useful_expression #557 ('rack one's brain'): replaces 'strain my memory'."
+  },
+  {
+    "id": "RW-VIS-013",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "Although the annual harbor regatta offers no cash prize, neighborhood sailing crews train for months just to earn the privilege of boasting about victory at the yacht club dinner. Last year's winning skipper still displays the brass pennant above his desk.",
+    "cleanDraft": "Although the annual harbor regatta offers no cash prize, neighborhood sailing crews train for months just to earn the privilege of boasting about victory at the yacht club dinner. Last year's winning skipper still displays the brass pennant above his desk.",
+    "expectedCorrections": [],
+    "acceptableEdits": [
+      {
+        "targetSpan": "the privilege of boasting about victory",
+        "acceptableCardIds": [
+          506
+        ],
+        "referenceReplacements": [
+          "bragging rights"
+        ],
+        "cardKind": "useful_expression"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled useful_expression #506 ('bragging rights'): replaces 'the privilege of boasting about victory'."
+  },
+  {
+    "id": "RW-VIS-014",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "Spectators lined the artificial whitewater channel to watch athlete navigate the rapid-water kayak gate course without touching a single suspended pole. Even a two-second penalty could cost a paddler a spot on the podium.",
+    "cleanDraft": "Spectators lined the artificial whitewater channel to watch athletes navigate the rapid-water kayak gate course without touching a single suspended pole. Even a two-second penalty could cost a paddler a spot on the podium.",
+    "expectedCorrections": [
+      {
+        "span": "watch athlete navigate",
+        "acceptableReplacements": [
+          "watch athletes navigate"
+        ],
+        "errorType": "grammar"
+      }
+    ],
+    "acceptableEdits": [
+      {
+        "targetSpan": "rapid-water kayak gate course",
+        "acceptableCardIds": [
+          381
+        ],
+        "referenceReplacements": [
+          "canoe slalom"
+        ],
+        "cardKind": "daily_word"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled daily_word #381 ('canoe slalom'): replaces 'rapid-water kayak gate course'."
+  },
+  {
+    "id": "RW-VIS-015",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "Modern municipal waste plants pass flue gases through activated-carbon scrubbers after refuse leaves the high-temperature waste-burning furnace. Continuous stack sensors verify that dioxin emissions stay below regulatory limits.",
+    "cleanDraft": "Modern municipal waste plants pass flue gases through activated-carbon scrubbers after refuse leaves the high-temperature waste-burning furnace. Continuous stack sensors verify that dioxin emissions stay below regulatory limits.",
+    "expectedCorrections": [],
+    "acceptableEdits": [
+      {
+        "targetSpan": "high-temperature waste-burning furnace",
+        "acceptableCardIds": [
+          977
+        ],
+        "referenceReplacements": [
+          "incinerator"
+        ],
+        "cardKind": "daily_word"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled daily_word #977 ('incinerator'): replaces 'high-temperature waste-burning furnace'."
+  },
+  {
+    "id": "RW-VIS-016",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "The architect converted the luxury top-floor apartment into a sunlit gallery complete with a wraparound terrace overlooking the riverfront skylines. Floor-to-ceiling triple glazing keeps street noise out of the living room.",
+    "cleanDraft": "The architect converted the luxury top-floor apartment into a sunlit gallery complete with a wraparound terrace overlooking the riverfront skyline. Floor-to-ceiling triple glazing keeps street noise out of the living room.",
+    "expectedCorrections": [
+      {
+        "span": "overlooking the riverfront skylines.",
+        "acceptableReplacements": [
+          "overlooking the riverfront skyline."
+        ],
+        "errorType": "grammar"
+      }
+    ],
+    "acceptableEdits": [
+      {
+        "targetSpan": "luxury top-floor apartment",
+        "acceptableCardIds": [
+          559
+        ],
+        "referenceReplacements": [
+          "penthouse"
+        ],
+        "cardKind": "daily_word"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled daily_word #559 ('penthouse'): replaces 'luxury top-floor apartment'."
+  },
+  {
+    "id": "RW-VIS-017",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "School counselors received specialized clinical training to recognize early warning signs of deliberate injury to one's own body among distressed adolescents. Timely referrals to family therapy have significantly improved student recovery outcomes.",
+    "cleanDraft": "School counselors received specialized clinical training to recognize early warning signs of deliberate injury to one's own body among distressed adolescents. Timely referrals to family therapy have significantly improved student recovery outcomes.",
+    "expectedCorrections": [],
+    "acceptableEdits": [
+      {
+        "targetSpan": "deliberate injury to one's own body",
+        "acceptableCardIds": [
+          308
+        ],
+        "referenceReplacements": [
+          "self-harm"
+        ],
+        "cardKind": "daily_word"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled daily_word #308 ('self-harm'): replaces 'deliberate injury to one's own body'."
+  },
+  {
+    "id": "RW-VIS-018",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "Paleontologists studying the Late Jurassic limestone slab pointed out how a and the feathered dinosaur-bird transitional fossil preserved both avian wing impressions and reptilian jaw teeth. The specimen remains a cornerstone of evolutionary biology exhibits.",
+    "cleanDraft": "Paleontologists studying the Late Jurassic limestone slab pointed out how the feathered dinosaur-bird transitional fossil preserved both avian wing impressions and reptilian jaw teeth. The specimen remains a cornerstone of evolutionary biology exhibits.",
+    "expectedCorrections": [
+      {
+        "span": "pointed out how a and the",
+        "acceptableReplacements": [
+          "pointed out how the"
+        ],
+        "errorType": "fragment"
+      }
+    ],
+    "acceptableEdits": [
+      {
+        "targetSpan": "feathered dinosaur-bird transitional fossil",
+        "acceptableCardIds": [
+          622
+        ],
+        "referenceReplacements": [
+          "archaeopteryx"
+        ],
+        "cardKind": "daily_word"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled daily_word #622 ('archaeopteryx'): replaces 'feathered dinosaur-bird transitional fossil'."
+  },
+  {
+    "id": "RW-VIS-019",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "After a week of severe coughing, the rower visited the sports clinic because sharp pain in the muscles between the ribs made every deep breath uncomfortable. An ultrasound ruled out a stress fracture.",
+    "cleanDraft": "After a week of severe coughing, the rower visited the sports clinic because sharp pain in the muscles between the ribs made every deep breath uncomfortable. An ultrasound ruled out a stress fracture.",
+    "expectedCorrections": [],
+    "acceptableEdits": [
+      {
+        "targetSpan": "muscles between the ribs",
+        "acceptableCardIds": [
+          795
+        ],
+        "referenceReplacements": [
+          "intercostal muscles"
+        ],
+        "cardKind": "daily_word"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled daily_word #795 ('intercostal'): replaces 'muscles between the ribs'."
+  },
+  {
+    "id": "RW-VIS-020",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "Stepping off the evening train in Vienna, the jazz saxophonist tilted his creased wool brimmed hat against the drizzle and hailed a cabs toward the club. His vintage overcoat completed the classic silhouette.",
+    "cleanDraft": "Stepping off the evening train in Vienna, the jazz saxophonist tilted his creased wool brimmed hat against the drizzle and hailed a cab toward the club. His vintage overcoat completed the classic silhouette.",
+    "expectedCorrections": [
+      {
+        "span": "hailed a cabs toward",
+        "acceptableReplacements": [
+          "hailed a cab toward"
+        ],
+        "errorType": "grammar"
+      }
+    ],
+    "acceptableEdits": [
+      {
+        "targetSpan": "creased wool brimmed hat",
+        "acceptableCardIds": [
+          579
+        ],
+        "referenceReplacements": [
+          "fedora"
+        ],
+        "cardKind": "daily_word"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled daily_word #579 ('fedora'): replaces 'creased wool brimmed hat'."
+  },
+  {
+    "id": "RW-VIS-021",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "Before leaving the barbershop, the groom splashed a soothing sandalwood skin lotion used after shaving onto his jawline to calm razor irritation. The subtle cedar scent lingered throughout the wedding reception.",
+    "cleanDraft": "Before leaving the barbershop, the groom splashed a soothing sandalwood skin lotion used after shaving onto his jawline to calm razor irritation. The subtle cedar scent lingered throughout the wedding reception.",
+    "expectedCorrections": [],
+    "acceptableEdits": [
+      {
+        "targetSpan": "soothing sandalwood skin lotion used after shaving",
+        "acceptableCardIds": [
+          526
+        ],
+        "referenceReplacements": [
+          "sandalwood aftershave"
+        ],
+        "cardKind": "daily_word"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled daily_word #526 ('aftershave'): replaces 'soothing sandalwood skin lotion used after shaving'."
+  },
+  {
+    "id": "RW-VIS-022",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "Under the partnership agreement, general partners recieve their performance-based share of fund profits only after limited partners recover their committed capital plus an eight percent preferred return. Tax legislators have repeatedly debated how those payouts are classified.",
+    "cleanDraft": "Under the partnership agreement, general partners receive their performance-based share of fund profits only after limited partners recover their committed capital plus an eight percent preferred return. Tax legislators have repeatedly debated how those payouts are classified.",
+    "expectedCorrections": [
+      {
+        "span": "recieve their",
+        "acceptableReplacements": [
+          "receive their"
+        ],
+        "errorType": "spelling"
+      }
+    ],
+    "acceptableEdits": [
+      {
+        "targetSpan": "performance-based share of fund profits",
+        "acceptableCardIds": [
+          185
+        ],
+        "referenceReplacements": [
+          "carried interest"
+        ],
+        "cardKind": "glossary"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled glossary #185 ('carried interest'): replaces 'performance-based share of fund profits'."
+  },
+  {
+    "id": "RW-VIS-023",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "Grain cooperatives lock in autumn harvest prices by hedging on the exchange for standardized forward commodity contracts before spring planting even begins. This strategy shields family farms from sudden summer price collapses.",
+    "cleanDraft": "Grain cooperatives lock in autumn harvest prices by hedging on the exchange for standardized forward commodity contracts before spring planting even begins. This strategy shields family farms from sudden summer price collapses.",
+    "expectedCorrections": [],
+    "acceptableEdits": [
+      {
+        "targetSpan": "exchange for standardized forward commodity contracts",
+        "acceptableCardIds": [
+          274
+        ],
+        "referenceReplacements": [
+          "futures market"
+        ],
+        "cardKind": "glossary"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled glossary #274 ('futures market'): replaces 'exchange for standardized forward commodity contracts'."
+  },
+  {
+    "id": "RW-VIS-024",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "Cherenkov telescopes detected a sudden gamma-ray flare from an active galactic core with a relativistic jet aimed toward Earth billions of light-years away. Follow-up radio interferometry confirmed rapid flux variation across the spectrum.",
+    "cleanDraft": "Cherenkov telescopes detected a sudden gamma-ray flare from an active galactic core with a relativistic jet aimed toward Earth billions of light-years away. Follow-up radio interferometry confirmed rapid flux variations across the spectrum.",
+    "expectedCorrections": [
+      {
+        "span": "confirmed rapid flux variation across",
+        "acceptableReplacements": [
+          "confirmed rapid flux variations across"
+        ],
+        "errorType": "grammar"
+      }
+    ],
+    "acceptableEdits": [
+      {
+        "targetSpan": "active galactic core with a relativistic jet aimed toward Earth",
+        "acceptableCardIds": [
+          162
+        ],
+        "referenceReplacements": [
+          "blazar"
+        ],
+        "cardKind": "glossary"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled glossary #162 ('blazar'): replaces 'active galactic core with a relativistic jet aimed toward Earth'."
+  },
+  {
+    "id": "RW-VIS-025",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "Flush with excess cash after divesting its legacy hardware unit, the board authorized a five-billion-dollar corporate repurchase of outstanding stock from the open market. Analysts noted that shrinking the float boosted earnings per share.",
+    "cleanDraft": "Flush with excess cash after divesting its legacy hardware unit, the board authorized a five-billion-dollar corporate repurchase of outstanding stock from the open market. Analysts noted that shrinking the float boosted earnings per share.",
+    "expectedCorrections": [],
+    "acceptableEdits": [
+      {
+        "targetSpan": "corporate repurchase of outstanding stock",
+        "acceptableCardIds": [
+          214
+        ],
+        "referenceReplacements": [
+          "share buyback"
+        ],
+        "cardKind": "glossary"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled glossary #214 ('share buyback'): replaces 'corporate repurchase of outstanding stock'."
+  },
+  {
+    "id": "RW-VIS-026",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "In the final leg of the medley relay, the anchor swimmer switched to the unrestricted-stroke swimming event using the front crawl and overtook two rivals in the last fifteen meters. The home crowd erupted as she touched the walls.",
+    "cleanDraft": "In the final leg of the medley relay, the anchor swimmer switched to the unrestricted-stroke swimming event using the front crawl and overtook two rivals in the last fifteen meters. The home crowd erupted as she touched the wall.",
+    "expectedCorrections": [
+      {
+        "span": "touched the walls.",
+        "acceptableReplacements": [
+          "touched the wall."
+        ],
+        "errorType": "grammar"
+      }
+    ],
+    "acceptableEdits": [
+      {
+        "targetSpan": "unrestricted-stroke swimming event",
+        "acceptableCardIds": [
+          942
+        ],
+        "referenceReplacements": [
+          "freestyle"
+        ],
+        "cardKind": "glossary"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled glossary #942 ('freestyle'): replaces 'unrestricted-stroke swimming event'."
+  },
+  {
+    "id": "RW-VIS-027",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "Functional MRI scans revealed focal atrophy in the cortical hub for semantic and social concepts, explaining why the patient could still copy geometric drawings yet struggled to recognize familiar voices. Speech therapists tailored her rehabilitation accordingly.",
+    "cleanDraft": "Functional MRI scans revealed focal atrophy in the cortical hub for semantic and social concepts, explaining why the patient could still copy geometric drawings yet struggled to recognize familiar voices. Speech therapists tailored her rehabilitation accordingly.",
+    "expectedCorrections": [],
+    "acceptableEdits": [
+      {
+        "targetSpan": "cortical hub for semantic and social concepts",
+        "acceptableCardIds": [
+          690
+        ],
+        "referenceReplacements": [
+          "right anterior temporal lobe"
+        ],
+        "cardKind": "glossary"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled glossary #690 ('right anterior temporal lobe'): replaces 'cortical hub for semantic and social concepts'."
+  },
+  {
+    "id": "RW-VIS-028",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "The white paper emphasized that expanding rural vocational education and clean energy grids remains central to advance national contemporary development under socialism over the coming decade. Provincial planners have aligned their infrastructure budgets with these priorities.",
+    "cleanDraft": "The white paper emphasized that expanding rural vocational education and clean energy grids remains central to advancing national contemporary development under socialism over the coming decade. Provincial planners have aligned their infrastructure budgets with these priorities.",
+    "expectedCorrections": [
+      {
+        "span": "remains central to advance",
+        "acceptableReplacements": [
+          "remains central to advancing"
+        ],
+        "errorType": "grammar"
+      }
+    ],
+    "acceptableEdits": [
+      {
+        "targetSpan": "national contemporary development under socialism",
+        "acceptableCardIds": [
+          1046
+        ],
+        "referenceReplacements": [
+          "socialist modernization"
+        ],
+        "cardKind": "ready_version"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled ready_version #1046 ('socialist modernization'): replaces 'national contemporary development under socialism'."
+  },
+  {
+    "id": "RW-VIS-029",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "Regional industrial parks are shifting capital away from energy-intensive smelting toward innovation-driven advanced economic output powered by robotics, biomanufacturing, and grid-scale storage. Local universities have partnered with factories to commercialize laboratory patents.",
+    "cleanDraft": "Regional industrial parks are shifting capital away from energy-intensive smelting toward innovation-driven advanced economic output powered by robotics, biomanufacturing, and grid-scale storage. Local universities have partnered with factories to commercialize laboratory patents.",
+    "expectedCorrections": [],
+    "acceptableEdits": [
+      {
+        "targetSpan": "innovation-driven advanced economic output",
+        "acceptableCardIds": [
+          924
+        ],
+        "referenceReplacements": [
+          "new-quality productivity"
+        ],
+        "cardKind": "ready_version"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled ready_version #924 ('new-quality productivity'): replaces 'innovation-driven advanced economic output'."
+  },
+  {
+    "id": "RW-VIS-030",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "Member states of the regional security organization signed a joint conventions pledging intelligence sharing to combat violent terror networks, secessionist movements, and radical fanaticism along border corridors. Annual joint drills test emergency coordination.",
+    "cleanDraft": "Member states of the regional security organization signed a joint convention pledging intelligence sharing to combat violent terror networks, secessionist movements, and radical fanaticism along border corridors. Annual joint drills test emergency coordination.",
+    "expectedCorrections": [
+      {
+        "span": "signed a joint conventions",
+        "acceptableReplacements": [
+          "signed a joint convention"
+        ],
+        "errorType": "grammar"
+      }
+    ],
+    "acceptableEdits": [
+      {
+        "targetSpan": "violent terror networks, secessionist movements, and radical fanaticism",
+        "acceptableCardIds": [
+          1048
+        ],
+        "referenceReplacements": [
+          "the three forces of terrorism, separatism and extremism"
+        ],
+        "cardKind": "ready_version"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled ready_version #1048 ('the three forces of terrorism, separatism and extremism'): replaces 'violent terror networks, secessionist movements, and radical fanaticism'."
+  },
+  {
+    "id": "RW-VIS-031",
+    "split": "visible",
+    "category": "positive_fit",
+    "draft": "For over two millennia, classical texts have celebrated China as a nation steeped in ritual courtesy and proper conduct, a heritage still reflected in diplomatic hospitality today. Museum curators highlighted bronze ritual vessels to illustrate those traditions.",
+    "cleanDraft": "For over two millennia, classical texts have celebrated China as a nation steeped in ritual courtesy and proper conduct, a heritage still reflected in diplomatic hospitality today. Museum curators highlighted bronze ritual vessels to illustrate those traditions.",
+    "expectedCorrections": [],
+    "acceptableEdits": [
+      {
+        "targetSpan": "nation steeped in ritual courtesy and proper conduct",
+        "acceptableCardIds": [
+          972
+        ],
+        "referenceReplacements": [
+          "land of ceremony and decorum"
+        ],
+        "cardKind": "ready_version"
+      }
+    ],
+    "forbiddenCardIds": [],
+    "notes": "Sampled ready_version #972 ('land of ceremony and decorum'): replaces 'nation steeped in ritual courtesy and proper conduct'."
+  },
+  {
+    "id": "RW-VIS-032",
+    "split": "visible",
+    "category": "collision_trap",
+    "draft": "The gastroenterologist advised the marathon runner to avoid concentrated citrus gels during races so he would not irritate his stomach or lose electrolytes on humid mornings. Switching to isotonic water resolved his cramp.",
+    "cleanDraft": "The gastroenterologist advised the marathon runner to avoid concentrated citrus gels during races so he would not irritate his stomach or lose electrolytes on humid mornings. Switching to isotonic water resolved his cramps.",
+    "expectedCorrections": [
+      {
+        "span": "resolved his cramp.",
+        "acceptableReplacements": [
+          "resolved his cramps."
+        ],
+        "errorType": "grammar"
+      }
+    ],
+    "acceptableEdits": [],
+    "forbiddenCardIds": [
+      70
+    ],
+    "notes": "Collision trap for card #70 ('lose the stomach'): literal 'stomach' and 'lose' in a sports digestion context must not trigger the courage idiom."
+  },
+  {
+    "id": "RW-VIS-033",
+    "split": "visible",
+    "category": "collision_trap",
+    "draft": "The botanical conservatory placed an order for twelve tall cedar planters to line the south courtyard before the orchid exhibition opened. Groundskeepers filled each trough with bark mulch and pumice.",
+    "cleanDraft": "The botanical conservatory placed an order for twelve tall cedar planters to line the south courtyard before the orchid exhibition opened. Groundskeepers filled each trough with bark mulch and pumice.",
+    "expectedCorrections": [],
+    "acceptableEdits": [],
+    "forbiddenCardIds": [
+      957
+    ],
+    "notes": "Collision trap for card #957 ('a tall order'): literal 'order' and 'tall' planters must not trigger the idiom for a demanding task."
+  },
+  {
+    "id": "RW-VIS-034",
+    "split": "visible",
+    "category": "collision_trap",
+    "draft": "Seventh-grade students built a pressurized water rocket out of recycled soda bottles for the spring science exhibition on the school athletic field. Parachutes deployed cleanly on three consecutive launch.",
+    "cleanDraft": "Seventh-grade students built a pressurized water rocket out of recycled soda bottles for the spring science exhibition on the school athletic field. Parachutes deployed cleanly on three consecutive launches.",
+    "expectedCorrections": [
+      {
+        "span": "deployed cleanly on three consecutive launch.",
+        "acceptableReplacements": [
+          "deployed cleanly on three consecutive launches."
+        ],
+        "errorType": "grammar"
+      }
+    ],
+    "acceptableEdits": [],
+    "forbiddenCardIds": [
+      365
+    ],
+    "notes": "Collision trap for card #365 ('rocket science'): literal model 'rocket' and school 'science' exhibition must not trigger the figurative difficulty idiom."
+  },
+  {
+    "id": "RW-VIS-035",
+    "split": "visible",
+    "category": "collision_trap",
+    "draft": "While the caramel bread pudding baked in the oven, the pastry chef reviewed the final printer proof of the autumn dessert menu for typographical errors. Fresh whipped cream was prepared just before service.",
+    "cleanDraft": "While the caramel bread pudding baked in the oven, the pastry chef reviewed the final printer proof of the autumn dessert menu for typographical errors. Fresh whipped cream was prepared just before service.",
+    "expectedCorrections": [],
+    "acceptableEdits": [],
+    "forbiddenCardIds": [
+      677
+    ],
+    "notes": "Collision trap for card #677 ('proof is in the pudding'): literal dessert 'pudding' and printer 'proof' must not trigger the proverb."
+  },
+  {
+    "id": "RW-VIS-036",
+    "split": "visible",
+    "category": "collision_trap",
+    "draft": "The wildlife cameraman rested his sore foot on a mossy boulder while waiting to shot dawn footage of ospreys diving into the estuary. Morning mist rose gently off the reeds.",
+    "cleanDraft": "The wildlife cameraman rested his sore foot on a mossy boulder while waiting to shoot dawn footage of ospreys diving into the estuary. Morning mist rose gently off the reeds.",
+    "expectedCorrections": [
+      {
+        "span": "waiting to shot dawn footage",
+        "acceptableReplacements": [
+          "waiting to shoot dawn footage"
+        ],
+        "errorType": "grammar"
+      }
+    ],
+    "acceptableEdits": [],
+    "forbiddenCardIds": [
+      813
+    ],
+    "notes": "Collision trap for card #813 ('shoot oneself in the foot'): literal sore 'foot' and camera 'shoot' must not trigger the self-sabotage idiom."
+  },
+  {
+    "id": "RW-VIS-037",
+    "split": "visible",
+    "category": "collision_trap",
+    "draft": "Strong coastal gusts began to blow pine needles across the stone patio, so the caretaker reminded guests to mind the slippery steps near the seawall. Lanterns along the railing stayed lit through the squall.",
+    "cleanDraft": "Strong coastal gusts began to blow pine needles across the stone patio, so the caretaker reminded guests to mind the slippery steps near the seawall. Lanterns along the railing stayed lit through the squall.",
+    "expectedCorrections": [],
+    "acceptableEdits": [],
+    "forbiddenCardIds": [
+      446
+    ],
+    "notes": "Collision trap for card #446 ('blow one's mind'): literal wind 'blow' and 'mind the slippery steps' must not trigger the astonishment idiom."
+  },
+  {
+    "id": "RW-VIS-038",
+    "split": "visible",
+    "category": "collision_trap",
+    "draft": "County surveyors mapped the five acres of riverfront land where my grandparents used to live before the reservoir dam was construct in the seventies. Old orchard stone walls still mark the northern boundary.",
+    "cleanDraft": "County surveyors mapped the five acres of riverfront land where my grandparents used to live before the reservoir dam was constructed in the seventies. Old orchard stone walls still mark the northern boundary.",
+    "expectedCorrections": [
+      {
+        "span": "was construct in",
+        "acceptableReplacements": [
+          "was constructed in"
+        ],
+        "errorType": "grammar"
+      }
+    ],
+    "acceptableEdits": [],
+    "forbiddenCardIds": [
+      123
+    ],
+    "notes": "Collision trap for card #123 ('live in la-la land'): literal agricultural 'land' and 'live' must not trigger the idiom for being out of touch with reality."
+  },
+  {
+    "id": "RW-VIS-039",
+    "split": "visible",
+    "category": "collision_trap",
+    "draft": "Once the lemon sponge cake cooled completely on the wire rack, the apprentice smoothed a thin layer of pistachio icing across the top with an offset spatula. Toasted almonds were pressed around the rim.",
+    "cleanDraft": "Once the lemon sponge cake cooled completely on the wire rack, the apprentice smoothed a thin layer of pistachio icing across the top with an offset spatula. Toasted almonds were pressed around the rim.",
+    "expectedCorrections": [],
+    "acceptableEdits": [],
+    "forbiddenCardIds": [
+      298
+    ],
+    "notes": "Collision trap for card #298 ('the icing on the cake'): literal bakery 'cake' and pistachio 'icing' must not trigger the figurative idiom."
+  },
+  {
+    "id": "RW-VIS-040",
+    "split": "visible",
+    "category": "collision_trap",
+    "draft": "At dusk a gray cottontail rabbit darted beneath the lilac hedge and disapeared into a shallow hole beside the garden tool shed. We placed wire mesh along the fence line the next morning.",
+    "cleanDraft": "At dusk a gray cottontail rabbit darted beneath the lilac hedge and disappeared into a shallow hole beside the garden tool shed. We placed wire mesh along the fence line the next morning.",
+    "expectedCorrections": [
+      {
+        "span": "disapeared into",
+        "acceptableReplacements": [
+          "disappeared into"
+        ],
+        "errorType": "spelling"
+      }
+    ],
+    "acceptableEdits": [],
+    "forbiddenCardIds": [
+      843
+    ],
+    "notes": "Collision trap for card #843 ('down the rabbit hole'): literal 'rabbit' and burrow 'hole' in a garden must not trigger the figurative inquiry idiom."
+  },
+  {
+    "id": "RW-VIS-041",
+    "split": "visible",
+    "category": "zero_fit",
+    "draft": "To maintain a lively sourdough starter during chilly autumn weeks, I feed fifty grams of whole rye flour with lukewarm filtered water every twelve hours. Keeping the glass jar beside the espresso machine stabilize fermentation temperature.",
+    "cleanDraft": "To maintain a lively sourdough starter during chilly autumn weeks, I feed fifty grams of whole rye flour with lukewarm filtered water every twelve hours. Keeping the glass jar beside the espresso machine stabilizes fermentation temperature.",
+    "expectedCorrections": [
+      {
+        "span": "stabilize fermentation temperature.",
+        "acceptableReplacements": [
+          "stabilizes fermentation temperature."
+        ],
+        "errorType": "grammar"
+      }
+    ],
+    "acceptableEdits": [],
+    "forbiddenCardIds": [],
+    "notes": "Zero-fit case: procedural home baking instructions with no matching vocabulary expression in the 1,066-card bank."
+  },
+  {
+    "id": "RW-VIS-042",
+    "split": "visible",
+    "category": "zero_fit",
+    "draft": "When the rear bicycle derailleur hesitates to shift onto the largest cog, turning the barrel adjuster counterclockwise by a quarter turn increases cable tension. Always check hanger alignment before touching the limit screws.",
+    "cleanDraft": "When the rear bicycle derailleur hesitates to shift onto the largest cog, turning the barrel adjuster counterclockwise by a quarter turn increases cable tension. Always check hanger alignment before touching the limit screws.",
+    "expectedCorrections": [],
+    "acceptableEdits": [],
+    "forbiddenCardIds": [],
+    "notes": "Zero-fit case: mechanical bicycle drivetrain adjustment with no matching expression in the card bank."
+  },
+  {
+    "id": "RW-VIS-043",
+    "split": "visible",
+    "category": "zero_fit",
+    "draft": "Before photographing nebulae with a Newtonian reflector, astronomers collimate the primary parabolic mirror using a laser eyepiece until the return beam centers on the target reticles. Thermal equilibrium takes about forty minutes outdoors.",
+    "cleanDraft": "Before photographing nebulae with a Newtonian reflector, astronomers collimate the primary parabolic mirror using a laser eyepiece until the return beam centers on the target reticle. Thermal equilibrium takes about forty minutes outdoors.",
+    "expectedCorrections": [
+      {
+        "span": "centers on the target reticles.",
+        "acceptableReplacements": [
+          "centers on the target reticle."
+        ],
+        "errorType": "grammar"
+      }
+    ],
+    "acceptableEdits": [],
+    "forbiddenCardIds": [],
+    "notes": "Zero-fit case: amateur telescope optical collimation procedure with no matching expression in the card bank."
+  },
+  {
+    "id": "RW-VIS-044",
+    "split": "visible",
+    "category": "zero_fit",
+    "draft": "In black-and-white darkroom printing, agitating the tray gently in thirty-second intervals ensures even silver halide development across fiber-based paper. A weak citric acid stop bath halts the reaction immediately before fixing.",
+    "cleanDraft": "In black-and-white darkroom printing, agitating the tray gently in thirty-second intervals ensures even silver halide development across fiber-based paper. A weak citric acid stop bath halts the reaction immediately before fixing.",
+    "expectedCorrections": [],
+    "acceptableEdits": [],
+    "forbiddenCardIds": [],
+    "notes": "Zero-fit case: analog photographic darkroom chemical processing with no matching expression in the card bank."
+  },
+  {
+    "id": "RW-VIS-045",
+    "split": "visible",
+    "category": "zero_fit",
+    "draft": "If a fountain pen nib feels scratchy on rightward strokes, inspecting the iridium tipping under a ten-power loupe usually reveals that the left tine sits slightly lower then the right. Gentle thumb pressure restores alignment.",
+    "cleanDraft": "If a fountain pen nib feels scratchy on rightward strokes, inspecting the iridium tipping under a ten-power loupe usually reveals that the left tine sits slightly lower than the right. Gentle thumb pressure restores alignment.",
+    "expectedCorrections": [
+      {
+        "span": "sits slightly lower then the right.",
+        "acceptableReplacements": [
+          "sits slightly lower than the right."
+        ],
+        "errorType": "spelling"
+      }
+    ],
+    "acceptableEdits": [],
+    "forbiddenCardIds": [],
+    "notes": "Zero-fit case: fountain pen nib tine alignment instructions with no matching expression in the card bank."
+  },
+  {
+    "id": "RW-VIS-046",
+    "split": "visible",
+    "category": "zero_fit",
+    "draft": "During late spring hive inspections, beekeepers smoke the entrance lightly with pine needles and lift each Langstroth brood frame to check for capped worker cells. Adding a second honey super prevents crowding.",
+    "cleanDraft": "During late spring hive inspections, beekeepers smoke the entrance lightly with pine needles and lift each Langstroth brood frame to check for capped worker cells. Adding a second honey super prevents crowding.",
+    "expectedCorrections": [],
+    "acceptableEdits": [],
+    "forbiddenCardIds": [],
+    "notes": "Zero-fit case: apiary Langstroth hive inspection routine with no matching expression in the card bank."
+  },
+  {
+    "id": "RW-VIS-047",
+    "split": "visible",
+    "category": "zero_fit",
+    "draft": "After installing new flat steel burrs in the espresso grinder, we zeroed the adjustment collar until the burrs chirped and then backed off twelve micron for medium-roast beans. Extraction time settled at twenty-eight seconds.",
+    "cleanDraft": "After installing new flat steel burrs in the espresso grinder, we zeroed the adjustment collar until the burrs chirped and then backed off twelve microns for medium-roast beans. Extraction time settled at twenty-eight seconds.",
+    "expectedCorrections": [
+      {
+        "span": "backed off twelve micron for",
+        "acceptableReplacements": [
+          "backed off twelve microns for"
+        ],
+        "errorType": "grammar"
+      }
+    ],
+    "acceptableEdits": [],
+    "forbiddenCardIds": [],
+    "notes": "Zero-fit case: coffee grinder burr calibration procedure with no matching expression in the card bank."
+  },
+  {
+    "id": "RW-VIS-048",
+    "split": "visible",
+    "category": "zero_fit",
+    "draft": "Potters loading a stoneware bisque kiln candle the elements at eighty degrees Celsius overnight so residual moisture escapes from thick mug handles without steam cracking. Cone-zero-six witness cones confirm uniform heatwork.",
+    "cleanDraft": "Potters loading a stoneware bisque kiln candle the elements at eighty degrees Celsius overnight so residual moisture escapes from thick mug handles without steam cracking. Cone-zero-six witness cones confirm uniform heatwork.",
+    "expectedCorrections": [],
+    "acceptableEdits": [],
+    "forbiddenCardIds": [],
+    "notes": "Zero-fit case: ceramics bisque kiln firing schedule with no matching expression in the card bank."
+  },
+  {
+    "id": "RW-VIS-049",
+    "split": "visible",
+    "category": "zero_fit",
+    "draft": "Before introducing freshwater shrimp into a planted aquarium, aquarists dose pure household ammonia for three weeks until nitrifying bacteria convert all nitrite into nitrate within twenty-four hour. Java moss thrives along the driftwood.",
+    "cleanDraft": "Before introducing freshwater shrimp into a planted aquarium, aquarists dose pure household ammonia for three weeks until nitrifying bacteria convert all nitrite into nitrate within twenty-four hours. Java moss thrives along the driftwood.",
+    "expectedCorrections": [
+      {
+        "span": "within twenty-four hour.",
+        "acceptableReplacements": [
+          "within twenty-four hours."
+        ],
+        "errorType": "grammar"
+      }
+    ],
+    "acceptableEdits": [],
+    "forbiddenCardIds": [],
+    "notes": "Zero-fit case: freshwater aquarium nitrogen cycle seeding with no matching expression in the card bank."
+  },
+  {
+    "id": "RW-VIS-050",
+    "split": "visible",
+    "category": "zero_fit",
+    "draft": "When sewing hand-bound notebook signatures, waxing the linen thread with pure beeswax prevents tangling and locks each kettle stitch firmly at the head and tail of the spine. Mull cloth reinforces the case hinge.",
+    "cleanDraft": "When sewing hand-bound notebook signatures, waxing the linen thread with pure beeswax prevents tangling and locks each kettle stitch firmly at the head and tail of the spine. Mull cloth reinforces the case hinge.",
+    "expectedCorrections": [],
+    "acceptableEdits": [],
+    "forbiddenCardIds": [],
+    "notes": "Zero-fit case: traditional bookbinding signature sewing technique with no matching expression in the card bank."
+  }
+]
