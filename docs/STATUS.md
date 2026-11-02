@@ -2,10 +2,10 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-10-29 (S-008)
+- **Last updated:** 2026-11-02 (S-009)
 - **Phase:** 0 (Gather)
-- **Last completed step:** S-008, generated and verified 100 Rewrite evaluation test cases (`eval/rewrite-visible.json` + `C:\Users\luzeb\Documents\wordie-holdout\rewrite-hidden.json`, verified via `scripts/generate_rewrite_eval.py --verify`)
-- **Ready steps:** Next is **S-009** (`kind: human`, Owner spot-checks 20 test cases — 10 visible + 10 hidden).
+- **Last completed step:** S-009, owner spot-checks 20 Rewrite test cases (10 visible + 10 hidden, approved)
+- **Ready steps:** Next is **G0** (`kind: audit`, Phase gate 0 audit, implementer: Claude, verifier: owner).
 - **Guardrail enforcement:** manual (verifier) until the Phase 3 tooling lands.
 
 ## Key facts (don't re-derive)

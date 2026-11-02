@@ -15,8 +15,8 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-006 | Complete SPEC.md; final keep/change/drop decisions | governance | Argon | Argon + owner (gate) | S-004, S-005 | done |
 | S-007 | Rewrite test-set design: case schema, metrics, generation method, visible/hidden split | governance | Argon | Argon | S-006 | done |
 | S-008 | Generate Rewrite test cases from real cards (visible + hidden) | build | Argon | Argon | S-007 | done |
-| S-009 | Owner spot-checks 20 test cases | human | owner | — | S-008 | ready |
-| G0 | Phase gate 0 | audit | Claude | owner | S-009 | todo |
+| S-009 | Owner spot-checks 20 test cases | human | owner | — | S-008 | done |
+| G0 | Phase gate 0 | audit | Claude | owner | S-009 | ready |
 
 ## Phase 1: Search spike (goal: measured evidence for the retrieval design)
 
