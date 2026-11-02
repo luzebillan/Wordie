@@ -16,13 +16,13 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-007 | Rewrite test-set design: case schema, metrics, generation method, visible/hidden split | governance | Argon | Argon | S-006 | done |
 | S-008 | Generate Rewrite test cases from real cards (visible + hidden) | build | Argon | Argon | S-007 | done |
 | S-009 | Owner spot-checks 20 test cases | human | owner | — | S-008 | done |
-| G0 | Phase gate 0 | audit | Claude | owner | S-009 | ready |
+| G0 | Phase gate 0 | audit | Claude | owner | S-009 | done |
 
 ## Phase 1: Search spike (goal: measured evidence for the retrieval design)
 
 | ID | Title | Kind | Implementer | Verifier | Depends | Status |
 |---|---|---|---|---|---|---|
-| S-101 | Spike design: candidate strategies (phrase vs gloss embedding, intent extraction, model choices), metrics | governance | Claude | — | G0 | todo |
+| S-101 | Spike design: candidate strategies (phrase vs gloss embedding, intent extraction, model choices), metrics | governance | Claude | — | G0 | ready |
 | S-102 | Throwaway spike harness + runs on the visible test set | research | Argon | Argon | S-101 | todo |
 | S-103 | ADR: retrieval and embedding strategy, based on the spike results | governance | Claude | owner (gate) | S-102 | todo |
 | G1 | Phase gate 1 | audit | Claude | owner | S-103 | todo |

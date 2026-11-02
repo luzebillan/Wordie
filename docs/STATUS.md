@@ -2,10 +2,10 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-02 (S-009)
-- **Phase:** 0 (Gather)
-- **Last completed step:** S-009, owner spot-checks 20 Rewrite test cases (10 visible + 10 hidden, approved)
-- **Ready steps:** Next is **G0** (`kind: audit`, Phase gate 0 audit, implementer: Claude, verifier: owner).
+- **Last updated:** 2026-11-02 (G0)
+- **Phase:** 1 (Search spike)
+- **Last completed step:** G0, Phase gate 0 audit (`docs/gates/G0.md`, owner `go` decision)
+- **Ready steps:** Next is **S-101** (`kind: governance`, Spike design: candidate strategies, model choices, metrics; implementer: Claude).
 - **Guardrail enforcement:** manual (verifier) until the Phase 3 tooling lands.
 
 ## Key facts (don't re-derive)
