@@ -1,0 +1,51 @@
+id: S-101
+title: "Design the Phase 1 search spike: arms, metrics, decision rule, and the S-102 briefs"
+phase: 1
+kind: governance
+implementer: claude
+verifier: owner        # governance step; owner approves the design and the open decisions in §8
+depends_on: [G0]
+uses_holdout: false
+
+goal: >
+  docs/spike/S-101-spike-design.md fixes, before any measurement, which retrieval strategies the
+  spike compares, how each is scored on eval/rewrite-visible.json, and the pre-registered rule
+  S-103 must use to pick a winner. docs/steps/S-102a.yaml and S-102b.yaml let Argon build and
+  run the throwaway harness without design decisions of its own.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md                         # §5 RW-20..RW-25
+  - docs/DATA_INVENTORY.md               # card fields per kind
+  - docs/adr/0002-rewrite-two-pass-edit-lists.md
+  - docs/adr/0003-technology-stack.md    # local ONNX via transformers.js, Float32 BLOB, brute-force cosine
+  - docs/adr/0005-archive-policy-and-prompt-overrides.md
+  - docs/adr/0006-rewrite-test-set-design.md   # §4 retrieval metrics and targets
+  - eval/case-schema.json
+  - scripts/generate_rewrite_eval.py     # content_lemmas(): the RW-22 overlap definition the test set was built with
+
+allowed_paths:
+  - "docs/steps/S-101.yaml"
+  - "docs/spike/S-101-spike-design.md"
+  - "docs/steps/S-102a.yaml"
+  - "docs/steps/S-102b.yaml"
+
+diff_budget: 450   # design document + two briefs; no code
+
+out_of_scope:
+  - "Running any model or LLM call (that is S-102)"
+  - "Choosing the retrieval strategy (that is S-103, by the rule fixed here)"
+  - "Changing ADR-0006 metrics or targets; this step may only add report-only diagnostics"
+  - "Reading or quoting the hidden test set"
+
+acceptance:
+  - cmd: "owner review of docs/spike/S-101-spike-design.md §8 open decisions"
+    expect: "each decision answered; design marked Accepted"
+  - cmd: "git diff --stat ba1717d -- . ':!docs/steps/S-101.yaml' ':!docs/spike/S-101-spike-design.md' ':!docs/steps/S-102a.yaml' ':!docs/steps/S-102b.yaml'"
+    expect: "empty"
+
+escalate_if:
+  - "The design needs a new dependency or network access the owner has not approved"
+  - "A sound measurement requires changing eval/** or an ADR"

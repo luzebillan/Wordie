@@ -1,0 +1,72 @@
+id: S-102b
+title: "Run Stage 2 (LLM intent extraction, LLM card descriptions, whole-bank reference) and write the final spike report"
+phase: 1
+kind: research
+implementer: argon
+verifier: argon        # fresh conversation
+depends_on: [S-102a]
+uses_holdout: false    # the confirm command is built here but run on the hidden set only by the S-103 auditor
+
+goal: >
+  The spike harness gains the Stage 2 arms of docs/spike/S-101-spike-design.md §3 (Q4, C4, Q4+C4 on
+  the two stage2Inputs from S-102a, plus reference arm R1), a 'confirm' command for the hidden-set
+  check in design §6 rule 4, and docs/spike/S-102-results.md: every Stage 1 and Stage 2 arm, design
+  §4 metrics, paired-bootstrap CIs against the best arm, and design §6 rules 1-3 applied mechanically
+  to name the pick and runner-up.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/spike/S-101-spike-design.md
+  - docs/spike/S-102a-results.md
+  - docs/adr/0002-rewrite-two-pass-edit-lists.md
+  - docs/adr/0006-rewrite-test-set-design.md
+
+reuse:
+  - "spike/ harness from S-102a: bank loading, lemmas, embedding cache, ranking, metrics, bootstrap. Extend; do not duplicate"
+  - "LLM endpoint: OpenAI-compatible POST https://bboluo.com/v1/chat/completions, model gemini-3.8-flash, temperature 0, key from env var WORDIE_LLM_KEY (fail with a clear error if unset; never read a key from the archive)"
+
+allowed_paths:
+  - "spike/**"
+  - "docs/spike/S-102-results.md"
+
+diff_budget: 400      # excludes spike/results/*.json (generated)
+
+out_of_scope:
+  - "New npm dependencies (use global fetch)"
+  - "Running 'confirm' against the hidden set or reading C:\\Users\\luzeb\\Documents\\wordie-holdout\\ in any form"
+  - "Committing LLM responses or C4 card descriptions (they are derived card text; cache only)"
+  - "Choosing the final strategy beyond the mechanical rules 1-3; rule 4 and the ADR are S-103"
+  - "Re-running or altering Stage 1 arms"
+
+acceptance:
+  - cmd: "node spike/run.mjs stage2"
+    expect: "exit 0 with WORDIE_LLM_KEY set; prints one row per Stage 2 arm (6) plus R1; per-arm counts of LLM responses that failed validation after one repair attempt (counted as misses, never dropped)"
+  - cmd: "node spike/run.mjs stage2 --from-cache; (Get-FileHash spike/results/stage2.json).Hash; node spike/run.mjs stage2 --from-cache; (Get-FileHash spike/results/stage2.json).Hash"
+    expect: "identical hashes; with WORDIE_LLM_KEY unset, --from-cache still succeeds and makes zero network calls; a missing cache entry fails loudly"
+  - cmd: "node spike/run.mjs report"
+    expect: "exit 0; writes docs/spike/S-102-results.md containing all 37 Stage 1 rows + 6 Stage 2 rows + R1, R@5/10/20, TrapLeak@5/10/20, p95 local latency, LLM tokens and latency per draft, per-kind R@20, RW-VIS-002 on its own line, bootstrap CIs vs best, and the rule 1-3 outcome (pick, runner-up, tied set)"
+  - cmd: "node spike/run.mjs confirm --cases eval/rewrite-visible.json --arms <pick>,<runner-up>"
+    expect: "exit 0; prints aggregate R@20 and TrapLeak@20 per arm only (no case ids, text, or card ids); values match the report for those arms"
+  - cmd: "python spike/check_no_card_text.py"
+    expect: "exit 0 (extend its file list to docs/spike/S-102-results.md)"
+  - cmd: "git grep -n \"wordie-holdout\" -- spike"
+    expect: "no matches"
+
+escalate_if:
+  - "The relay rejects requests, or returns invalid JSON on more than 20% of calls after one repair attempt"
+  - "R1's bank listing exceeds the model's context window"
+  - "Applying design §6 rules 1-3 requires a judgment call the design does not cover"
+
+notes: >
+  LLM response validation: JSON.parse plus explicit shape checks in one function; on failure send one repair
+  request containing the validation error; on second failure record the case as failed for that arm.
+  Prompt texts live in spike/prompts/*.txt (spike-only, not prompts/**). Requirements:
+  Q4 intent extraction: input cleanDraft; output {"intents":[{"span": exact substring, "plainMeaning": string}]};
+  must not suggest vocabulary or rewrite the text. Drop intents whose span is not a substring and count them.
+  C4 card description: batches of <= 50 cards; output {"cards":[{"id": int, "meaning": one plain-English sentence}]};
+  instruct it not to reuse the expression's own content words (RW-22 spirit). Every card id must come back exactly once.
+  R1 whole bank: one call per draft with "id: expr — gloss" lines; output {"candidates":[{"id": int, "span": string}]} up to 20;
+  unknown ids and non-substring spans are dropped and counted; RW-22 filter applies to the returned span.
+  Cache key: sha256(model + prompt file sha256 + input). Record total tokens (usage field) per arm.
