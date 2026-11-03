@@ -2,10 +2,10 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-02 (G0)
+- **Last updated:** 2026-11-04 (S-101)
 - **Phase:** 1 (Search spike)
-- **Last completed step:** G0, Phase gate 0 audit (`docs/gates/G0.md`, owner `go` decision)
-- **Ready steps:** Next is **S-101** (`kind: governance`, Spike design: candidate strategies, model choices, metrics; implementer: Claude).
+- **Last completed step:** S-101, spike design (`docs/spike/S-101-spike-design.md`, owner-approved decisions in §8)
+- **Ready steps:** Next is **S-102a** (`kind: research`, Node spike harness + Stage 1 local grid; implementer: Argon, verifier: Argon in a fresh conversation). Brief: `docs/steps/S-102a.yaml`.
 - **Guardrail enforcement:** manual (verifier) until the Phase 3 tooling lands.
 
 ## Key facts (don't re-derive)
@@ -16,6 +16,8 @@ _Updated by the orchestrator after every verified step. Keep this under one scre
 - **S-005 & S-006 data/backup policy (ADR-0005):** The archived v2 data is treated as a reference and evaluation dataset; v3 must not contain bespoke code for v2 archive quirks (missing local images or `importCards` zeroed `state`/`lapses`). v3 designs a clean storage format and self-contained backup archives (bundling DB records + `images/*` + all SRS fields).
 - **S-006 prompt override policy (ADR-0005, `SET-4`):** Custom AI prompt overrides in Settings (`F-044`) are retained with a mandatory UI caution/disclaimer banner, and still go through `callStructured(promptId, input, zodSchema)` validation.
 - **S-007 & S-008 Rewrite test set (ADR-0006, `eval/case-schema.json`, `eval/rewrite-visible.json`):** 100 cases generated and verified (50 visible in `eval/rewrite-visible.json` + 50 hidden in `C:\Users\luzeb\Documents\wordie-holdout\rewrite-hidden.json`), disjoint target cards (`seed = 20261029`, `overlap = 0`) across `1,064` eligible `wordie.sqlite` cards, 30 positive-fit + 10 collision-trap + 10 zero-fit per split, with 25 error-injected Pass A drafts and 25 clean drafts per split.
+- **S-101 spike (`docs/spike/S-101-spike-design.md`):** Node harness in `spike/` with one spike-only dependency (`@huggingface/transformers`); LLM arms approved (key via env `WORDIE_LLM_KEY`); caches at `C:\Users\luzeb\Documents\wordie-spike-cache\`; winner chosen by the pre-registered rule in design §6. Visible set has only 31 acceptable edits (±15 pts CI at R@20 ≈ 0.75): small differences are ties.
+- **G0 attribution:** the G0 audit was executed by Argon, not Claude (corrected in `docs/gates/G0.md`); owner chose not to re-run it.
 
 ## Questions for the human
 - None currently queued (S-005 escalations resolved in S-006 / ADR-0005).
