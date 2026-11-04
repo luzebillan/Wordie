@@ -1,0 +1,8 @@
+Write a single plain-English sentence ("meaning") for each vocabulary card in the batch below.
+Rules:
+1. Each input line has the format: id | kind | expr | gloss
+2. For every card, write "meaning": one clear plain-English sentence explaining what the expression means and what concept or situation it describes.
+3. Do NOT reuse any content words (nouns, verbs, adjectives, adverbs) from the card's English "expr" inside "meaning" (paraphrase using plain words instead).
+4. Every input card "id" (integer) MUST appear in the output "cards" array exactly once, in the same order.
+5. Output raw JSON only, starting with { and ending with }, with NO markdown code fences or backticks:
+{"cards":[{"id":1,"meaning":"One plain-English sentence explaining the concept without reusing words from expr."}]}

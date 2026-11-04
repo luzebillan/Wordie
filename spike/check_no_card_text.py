@@ -13,9 +13,9 @@ def card_gloss(c: dict) -> str:
 cards = load_cards_from_temp_copy(ARCHIVE_DB)
 forbidden = {s.strip() for c in cards.values() for s in (card_english_expr(c), card_gloss(c)) if len(s.strip()) >= 6}
 paths = [p for p in (ROOT / "spike").rglob("*") if p.is_file() and "node_modules" not in p.parts]
-report = ROOT / "docs" / "spike" / "S-102a-results.md"
-if report.is_file():
-    paths.append(report)
+for rname in ("S-102a-results.md", "S-102-results.md"):
+    if ( ROOT / "docs" / "spike" / rname ).is_file():
+        paths.append(ROOT / "docs" / "spike" / rname)
 hits = [(str(p.relative_to(ROOT)), s[:20]) for p in paths for txt in [p.read_text(encoding="utf-8", errors="ignore")] for s in forbidden if s in txt]
 print(f"checked_files={len(paths)} forbidden_strings={len(forbidden)} hits={len(hits)}")
 raise SystemExit(1 if hits else 0)

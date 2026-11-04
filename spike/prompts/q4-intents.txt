@@ -1,0 +1,8 @@
+Extract the key meaning-bearing phrase or clause spans from the English draft below.
+Rules:
+1. Extract 6 to 14 distinct spans (each 2 to 12 words long) covering the actions, states, quantities, qualities, or situations expressed in the draft.
+2. Every "span" MUST be an exact character-for-character substring of the input draft.
+3. For each span, write "plainMeaning": one concise plain-English phrase or sentence explaining the concept, action, or state that span expresses in context.
+4. Do NOT suggest target vocabulary, idioms, or rewrites of the draft.
+5. Output raw JSON only, starting with { and ending with }, with NO markdown code fences or backticks:
+{"intents":[{"span":"exact substring from draft","plainMeaning":"plain-English meaning of that span in context"}]}

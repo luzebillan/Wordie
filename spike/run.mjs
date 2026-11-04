@@ -4,6 +4,8 @@ import path from 'node:path';
 import { env, pipeline } from '@huggingface/transformers';
 import { CACHE_DIR, MODELS, cardText, contentLemmas, draftQueries, hasOverlap, loadBank, mulberry32, sha256 } from './lib/core.mjs';
 
+import { runConfirm, runReport, runStage2 } from './lib/stage2.mjs';
+
 const ROOT = path.resolve(import.meta.dirname, '..'), VISIBLE_PATH = path.join(ROOT, 'eval', 'rewrite-visible.json');
 const RESULTS_DIR = path.join(import.meta.dirname, 'results'), REPORT_PATH = path.join(ROOT, 'docs', 'spike', 'S-102a-results.md');
 const bm25Tokens = (t) => Array.from(t.toLowerCase().matchAll(/[a-z0-9]+|\p{Script=Han}/gu), (m) => m[0]);
@@ -17,7 +19,7 @@ function checkLemmas() {
   process.exit(mismatches === 0 ? 0 : 1);
 }
 
-function buildBm25(bank) {
+export function buildBm25(bank) {
   const t0 = performance.now(), df = new Map();
   let totalLen = 0;
   const tfList = bank.map((c) => {
@@ -30,7 +32,7 @@ function buildBm25(bank) {
   return { df, tfList, avgdl: totalLen / bank.length, N: bank.length, buildMs: Number((performance.now() - t0).toFixed(2)) };
 }
 
-function rankBm25(bank, idx, queries) {
+export function rankBm25(bank, idx, queries) {
   const qToks = queries.map((q) => bm25Tokens(q.text)), scored = [];
   for (let i = 0; i < bank.length; i++) {
     const card = bank[i], doc = idx.tfList[i];
@@ -49,7 +51,7 @@ function rankBm25(bank, idx, queries) {
   return scored.sort((a, b) => b.score - a.score || a.id - b.id);
 }
 
-function rankDense(bank, cardVecs, queries, qVecs) {
+export function rankDense(bank, cardVecs, queries, qVecs) {
   const scored = [];
   for (let i = 0; i < bank.length; i++) {
     const card = bank[i], cVec = cardVecs[i];
@@ -65,15 +67,16 @@ function rankDense(bank, cardVecs, queries, qVecs) {
   return scored.sort((a, b) => b.score - a.score || a.id - b.id);
 }
 
-function evaluateRankings(cases, rankedByCase) {
+export function evaluateRankings(cases, rankedByCase) {
   const editOutcomes = [], kindHits = { useful_expression: [0, 0], daily_word: [0, 0], glossary: [0, 0], ready_version: [0, 0] };
-  let r5 = 0, r10 = 0, r20 = 0, mrrSum = 0, spanLocHits = 0, rw002Hits = 0, trapTotal = 0, uPairs = 0;
+  let r5 = 0, r10 = 0, r20 = 0, mrrSum = 0, spanLocHits = 0, rw002Hits = 0, trapTotal = 0, uPairs = 0, editTotal = 0;
   const trapLeaks = { 5: 0, 10: 0, 20: 0 }, posTop1 = [], zeroTop1 = [];
   for (let ci = 0; ci < cases.length; ci++) {
     const c = cases[ci], scored = rankedByCase[ci], ids = scored.map((x) => x.id), caseHits = [];
-    if (c.acceptableEdits.length > 0) posTop1.push(scored[0].score);
-    if (c.category === 'zero_fit') zeroTop1.push(scored[0].score);
+    if (c.acceptableEdits.length > 0) posTop1.push(scored[0]?.score ?? -1);
+    if (c.category === 'zero_fit') zeroTop1.push(scored[0]?.score ?? -1);
     for (const ed of c.acceptableEdits) {
+      editTotal++;
       const idx = scored.findIndex((x) => ed.acceptableCardIds.includes(x.id)), rank = idx >= 0 ? idx + 1 : Infinity;
       if (rank <= 5) r5++;
       if (rank <= 10) r10++;
@@ -92,15 +95,15 @@ function evaluateRankings(cases, rankedByCase) {
   }
   for (const p of posTop1) for (const z of zeroTop1) uPairs += p > z ? 1 : p === z ? 0.5 : 0;
   return {
-    R5: Number((r5 / 31).toFixed(4)), R10: Number((r10 / 31).toFixed(4)), R20: Number((r20 / 31).toFixed(4)),
+    R5: Number((r5 / editTotal).toFixed(4)), R10: Number((r10 / editTotal).toFixed(4)), R20: Number((r20 / editTotal).toFixed(4)),
     Trap5: Number((trapLeaks[5] / trapTotal).toFixed(4)), Trap10: Number((trapLeaks[10] / trapTotal).toFixed(4)), Trap20: Number((trapLeaks[20] / trapTotal).toFixed(4)),
-    MRR: Number((mrrSum / 31).toFixed(4)), spanLocalizedHitRate: Number((spanLocHits / 31).toFixed(4)),
+    MRR: Number((mrrSum / editTotal).toFixed(4)), spanLocalizedHitRate: Number((spanLocHits / editTotal).toFixed(4)),
     aurocPosVsZero: Number((uPairs / (posTop1.length * zeroTop1.length)).toFixed(4)), rwVis002R20: Number((rw002Hits / 2).toFixed(4)),
     r20ByKind: Object.fromEntries(Object.entries(kindHits).map(([k, [h, tot]]) => [k, Number((h / tot).toFixed(4))])), editOutcomes,
   };
 }
 
-async function ensureModelCache(m, texts, fromCache) {
+export async function ensureModelCache(m, texts, fromCache) {
   const embDir = path.join(CACHE_DIR, 'embeddings'), cacheFile = path.join(embDir, `${m.id}.json`);
   fs.mkdirSync(embDir, { recursive: true });
   const store = fs.existsSync(cacheFile) ? JSON.parse(fs.readFileSync(cacheFile, 'utf8')) : { dtype: 'q8', entries: {} };
@@ -220,7 +223,10 @@ function finalizeStage1(arms, latArms, cachedLat, latCachePath) {
   fs.mkdirSync(path.dirname(REPORT_PATH), { recursive: true }); fs.writeFileSync(REPORT_PATH, md);
 }
 
-const cmd = process.argv[2];
+const cmd = process.argv[2], fromCache = process.argv.includes('--from-cache');
 if (cmd === 'check-lemmas') checkLemmas();
-else if (cmd === 'stage1') await runStage1(process.argv.includes('--from-cache'));
+else if (cmd === 'stage1') await runStage1(fromCache);
+else if (cmd === 'stage2') await runStage2(fromCache);
+else if (cmd === 'report') await runReport();
+else if (cmd === 'confirm') await runConfirm(process.argv.slice(3));
 else { console.error(`Unknown command: ${cmd}`); process.exit(1); }

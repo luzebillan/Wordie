@@ -1,0 +1,783 @@
+{
+  "llmModel": "(反重力)gemini-3.8-flash",
+  "stage2Inputs": [
+    "M1/C3/Q3",
+    "M1/C2/Q3"
+  ],
+  "c4Summary": {
+    "tokens": 109028,
+    "latencyMs": 340652.8,
+    "failed": 0,
+    "repaired": 10
+  },
+  "q4Summary": {
+    "tokens": 22999,
+    "tokensPerDraft": 460,
+    "llmMeanMs": 7651.67,
+    "llmP95Ms": 8569.85,
+    "failed": 0,
+    "repaired": 0,
+    "droppedSpans": 0
+  },
+  "arms": [
+    {
+      "arm": "M1/C3/Q4",
+      "baseArm": "M1/C3/Q3",
+      "stage2Variant": "Q4",
+      "model": "M1",
+      "repo": "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
+      "dtype": "q8",
+      "modelMB": 129.1,
+      "cardMode": "C3",
+      "queryMode": "Q4",
+      "status": "ok",
+      "R5": 0.6774,
+      "R10": 0.7097,
+      "R20": 0.9032,
+      "Trap5": 0,
+      "Trap10": 0.1,
+      "Trap20": 0.1,
+      "MRR": 0.5308,
+      "spanLocalizedHitRate": 0.7097,
+      "aurocPosVsZero": 0.66,
+      "rwVis002R20": 0.5,
+      "r20ByKind": {
+        "useful_expression": 0.7692,
+        "daily_word": 1,
+        "glossary": 1,
+        "ready_version": 1
+      },
+      "p50Ms": 30.06,
+      "p95Ms": 42.42,
+      "indexBuildMs": 4912.9,
+      "llmTokensTotal": 22999,
+      "llmTokensPerDraft": 460,
+      "indexLlmTokens": 0,
+      "llmMeanMs": 7651.67,
+      "llmP95Ms": 8569.85,
+      "failedResponses": 0,
+      "repairedResponses": 0,
+      "droppedSpans": 0,
+      "unknownIds": 0,
+      "rw22Dropped": 0,
+      "r20Ci95": [
+        0.8,
+        1
+      ],
+      "diffFromBestCi95": [
+        0,
+        0
+      ],
+      "tiedWithBest": true
+    },
+    {
+      "arm": "M1/C4/Q3",
+      "baseArm": "M1/C3/Q3",
+      "stage2Variant": "C4",
+      "model": "M1",
+      "repo": "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
+      "dtype": "q8",
+      "modelMB": 129.1,
+      "cardMode": "C4",
+      "queryMode": "Q3",
+      "status": "ok",
+      "R5": 0.7742,
+      "R10": 0.8387,
+      "R20": 0.871,
+      "Trap5": 0,
+      "Trap10": 0,
+      "Trap20": 0,
+      "MRR": 0.5874,
+      "spanLocalizedHitRate": 0.871,
+      "aurocPosVsZero": 0.6833,
+      "rwVis002R20": 0,
+      "r20ByKind": {
+        "useful_expression": 0.6923,
+        "daily_word": 1,
+        "glossary": 1,
+        "ready_version": 1
+      },
+      "p50Ms": 213.89,
+      "p95Ms": 253.8,
+      "indexBuildMs": 4657.1,
+      "llmTokensTotal": 109028,
+      "llmTokensPerDraft": 0,
+      "indexLlmTokens": 109028,
+      "llmMeanMs": 0,
+      "llmP95Ms": 0,
+      "failedResponses": 0,
+      "repairedResponses": 10,
+      "droppedSpans": 0,
+      "unknownIds": 0,
+      "rw22Dropped": 0,
+      "r20Ci95": [
+        0.7273,
+        1
+      ],
+      "diffFromBestCi95": [
+        -0.1,
+        0.1667
+      ],
+      "tiedWithBest": true
+    },
+    {
+      "arm": "M1/C4/Q4",
+      "baseArm": "M1/C3/Q3",
+      "stage2Variant": "Q4+C4",
+      "model": "M1",
+      "repo": "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
+      "dtype": "q8",
+      "modelMB": 129.1,
+      "cardMode": "C4",
+      "queryMode": "Q4",
+      "status": "ok",
+      "R5": 0.6129,
+      "R10": 0.6774,
+      "R20": 0.8065,
+      "Trap5": 0,
+      "Trap10": 0,
+      "Trap20": 0,
+      "MRR": 0.4055,
+      "spanLocalizedHitRate": 0.6774,
+      "aurocPosVsZero": 0.63,
+      "rwVis002R20": 0,
+      "r20ByKind": {
+        "useful_expression": 0.5385,
+        "daily_word": 1,
+        "glossary": 1,
+        "ready_version": 1
+      },
+      "p50Ms": 29.99,
+      "p95Ms": 42.31,
+      "indexBuildMs": 4657.1,
+      "llmTokensTotal": 132027,
+      "llmTokensPerDraft": 460,
+      "indexLlmTokens": 109028,
+      "llmMeanMs": 7651.67,
+      "llmP95Ms": 8569.85,
+      "failedResponses": 0,
+      "repairedResponses": 10,
+      "droppedSpans": 0,
+      "unknownIds": 0,
+      "rw22Dropped": 0,
+      "r20Ci95": [
+        0.6364,
+        0.9355
+      ],
+      "diffFromBestCi95": [
+        0,
+        0.2
+      ],
+      "tiedWithBest": true
+    },
+    {
+      "arm": "M1/C2/Q4",
+      "baseArm": "M1/C2/Q3",
+      "stage2Variant": "Q4",
+      "model": "M1",
+      "repo": "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
+      "dtype": "q8",
+      "modelMB": 129.1,
+      "cardMode": "C2",
+      "queryMode": "Q4",
+      "status": "ok",
+      "R5": 0.4839,
+      "R10": 0.6129,
+      "R20": 0.7097,
+      "Trap5": 0,
+      "Trap10": 0,
+      "Trap20": 0,
+      "MRR": 0.3689,
+      "spanLocalizedHitRate": 0.5806,
+      "aurocPosVsZero": 0.84,
+      "rwVis002R20": 0.5,
+      "r20ByKind": {
+        "useful_expression": 0.4615,
+        "daily_word": 0.875,
+        "glossary": 1,
+        "ready_version": 0.75
+      },
+      "p50Ms": 29.89,
+      "p95Ms": 42.27,
+      "indexBuildMs": 4419.7,
+      "llmTokensTotal": 22999,
+      "llmTokensPerDraft": 460,
+      "indexLlmTokens": 0,
+      "llmMeanMs": 7651.67,
+      "llmP95Ms": 8569.85,
+      "failedResponses": 0,
+      "repairedResponses": 0,
+      "droppedSpans": 0,
+      "unknownIds": 0,
+      "rw22Dropped": 0,
+      "r20Ci95": [
+        0.5625,
+        0.8667
+      ],
+      "diffFromBestCi95": [
+        0.0645,
+        0.3333
+      ],
+      "tiedWithBest": false
+    },
+    {
+      "arm": "M1/C4/Q3",
+      "baseArm": "M1/C2/Q3",
+      "stage2Variant": "C4",
+      "model": "M1",
+      "repo": "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
+      "dtype": "q8",
+      "modelMB": 129.1,
+      "cardMode": "C4",
+      "queryMode": "Q3",
+      "status": "ok",
+      "R5": 0.7742,
+      "R10": 0.8387,
+      "R20": 0.871,
+      "Trap5": 0,
+      "Trap10": 0,
+      "Trap20": 0,
+      "MRR": 0.5874,
+      "spanLocalizedHitRate": 0.871,
+      "aurocPosVsZero": 0.6833,
+      "rwVis002R20": 0,
+      "r20ByKind": {
+        "useful_expression": 0.6923,
+        "daily_word": 1,
+        "glossary": 1,
+        "ready_version": 1
+      },
+      "p50Ms": 213.89,
+      "p95Ms": 253.8,
+      "indexBuildMs": 4657.1,
+      "llmTokensTotal": 109028,
+      "llmTokensPerDraft": 0,
+      "indexLlmTokens": 109028,
+      "llmMeanMs": 0,
+      "llmP95Ms": 0,
+      "failedResponses": 0,
+      "repairedResponses": 10,
+      "droppedSpans": 0,
+      "unknownIds": 0,
+      "rw22Dropped": 0,
+      "r20Ci95": [
+        0.7273,
+        1
+      ],
+      "diffFromBestCi95": [
+        -0.1,
+        0.1667
+      ],
+      "tiedWithBest": true
+    },
+    {
+      "arm": "M1/C4/Q4",
+      "baseArm": "M1/C2/Q3",
+      "stage2Variant": "Q4+C4",
+      "model": "M1",
+      "repo": "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
+      "dtype": "q8",
+      "modelMB": 129.1,
+      "cardMode": "C4",
+      "queryMode": "Q4",
+      "status": "ok",
+      "R5": 0.6129,
+      "R10": 0.6774,
+      "R20": 0.8065,
+      "Trap5": 0,
+      "Trap10": 0,
+      "Trap20": 0,
+      "MRR": 0.4055,
+      "spanLocalizedHitRate": 0.6774,
+      "aurocPosVsZero": 0.63,
+      "rwVis002R20": 0,
+      "r20ByKind": {
+        "useful_expression": 0.5385,
+        "daily_word": 1,
+        "glossary": 1,
+        "ready_version": 1
+      },
+      "p50Ms": 29.99,
+      "p95Ms": 42.31,
+      "indexBuildMs": 4657.1,
+      "llmTokensTotal": 132027,
+      "llmTokensPerDraft": 460,
+      "indexLlmTokens": 109028,
+      "llmMeanMs": 7651.67,
+      "llmP95Ms": 8569.85,
+      "failedResponses": 0,
+      "repairedResponses": 10,
+      "droppedSpans": 0,
+      "unknownIds": 0,
+      "rw22Dropped": 0,
+      "r20Ci95": [
+        0.6364,
+        0.9355
+      ],
+      "diffFromBestCi95": [
+        0,
+        0.2
+      ],
+      "tiedWithBest": true
+    },
+    {
+      "arm": "R1",
+      "baseArm": "n/a",
+      "stage2Variant": "R1",
+      "model": "LLM",
+      "repo": "(反重力)gemini-3.8-flash",
+      "dtype": "n/a",
+      "modelMB": 0,
+      "cardMode": "C3",
+      "queryMode": "R1",
+      "status": "ok",
+      "R5": 0.8065,
+      "R10": 0.871,
+      "R20": 0.871,
+      "Trap5": 0,
+      "Trap10": 0,
+      "Trap20": 0,
+      "MRR": 0.7782,
+      "spanLocalizedHitRate": 0.871,
+      "aurocPosVsZero": 0.6167,
+      "rwVis002R20": 0.5,
+      "r20ByKind": {
+        "useful_expression": 0.7692,
+        "daily_word": 0.875,
+        "glossary": 1,
+        "ready_version": 1
+      },
+      "p50Ms": 0.01,
+      "p95Ms": 0.02,
+      "indexBuildMs": 0,
+      "llmTokensTotal": 1504177,
+      "llmTokensPerDraft": 30083.5,
+      "indexLlmTokens": 0,
+      "llmMeanMs": 9756.11,
+      "llmP95Ms": 11821.5,
+      "failedResponses": 0,
+      "repairedResponses": 0,
+      "droppedSpans": 406,
+      "unknownIds": 0,
+      "rw22Dropped": 13,
+      "r20Ci95": [
+        0.7647,
+        0.9677
+      ],
+      "diffFromBestCi95": [
+        -0.1,
+        0.1667
+      ],
+      "tiedWithBest": true
+    }
+  ],
+  "s1VsOverall": {
+    "M1/C1/Q1": {
+      "r20Ci95": [
+        0.3125,
+        0.6667
+      ],
+      "diffFromBestCi95": [
+        0.2581,
+        0.5938
+      ],
+      "tiedWithBest": false
+    },
+    "M1/C1/Q2": {
+      "r20Ci95": [
+        0.3226,
+        0.6667
+      ],
+      "diffFromBestCi95": [
+        0.2581,
+        0.5806
+      ],
+      "tiedWithBest": false
+    },
+    "M1/C1/Q3": {
+      "r20Ci95": [
+        0.4,
+        0.7667
+      ],
+      "diffFromBestCi95": [
+        0.1667,
+        0.4848
+      ],
+      "tiedWithBest": false
+    },
+    "M1/C2/Q1": {
+      "r20Ci95": [
+        0.4375,
+        0.7742
+      ],
+      "diffFromBestCi95": [
+        0.1333,
+        0.4375
+      ],
+      "tiedWithBest": false
+    },
+    "M1/C2/Q2": {
+      "r20Ci95": [
+        0.4375,
+        0.7742
+      ],
+      "diffFromBestCi95": [
+        0.1333,
+        0.4516
+      ],
+      "tiedWithBest": false
+    },
+    "M1/C2/Q3": {
+      "r20Ci95": [
+        0.6129,
+        0.9333
+      ],
+      "diffFromBestCi95": [
+        0.0323,
+        0.2424
+      ],
+      "tiedWithBest": false
+    },
+    "M1/C3/Q1": {
+      "r20Ci95": [
+        0.4242,
+        0.7813
+      ],
+      "diffFromBestCi95": [
+        0.1333,
+        0.4516
+      ],
+      "tiedWithBest": false
+    },
+    "M1/C3/Q2": {
+      "r20Ci95": [
+        0.5455,
+        0.8667
+      ],
+      "diffFromBestCi95": [
+        0.0667,
+        0.3235
+      ],
+      "tiedWithBest": false
+    },
+    "M1/C3/Q3": {
+      "r20Ci95": [
+        0.75,
+        0.9677
+      ],
+      "diffFromBestCi95": [
+        -0.0645,
+        0.1429
+      ],
+      "tiedWithBest": true
+    },
+    "M2/C1/Q1": {
+      "r20Ci95": [
+        0.25,
+        0.6
+      ],
+      "diffFromBestCi95": [
+        0.2903,
+        0.6667
+      ],
+      "tiedWithBest": false
+    },
+    "M2/C1/Q2": {
+      "r20Ci95": [
+        0.2727,
+        0.6333
+      ],
+      "diffFromBestCi95": [
+        0.2581,
+        0.6452
+      ],
+      "tiedWithBest": false
+    },
+    "M2/C1/Q3": {
+      "r20Ci95": [
+        0.2258,
+        0.5667
+      ],
+      "diffFromBestCi95": [
+        0.3333,
+        0.6774
+      ],
+      "tiedWithBest": false
+    },
+    "M2/C2/Q1": {
+      "r20Ci95": [
+        0.1935,
+        0.5333
+      ],
+      "diffFromBestCi95": [
+        0.3548,
+        0.7419
+      ],
+      "tiedWithBest": false
+    },
+    "M2/C2/Q2": {
+      "r20Ci95": [
+        0.2258,
+        0.5667
+      ],
+      "diffFromBestCi95": [
+        0.3226,
+        0.7097
+      ],
+      "tiedWithBest": false
+    },
+    "M2/C2/Q3": {
+      "r20Ci95": [
+        0.25,
+        0.6
+      ],
+      "diffFromBestCi95": [
+        0.3226,
+        0.6563
+      ],
+      "tiedWithBest": false
+    },
+    "M2/C3/Q1": {
+      "r20Ci95": [
+        0.25,
+        0.6
+      ],
+      "diffFromBestCi95": [
+        0.3226,
+        0.6563
+      ],
+      "tiedWithBest": false
+    },
+    "M2/C3/Q2": {
+      "r20Ci95": [
+        0.2813,
+        0.6333
+      ],
+      "diffFromBestCi95": [
+        0.2903,
+        0.625
+      ],
+      "tiedWithBest": false
+    },
+    "M2/C3/Q3": {
+      "r20Ci95": [
+        0.3438,
+        0.7
+      ],
+      "diffFromBestCi95": [
+        0.2258,
+        0.5625
+      ],
+      "tiedWithBest": false
+    },
+    "M3/C1/Q1": {
+      "r20Ci95": [
+        0.3125,
+        0.6667
+      ],
+      "diffFromBestCi95": [
+        0.2353,
+        0.5938
+      ],
+      "tiedWithBest": false
+    },
+    "M3/C1/Q2": {
+      "r20Ci95": [
+        0.2727,
+        0.6452
+      ],
+      "diffFromBestCi95": [
+        0.2903,
+        0.6333
+      ],
+      "tiedWithBest": false
+    },
+    "M3/C1/Q3": {
+      "r20Ci95": [
+        0.375,
+        0.7188
+      ],
+      "diffFromBestCi95": [
+        0.2,
+        0.5161
+      ],
+      "tiedWithBest": false
+    },
+    "M3/C2/Q1": {
+      "r20Ci95": [
+        0.3125,
+        0.6667
+      ],
+      "diffFromBestCi95": [
+        0.2581,
+        0.5938
+      ],
+      "tiedWithBest": false
+    },
+    "M3/C2/Q2": {
+      "r20Ci95": [
+        0.2727,
+        0.6333
+      ],
+      "diffFromBestCi95": [
+        0.2903,
+        0.6333
+      ],
+      "tiedWithBest": false
+    },
+    "M3/C2/Q3": {
+      "r20Ci95": [
+        0.3667,
+        0.7333
+      ],
+      "diffFromBestCi95": [
+        0.1935,
+        0.5313
+      ],
+      "tiedWithBest": false
+    },
+    "M3/C3/Q1": {
+      "r20Ci95": [
+        0.4,
+        0.7667
+      ],
+      "diffFromBestCi95": [
+        0.1667,
+        0.4839
+      ],
+      "tiedWithBest": false
+    },
+    "M3/C3/Q2": {
+      "r20Ci95": [
+        0.4375,
+        0.7742
+      ],
+      "diffFromBestCi95": [
+        0.1563,
+        0.4516
+      ],
+      "tiedWithBest": false
+    },
+    "M3/C3/Q3": {
+      "r20Ci95": [
+        0.5758,
+        0.9
+      ],
+      "diffFromBestCi95": [
+        0.0333,
+        0.2903
+      ],
+      "tiedWithBest": false
+    },
+    "M4/C1/Q1": {
+      "r20Ci95": [
+        0.3871,
+        0.7188
+      ],
+      "diffFromBestCi95": [
+        0.1875,
+        0.5333
+      ],
+      "tiedWithBest": false
+    },
+    "M4/C1/Q2": {
+      "r20Ci95": [
+        0.3548,
+        0.7
+      ],
+      "diffFromBestCi95": [
+        0.2258,
+        0.5484
+      ],
+      "tiedWithBest": false
+    },
+    "M4/C1/Q3": {
+      "r20Ci95": [
+        0.3125,
+        0.6667
+      ],
+      "diffFromBestCi95": [
+        0.2258,
+        0.6
+      ],
+      "tiedWithBest": false
+    },
+    "M4/C2/Q1": {
+      "r20Ci95": [
+        0.4516,
+        0.8
+      ],
+      "diffFromBestCi95": [
+        0.1,
+        0.4667
+      ],
+      "tiedWithBest": false
+    },
+    "M4/C2/Q2": {
+      "r20Ci95": [
+        0.3,
+        0.6667
+      ],
+      "diffFromBestCi95": [
+        0.2581,
+        0.6
+      ],
+      "tiedWithBest": false
+    },
+    "M4/C2/Q3": {
+      "r20Ci95": [
+        0.4375,
+        0.8
+      ],
+      "diffFromBestCi95": [
+        0.1333,
+        0.4412
+      ],
+      "tiedWithBest": false
+    },
+    "M4/C3/Q1": {
+      "r20Ci95": [
+        0.5758,
+        0.9
+      ],
+      "diffFromBestCi95": [
+        0.0333,
+        0.2903
+      ],
+      "tiedWithBest": false
+    },
+    "M4/C3/Q2": {
+      "r20Ci95": [
+        0.3939,
+        0.7667
+      ],
+      "diffFromBestCi95": [
+        0.1667,
+        0.4839
+      ],
+      "tiedWithBest": false
+    },
+    "M4/C3/Q3": {
+      "r20Ci95": [
+        0.5758,
+        0.9
+      ],
+      "diffFromBestCi95": [
+        0.0333,
+        0.2903
+      ],
+      "tiedWithBest": false
+    },
+    "B0": {
+      "r20Ci95": [
+        0.1176,
+        0.4194
+      ],
+      "diffFromBestCi95": [
+        0.4839,
+        0.8065
+      ],
+      "tiedWithBest": false
+    }
+  }
+}
