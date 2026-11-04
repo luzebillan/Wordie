@@ -25,7 +25,7 @@ read_first:
 
 reuse:
   - "spike/ harness from S-102a: bank loading, lemmas, embedding cache, ranking, metrics, bootstrap. Extend; do not duplicate"
-  - "LLM endpoint: OpenAI-compatible POST https://bboluo.com/v1/chat/completions, model gemini-3.8-flash, temperature 0, key from env var WORDIE_LLM_KEY (fail with a clear error if unset; never read a key from the archive)"
+  - "LLM endpoint: OpenAI-compatible POST https://bboluo.com/v1/chat/completions, model (反重力)gemini-3.8-flash (or WORDIE_LLM_MODEL), temperature 0, key from env var WORDIE_LLM_KEY or gitignored spike/.env.local (when --from-cache is NOT passed; fail with a clear error if neither is present; never commit any key or read from the archive)"
 
 allowed_paths:
   - "spike/**"
@@ -42,9 +42,9 @@ out_of_scope:
 
 acceptance:
   - cmd: "node spike/run.mjs stage2"
-    expect: "exit 0 with WORDIE_LLM_KEY set; prints one row per Stage 2 arm (6) plus R1; per-arm counts of LLM responses that failed validation after one repair attempt (counted as misses, never dropped)"
+    expect: "exit 0 with WORDIE_LLM_KEY set (or spike/.env.local present); prints one row per Stage 2 arm (6) plus R1; per-arm counts of LLM responses that failed validation after one repair attempt (counted as misses, never dropped)"
   - cmd: "node spike/run.mjs stage2 --from-cache; (Get-FileHash spike/results/stage2.json).Hash; node spike/run.mjs stage2 --from-cache; (Get-FileHash spike/results/stage2.json).Hash"
-    expect: "identical hashes; with WORDIE_LLM_KEY unset, --from-cache still succeeds and makes zero network calls; a missing cache entry fails loudly"
+    expect: "identical hashes; with WORDIE_LLM_KEY unset (and without reading spike/.env.local), --from-cache still succeeds and makes zero network calls; a missing cache entry fails loudly"
   - cmd: "node spike/run.mjs report"
     expect: "exit 0; writes docs/spike/S-102-results.md containing all 37 Stage 1 rows + 6 Stage 2 rows + R1, R@5/10/20, TrapLeak@5/10/20, p95 local latency, LLM tokens and latency per draft, per-kind R@20, RW-VIS-002 on its own line, bootstrap CIs vs best, and the rule 1-3 outcome (pick, runner-up, tied set)"
   - cmd: "node spike/run.mjs confirm --cases eval/rewrite-visible.json --arms <pick>,<runner-up>"
