@@ -24,8 +24,8 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 |---|---|---|---|---|---|---|
 | S-101 | Spike design: candidate strategies (phrase vs gloss embedding, intent extraction, model choices), metrics | governance | Claude | owner | G0 | done |
 | S-102a | Spike harness (Node, `spike/`) + Stage 1 local dense grid and BM25 on the visible set | research | Argon | Argon | S-101 | done |
-| S-102b | Stage 2 LLM-assisted arms + whole-bank reference + final spike report | research | Argon | Argon | S-102a | ready |
-| S-103 | ADR: retrieval and embedding strategy, based on the spike results | governance | Claude | owner (gate) | S-102b | todo |
+| S-102b | Stage 2 LLM-assisted arms + whole-bank reference + final spike report | research | Argon | Argon | S-102a | done |
+| S-103 | ADR: retrieval and embedding strategy, based on the spike results | governance | Claude | owner (gate) | S-102b | ready |
 | G1 | Phase gate 1 | audit | Claude | owner | S-103 | todo |
 
 ## Phase 2: Architecture (goal: every contract and decision exists before code)
