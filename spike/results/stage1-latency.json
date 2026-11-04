@@ -1,0 +1,197 @@
+{
+  "cpu": {
+    "model": "13th Gen Intel(R) Core(TM) i9-13980HX",
+    "threads": 32,
+    "platform": "win32-x64",
+    "node": "v22.23.2"
+  },
+  "repeats": 5,
+  "drafts": 50,
+  "arms": {
+    "M1/C1/Q1": {
+      "p50Ms": 7.21,
+      "p95Ms": 8.73,
+      "indexBuildMs": 2448.1
+    },
+    "M1/C1/Q2": {
+      "p50Ms": 9.92,
+      "p95Ms": 13.34,
+      "indexBuildMs": 2448.1
+    },
+    "M1/C1/Q3": {
+      "p50Ms": 199.41,
+      "p95Ms": 237.49,
+      "indexBuildMs": 2448.1
+    },
+    "M1/C2/Q1": {
+      "p50Ms": 6.99,
+      "p95Ms": 8.53,
+      "indexBuildMs": 4419.7
+    },
+    "M1/C2/Q2": {
+      "p50Ms": 9.72,
+      "p95Ms": 13.07,
+      "indexBuildMs": 4419.7
+    },
+    "M1/C2/Q3": {
+      "p50Ms": 199.35,
+      "p95Ms": 237.73,
+      "indexBuildMs": 4419.7
+    },
+    "M1/C3/Q1": {
+      "p50Ms": 7,
+      "p95Ms": 8.47,
+      "indexBuildMs": 4912.9
+    },
+    "M1/C3/Q2": {
+      "p50Ms": 9.7,
+      "p95Ms": 13.08,
+      "indexBuildMs": 4912.9
+    },
+    "M1/C3/Q3": {
+      "p50Ms": 199.33,
+      "p95Ms": 237.89,
+      "indexBuildMs": 4912.9
+    },
+    "M2/C1/Q1": {
+      "p50Ms": 7.65,
+      "p95Ms": 8.47,
+      "indexBuildMs": 2763
+    },
+    "M2/C1/Q2": {
+      "p50Ms": 10.07,
+      "p95Ms": 11.26,
+      "indexBuildMs": 2763
+    },
+    "M2/C1/Q3": {
+      "p50Ms": 210.11,
+      "p95Ms": 254.22,
+      "indexBuildMs": 2763
+    },
+    "M2/C2/Q1": {
+      "p50Ms": 7.49,
+      "p95Ms": 8.31,
+      "indexBuildMs": 4666
+    },
+    "M2/C2/Q2": {
+      "p50Ms": 9.83,
+      "p95Ms": 10.95,
+      "indexBuildMs": 4666
+    },
+    "M2/C2/Q3": {
+      "p50Ms": 210.01,
+      "p95Ms": 254.25,
+      "indexBuildMs": 4666
+    },
+    "M2/C3/Q1": {
+      "p50Ms": 7.48,
+      "p95Ms": 8.4,
+      "indexBuildMs": 4960.7
+    },
+    "M2/C3/Q2": {
+      "p50Ms": 9.82,
+      "p95Ms": 10.84,
+      "indexBuildMs": 4960.7
+    },
+    "M2/C3/Q3": {
+      "p50Ms": 211.2,
+      "p95Ms": 254.31,
+      "indexBuildMs": 4960.7
+    },
+    "M3/C1/Q1": {
+      "p50Ms": 16.95,
+      "p95Ms": 20.17,
+      "indexBuildMs": 6881.9
+    },
+    "M3/C1/Q2": {
+      "p50Ms": 21.76,
+      "p95Ms": 24.37,
+      "indexBuildMs": 6881.9
+    },
+    "M3/C1/Q3": {
+      "p50Ms": 480.26,
+      "p95Ms": 590.17,
+      "indexBuildMs": 6881.9
+    },
+    "M3/C2/Q1": {
+      "p50Ms": 16.47,
+      "p95Ms": 19.87,
+      "indexBuildMs": 10597.9
+    },
+    "M3/C2/Q2": {
+      "p50Ms": 21.46,
+      "p95Ms": 24.24,
+      "indexBuildMs": 10597.9
+    },
+    "M3/C2/Q3": {
+      "p50Ms": 477.25,
+      "p95Ms": 584.64,
+      "indexBuildMs": 10597.9
+    },
+    "M3/C3/Q1": {
+      "p50Ms": 16.38,
+      "p95Ms": 19.31,
+      "indexBuildMs": 11801.3
+    },
+    "M3/C3/Q2": {
+      "p50Ms": 21.36,
+      "p95Ms": 24.38,
+      "indexBuildMs": 11801.3
+    },
+    "M3/C3/Q3": {
+      "p50Ms": 474.78,
+      "p95Ms": 585.71,
+      "indexBuildMs": 11801.3
+    },
+    "M4/C1/Q1": {
+      "p50Ms": 36.26,
+      "p95Ms": 42.91,
+      "indexBuildMs": 17143.1
+    },
+    "M4/C1/Q2": {
+      "p50Ms": 48.89,
+      "p95Ms": 54.26,
+      "indexBuildMs": 17143.1
+    },
+    "M4/C1/Q3": {
+      "p50Ms": 1121.35,
+      "p95Ms": 1323.04,
+      "indexBuildMs": 17143.1
+    },
+    "M4/C2/Q1": {
+      "p50Ms": 35.8,
+      "p95Ms": 41.99,
+      "indexBuildMs": 24123.7
+    },
+    "M4/C2/Q2": {
+      "p50Ms": 48.3,
+      "p95Ms": 53.93,
+      "indexBuildMs": 24123.7
+    },
+    "M4/C2/Q3": {
+      "p50Ms": 1116.9,
+      "p95Ms": 1320.45,
+      "indexBuildMs": 24123.7
+    },
+    "M4/C3/Q1": {
+      "p50Ms": 35.68,
+      "p95Ms": 42.21,
+      "indexBuildMs": 25646.9
+    },
+    "M4/C3/Q2": {
+      "p50Ms": 48.34,
+      "p95Ms": 53.78,
+      "indexBuildMs": 25646.9
+    },
+    "M4/C3/Q3": {
+      "p50Ms": 1114.82,
+      "p95Ms": 1320.85,
+      "indexBuildMs": 25646.9
+    },
+    "B0": {
+      "p50Ms": 2.33,
+      "p95Ms": 3.23,
+      "indexBuildMs": 4.29
+    }
+  }
+}
