@@ -1,0 +1,1862 @@
+{
+  "llmModel": "(反重力)gemini-3.8-flash",
+  "q4SynRetrieval": {
+    "R5": 0.9032,
+    "R10": 0.9032,
+    "R20": 0.9355,
+    "Trap5": 0,
+    "Trap10": 0,
+    "Trap20": 0.1,
+    "MRR": 0.7765,
+    "spanLocalizedHitRate": 0.871,
+    "aurocPosVsZero": 0.8133,
+    "rwVis002R20": 0.5,
+    "r20ByKind": {
+      "useful_expression": 0.9231,
+      "daily_word": 0.875,
+      "glossary": 1,
+      "ready_version": 1
+    },
+    "R30": 0.9677,
+    "localP95Ms": 182.3,
+    "llmTokensPerDraft": 3049.6,
+    "llmP95Ms": 41590.83,
+    "failed": 0,
+    "repaired": 0,
+    "droppedSpans": 0
+  },
+  "arms": [
+    {
+      "arm": "P1",
+      "description": "M1/C3/Q3 (top-20) -> Pass B",
+      "topK": 20,
+      "retrieval": {
+        "R5": 0.7419,
+        "R10": 0.7742,
+        "R20": 0.871,
+        "Trap5": 0,
+        "Trap10": 0,
+        "Trap20": 0,
+        "MRR": 0.6498,
+        "spanLocalizedHitRate": 0.871,
+        "aurocPosVsZero": 0.7067,
+        "rwVis002R20": 0.5,
+        "r20ByKind": {
+          "useful_expression": 0.7692,
+          "daily_word": 0.875,
+          "glossary": 1,
+          "ready_version": 1
+        },
+        "R30": 0.871
+      },
+      "passB": {
+        "rawTotal": 24,
+        "validTotal": 23,
+        "rawPassRate": 0.9583,
+        "rejected": {
+          "rw21a": 0,
+          "rw21b": 0,
+          "rw21c": 1,
+          "rw22": 0,
+          "overlap": 0
+        },
+        "tp": 23,
+        "fp": 0,
+        "matchedSlots": 23,
+        "totalSlots": 31,
+        "precision": 1,
+        "vocabRecall": 0.7419,
+        "trapViolationRate": 0,
+        "zeroFitFpr": 0,
+        "detValRate": 1,
+        "compositeScore": 94.84,
+        "rwVis002Recall": 0,
+        "rwVis002Precision": 1,
+        "perCase": [
+          {
+            "id": "RW-VIS-001",
+            "category": "real_regression",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-002",
+            "category": "real_regression",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-003",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 678,
+                "start": 108,
+                "end": 145
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-004",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 541,
+                "start": 51,
+                "end": 85
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-005",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 287,
+                "start": 87,
+                "end": 109
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-006",
+            "category": "positive_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-007",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 442,
+                "start": 63,
+                "end": 102
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-008",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 565,
+                "start": 84,
+                "end": 113
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-009",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 388,
+                "start": 78,
+                "end": 118
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-010",
+            "category": "positive_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-011",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 1040,
+                "start": 59,
+                "end": 82
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-012",
+            "category": "positive_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-013",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 506,
+                "start": 114,
+                "end": 153
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-014",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 381,
+                "start": 82,
+                "end": 104
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-015",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 977,
+                "start": 122,
+                "end": 143
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-016",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 559,
+                "start": 28,
+                "end": 54
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-017",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 308,
+                "start": 93,
+                "end": 128
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-018",
+            "category": "positive_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-019",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 795,
+                "start": 95,
+                "end": 119
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-020",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 579,
+                "start": 74,
+                "end": 98
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-021",
+            "category": "positive_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-022",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 185,
+                "start": 64,
+                "end": 103
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-023",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 274,
+                "start": 67,
+                "end": 120
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-024",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 162,
+                "start": 60,
+                "end": 126
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-025",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 214,
+                "start": 108,
+                "end": 170
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-026",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 942,
+                "start": 69,
+                "end": 107
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-027",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 690,
+                "start": 47,
+                "end": 96
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-028",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 1046,
+                "start": 121,
+                "end": 170
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-029",
+            "category": "positive_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-030",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 1048,
+                "start": 118,
+                "end": 189
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-031",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 972,
+                "start": 65,
+                "end": 119
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-032",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-033",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-034",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-035",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-036",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-037",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-038",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-039",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-040",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-041",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-042",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-043",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-044",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-045",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-046",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-047",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-048",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-049",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-050",
+            "category": "zero_fit",
+            "validEdits": []
+          }
+        ]
+      },
+      "localP95Ms": 237.89,
+      "preLlmTokensPerDraft": 0,
+      "passBLlmTokensPerDraft": 2979.9,
+      "totalLlmTokensPerDraft": 2979.9,
+      "passBLlmP95Ms": 55292.09,
+      "totalLlmP95Ms": 55292.09,
+      "failedResponses": 0,
+      "repairedResponses": 0
+    },
+    {
+      "arm": "P2",
+      "description": "M1/C3/Q4 (top-20) -> Pass B",
+      "topK": 20,
+      "retrieval": {
+        "R5": 0.6774,
+        "R10": 0.7097,
+        "R20": 0.9032,
+        "Trap5": 0,
+        "Trap10": 0.1,
+        "Trap20": 0.1,
+        "MRR": 0.5308,
+        "spanLocalizedHitRate": 0.7097,
+        "aurocPosVsZero": 0.66,
+        "rwVis002R20": 0.5,
+        "r20ByKind": {
+          "useful_expression": 0.7692,
+          "daily_word": 1,
+          "glossary": 1,
+          "ready_version": 1
+        },
+        "R30": 0.9032
+      },
+      "passB": {
+        "rawTotal": 25,
+        "validTotal": 25,
+        "rawPassRate": 1,
+        "rejected": {
+          "rw21a": 0,
+          "rw21b": 0,
+          "rw21c": 0,
+          "rw22": 0,
+          "overlap": 0
+        },
+        "tp": 25,
+        "fp": 0,
+        "matchedSlots": 25,
+        "totalSlots": 31,
+        "precision": 1,
+        "vocabRecall": 0.8065,
+        "trapViolationRate": 0,
+        "zeroFitFpr": 0,
+        "detValRate": 1,
+        "compositeScore": 96.13,
+        "rwVis002Recall": 0,
+        "rwVis002Precision": 1,
+        "perCase": [
+          {
+            "id": "RW-VIS-001",
+            "category": "real_regression",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-002",
+            "category": "real_regression",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-003",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 678,
+                "start": 108,
+                "end": 145
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-004",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 541,
+                "start": 51,
+                "end": 85
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-005",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 287,
+                "start": 87,
+                "end": 109
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-006",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 956,
+                "start": 47,
+                "end": 77
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-007",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 442,
+                "start": 59,
+                "end": 102
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-008",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 565,
+                "start": 84,
+                "end": 113
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-009",
+            "category": "positive_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-010",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 246,
+                "start": 68,
+                "end": 90
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-011",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 1040,
+                "start": 59,
+                "end": 82
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-012",
+            "category": "positive_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-013",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 506,
+                "start": 114,
+                "end": 153
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-014",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 381,
+                "start": 82,
+                "end": 104
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-015",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 977,
+                "start": 122,
+                "end": 143
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-016",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 559,
+                "start": 28,
+                "end": 54
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-017",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 308,
+                "start": 93,
+                "end": 128
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-018",
+            "category": "positive_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-019",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 795,
+                "start": 95,
+                "end": 119
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-020",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 579,
+                "start": 74,
+                "end": 98
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-021",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 526,
+                "start": 72,
+                "end": 102
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-022",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 185,
+                "start": 64,
+                "end": 103
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-023",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 274,
+                "start": 67,
+                "end": 120
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-024",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 162,
+                "start": 60,
+                "end": 126
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-025",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 214,
+                "start": 108,
+                "end": 149
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-026",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 942,
+                "start": 69,
+                "end": 107
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-027",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 690,
+                "start": 51,
+                "end": 96
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-028",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 1046,
+                "start": 121,
+                "end": 170
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-029",
+            "category": "positive_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-030",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 1048,
+                "start": 118,
+                "end": 189
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-031",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 972,
+                "start": 65,
+                "end": 119
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-032",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-033",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-034",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-035",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-036",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-037",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-038",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-039",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-040",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-041",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-042",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-043",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-044",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-045",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-046",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-047",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-048",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-049",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-050",
+            "category": "zero_fit",
+            "validEdits": []
+          }
+        ]
+      },
+      "localP95Ms": 42.42,
+      "preLlmTokensPerDraft": 460,
+      "passBLlmTokensPerDraft": 3252.6,
+      "totalLlmTokensPerDraft": 3712.6,
+      "passBLlmP95Ms": 77618.77,
+      "totalLlmP95Ms": 86188.62,
+      "failedResponses": 0,
+      "repairedResponses": 0
+    },
+    {
+      "arm": "P3",
+      "description": "Q4-Syn + Hybrid M1/C3+BM25 (top-30) -> Pass B",
+      "topK": 30,
+      "retrieval": {
+        "R5": 0.9032,
+        "R10": 0.9032,
+        "R20": 0.9355,
+        "Trap5": 0,
+        "Trap10": 0,
+        "Trap20": 0.1,
+        "MRR": 0.7765,
+        "spanLocalizedHitRate": 0.871,
+        "aurocPosVsZero": 0.8133,
+        "rwVis002R20": 0.5,
+        "r20ByKind": {
+          "useful_expression": 0.9231,
+          "daily_word": 0.875,
+          "glossary": 1,
+          "ready_version": 1
+        },
+        "R30": 0.9677
+      },
+      "passB": {
+        "rawTotal": 28,
+        "validTotal": 27,
+        "rawPassRate": 0.9643,
+        "rejected": {
+          "rw21a": 0,
+          "rw21b": 0,
+          "rw21c": 1,
+          "rw22": 0,
+          "overlap": 0
+        },
+        "tp": 26,
+        "fp": 1,
+        "matchedSlots": 26,
+        "totalSlots": 31,
+        "precision": 0.963,
+        "vocabRecall": 0.8387,
+        "trapViolationRate": 0,
+        "zeroFitFpr": 0,
+        "detValRate": 1,
+        "compositeScore": 94.92,
+        "rwVis002Recall": 0,
+        "rwVis002Precision": 1,
+        "perCase": [
+          {
+            "id": "RW-VIS-001",
+            "category": "real_regression",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-002",
+            "category": "real_regression",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-003",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 678,
+                "start": 108,
+                "end": 145
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-004",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 541,
+                "start": 51,
+                "end": 85
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-005",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 287,
+                "start": 87,
+                "end": 109
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-006",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 956,
+                "start": 47,
+                "end": 58
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-007",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 875,
+                "start": 0,
+                "end": 9
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-008",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 565,
+                "start": 84,
+                "end": 113
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-009",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 388,
+                "start": 78,
+                "end": 118
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-010",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 246,
+                "start": 68,
+                "end": 90
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-011",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 1040,
+                "start": 59,
+                "end": 82
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-012",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 557,
+                "start": 39,
+                "end": 55
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-013",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 506,
+                "start": 114,
+                "end": 153
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-014",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 381,
+                "start": 82,
+                "end": 104
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-015",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 977,
+                "start": 122,
+                "end": 143
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-016",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 559,
+                "start": 28,
+                "end": 54
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-017",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 308,
+                "start": 93,
+                "end": 128
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-018",
+            "category": "positive_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-019",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 795,
+                "start": 95,
+                "end": 119
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-020",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 579,
+                "start": 74,
+                "end": 98
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-021",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 526,
+                "start": 72,
+                "end": 102
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-022",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 185,
+                "start": 64,
+                "end": 103
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-023",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 274,
+                "start": 63,
+                "end": 120
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-024",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 162,
+                "start": 60,
+                "end": 126
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-025",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 214,
+                "start": 108,
+                "end": 149
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-026",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 942,
+                "start": 69,
+                "end": 107
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-027",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 690,
+                "start": 47,
+                "end": 96
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-028",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 1046,
+                "start": 121,
+                "end": 170
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-029",
+            "category": "positive_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-030",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 1048,
+                "start": 118,
+                "end": 189
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-031",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 972,
+                "start": 67,
+                "end": 119
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-032",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-033",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-034",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-035",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-036",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-037",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-038",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-039",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-040",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-041",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-042",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-043",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-044",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-045",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-046",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-047",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-048",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-049",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-050",
+            "category": "zero_fit",
+            "validEdits": []
+          }
+        ]
+      },
+      "localP95Ms": 182.3,
+      "preLlmTokensPerDraft": 3049.6,
+      "passBLlmTokensPerDraft": 3758.9,
+      "totalLlmTokensPerDraft": 6808.6,
+      "passBLlmP95Ms": 64219.7,
+      "totalLlmP95Ms": 105810.53,
+      "failedResponses": 0,
+      "repairedResponses": 0
+    },
+    {
+      "arm": "P4",
+      "description": "Whole-Bank Direct Pass B (1,066 cards)",
+      "topK": 1066,
+      "retrieval": {
+        "R5": null,
+        "R10": null,
+        "R20": null,
+        "R30": null,
+        "Trap20": null,
+        "MRR": null
+      },
+      "passB": {
+        "rawTotal": 27,
+        "validTotal": 27,
+        "rawPassRate": 1,
+        "rejected": {
+          "rw21a": 0,
+          "rw21b": 0,
+          "rw21c": 0,
+          "rw22": 0,
+          "overlap": 0
+        },
+        "tp": 26,
+        "fp": 1,
+        "matchedSlots": 26,
+        "totalSlots": 31,
+        "precision": 0.963,
+        "vocabRecall": 0.8387,
+        "trapViolationRate": 0,
+        "zeroFitFpr": 0,
+        "detValRate": 1,
+        "compositeScore": 94.92,
+        "rwVis002Recall": 0,
+        "rwVis002Precision": 1,
+        "perCase": [
+          {
+            "id": "RW-VIS-001",
+            "category": "real_regression",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-002",
+            "category": "real_regression",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-003",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 678,
+                "start": 108,
+                "end": 145
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-004",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 541,
+                "start": 51,
+                "end": 85
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-005",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 287,
+                "start": 87,
+                "end": 109
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-006",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 956,
+                "start": 47,
+                "end": 77
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-007",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 875,
+                "start": 0,
+                "end": 9
+              },
+              {
+                "cardId": 442,
+                "start": 63,
+                "end": 102
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-008",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 565,
+                "start": 91,
+                "end": 113
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-009",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 388,
+                "start": 78,
+                "end": 118
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-010",
+            "category": "positive_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-011",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 1040,
+                "start": 59,
+                "end": 82
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-012",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 557,
+                "start": 39,
+                "end": 55
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-013",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 506,
+                "start": 114,
+                "end": 153
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-014",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 381,
+                "start": 82,
+                "end": 104
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-015",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 977,
+                "start": 122,
+                "end": 143
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-016",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 559,
+                "start": 28,
+                "end": 54
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-017",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 308,
+                "start": 93,
+                "end": 128
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-018",
+            "category": "positive_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-019",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 795,
+                "start": 95,
+                "end": 119
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-020",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 579,
+                "start": 74,
+                "end": 98
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-021",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 526,
+                "start": 72,
+                "end": 102
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-022",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 185,
+                "start": 64,
+                "end": 103
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-023",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 274,
+                "start": 63,
+                "end": 120
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-024",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 162,
+                "start": 60,
+                "end": 126
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-025",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 214,
+                "start": 108,
+                "end": 149
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-026",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 942,
+                "start": 69,
+                "end": 107
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-027",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 690,
+                "start": 47,
+                "end": 96
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-028",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 1046,
+                "start": 121,
+                "end": 170
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-029",
+            "category": "positive_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-030",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 1048,
+                "start": 118,
+                "end": 189
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-031",
+            "category": "positive_fit",
+            "validEdits": [
+              {
+                "cardId": 972,
+                "start": 67,
+                "end": 119
+              }
+            ]
+          },
+          {
+            "id": "RW-VIS-032",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-033",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-034",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-035",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-036",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-037",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-038",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-039",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-040",
+            "category": "collision_trap",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-041",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-042",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-043",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-044",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-045",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-046",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-047",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-048",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-049",
+            "category": "zero_fit",
+            "validEdits": []
+          },
+          {
+            "id": "RW-VIS-050",
+            "category": "zero_fit",
+            "validEdits": []
+          }
+        ]
+      },
+      "localP95Ms": 0.02,
+      "preLlmTokensPerDraft": 0,
+      "passBLlmTokensPerDraft": 32537.7,
+      "totalLlmTokensPerDraft": 32537.7,
+      "passBLlmP95Ms": 69011,
+      "totalLlmP95Ms": 69011,
+      "failedResponses": 0,
+      "repairedResponses": 0
+    }
+  ]
+}

@@ -2,12 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { CACHE_DIR, MODELS, cardText, contentLemmas, draftQueries, hasOverlap, loadBank, mulberry32, sha256 } from './core.mjs';
 import { buildBm25, ensureModelCache, evaluateRankings, rankBm25, rankDense } from '../run.mjs';
+import { runConfirm2c } from './stage2c.mjs';
 
 const SPIKE_DIR = path.resolve(import.meta.dirname, '..'), ROOT = path.resolve(SPIKE_DIR, '..');
 const VISIBLE_PATH = path.join(ROOT, 'eval', 'rewrite-visible.json'), RESULTS_DIR = path.join(SPIKE_DIR, 'results');
 const FINAL_REPORT_PATH = path.join(ROOT, 'docs', 'spike', 'S-102-results.md'), DEFAULT_MODEL = '(反重力)gemini-3.8-flash';
 
-function loadLlmConfig(fromCache) {
+export function loadLlmConfig(fromCache) {
   if (fromCache) return { fromCache: true, url: '', key: '', model: process.env.WORDIE_LLM_MODEL || DEFAULT_MODEL };
   const envPath = path.join(SPIKE_DIR, '.env.local'), fileEnv = {};
   if (!process.env.WORDIE_LLM_KEY && fs.existsSync(envPath)) {
@@ -38,6 +39,12 @@ function validateLlmJson(kind, raw, expectedIds) {
   } else if (kind === 'R1') {
     if (!Array.isArray(obj.candidates) || obj.candidates.length > 20) throw new Error('candidates must be an array of <= 20 items');
     for (const c of obj.candidates) if (!c || !Number.isInteger(c.id) || typeof c.span !== 'string' || !c.span.trim()) throw new Error('Invalid R1 candidate');
+  } else if (kind === 'Q4S') {
+    if (!Array.isArray(obj.intents)) throw new Error('intents must be an array');
+    for (const it of obj.intents) if (!it || typeof it.span !== 'string' || !it.span.trim() || typeof it.plainMeaning !== 'string' || !it.plainMeaning.trim() || !Array.isArray(it.synonyms) || it.synonyms.length === 0 || it.synonyms.some((s) => typeof s !== 'string' || !s.trim())) throw new Error('Invalid Q4-Syn intent');
+  } else if (kind === 'PASSB') {
+    if (!Array.isArray(obj.edits)) throw new Error('edits must be an array');
+    for (const e of obj.edits) if (!e || typeof e.span !== 'string' || typeof e.replacement !== 'string' || !Number.isInteger(e.cardId) || typeof e.explanation !== 'string') throw new Error('Invalid Pass B edit item');
   }
   return obj;
 }
@@ -58,7 +65,7 @@ async function postChat(messages, cfg) {
   }
 }
 
-async function callLlmCached(kind, promptFile, input, expectedIds, cfg) {
+export async function callLlmCached(kind, promptFile, input, expectedIds, cfg) {
   const promptText = fs.readFileSync(path.join(SPIKE_DIR, 'prompts', promptFile), 'utf8');
   const key = sha256(cfg.model + sha256(promptText) + input), llmDir = path.join(CACHE_DIR, 'llm'), cacheFile = path.join(llmDir, `${key}.json`);
   if (fs.existsSync(cacheFile)) return JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
@@ -76,7 +83,7 @@ async function callLlmCached(kind, promptFile, input, expectedIds, cfg) {
   fs.writeFileSync(cacheFile, JSON.stringify(out)); return out;
 }
 
-async function mapPool(items, limit, fn) {
+export async function mapPool(items, limit, fn) {
   const out = new Array(items.length); let next = 0;
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => { while (next < items.length) { const i = next++; out[i] = await fn(items[i], i); } }));
   return out;
@@ -97,7 +104,7 @@ async function ensureC4(bank, cfg) {
   return { meanings, failed, repaired, tokens, latencyMs: Number(latencyMs.toFixed(1)) };
 }
 
-async function ensureQ4(cases, bank, cfg) {
+export async function ensureQ4(cases, bank, cfg) {
   const resList = await mapPool(cases, 3, (c) => callLlmCached('Q4', 'q4-intents.txt', `DRAFT:\n${c.cleanDraft}`, null, cfg));
   let failed = 0, repaired = 0, droppedSpans = 0, tokens = 0; const lats = [], rawIntents = [];
   const queriesByCase = resList.map((r, ci) => {
@@ -254,6 +261,7 @@ export async function runConfirm(args) {
   if (ci < 0 || ai < 0 || !args[ci + 1] || !args[ai + 1]) throw new Error('Usage: confirm --cases <path> --arms <a1>,<a2>');
   const cases = JSON.parse(fs.readFileSync(args[ci + 1], 'utf8')), bank = loadBank(), armList = args[ai + 1].split(',').map((s) => s.trim()).filter(Boolean);
   for (const arm of armList) {
+    if (arm === 'M1/C3/Q4-Syn' || /^P[1-4]$/.test(arm)) { await runConfirm2c(arm, cases, bank, fromCache); continue; }
     if (arm === 'B0') {
       const idx = buildBm25(bank), ev = evaluateRankings(cases, cases.map((c) => rankBm25(bank, idx, draftQueries(c.cleanDraft, 'Q2'))));
       console.log(`${arm} R@20=${ev.R20} TrapLeak@20=${ev.Trap20}`); continue;

@@ -5,6 +5,7 @@ import { env, pipeline } from '@huggingface/transformers';
 import { CACHE_DIR, MODELS, cardText, contentLemmas, draftQueries, hasOverlap, loadBank, mulberry32, sha256 } from './lib/core.mjs';
 
 import { runConfirm, runReport, runStage2 } from './lib/stage2.mjs';
+import { runStage2c } from './lib/stage2c.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), VISIBLE_PATH = path.join(ROOT, 'eval', 'rewrite-visible.json');
 const RESULTS_DIR = path.join(import.meta.dirname, 'results'), REPORT_PATH = path.join(ROOT, 'docs', 'spike', 'S-102a-results.md');
@@ -227,6 +228,7 @@ const cmd = process.argv[2], fromCache = process.argv.includes('--from-cache');
 if (cmd === 'check-lemmas') checkLemmas();
 else if (cmd === 'stage1') await runStage1(fromCache);
 else if (cmd === 'stage2') await runStage2(fromCache);
+else if (cmd === 'stage2c') await runStage2c(fromCache);
 else if (cmd === 'report') await runReport();
 else if (cmd === 'confirm') await runConfirm(process.argv.slice(3));
 else { console.error(`Unknown command: ${cmd}`); process.exit(1); }

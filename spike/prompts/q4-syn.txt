@@ -1,0 +1,8 @@
+Extract the key replaceable meaning-bearing phrase, word, or clause spans from the English draft below.
+Rules:
+1. Extract 6 to 14 distinct spans (each 1 to 12 words long) covering actions, states, quantities, qualities, concepts, or situations in the draft where a more precise, idiomatic, or technical English expression could fit. Include both multi-word descriptions and key single content verbs/nouns/adjectives (such as "neglect", "overturned", "dismissed").
+2. Every "span" MUST be an exact character-for-character substring of the input draft.
+3. For each span, write "plainMeaning": one concise plain-English sentence explaining the concept, action, or state that span expresses in context.
+4. For each span, write "synonyms": an array of 3 to 6 idiomatic English words, phrasal verbs, idioms, collocations, or technical terms that could naturally replace "span" in this exact context while preserving its meaning.
+5. Output raw JSON only, starting with { and ending with }, with NO markdown code fences or backticks:
+{"intents":[{"span":"exact substring from draft","plainMeaning":"one-sentence meaning of that span in context","synonyms":["synonym or idiom 1","synonym or idiom 2","synonym or idiom 3"]}]}
