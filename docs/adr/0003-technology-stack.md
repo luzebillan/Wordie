@@ -1,6 +1,6 @@
 # ADR-0003: Technology stack
 
-- **Status:** Accepted, except the embedding model, which is decided by the Phase 1 search spike
+- **Status:** Accepted (embedding model and retrieval strategy decided in ADR-0007)
 - **Date:** 2026-10-29
 - **Deciders:** Claude (owner delegated the stack decision)
 
