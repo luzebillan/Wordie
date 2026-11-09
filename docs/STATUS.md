@@ -2,10 +2,10 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-07 (S-102c)
-- **Phase:** 1 (Search spike)
-- **Last completed step:** S-102c, End-to-end Pass B Rewrite evaluation (`P1`, `P2`, `P3`, `P4`) verified (`docs/spike/S-102c-results.md`)
-- **Ready steps:** Next is **S-103** (`kind: governance`, ADR: retrieval and embedding strategy based on spike results + hidden-set confirmation; implementer: Claude, verifier: owner).
+- **Last updated:** 2026-11-09 (S-103)
+- **Phase:** 1 (Search spike — ready for Phase Gate `G1`)
+- **Last completed step:** S-103, Retrieval and embedding strategy recorded in `docs/adr/0007-retrieval-and-embedding-strategy.md` and confirmed on hidden holdout (`M1/C3/Q4-Syn R@20=0.9333 R@30=0.9667`, `P3 CompositeScore=90.0`)
+- **Ready steps:** Next is **G1** (`kind: audit`, Phase gate 1; implementer: Claude, verifier: owner).
 - **Guardrail enforcement:** manual (verifier) until the Phase 3 tooling lands.
 
 ## Key facts (don't re-derive)
@@ -22,6 +22,7 @@ _Updated by the orchestrator after every verified step. Keep this under one scre
 - **S-102c End-to-End Pass B Evaluation (`docs/spike/S-102c-results.md`, `spike/results/stage2c.json`):** Evaluated `P1` (`M1/C3/Q3 -> Pass B`), `P2` (`M1/C3/Q4 -> Pass B`), `P3` (`Q4-Syn + Hybrid M1/C3+BM25 top-30 -> Pass B`), and `P4` (`Whole-Bank Direct Pass B`) across all 50 visible cases (`cleanDraft`, 250 LLM calls, 0 failures):
   - `M1/C3/Q4-Syn` hybrid retrieval reached `R@5 = 0.9032`, `R@20 = 0.9355` (`29/31`), `R@30 = 0.9677` (`30/31`), `MRR = 0.7765`, local `p95 = 182.3 ms`.
   - Pass B scores: **`P2`** (`CompositeScore = 96.13`, `Precision = 1.0` on `25/25`, `VocabRecall = 0.8065` on `25/31`, `TrapViol = 0`, `ZeroFPR = 0`, local `p95 = 42.42 ms`, `3,712.6` tok/draft); **`P3`** (`CompositeScore = 94.92`, `Precision = 0.9630` on `26/27`, `VocabRecall = 0.8387` on `26/31`, `TrapViol = 0`, `ZeroFPR = 0`, `6,808.6` tok/draft); **`P4`** (`CompositeScore = 94.92`, `Precision = 0.9630` on `26/27`, `VocabRecall = 0.8387` on `26/31`, `32,537.7` tok/draft); **`P1`** (`CompositeScore = 94.84`, `Precision = 1.0` on `23/23`, `VocabRecall = 0.7419` on `23/31`, `TrapViol = 0`, `ZeroFPR = 0`, `2,979.9` tok/draft).
+- **S-103 retrieval & embedding strategy (`docs/adr/0007-retrieval-and-embedding-strategy.md`):** Adopted `M1` (`Xenova/paraphrase-multilingual-MiniLM-L12-v2`, `q8`, 384-d `Float32` BLOB) on `C3` (`expr — gloss`) for all local embeddings, and piggybacked `Q4-Syn` (`{span, plainMeaning, synonyms}`) onto Pass A with local hybrid retrieval (`M1/C3` dense + SQLite FTS5 `BM25` + synonym lemma match → top-30 → Pass B, `P3`), with `M1/C3/Q3` as the declared degraded fallback (`degraded: ['intent_extraction_empty']`). Hidden-set confirmation (`rewrite-hidden.json`): `M1/C3/Q4-Syn R@20 = 0.9333` (`R@30 = 0.9667`), `M1/C3/Q3 R@20 = 0.8667`, `P3 CompositeScore = 90.0` (`Prec = 1.0`, `VocabRec = 0.5`, `TrapViol = 0`, `ZeroFPR = 0`).
 - **G0 attribution:** the G0 audit was executed by Argon, not Claude (corrected in `docs/gates/G0.md`); owner chose not to re-run it.
 
 ## Questions for the human
