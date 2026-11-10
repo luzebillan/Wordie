@@ -2,10 +2,10 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-10 (S-201)
-- **Phase:** 2 (Architecture — `S-202` and `S-203` ready)
-- **Last completed step:** S-201, System architecture recorded in `docs/ARCHITECTURE.md` (modules, locked boundary allowlist, `dependency-cruiser` layer rules, `LanguagePack` extension point, and end-to-end data flows covering all 14 `SPEC.md` requirement groups)
-- **Ready steps:** Next are **S-202** (`kind: governance`, ADR: error model and `Result` types) and **S-203** (`kind: governance`, v3 schema + migration mapping from `DATA_INVENTORY.md`).
+- **Last updated:** 2026-11-11 (S-202)
+- **Phase:** 2 (Architecture — `S-203` ready)
+- **Last completed step:** S-202, Error model, `Result<T, E>` envelope, closed `DomainError` union (11 error codes), and `DegradedReason` contract recorded in `docs/adr/0008-error-model-and-result-types.md`
+- **Ready steps:** Next is **S-203** (`kind: governance`, v3 schema + migration mapping from `DATA_INVENTORY.md`; implementer: Claude).
 - **Guardrail enforcement:** manual (verifier) until the Phase 3 tooling lands.
 
 ## Key facts (don't re-derive)

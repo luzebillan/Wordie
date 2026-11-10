@@ -35,7 +35,7 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | ID | Title | Kind | Implementer | Verifier | Depends | Status |
 |---|---|---|---|---|---|---|
 | S-201 | ARCHITECTURE.md: modules, boundaries, data flow | governance | Claude | — | S-103a | done |
-| S-202 | ADR: error model and `Result` types | governance | Claude | — | S-201 | ready |
+| S-202 | ADR: error model and `Result` types | governance | Claude | — | S-201 | done |
 | S-203 | v3 schema + migration mapping from DATA_INVENTORY | governance | Claude | — | S-201 | ready |
 | S-204 | Contracts: domain types, IPC, LLM gateway, prompts and response schemas | governance | Claude | — | S-202, S-203 | todo |
 | S-205 | Detailed step ledger for phases 3–7 | governance | Claude | owner (gate) | S-204 | todo |
