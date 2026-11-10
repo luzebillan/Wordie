@@ -2,10 +2,10 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-11 (S-202)
-- **Phase:** 2 (Architecture — `S-203` ready)
-- **Last completed step:** S-202, Error model, `Result<T, E>` envelope, closed `DomainError` union (11 error codes), and `DegradedReason` contract recorded in `docs/adr/0008-error-model-and-result-types.md`
-- **Ready steps:** Next is **S-203** (`kind: governance`, v3 schema + migration mapping from `DATA_INVENTORY.md`; implementer: Claude).
+- **Last updated:** 2026-11-11 (S-203)
+- **Phase:** 2 (Architecture — `S-204` ready)
+- **Last completed step:** S-203, SQLite v3 schema (`cards`, `taxonomy_fields`, `card_tags`, `review_logs`, `settings`, `cards_fts` with `unicode61 remove_diacritics 2` + CJK unigram segmentation), self-contained backup format, and deterministic v2→v3 row/column mapping recorded in `docs/adr/0009-schema-and-migration-mapping.md`
+- **Ready steps:** Next is **S-204** (`kind: governance`, Contracts: domain types, IPC, LLM gateway, prompts and response schemas; implementer: Claude).
 - **Guardrail enforcement:** manual (verifier) until the Phase 3 tooling lands.
 
 ## Key facts (don't re-derive)
