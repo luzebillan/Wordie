@@ -16,6 +16,7 @@ paths = [p for p in (ROOT / "spike").rglob("*") if p.is_file() and "node_modules
 for rname in ("S-102a-results.md", "S-102-results.md", "S-102c-results.md"):
     if ( ROOT / "docs" / "spike" / rname ).is_file():
         paths.append(ROOT / "docs" / "spike" / rname)
+paths.append(ROOT / "docs" / "adr" / "0007-retrieval-and-embedding-strategy.md")
 hits = [(str(p.relative_to(ROOT)), s[:20]) for p in paths for txt in [p.read_text(encoding="utf-8", errors="ignore")] for s in forbidden if s in txt]
 print(f"checked_files={len(paths)} forbidden_strings={len(forbidden)} hits={len(hits)}")
 raise SystemExit(1 if hits else 0)

@@ -92,6 +92,7 @@ I've labeled each item **Observed** (it's in your codebase) or **Reported** (a c
 - [S] A step is done when **CI is green and the verifier signs off on evidence**, never when the worker says so.
 - [S] Each step's brief lists its acceptance checks as concrete commands with expected results. The verifier reruns them itself.
 - [R] Verifier checklist: "Does any name, comment or commit message claim something the code doesn't do?"
+- [S] **Source-cited numbers in ADRs and reports:** every measured number in `docs/adr/**`, `docs/spike/**`, or `docs/gates/**` must cite its machine-generated source (e.g., `stage2c.json → arms[1].passB.compositeScore`). Uncited or invented numbers fail verification.
 - [M] Commit messages follow Conventional Commits, with a length limit and the step ID required (`feat(S-042): …`).
 
 ### W8. Duplicating instead of reusing (Observed)

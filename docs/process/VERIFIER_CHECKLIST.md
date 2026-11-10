@@ -15,7 +15,7 @@ Your inputs are the brief, the diff and CI output. **Don't read the implementer'
 7. **W3/W4 Lenient parsing / guessing from content:** LLM output parsed outside the gateway? Field-name alias chains? Regex used to guess structure that the schema should provide?
 8. **W5 Symptom patch:** for bug fixes, is there a root-cause note naming the wrong assumption, and is the fix at that layer?
 9. **W6 Tests that prove nothing:** does any test assert on values the test itself injected (a mock returning the expected answer)? Would the test still pass if the feature's core logic were deleted?
-10. **W7 Overclaiming:** does any name, comment, test title or commit message claim something the code doesn't do?
+10. **W7 Overclaiming / uncited numbers:** does any name, comment, test title or commit message claim something the code doesn't do? Does any ADR, spike report or gate doc state a measured number without citing its machine-generated source (e.g. JSON path)?
 11. **W8 Duplication:** search the codebase. Does a helper with the same purpose already exist?
 12. **W12 Over-engineering:** is there an interface, option, generic parameter or extension point that SPEC/decision records don't require?
 13. **W13 Comments:** any false, outdated or "what"-style comment?
