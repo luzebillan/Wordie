@@ -1,0 +1,57 @@
+id: S-201
+title: "Write docs/ARCHITECTURE.md defining v3 modules, boundary allowlist, dependency rules, and end-to-end data flows"
+phase: 2
+kind: governance
+implementer: claude
+verifier: —            # per ROADMAP.md (reviewed at G2)
+depends_on: [S-103a]
+uses_holdout: false
+
+goal: >
+  docs/ARCHITECTURE.md defines the complete module decomposition of Wordie v3 across Electron main,
+  preload, and React renderer processes, locks the boundary folder allowlist (GUARDRAILS W1/W2/W3/W14)
+  and dependency-cruiser layer rules (W10), specifies the single language-pack extension point
+  (ADR-0003, W12), and traces end-to-end data flows for card creation, search, spaced-repetition
+  review, Practice -> Rewrite (two-pass + two-channel set-union retrieval per ADR-0002/0007),
+  self-contained backups (ADR-0005), and v2->v3 migration (MIG-1..3).
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md        # §2 W1-W14, §3 CI gates, §7 locked files, §8 thresholds
+  - docs/SPEC.md                      # all 8 requirement sections (APP, BANK, LIB, SRCH, REV, NEW, RW, PRAC, DW, GLOS, RV, SET, DATA, MIG)
+  - docs/FEATURE_INVENTORY.md
+  - docs/DATA_INVENTORY.md
+  - docs/adr/0001-full-rewrite.md
+  - docs/adr/0002-rewrite-two-pass-edit-lists.md
+  - docs/adr/0003-technology-stack.md
+  - docs/adr/0005-archive-policy-and-prompt-overrides.md
+  - docs/adr/0006-rewrite-test-set-design.md
+  - docs/adr/0007-retrieval-and-embedding-strategy.md
+
+reuse:
+  - "docs/SPEC.md requirement IDs: map every requirement group (APP, BANK, LIB, SRCH, REV, NEW, RW, PRAC, DW, GLOS, RV, SET, DATA, MIG) to its owning module"
+  - "docs/process/GUARDRAILS.md §2 & §8: align boundary folder paths, logger path, lang path, and file/function size caps"
+
+allowed_paths:
+  - "docs/steps/S-201.yaml"
+  - "docs/ARCHITECTURE.md"
+
+diff_budget: 350
+
+out_of_scope:
+  - "Concrete TypeScript contract definitions, IPC channel signatures, or prompt texts (deferred to S-204)"
+  - "Concrete SQL DDL or column-by-column migration mapping tables (deferred to S-203)"
+  - "Error union definitions and Result<T, E> signatures (deferred to S-202)"
+  - "Writing any production code or config files (Phase 3+)"
+
+acceptance:
+  - cmd: "python -c \"import pathlib, re; txt=pathlib.Path('docs/ARCHITECTURE.md').read_text(encoding='utf-8'); groups=['APP','BANK','LIB','SRCH','REV','NEW','RW','PRAC','DW','GLOS','RV','SET','DATA','MIG']; missing=[g for g in groups if g not in txt]; print(f'lines={len(txt.splitlines())} missing_groups={missing}'); assert not missing and len(txt.splitlines()) <= 300\""
+    expect: "exit 0; missing_groups=[]; lines <= 300"
+  - cmd: "python spike/check_no_card_text.py"
+    expect: "exit 0"
+  - cmd: "git diff --stat -- . ':!docs/steps/S-201.yaml' ':!docs/ARCHITECTURE.md'"
+    expect: "empty"
+
+escalate_if:
+  - "Any SPEC requirement cannot be satisfied within the ADR-0001..0007 constraints"
