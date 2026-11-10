@@ -1,0 +1,284 @@
+# Wordie v3 Contracts: Domain Types, IPC, LLM Gateway & Response Schemas
+
+Status: **Accepted (`S-204`).** Blueprint for `src/shared/contracts/**` and `prompts/**` (both hash-locked in Phase 3 per `GUARDRAILS.md` §7). No implementation step may alter these types or schemas without a `kind: governance` step.
+
+---
+
+## 1. Domain Entity Contracts (`src/shared/contracts/cards.ts`, `BANK-1..3`, `ADR-0009`)
+
+Every card returned from SQLite, passed over IPC, or rendered in UI is a strictly typed `CardEntity` (the legacy v2 raw `front`/`back` record and duplicate `get-card-entity` channels `F-008` are eliminated):
+
+```ts
+export type LanguagePair = 'zh-en';
+export type CardKind = 'useful_expression' | 'daily_word' | 'glossary' | 'ready_version';
+export type SrsState = 0 | 1 | 2 | 3; // 0: New, 1: Learning, 2: Review, 3: Memorized
+export type RegisterStyle = 'General' | 'Formal' | 'Informal' | 'Academic' | 'Spoken' | 'Written';
+export type SyntacticCategory = 'Noun Phrase' | 'Verb Phrase' | 'Adjective Phrase' | 'Sentence';
+
+export type TaxonomyTag = { readonly domain: string; readonly field: string };
+
+export type CardBase = {
+  readonly id: number;
+  readonly languagePair: LanguagePair;
+  readonly expression: string;          // Canonical target-language text (C3 left side & RW-22 lemma source)
+  readonly meaning: string;             // Canonical gloss/prompt text (C3 right side)
+  readonly encounterCount: number;
+  readonly useCount: number;
+  readonly manualReviewCount: number;
+  readonly state: SrsState;
+  readonly repetitions: number;
+  readonly intervalDays: number;
+  readonly easeFactor: number;
+  readonly lapses: number;
+  readonly nextReviewDate: string;      // UTC ISO-8601 (...Z)
+  readonly createdAt: string;           // UTC ISO-8601 (...Z)
+  readonly updatedAt: string;           // UTC ISO-8601 (...Z)
+};
+
+export type UsefulExpressionCard = CardBase & {
+  readonly kind: 'useful_expression';
+  readonly definition: string;
+  readonly nuance?: string;
+  readonly examples: readonly string[];
+  readonly style: RegisterStyle;
+};
+
+export type DailyWordCard = CardBase & {
+  readonly kind: 'daily_word';
+  readonly promptZh?: string;           // Required unless imageFilename is present (BANK-3)
+  readonly candidates: readonly [string, ...string[]];
+  readonly imageFilename?: string;      // Matches /^img_\d{13}_[0-9a-f]{8}\.(png|jpg|jpeg|webp)$/
+};
+
+export type GlossaryCard = CardBase & {
+  readonly kind: 'glossary';
+  readonly termCn: string;
+  readonly termEn: string;
+  readonly defCn: string;
+  readonly defEn: string;
+  readonly tags: readonly TaxonomyTag[];
+};
+
+export type ReadyVersionCard = CardBase & {
+  readonly kind: 'ready_version';
+  readonly sourceZh: string;
+  readonly translationsEn: readonly [string, ...string[]];
+  readonly syntacticCategory: SyntacticCategory;
+};
+
+export type CardEntity = UsefulExpressionCard | DailyWordCard | GlossaryCard | ReadyVersionCard;
+
+export type CreateCardInput =
+  | Omit<UsefulExpressionCard, keyof CardBase> & { readonly languagePair?: LanguagePair }
+  | Omit<DailyWordCard, keyof CardBase> & { readonly languagePair?: LanguagePair }
+  | Omit<GlossaryCard, keyof CardBase> & { readonly languagePair?: LanguagePair }
+  | Omit<ReadyVersionCard, keyof CardBase> & { readonly languagePair?: LanguagePair };
+
+export type UpdateCardInput = { readonly id: number; readonly patch: CreateCardInput };
+```
+
+---
+
+## 2. Settings, Shortcuts & v2 Import Report Contracts (`src/shared/contracts/settings.ts`, `SET-1..5`, `MIG-1..3`)
+
+```ts
+export type PromptId =
+  | 'generate-expression'       // NEW-2 (F-030)
+  | 'generate-daily-word'       // DW-1 (F-031)
+  | 'generate-glossary'         // GLOS-1 (F-033)
+  | 'generate-ready-version'    // RV-2 (F-036)
+  | 'generate-revision-cloze'   // REV-5 (F-018)
+  | 'practice-pure-listener'    // PRAC-2 (F-022)
+  | 'practice-ai-version'       // PRAC-3 (F-025)
+  | 'rewrite-pass-a'            // RW-10..12 + Q4-Syn intents (ADR-0002, ADR-0007)
+  | 'rewrite-pass-b';           // RW-20..25 polish edits (ADR-0002, ADR-0007)
+
+export type ShortcutId =
+  | 'nav.newCards' | 'nav.library' | 'nav.revision' | 'nav.practice' | 'nav.search' | 'nav.settings'
+  | 'modal.close' | 'card.submit' | 'card.clear' | 'card.new' | 'practice.clear'
+  | 'revision.flip' | 'revision.forget' | 'revision.undo' | 'revision.shuffle'
+  | 'revision.edit' | 'revision.save' | 'revision.cancel'
+  | 'tab.usefulExpressions' | 'tab.dailyWords' | 'tab.glossary' | 'tab.readyVersions';
+
+export type AppSettings = {
+  // General & Updater (SET-1, APP-2, APP-4)
+  readonly skipSplashScreen: boolean;             // default: false
+  readonly theme: 'system' | 'light' | 'dark';    // default: 'system'
+  readonly themeColor: string;                    // default: 'monochrome'
+  readonly autoDownloadUpdates: boolean;          // default: false
+  // External APIs (SET-2)
+  readonly sketchEngineUrl: string;               // default: 'https://api.sketchengine.eu/bonito/run.cgi'
+  readonly sketchEngineKey: string;               // default: '' (omitted from backup exports)
+  readonly sketchEngineValidUntil: string;        // default: ''
+  readonly aiUrl: string;                         // default: 'https://bboluo.com/v1'
+  readonly aiKey: string;                         // default: '' (omitted from backup exports)
+  readonly aiModel: string;                       // default: 'gemini-3.8-flash'
+  // Algorithm & SRS parameters (SET-3, zod range-validated)
+  readonly semanticMatchDistance: number;         // default: 1.4, range [0.1, 2.0]
+  readonly srsReward: number;                     // default: 2.5, range [1.1, 5.0]
+  readonly srsPenalty: number;                    // default: 0.2, range [0.05, 0.9]
+  readonly rewriteDivider: number;                // default: 20, integer range [5, 30]
+  readonly easyThreshold: number;                 // default: 2, seconds > 0
+  readonly goodThreshold: number;                 // default: 30, seconds > easyThreshold
+  readonly practiceUsageCount: number;            // default: 0, integer >= 0 (PRAC-1)
+  // Custom Prompt Overrides & Shortcuts (SET-4, SET-5, ADR-0005)
+  readonly customPrompts: Partial<Record<PromptId, string>>;
+  readonly customShortcuts: Record<ShortcutId, string>;
+};
+
+export type V2ImportReport = {
+  readonly sourceCardCount: number;               // 1066 on archived wordie.sqlite
+  readonly importedCardCount: number;             // 1064
+  readonly skippedCards: ReadonlyArray<{ readonly id: number; readonly reason: 'image_only_missing_asset' | 'reversed_language_fields' }>; // [#11, #725]
+  readonly normalizedNewlineCardIds: readonly number[]; // [#413]
+  readonly untaggedGlossaryIds: readonly number[];      // [#867]
+  readonly clearedImageRefs: readonly number[];         // 187 SQLite card IDs
+  readonly importedTagCount: number;              // 598
+  readonly importedReviewLogCount: number;        // 2
+  readonly skippedReviewLogIds: readonly number[];      // [3]
+};
+```
+
+---
+
+## 3. LLM Gateway & Structured Prompt Contracts (`src/main/boundary/llm-gateway/`, `prompts/**`)
+
+### 3.1 Gateway Entry Signature (`ADR-0002`, `ADR-0005`, `ADR-0008`, `GUARDRAILS.md` W3)
+
+```ts
+export async function callStructured<T>(
+  promptId: PromptId,
+  input: Record<string, unknown>,
+  schema: z.ZodType<T>
+): Promise<Result<{ readonly data: T; readonly attempts: 1 | 2; readonly tokensUsed: number; readonly isCustomPrompt: boolean }, DomainError>>;
+```
+
+**Gateway invariants:**
+1. Resolves prompt template from `settings.customPrompts[promptId]` if non-empty (`isCustomPrompt = true`), otherwise reads locked `prompts/${promptId}.txt` (`isCustomPrompt = false`).
+2. Interpolates `input` fields, sends `POST ${aiUrl}/chat/completions` (`temperature: 0`, `response_format: { type: 'json_object' }`).
+3. Parses output with `JSON.parse` and `schema.safeParse`. On failure, sends **1** repair turn including `zodError.message`. If attempt 2 fails, returns `err({ code: 'LLM_SCHEMA_INVALID', promptId, attempts: 2, validationError, isCustomPrompt })`.
+4. `JSON.parse` is banned outside `llm-gateway`, `db`, and `fs-archive`. Alias-chain property guessing (`c.term || c.word || ...`) is impossible because callers receive `T` directly.
+
+### 3.2 Prompt Registry & Fixed `zod` Response Schemas (`SET-4`, `RW-10..25`, `ADR-0007`)
+
+| `PromptId` (`prompts/<id>.txt`) | Input Payload | Fixed `zod` Response Schema (`T`) |
+|---|---|---|
+| `generate-expression` (`NEW-2`, `F-030`) | `{ expression: string; context?: string }` | `z.object({ definition: z.string().min(1), nuance: z.string().optional(), examples: z.array(z.string().min(1)).min(1).max(4), style: z.enum(['General', 'Formal', 'Informal', 'Academic', 'Spoken', 'Written']) })` |
+| `generate-daily-word` (`DW-1`, `F-031`) | `{ promptZh: string; context?: string }` | `z.object({ candidates: z.array(z.object({ expression: z.string().min(1), nuance: z.string().min(1) })).min(1).max(4) })` |
+| `generate-glossary` (`GLOS-1`, `F-033`) | `{ term: string; context?: string; existingDomains: string[] }` | `z.object({ termCn: z.string().min(1), termEn: z.string().min(1), defCn: z.string().min(1), defEn: z.string().min(1), suggestedTags: z.array(z.object({ domain: z.string().min(1), field: z.string().min(1) })).min(1) })` |
+| `generate-ready-version` (`RV-2`, `F-036`) | `{ text: string }` | `z.object({ sourceZh: z.string().min(1), translationsEn: z.array(z.string().min(1)).min(1).max(3), syntacticCategory: z.enum(['Noun Phrase', 'Verb Phrase', 'Adjective Phrase', 'Sentence']) })` |
+| `generate-revision-cloze` (`REV-5`, `F-018`) | `{ expression: string; meaning: string }` | `z.object({ sentenceWithBlank: z.string().includes('___'), answer: z.string().min(1), hintZh: z.string().min(1) })` |
+| `practice-pure-listener` (`PRAC-2`, `F-022`) | `{ draft: string }` | `z.object({ comprehensionSummary: z.string().min(1), clarityIssues: z.array(z.object({ span: z.string().min(1), note: z.string().min(1) })), toneFeedback: z.string().min(1) })` |
+| `practice-ai-version` (`PRAC-3`, `F-025`) | `{ draft: string }` | `z.object({ rewrittenText: z.string().min(1), keyImprovements: z.array(z.object({ original: z.string().min(1), improved: z.string().min(1), reason: z.string().min(1) })) })` |
+| `rewrite-pass-a` (`RW-10..12`, `ADR-0002`, `ADR-0007`) | `{ draft: string }` | `z.object({ corrections: z.array(z.object({ span: z.string().min(1), replacement: z.string().min(1), explanation: z.string().min(1) })), intents: z.array(z.object({ span: z.string().min(1), plainMeaning: z.string().min(1), synonyms: z.array(z.string().min(1)).min(1).max(6) })) })` |
+| `rewrite-pass-b` (`RW-20..25`, `ADR-0002`, `ADR-0007`) | `{ correctedDraft: string; candidates: ReadonlyArray<{ id: number; kind: CardKind; expression: string; meaning: string }> }` | `z.object({ edits: z.array(z.object({ span: z.string().min(1), replacement: z.string().min(1), cardId: z.number().int().positive(), explanation: z.string().min(1) })) })` |
+
+---
+
+## 4. IPC Channel Contracts (`src/shared/contracts/ipc.ts`, `window.wordieApi`)
+
+Every `ipcRenderer.invoke` channel returns `Promise<Result<Res, DomainError>>` (`ADR-0008`). Legacy channels `ai-rewrite-practice` (`F-024`), `open-win` (`F-052`), and `get-card-entity` / `get-card-entities` (`F-008`) are removed.
+
+### 4.1 Card Bank, Library & Search Channels (`BANK`, `LIB`, `SRCH`, `NEW`)
+
+| Channel | Request (`Req`) | Response (`Res` inside `Result<Res>`) | Spec / Feature IDs |
+|---|---|---|---|
+| `get-cards` | `{ kind?: CardKind; state?: SrsState; tag?: TaxonomyTag }` | `readonly CardEntity[]` | `LIB-1..2`, `F-001..002`, `F-008` |
+| `get-card` | `{ id: number }` | `CardEntity` | `LIB-4`, `REV-1`, `F-006`, `F-019` |
+| `create-card` | `CreateCardInput` | `CardEntity` | `BANK-1..3`, `NEW-1..2`, `F-030..035` |
+| `update-card` | `UpdateCardInput` | `CardEntity` | `LIB-5`, `REV-4`, `F-007`, `F-017` |
+| `delete-cards` | `{ ids: readonly [number, ...number[]] }` | `{ deletedCount: number }` | `LIB-3`, `SRCH-3`, `F-003`, `F-005`, `F-011` |
+| `reset-cards-progress` | `{ ids: readonly [number, ...number[]] }` | `{ resetCount: number }` | `LIB-3`, `SRCH-3`, `F-004`, `F-005`, `F-011` |
+| `search-cards` | `{ query: string; limit?: number }` | `readonly CardEntity[]` | `SRCH-1..2`, `F-009..010` |
+| `find-similar-cards` | `{ text: string; limit?: number; excludeId?: number }` | `ReadonlyArray<{ card: CardEntity; similarity: number }>` | `LIB-4`, `NEW-3`, `F-006`, `F-037` |
+| `get-random-cards` | `{ limit: number; kind?: CardKind }` | `readonly CardEntity[]` | `NEW-3`, `F-037` |
+| `increment-card-counter` | `{ id: number; counter: 'encounterCount' \| 'useCount' \| 'manualReviewCount' }` | `CardEntity` | `NEW-4`, `RW-25`, `F-038` |
+| `upload-local-image` | `{ sourcePath: string }` | `{ imageFilename: string }` | `DW-2`, `F-032` |
+| `download-image` | `{ url: string }` | `{ imageFilename: string }` | `DW-2`, `F-032` |
+
+### 4.2 Revision & Statistics Channels (`REV`, `APP-2`, `NEW-1`)
+
+| Channel | Request (`Req`) | Response (`Res` inside `Result<Res>`) | Spec / Feature IDs |
+|---|---|---|---|
+| `get-due-cards` | `{ limit?: number }` | `readonly CardEntity[]` | `REV-1`, `F-012` |
+| `review-card` | `{ id: number; outcome: 'remembered' \| 'forgotten'; elapsedSeconds: number }` | `{ card: CardEntity; reviewLogId: number; rating: 'easy' \| 'good' \| 'forgot' }` | `REV-2`, `F-013..014`, `F-019` |
+| `undo-review` | `{ reviewLogId: number }` | `CardEntity` | `REV-3`, `F-015` |
+| `get-dashboard-stats` | `void` | `{ dueCount: number; reviewedTodayCount: number; totalCards: number; byKind: Record<CardKind, { total: number; due: number; reviewedToday: number }> }` | `APP-2`, `NEW-1`, `REV-1`, `F-012`, `F-029`, `F-048` |
+
+### 4.3 AI Synthesis & Practice → Rewrite Channels (`NEW-2`, `DW-1`, `GLOS-1`, `RV-2`, `REV-5`, `RW`, `PRAC`)
+
+| Channel | Request (`Req`) | Response (`Res` inside `Result<Res>`) | Spec / Feature IDs |
+|---|---|---|---|
+| `generate-expression` | `{ expression: string; context?: string }` | Schema of `generate-expression` (§3.2) | `NEW-2`, `F-030` |
+| `generate-daily-word` | `{ promptZh: string; context?: string }` | Schema of `generate-daily-word` (§3.2) | `DW-1`, `F-031` |
+| `generate-glossary` | `{ term: string; context?: string }` | Schema of `generate-glossary` (§3.2) | `GLOS-1`, `F-033` |
+| `generate-ready-version` | `{ text: string }` | Schema of `generate-ready-version` (§3.2) | `RV-2`, `F-036` |
+| `generate-revision-cloze` | `{ cardId: number }` | Schema of `generate-revision-cloze` (§3.2) | `REV-5`, `F-018` |
+| `practice-pure-listener` | `{ draft: string }` | Schema of `practice-pure-listener` (§3.2) | `PRAC-2`, `F-022` |
+| `practice-ai-version` | `{ draft: string }` | Schema of `practice-ai-version` (§3.2) | `PRAC-3`, `F-025` |
+| `practice-rewrite` | `{ draft: string }` | `PracticeRewriteResponse` (below) | `RW-1..25`, `F-023`, `F-028` |
+
+```ts
+export type CorrectionEdit = {
+  readonly kind: 'correction';
+  readonly span: string;
+  readonly start: number;
+  readonly end: number;
+  readonly replacement: string;
+  readonly explanation: string;
+};
+
+export type VocabularyEdit = {
+  readonly kind: 'vocabulary';
+  readonly span: string;                // Exact substring in correctedDraft (RW-21a)
+  readonly start: number;
+  readonly end: number;
+  readonly replacement: string;         // Non-no-op, shares >= 1 content lemma with card.expression (RW-21b, RW-21c)
+  readonly cardId: number;              // Verified in candidate set & RW-22 zero-overlap with span
+  readonly explanation: string;
+};
+
+export type PracticeRewriteResponse = {
+  readonly originalDraft: string;
+  readonly correctedDraft: string;
+  readonly corrections: readonly CorrectionEdit[];
+  readonly vocabularyEdits: readonly VocabularyEdit[];
+  readonly emptyReason?: 'no_matching_cards_in_bank'; // Set when vocabularyEdits.length === 0 (RW-23)
+  readonly diagnostics: {
+    readonly candidateCount: number;
+    readonly rejectedByValidator: {
+      readonly rw21aSpanMissing: number;
+      readonly rw21bNoOp: number;
+      readonly rw21cCardMismatch: number;
+      readonly rw22AlreadyUsed: number;
+      readonly overlappingSpan: number;
+    };
+  };
+};
+```
+
+### 4.4 Taxonomy, Settings, Backup, v2 Import & Shell Channels (`SET`, `DATA`, `MIG`, `APP`)
+
+| Channel | Request (`Req`) | Response (`Res` inside `Result<Res>`) | Spec / Feature IDs |
+|---|---|---|---|
+| `get-settings` | `void` | `{ settings: AppSettings; defaultPrompts: Record<PromptId, string>; defaultShortcuts: Record<ShortcutId, string> }` | `SET-1..5`, `F-039..045` |
+| `save-settings` | `Partial<AppSettings>` | `AppSettings` | `SET-1..5`, `F-039..045` |
+| `validate-sketch-engine` | `{ url: string; apiKey: string }` | `{ validUntil: string }` | `SET-2`, `F-041` |
+| `validate-ai-api` | `{ url: string; apiKey: string; model: string }` | `{ model: string; latencyMs: number }` | `SET-2`, `F-042` |
+| `get-taxonomy-counts` | `void` | `ReadonlyArray<{ domain: string; field: string; sortOrder: number; cardCount: number }>` | `GLOS-2`, `SET-6`, `F-034`, `F-046` |
+| `upsert-taxonomy-field` | `{ domain: string; field: string; sortOrder?: number }` | `{ domain: string; field: string }` | `GLOS-2`, `SET-6`, `F-034`, `F-046` |
+| `migrate-glossary-domain` | `{ fromDomain: string; toDomain: string }` | `{ updatedCards: number }` | `SET-6`, `F-046` |
+| `migrate-glossary-field` | `{ domain: string; fromField: string; toField: string; targetDomain?: string }` | `{ updatedCards: number }` | `SET-6`, `F-046` |
+| `get-orphaned-glossary-tags` | `void` | `ReadonlyArray<TaxonomyTag & { cardCount: number }>` | `SET-6`, `F-046` |
+| `batch-migrate-glossary-tags`| `{ mappings: ReadonlyArray<{ from: TaxonomyTag; to: TaxonomyTag \| null }> }` | `{ updatedCards: number }` | `SET-6`, `F-046` |
+| `export-data` | `{ destinationPath?: string }` | `{ archivePath: string; cardCount: number; imageCount: number }` | `DATA-1`, `F-053` |
+| `import-data` | `{ archivePath?: string }` | `{ cardCount: number; tagCount: number; reviewLogCount: number; imageCount: number }` | `DATA-1`, `F-054` |
+| `import-v2-archive` | `{ sqlitePath: string; configJsonPath?: string }` | `V2ImportReport` | `MIG-1..3` |
+| `clear-data` | `{ confirm: true }` | `{ cleared: true }` | `DATA-1`, `F-055` |
+| `window-control` | `{ action: 'minimize' \| 'toggle-maximize' \| 'close' \| 'is-maximized' }` | `{ isMaximized: boolean }` | `APP-1`, `F-047` |
+| `updater-control` | `{ action: 'get-version' \| 'check' \| 'start-download' \| 'cancel-download' \| 'quit-and-install' }` | `{ version: string; updateAvailable?: boolean }` | `APP-4`, `F-050` |
+| `ping` | `void` | `'pong'` | `APP-5`, `F-051` |
+
+**Main $\rightarrow$ Renderer Push Events (subscribed via `window.wordieApi.onUpdaterEvent` / `onWindowMaximized`):**
+- `window-maximized`: `{ isMaximized: boolean }` (`APP-1`, `F-047`).
+- `updater-event`: `{ type: 'update-available' \| 'download-progress' \| 'update-downloaded' \| 'update-error'; version?: string; percent?: number; error?: DomainError }` (`APP-4`, `F-050`).

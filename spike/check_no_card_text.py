@@ -18,6 +18,8 @@ for rname in ("S-102a-results.md", "S-102-results.md", "S-102c-results.md"):
         paths.append(ROOT / "docs" / "spike" / rname)
 for p in sorted((ROOT / "docs" / "adr").glob("000[7-9]-*.md")):
     paths.append(p)
+if (ROOT / "docs" / "CONTRACTS.md").is_file():
+    paths.append(ROOT / "docs" / "CONTRACTS.md")
 hits = [(str(p.relative_to(ROOT)), s[:20]) for p in paths for txt in [p.read_text(encoding="utf-8", errors="ignore")] for s in forbidden if s in txt]
 print(f"checked_files={len(paths)} forbidden_strings={len(forbidden)} hits={len(hits)}")
 raise SystemExit(1 if hits else 0)
