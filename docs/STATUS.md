@@ -2,10 +2,10 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-11 (S-204)
-- **Phase:** 2 (Architecture — `S-205` ready)
-- **Last completed step:** S-204, Domain types (`CardEntity`), settings/shortcuts (`AppSettings`, `ShortcutId`), `callStructured` LLM gateway signature, 9 `PromptId` response schemas, and all 41 IPC channels + 2 push events recorded in `docs/CONTRACTS.md`
-- **Ready steps:** Next is **S-205** (`kind: governance`, Detailed step ledger for phases 3–7; implementer: Claude, verifier: owner (gate)).
+- **Last updated:** 2026-11-11 (S-205)
+- **Phase:** 2 (Architecture — `G2` ready)
+- **Last completed step:** S-205, Detailed step ledger for Phases 3–7 (`S-301`..`S-703`, including `test-author` steps before `build` steps, Flash/Argon/Claude assignments, and gates `G3`–`G7`) recorded in `docs/ROADMAP.md`
+- **Ready steps:** Next is **G2** (`kind: audit`, Phase Gate 2 audit; implementer: Claude, verifier: owner).
 - **Guardrail enforcement:** manual (verifier) until the Phase 3 tooling lands.
 
 ## Key facts (don't re-derive)
