@@ -28,13 +28,13 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-102c | End-to-end Pass B Rewrite evaluation (P1 local Q3, P2 LLM intent Q4, P3 Q4-Syn hybrid, P4 whole-bank direct) | research | Argon | Argon | S-102b | done |
 | S-103 | ADR: retrieval and embedding strategy, based on the spike results | governance | Claude | owner (gate) | S-102c | done |
 | G1 | Phase gate 1 | audit | Claude | owner | S-103 | done |
-| S-103a | Rewrite ADR-0007 (two-channel union, source-cited metrics, no card text) + ADR citation guardrail | governance | Claude | owner | G1 | ready |
+| S-103a | Rewrite ADR-0007 (two-channel union, source-cited metrics, no card text) + ADR citation guardrail | governance | Claude | owner | G1 | done |
 
 ## Phase 2: Architecture (goal: every contract and decision exists before code)
 
 | ID | Title | Kind | Implementer | Verifier | Depends | Status |
 |---|---|---|---|---|---|---|
-| S-201 | ARCHITECTURE.md: modules, boundaries, data flow | governance | Claude | — | S-103a | todo |
+| S-201 | ARCHITECTURE.md: modules, boundaries, data flow | governance | Claude | — | S-103a | ready |
 | S-202 | ADR: error model and `Result` types | governance | Claude | — | S-201 | todo |
 | S-203 | v3 schema + migration mapping from DATA_INVENTORY | governance | Claude | — | S-201 | todo |
 | S-204 | Contracts: domain types, IPC, LLM gateway, prompts and response schemas | governance | Claude | — | S-202, S-203 | todo |
