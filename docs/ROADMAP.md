@@ -38,15 +38,80 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-202 | ADR: error model and `Result` types | governance | Claude | — | S-201 | done |
 | S-203 | v3 schema + migration mapping from DATA_INVENTORY | governance | Claude | — | S-201 | done |
 | S-204 | Contracts: domain types, IPC, LLM gateway, prompts and response schemas | governance | Claude | — | S-202, S-203 | done |
-| S-205 | Detailed step ledger for phases 3–7 | governance | Claude | owner (gate) | S-204 | ready |
-| G2 | Phase gate 2 | audit | Claude | owner | S-205 | todo |
+| S-205 | Detailed step ledger for phases 3–7 | governance | Claude | owner (gate) | S-204 | done |
+| G2 | Phase gate 2 | audit | Claude | owner | S-205 | ready |
 
-## Phases 3–7 (detailed in S-205)
+## Phase 3: Foundation (goal: tooling, guardrails, and locked contracts before product code)
 
-| Phase | Goal | First steps (fixed now) |
-|---|---|---|
-| 3. Foundation | Tooling and guardrails before any product code | Project scaffold; lint/CI config per GUARDRAILS; locked-file manifest + scope guard; **check the rules against legacy code (must flag every §1 pattern)**; record/replay harness; test-set runner |
-| 4. Data layer | Schema, repositories, v2→v3 migration tested on real data | per S-205 |
-| 5. Core services | LLM gateway, card enrichment, search, spaced repetition | per S-205 |
-| 6. Features | Rewrite first (test set first), then the rest of the feature inventory | per S-205 |
-| 7. Cutover | Migration rehearsal, parity check against the feature inventory, release | per S-205 |
+| ID | Title | Kind | Implementer | Verifier | Depends | Status |
+|---|---|---|---|---|---|---|
+| S-301 | Project scaffold (`package.json`, Electron + Vite + React + TS `strict` configs, directory skeleton per `ARCHITECTURE.md`) | governance | Claude | Argon | G2 | todo |
+| S-302 | Lint, architecture, and mutation guardrails (`eslint.config.mjs` strict-type-checked + W1–W4/W6/W13/W14 bans, `.dependency-cruiser.cjs`, `knip.json`, `.jscpd.json`, `stryker.config.mjs`, `governance/thresholds.json`, `governance/boundary-allowlist.json`) | governance | Claude | Argon | S-301 | todo |
+| S-303 | Scope guard, locked-file manifest, and CI workflow (`scripts/check_scope.py`, `scripts/check_locked_manifest.py`, `scripts/check_adr_citations.py`, `governance/locked-manifest.json`, `.github/workflows/ci.yml`) | governance | Claude | Argon | S-302 | todo |
+| S-304 | Prove guardrails against `../Wordie-legacy` (must flag every `GUARDRAILS.md` §1 pattern: 180 `any`, 29 empty catches, alias chains, duplicate helpers, oversized files, fetch mocks, language regexes; output `docs/process/evidence/guardrail-verification.md`) | research | Argon | Argon | S-303 | todo |
+| S-305 | Commit locked TypeScript contracts & structured logger (`src/shared/contracts/{result,errors,cards,settings,ipc}.ts`, `src/shared/logger/index.ts` per `CONTRACTS.md` & `ADR-0008`) | governance | Claude | Argon | S-303 | todo |
+| S-306t | Write and lock tests for `LanguagePack` (`en` & `zh`: `contentLemmas`, `ftsTokens`, `splitSentences`) | test-author | Argon | Argon | S-305 | todo |
+| S-306 | Implement `src/text/lang/{types,en,zh}.ts` (Stryker mutation score ≥ 70%) | build | Flash | Argon | S-306t | todo |
+| S-307 | Record/replay LLM test harness & Rewrite evaluation runner (`test/harness/record-replay.ts`, `test/harness/rewrite-eval-runner.ts`) | build | Argon | Argon | S-306 | todo |
+| G3 | Phase gate 3 | audit | Claude | owner | S-304, S-307 | todo |
+
+## Phase 4: Data layer (goal: SQLite schema, repositories, backup archive, and v2→v3 import verified on real data)
+
+| ID | Title | Kind | Implementer | Verifier | Depends | Status |
+|---|---|---|---|---|---|---|
+| S-401t | Write and lock unit tests for pure card domain invariants & C3 text builder (`BANK-1..3`, `ADR-0007`) | test-author | Argon | Argon | G3 | todo |
+| S-401 | Implement `src/domain/cards/**` (structural validation, C3 `${expression} — ${meaning}` builder, counter rules; Stryker ≥ 70%) | build | Flash | Argon | S-401t | todo |
+| S-402t | Write and lock contract tests for SQLite connection, migration `001_init.sql`, Kysely schema, and `zod` row mappers (`ADR-0009`) | test-author | Argon | Argon | S-401 | todo |
+| S-402 | Implement `src/main/boundary/db/{connection,migrations,schema,mappers}.ts` (`PRAGMA user_version = 1`, `WAL`, `foreign_keys = ON`, `cards_fts`) | build | Argon | Argon | S-402t | todo |
+| S-403t | Write and lock tests for card, taxonomy, review-log, and settings repositories + FTS5 CJK/diacritic sync (`BANK`, `GLOS-2`, `SET-6`, `SRCH-2`) | test-author | Argon | Argon | S-402 | todo |
+| S-403 | Implement `src/main/boundary/db/repos/{cards,taxonomy,review-logs,settings}-repo.ts` (atomic card+tags+FTS5+BLOB transactions) | build | Argon | Argon | S-403t | todo |
+| S-404t | Write and lock tests for local image asset validation/storage and self-contained `.wordie-backup.zip` pack/unpack (`DW-2`, `DATA-1`, `ADR-0005`, `ADR-0009`) | test-author | Argon | Argon | S-403 | todo |
+| S-404 | Implement `src/main/boundary/fs-archive/**` and `src/main/services/backup-service.ts` (hash-verified `manifest.json` + `data.json` + `images/*`) | build | Argon | Argon | S-404t | todo |
+| S-405t | Write and lock tests for deterministic v2→v3 archive import (`MIG-1..3`, `ADR-0009`, `V2ImportReport` invariants on synthetic & archived data) | test-author | Argon | Argon | S-404 | todo |
+| S-405 | Implement `src/main/services/migration-service.ts` and verify against a read-only temp copy of archived `wordie.sqlite` (`1,064` imported, `#11`/`#725` skipped, `#413` normalized, `#867` untagged, `187` cleared image refs; Stryker ≥ 70%) | build | Argon | Argon | S-405t | todo |
+| G4 | Phase gate 4 | audit | Claude | owner | S-405 | todo |
+
+## Phase 5: Core services (goal: LLM gateway, ONNX embedder, search, SRS, and card/taxonomy/settings services)
+
+| ID | Title | Kind | Implementer | Verifier | Depends | Status |
+|---|---|---|---|---|---|---|
+| S-501 | Commit and hash-lock default prompt templates (`prompts/*.txt` for all 9 `PromptId` entries per `CONTRACTS.md` §3.2) | governance | Claude | Argon | G4 | todo |
+| S-502t | Write and lock contract/parser tests for `callStructured` (1-retry schema repair, custom prompt override `SET-4`, typed `DomainError` mapping `ADR-0008`) | test-author | Argon | Argon | S-501 | todo |
+| S-502 | Implement `src/main/boundary/llm-gateway/**` (`callStructured<T>(promptId, input, schema)`) | build | Argon | Argon | S-502t | todo |
+| S-503t | Write and lock contract tests for local ONNX embedder boundary (`M1` `q8`, `384`-d `Float32Array` $\leftrightarrow$ `1,536`-byte `BLOB`, degraded fallback) | test-author | Argon | Argon | G4 | todo |
+| S-503 | Implement `src/main/boundary/embedder/**` (`Xenova/paraphrase-multilingual-MiniLM-L12-v2`, mean pool, L2 norm per `ADR-0007`) | build | Argon | Argon | S-503t | todo |
+| S-504t | Write and lock unit/service tests for search query parser (`is:due`, `tag:`, `type:`), cosine top-$K$ ranker, and `search-service` (`SRCH-1..3`, `NEW-3`, `LIB-4`) | test-author | Argon | Argon | S-503 | todo |
+| S-504a | Implement pure `src/domain/search/**` (filter token parser + cosine similarity ranker; Stryker ≥ 70%) | build | Flash | Argon | S-504t | todo |
+| S-504b | Implement `src/main/services/search-service.ts` (combining FTS5, structured filters, and in-memory `M1/C3` vector similarity) | build | Argon | Argon | S-504a | todo |
+| S-505t | Write and lock unit/service tests for spaced-repetition scheduling, grading (`easyThreshold`, `goodThreshold`, `srsReward`, `srsPenalty`), undo, and `revision-service` (`REV-1..6`, `LIB-3`) | test-author | Argon | Argon | S-403 | todo |
+| S-505a | Implement pure `src/domain/srs/**` (SM-2/response-time scheduler, reset-to-New, undo snapshot; Stryker ≥ 70%) | build | Flash | Argon | S-505t | todo |
+| S-505b | Implement `src/main/services/revision-service.ts` (due queue, atomic review + `review_logs`, session undo, AI cloze `REV-5`) | build | Argon | Argon | S-505a, S-502 | todo |
+| S-506t | Write and lock tests for `card-service`, `taxonomy-service`, `settings-service`, `boundary/http-sketch`, and `boundary/updater` (`NEW-2`, `DW-1..2`, `GLOS-1..2`, `RV-1..2`, `SET-1..6`, `APP-4`) | test-author | Argon | Argon | S-502, S-503 | todo |
+| S-506 | Implement `src/main/services/{card,taxonomy,settings}-service.ts`, `src/main/boundary/http-sketch/**`, and `src/main/boundary/updater/**` | build | Argon | Argon | S-506t | todo |
+| G5 | Phase gate 5 | audit | Claude | owner | S-504b, S-505b, S-506 | todo |
+
+## Phase 6: Features (goal: Rewrite pipeline verified on visible + hidden test sets, IPC wiring, and full React UI)
+
+| ID | Title | Kind | Implementer | Verifier | Depends | Status |
+|---|---|---|---|---|---|---|
+| S-601t | Write and lock unit tests for pure Rewrite domain: Pass A correction applier, two-channel candidate set union (`P2` dense top-20 $\cup$ synonym-lemma match ≤ 30), `Q3` window chunker, and `RW-21a..c`/`RW-22` validator (`RW-10..23`, `ADR-0007`) | test-author | Argon | Argon | G5 | todo |
+| S-601 | Implement pure `src/domain/rewrite/**` (correction applier, `rankP2UnionSynonyms`, `rankDenseQ3`, `validatePassBEdits`; Stryker ≥ 70%) | build | Flash | Argon | S-601t | todo |
+| S-602t | Write and lock behavior tests (recorded LLM fixtures) for `rewrite-service` (`practice-rewrite`, `practice-pure-listener`, `practice-ai-version`, `Q3` degraded fallback `RW-24`) | test-author | Argon | Argon | S-601 | todo |
+| S-602 | Implement `src/main/services/rewrite-service.ts` and verify on `eval/rewrite-visible.json` + hidden holdout (`uses_holdout: true`; `CompositeScore >= 75.0`, `Precision >= 0.80`, `VocabRecall >= 0.50`, `TrapViolationRate == 0`) | build | Argon | Argon | S-602t | todo |
+| S-603t | Write and lock contract tests for all 41 IPC `invoke` handlers, preload bridge, and renderer IPC client (`CONTRACTS.md` §4) | test-author | Argon | Argon | S-602 | todo |
+| S-603 | Implement `src/main/boundary/ipc-handlers/**`, `src/preload/index.ts`, and `src/renderer/boundary/ipc-client/**` | build | Argon | Argon | S-603t | todo |
+| S-604 | Implement app shell UI: frameless `Titlebar`, `SplashScreen`, `Dashboard` & `Sidebar` router, global shortcut dispatcher, and toast/degraded-mode banner (`APP-1..5`, `SET-5`) | build | Argon | Argon | S-603 | todo |
+| S-605 | Implement Practice workspace UI (`PracticePage`: Rewrite inline diff chips for `correction` & `vocabulary`, click-to-preview `CardPreviewModal`, Pure Listener, AI Version, `NewCardModal` overlay, 50-session milestone bar; `RW-25`, `PRAC-1..4`) | build | Argon | Argon | S-604 | todo |
+| S-606 | Implement New Cards workspace UI (`NewCardsPage`: `UsefulExpressions`, `DailyWords` with image upload/download, `Glossary` with `GlossaryTaxonomySelector`, `ReadyVersions` with AI pair drafting, live `FuzzyMatchList` with `+1` counter buttons; `NEW-1..4`, `DW-1..2`, `GLOS-1..2`, `RV-1..2`) | build | Argon | Argon | S-604 | todo |
+| S-607 | Implement Library & Search UI (`LibraryPage` grid/table toggle, `AdvancedFilterBar`, batch delete/reset with `ConfirmDialog`, `CardPreviewModal` with Web Speech & similar cards, `CardEditForm`, `SearchResultsPage` + `Ctrl+K` popup; `LIB-1..5`, `SRCH-1..3`) | build | Argon | Argon | S-606 | todo |
+| S-608 | Implement Revision & Settings UI (`RevisionPage` with flip/forget/undo/shuffle/inline-edit/AI-cloze/reversal; `SettingsModal` across General, API, Prompts with mandatory `SET-4` warning banner, Shortcuts recorder, `GlossaryTaxonomyManager`, and Backup/Data actions; `REV-1..6`, `SET-1..6`, `DATA-1`) | build | Argon | Argon | S-607 | todo |
+| G6 | Phase gate 6 | audit | Claude | owner | S-605, S-608 | todo |
+
+## Phase 7: Cutover (goal: migration rehearsal, 100% parity verification, packaging, and v3.0.0 release)
+
+| ID | Title | Kind | Implementer | Verifier | Depends | Status |
+|---|---|---|---|---|---|---|
+| S-701 | Full v2→v3 import & backup round-trip rehearsal on a copy of the archived v2 dataset + Playwright E2E smoke suite across all 6 pages | build | Argon | Argon | G6 | todo |
+| S-702 | Feature parity & requirement verification audit (`55/55` `FEATURE_INVENTORY.md` items and `57/57` `SPEC.md` requirements verified with `file:line` & test evidence) | research | Argon | Argon | S-701 | todo |
+| S-703 | Production Electron build/packaging verification, cutover runbook, and `v3.0.0` release tag | ops | Claude | owner | S-702 | todo |
+| G7 | Final release gate | audit | Claude | owner | S-703 | todo |
