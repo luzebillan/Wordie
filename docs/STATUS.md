@@ -2,10 +2,10 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-11 (S-203)
-- **Phase:** 2 (Architecture — `S-204` ready)
-- **Last completed step:** S-203, SQLite v3 schema (`cards`, `taxonomy_fields`, `card_tags`, `review_logs`, `settings`, `cards_fts` with `unicode61 remove_diacritics 2` + CJK unigram segmentation), self-contained backup format, and deterministic v2→v3 row/column mapping recorded in `docs/adr/0009-schema-and-migration-mapping.md`
-- **Ready steps:** Next is **S-204** (`kind: governance`, Contracts: domain types, IPC, LLM gateway, prompts and response schemas; implementer: Claude).
+- **Last updated:** 2026-11-11 (S-204)
+- **Phase:** 2 (Architecture — `S-205` ready)
+- **Last completed step:** S-204, Domain types (`CardEntity`), settings/shortcuts (`AppSettings`, `ShortcutId`), `callStructured` LLM gateway signature, 9 `PromptId` response schemas, and all 41 IPC channels + 2 push events recorded in `docs/CONTRACTS.md`
+- **Ready steps:** Next is **S-205** (`kind: governance`, Detailed step ledger for phases 3–7; implementer: Claude, verifier: owner (gate)).
 - **Guardrail enforcement:** manual (verifier) until the Phase 3 tooling lands.
 
 ## Key facts (don't re-derive)
