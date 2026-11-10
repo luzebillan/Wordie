@@ -1,0 +1,80 @@
+id: G1
+title: "Run the Phase 1 (Search spike) gate audit and draft docs/gates/G1.md for the owner's go/no-go"
+phase: 1
+kind: audit
+implementer: claude
+verifier: owner
+depends_on: [S-103]
+uses_holdout: true     # aggregate-only rerun of `spike/run.mjs confirm` (S-103 acceptance); no hidden case text is printed
+
+goal: >
+  docs/gates/G1.md exists, filled in from docs/process/PHASE_GATE_TEMPLATE.md with evidence the
+  auditor observed directly: 3 randomly selected Phase 1 steps re-verified from scratch, a
+  scope/locked-path conformance check of every Phase 1 commit, a check that ADR-0007 follows from
+  the pre-registered decision rule in docs/spike/S-101-spike-design.md §6 (or records why not), and
+  a docs-vs-artifacts consistency check. The owner can decide go/no-go for Phase 2 in about 10 minutes.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md          # §6 hidden set, §8 phase gates
+  - docs/process/GUARDRAILS.md        # §7 locked files, §8 thresholds
+  - docs/process/VERIFIER_CHECKLIST.md
+  - docs/process/PHASE_GATE_TEMPLATE.md
+  - docs/gates/G0.md                  # previous gate's open remediation items
+  - docs/ROADMAP.md
+  - docs/STATUS.md
+  - docs/steps/S-101.yaml .. docs/steps/S-103.yaml
+  - docs/spike/S-101-spike-design.md
+  - docs/spike/S-102a-results.md, S-102-results.md, S-102c-results.md
+  - docs/adr/0002-rewrite-two-pass-edit-lists.md, 0003-technology-stack.md, 0006-rewrite-test-set-design.md, 0007-retrieval-and-embedding-strategy.md
+  - docs/SPEC.md                      # §5 RW-20..RW-25
+
+reuse:
+  - "Each re-verified step's own brief `acceptance` list: rerun verbatim where it makes no new LLM calls; LLM-backed commands are rerun with --from-cache"
+  - "spike/run.mjs confirm: the only sanctioned way to touch the hidden set (aggregates only)"
+  - "git log / git show --stat on v3: ground truth for what each step actually changed"
+
+allowed_paths:
+  - "docs/steps/G1.yaml"
+  - "docs/gates/G1.md"
+  - "docs/steps/S-103a.yaml"
+
+diff_budget: 350
+
+audit_procedure:
+  1_random_reverify: >
+    Pool = S-101, S-102a, S-102b, S-102c, S-103. Select 3 with Python
+    `random.Random(20261110).sample(pool, 3)`; record seed and result in G1.md. For each: rerun every
+    acceptance command (LLM-backed ones from cache only, so the audit spends no relay quota and sends
+    no card text), then work through VERIFIER_CHECKLIST.md with file:line evidence.
+  2_scope_conformance: >
+    For every Phase 1 commit, compare `git show --stat` against the brief's allowed_paths, diff_budget
+    and kind; flag locked paths (GUARDRAILS §7) changed by non-governance steps; check whether G0 §4
+    remediation items were followed.
+  3_decision_trace: >
+    Apply design §6 rules 1-4 to the committed results myself and compare with the pick in
+    S-102-results.md and the decision in ADR-0007. Any departure must be recorded as such in the ADR.
+  4_docs_consistency: >
+    Check STATUS.md, ROADMAP.md and ADR-0007 claims (model IDs, metrics, rules) against the committed
+    results JSON, the harness code, and SPEC.
+  5_gate_page: >
+    Fill G1.md sections 1-5. Signals with no Phase 1 meaning are `n/a (Phase 3)` with the substitute
+    check named, never green. Section 6 is left blank for the owner.
+
+out_of_scope:
+  - "Fixing any defect found. Defects go into G1.md §4 with a proposed follow-up step; fixes happen in their own briefed steps"
+  - "Editing ROADMAP.md / STATUS.md (orchestrator updates them after the owner's decision)"
+  - "Editing any locked path, any earlier brief, ADR, spike code or results, or the hidden set"
+  - "Live LLM calls; printing hidden-set case text or card text"
+
+acceptance:
+  - cmd: "python -c \"import random; print(random.Random(20261110).sample(['S-101','S-102a','S-102b','S-102c','S-103'], 3))\""
+    expect: "the same 3 step IDs recorded in docs/gates/G1.md §4"
+  - cmd: "git status --short -- . ':!docs/steps/G1.yaml' ':!docs/gates/G1.md' ':!docs/steps/S-103a.yaml'"
+    expect: "empty (audit left nothing outside allowed_paths modified; regenerated spike/results restored)"
+  - cmd: "owner reads docs/gates/G1.md and performs its §3 hands-on checks"
+    expect: "owner writes go / no-go in §6"
+
+escalate_if:
+  - "A re-verified step fails its own acceptance: report it as a defect and recommend no-go unless the owner waives it"
+  - "A finding implies an ADR or SPEC is wrong (root cause in a decision, not in an artifact)"
