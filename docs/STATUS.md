@@ -2,10 +2,10 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-09 (S-103)
-- **Phase:** 1 (Search spike — ready for Phase Gate `G1`)
-- **Last completed step:** S-103, Retrieval and embedding strategy recorded in `docs/adr/0007-retrieval-and-embedding-strategy.md` and confirmed on hidden holdout (`M1/C3/Q4-Syn R@20=0.9333 R@30=0.9667`, `P3 CompositeScore=90.0`)
-- **Ready steps:** Next is **G1** (`kind: audit`, Phase gate 1; implementer: Claude, verifier: owner).
+- **Last updated:** 2026-11-10 (G1)
+- **Phase:** 1 → 2 transition (`G1` passed with conditional remediation step `S-103a` before `S-201`)
+- **Last completed step:** G1, Phase Gate 1 audit (`docs/gates/G1.md`, `docs/steps/G1.yaml`) completed by Claude and approved (`go`) by owner; `S-103a` brief (`docs/steps/S-103a.yaml`) created
+- **Ready steps:** Next is **S-103a** (`kind: governance`, rewrite `ADR-0007` with two-channel union strategy & source-cited metrics, add ADR numeric-citation guardrail, widen `check_no_card_text.py`; implementer: Claude, verifier: owner).
 - **Guardrail enforcement:** manual (verifier) until the Phase 3 tooling lands.
 
 ## Key facts (don't re-derive)
