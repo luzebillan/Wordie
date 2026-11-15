@@ -2,9 +2,9 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-11 (S-205)
+- **Last updated:** 2026-11-15 (S-206)
 - **Phase:** 2 (Architecture — `G2` ready)
-- **Last completed step:** S-205, Detailed step ledger for Phases 3–7 (`S-301`..`S-703`, including `test-author` steps before `build` steps, Flash/Argon/Claude assignments, and gates `G3`–`G7`) recorded in `docs/ROADMAP.md`
+- **Last completed step:** S-206, Replaced Argon/Flash agent roster with Gemini 4 Hydrogen (`Hydrogen`) in `WORKFLOW.md`, `GUARDRAILS.md`, `STEP_BRIEF_TEMPLATE.yaml`, Phase 3–7 `ROADMAP.md`, and added mandatory end-of-turn handoff rule to `AGENTS.md` / `WORKFLOW.md`
 - **Ready steps:** Next is **G2** (`kind: audit`, Phase Gate 2 audit; implementer: Claude, verifier: owner).
 - **Guardrail enforcement:** manual (verifier) until the Phase 3 tooling lands.
 
@@ -24,6 +24,7 @@ _Updated by the orchestrator after every verified step. Keep this under one scre
   - Pass B scores: **`P2`** (`CompositeScore = 96.13`, `Precision = 1.0` on `25/25`, `VocabRecall = 0.8065` on `25/31`, `TrapViol = 0`, `ZeroFPR = 0`, local `p95 = 42.42 ms`, `3,712.6` tok/draft); **`P3`** (`CompositeScore = 94.92`, `Precision = 0.9630` on `26/27`, `VocabRecall = 0.8387` on `26/31`, `TrapViol = 0`, `ZeroFPR = 0`, `6,808.6` tok/draft); **`P4`** (`CompositeScore = 94.92`, `Precision = 0.9630` on `26/27`, `VocabRecall = 0.8387` on `26/31`, `32,537.7` tok/draft); **`P1`** (`CompositeScore = 94.84`, `Precision = 1.0` on `23/23`, `VocabRecall = 0.7419` on `23/31`, `TrapViol = 0`, `ZeroFPR = 0`, `2,979.9` tok/draft).
 - **S-103 & S-103a retrieval & embedding strategy (`docs/adr/0007-retrieval-and-embedding-strategy.md`):** Adopted `M1` (`Xenova/paraphrase-multilingual-MiniLM-L12-v2`, `q8`, 384-d `Float32` BLOB) on `C3` (`expr — gloss` across all card kinds) for all local embeddings. Pass A piggybacks `{span, plainMeaning, synonyms: string[]}`, and candidate retrieval uses the weightless **two-channel set union** of `M1/C3` dense top-20 on `plainMeaning` (`P2`) and exact content-lemma matches on `synonyms[]` (capped at 30 candidates, filtered by any-overlap `RW-22`; `BM25` and weighted RRF dropped), with `M1/C3/Q3` as the declared degraded fallback (`degraded: ['intent_extraction_empty']`). Hidden-set confirmation (`rewrite-hidden.json`): retrieval `R@20 = 0.9333` (`R@30 = 0.9667`), `M1/C3/Q3 R@20 = 0.8667`, `P3 CompositeScore = 90.0` (`Prec = 1.0`, `VocabRec = 0.50` vs `0.8387` visible—identifying Pass B conservativeness as the Phase 5/6 bottleneck).
 - **G0 attribution:** the G0 audit was executed by Argon, not Claude (corrected in `docs/gates/G0.md`); owner chose not to re-run it.
+- **S-206 agent roster update:** Gemini `Argon` and `Flash` are replaced by Gemini 4 `Hydrogen` across orchestration, implementation, and fresh-conversation verification for Phases 3–7; `Claude` stays on `governance` and `audit` steps, and the app runtime default `aiModel` (`gemini-3.8-flash`) is unchanged.
 
 ## Questions for the human
 - None currently queued (S-005 escalations resolved in S-006 / ADR-0005).
@@ -31,8 +32,8 @@ _Updated by the orchestrator after every verified step. Keep this under one scre
 ## Known risks
 | Risk | Mitigation | Owner |
 |---|---|---|
-| v2 backups omitted cached `images/` and `state`/`lapses` | Self-contained v3 backup archive (`DATA-1`, ADR-0005) verified by integration tests | Claude + Argon |
-| Custom user prompt overrides could break structured JSON output | Mandatory caution banner in Settings (`SET-4`) + `callStructured` zod validation and typed error reporting (ADR-0005) | Claude + Argon |
+| v2 backups omitted cached `images/` and `state`/`lapses` | Self-contained v3 backup archive (`DATA-1`, ADR-0005) verified by integration tests | Claude + Hydrogen |
+| Custom user prompt overrides could break structured JSON output | Mandatory caution banner in Settings (`SET-4`) + `callStructured` zod validation and typed error reporting (ADR-0005) | Claude + Hydrogen |
 | The bank may contain few good fits for typical drafts, capping Rewrite quality | Precision-first metric (RW-23); spike measures actual coverage | Claude |
 | Third-party LLM relay: privacy and inconsistent JSON-mode support | Gateway validation + repair (ADR-0002/0003); owner informed | Claude |
 | Verifier and implementer share Gemini blind spots | Hidden test set, mutation testing, Claude phase audits | Claude |

@@ -107,7 +107,7 @@ I've labeled each item **Observed** (it's in your codebase) or **Reported** (a c
 **What it looks like:** "while I'm here" refactors, reformatting, renaming, deleting comments, touching files outside the task.
 **Countermeasures:**
 - [M] **Scope guard:** every step has a machine-readable brief (`docs/steps/S-xxx.yaml`) with `allowed_paths`. CI fails if the diff touches anything else.
-- [M] Change budget per step: ≤ 400 changed lines by default (Flash ≤ 200), set in the brief.
+- [M] Change budget per step: ≤ 400 changed lines by default (≤ 200 for routine contract-locked steps), set in the brief.
 - [M] Prettier formatting is enforced, so formatting noise can't hide inside diffs.
 
 ### W10. Losing instructions in long conversations and reverting decisions (Reported; matches your whack-a-mole experience)
@@ -176,19 +176,19 @@ The result is a single table, *pattern → caught yes/no*. You can check it with
 
 ## 5. What this means for model assignment
 
-| | Flash | Argon | Claude |
-|---|---|---|---|
-| May implement | Steps where the contract and locked tests **already exist**, diff ≤ 200, no prompt, schema or migration work | Prompts, migrations, retrieval, gateway; diff ≤ 400 | Governance steps (configs, thresholds, contracts) |
-| Verifies | Never | Every Flash step; Argon steps in a **fresh** conversation with an adversarial checklist | Phase audits and random spot checks of verified steps |
+| | Hydrogen | Claude |
+|---|---|---|
+| May implement | All non-governance/non-audit steps: routine contract-locked steps with `diff_budget` ≤ 200; prompts, migrations, retrieval, services, and UI with `diff_budget` ≤ 400 | Governance steps (configs, thresholds, contracts) and phase gate audits |
+| Verifies | Every Hydrogen step, in a **fresh** conversation with an adversarial checklist | Phase audits and random spot checks of verified steps |
 
 > [!WARNING]
-> When Argon verifies Argon's work, they share blind spots. The hidden test set, the mutation score and Claude's phase audits exist to catch what both miss. The rules accept that **[R] items will sometimes slip through**; the [M] and [S] layers are designed so that such misses stay small and local.
+> When Hydrogen verifies Hydrogen's work, they share same-model blind spots. Fresh-conversation isolation, the hidden test set, the mutation score, machine gates, and Claude's phase audits exist to catch what same-model review misses. The rules accept that **[R] items will sometimes slip through**; the [M] and [S] layers are designed so that such misses stay small and local.
 
 ---
 
 ## 6. Tradeoffs and limits
 
-- **Speed:** these rules will make Flash fail CI often at first. That's a deliberate trade: each failed loop costs cheap Flash quota, while a defect that gets through costs a v2-style release cycle.
+- **Speed:** these rules may cause CI retries early on, which is a deliberate trade: each failed loop costs Hydrogen quota, while a defect that gets through costs a v2-style release cycle.
 - **Over-correction:** banning catches can push a model to crash on errors it could have recovered from. The error-model decision record defines what *should* be recovered and how; these rules only ban recovery that's *silent*.
 - **What machines can't check:** whether a design is good, whether names are honest, whether comments are true. Those stay with the verifier and the Claude audits, and this document names each one explicitly.
 
@@ -221,7 +221,7 @@ These values go into `governance/thresholds.json` in Phase 3. They can only be t
 | Function length | ≤ 60 lines |
 | Cyclomatic complexity | ≤ 12 |
 | Nesting depth | ≤ 3 |
-| Diff budget per step | ≤ 400 changed lines (Flash ≤ 200) |
+| Diff budget per step | ≤ 400 changed lines (≤ 200 for routine contract-locked steps) |
 | `eslint-disable` / `@ts-ignore` / `@ts-expect-error` | 0 in `domain/`, `services/`; elsewhere ≤ 5 total, each citing a decision record |
 | Duplication (jscpd) | ≤ 3% |
 | Mutation score (Stryker), core modules | ≥ 70% initially, ratcheting |

@@ -1,0 +1,54 @@
+id: S-206
+phase: 2
+title: "Replace Argon and Flash agent roster with Gemini 4 Hydrogen and add handoff reminder rule"
+kind: governance
+implementer: hydrogen    # Executed by Hydrogen per owner instruction before G2
+verifier: owner
+depends_on: [S-205]
+uses_holdout: false
+
+goal: >
+  Update the project rules, workflow, guardrails, step template, Phase 3–7 roadmap assignments, and
+  status to replace Gemini Argon and Flash with Gemini 4 Hydrogen (`Hydrogen`) while retaining Claude
+  for governance and phase gate audits and keeping the two-tier diff budget (`<= 200` for routine
+  contract-locked steps, `<= 400` max). Add a mandatory end-of-turn Next-Step Handoff reminder rule
+  to `AGENTS.md` and `docs/process/WORKFLOW.md` to mitigate same-model verification blind spots.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/process/STEP_BRIEF_TEMPLATE.yaml
+  - docs/ROADMAP.md
+  - docs/STATUS.md
+
+reuse: []
+
+allowed_paths:
+  - "docs/steps/S-206.yaml"
+  - "AGENTS.md"
+  - "docs/process/WORKFLOW.md"
+  - "docs/process/GUARDRAILS.md"
+  - "docs/process/STEP_BRIEF_TEMPLATE.yaml"
+  - "docs/ROADMAP.md"
+  - "docs/STATUS.md"
+
+diff_budget: 250
+
+out_of_scope:
+  - "Changing runtime app LLM default `gemini-3.8-flash` in SPEC.md, CONTRACTS.md, or STATUS.md"
+  - "Rewriting historical Phase 0–2 rows in ROADMAP.md, completed step briefs, spike docs, or G0.md"
+  - "Executing G2 (Claude phase gate audit)"
+
+acceptance:
+  - cmd: "git grep -n -i -E \"\\b(argon|flash)\\b\" -- AGENTS.md docs/process/WORKFLOW.md docs/process/STEP_BRIEF_TEMPLATE.yaml"
+    expect: "0 matches"
+  - cmd: "python -c \"import pathlib; t=pathlib.Path('docs/ROADMAP.md').read_text(encoding='utf-8'); p3=t.split('## Phase 3: Foundation')[1]; assert 'Argon' not in p3 and 'Flash' not in p3, 'Found Argon/Flash in Phase 3-7'; assert 'Hydrogen' in p3 and 'S-206' in t and len(t.splitlines()) <= 200; print('OK, lines=', len(t.splitlines()))\""
+    expect: "OK and <= 200 lines; zero Argon/Flash in Phases 3-7"
+  - cmd: "python spike/check_no_card_text.py"
+    expect: "exit 0, hits=0"
+  - cmd: "git diff --stat -- . ':!docs/steps/S-206.yaml' ':!AGENTS.md' ':!docs/process/WORKFLOW.md' ':!docs/process/GUARDRAILS.md' ':!docs/process/STEP_BRIEF_TEMPLATE.yaml' ':!docs/ROADMAP.md' ':!docs/STATUS.md'"
+    expect: "empty"
+
+escalate_if:
+  - "Any Phase 3-7 requirement or locked threshold needs relaxing beyond the pre-G2 roster change"

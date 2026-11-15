@@ -33,7 +33,14 @@ Stop and report `ESCALATION` (do not work around it) when:
 A step is done only when **every command in the brief's `acceptance` list passes** and an independent verifier has signed off. Your own statement that it works counts for nothing.
 Report using the evidence format in `docs/process/WORKFLOW.md` §Reports: commands run + their real output. Never summarize results you did not observe.
 
-## 5. Where things are
+## 5. Conversation handoff (end of turn)
+
+At the end of every step, verification, audit, or orchestration turn that finishes a unit of work, append a **Next-Step Handoff** block telling the human:
+- the next ready step in `docs/ROADMAP.md` (ID, title, `kind`, `implementer`, `verifier`), or the pending verification/gate step;
+- whether a **new conversation** and/or **model switch** (`Hydrogen` vs `Claude`) is required — explicitly warn about same-model blind-spot risk when `Hydrogen` verifies `Hydrogen` (must be a fresh conversation) and note when `Claude` is required (`governance` / `audit`);
+- the exact prompt (or one-word reply) to trigger the next action.
+
+## 6. Where things are
 
 | What | Where |
 |---|---|

@@ -7,18 +7,18 @@ This process assumes **workers can be wrong or misleading** and that **the human
 | Role | Model | Does | Never does |
 |---|---|---|---|
 | **Architect / Auditor** | Claude (scarce) | Governance steps: decision records, contracts, SPEC, guardrail config, thresholds, phase audits, random spot audits | Routine implementation |
-| **Orchestrator** | Argon | Picks the next step from the ledger, writes build-step briefs from the templates, launches the implementer and verifier, updates ledger and status | Implements or verifies the same step it orchestrates |
-| **Implementer** | Flash or Argon (per the brief's `implementer`) | Executes exactly one step brief | Changes contracts, locked files or guardrails; verifies its own work |
-| **Verifier** | Argon, in a fresh conversation | Reruns acceptance commands, works through the checklist, approves or rejects | Reads the implementer's narrative; fixes the code itself |
+| **Orchestrator** | Hydrogen | Picks the next step from the ledger, writes build-step briefs from the templates, launches the implementer and verifier, updates ledger and status | Implements or verifies the same step it orchestrates |
+| **Implementer** | Hydrogen (per the brief's `implementer`) | Executes exactly one step brief | Changes contracts, locked files or guardrails; verifies its own work |
+| **Verifier** | Hydrogen, in a fresh conversation | Reruns acceptance commands, works through the checklist, approves or rejects | Reads the implementer's narrative; fixes the code itself |
 | **Human** | You | ~10-minute phase-gate review; one-line kick-offs | Code review |
 
 ### Delegation rule
 Only one level of delegation: the orchestrator launches implementer and verifier, and **they never delegate further**. Every delegated agent receives the brief path, not a paraphrase of it.
 
 ### Implementer eligibility
-- **Flash:** only if the contract and the locked tests already exist, `diff_budget` ≤ 200, and the step touches no prompt, schema, migration or retrieval logic.
-- **Argon:** everything else that isn't governance, with `diff_budget` ≤ 400.
-- **Claude:** steps with `kind: governance`.
+- **Hydrogen (routine tier, `diff_budget` ≤ 200):** when the contract and locked tests already exist and the step touches no prompt, schema, migration, retrieval, or UI logic.
+- **Hydrogen (full tier, `diff_budget` ≤ 400):** everything else that isn't governance or audit.
+- **Claude:** steps with `kind: governance` or `kind: audit`.
 
 ## 2. Step lifecycle
 
@@ -100,4 +100,8 @@ At the end of each phase:
 
 - Continue the project: `Act as orchestrator. Follow docs/process/WORKFLOW.md and run the next ready step in docs/ROADMAP.md.`
 - Run a specific step: `Act as orchestrator. Run step S-xxx per docs/process/WORKFLOW.md.`
+- Verify in a fresh conversation: `Act as verifier. Verify step S-xxx per docs/steps/S-xxx.yaml and docs/process/VERIFIER_CHECKLIST.md.`
 - Phase gate: `Act as auditor. Run the phase gate audit for phase <n> per docs/process/WORKFLOW.md §8.`
+
+### End-of-turn handoff reminder
+At the end of every step, verification, or gate response, always print a **Next-Step Handoff** block naming the next ready step (`id`, `title`, `kind`, `implementer`, `verifier`), whether to start a **fresh conversation** and/or switch models (`Hydrogen` vs `Claude`, explicitly flagging same-model blind-spot risk when `Hydrogen` verifies `Hydrogen`), and the exact prompt (or reply) for the human to run next.

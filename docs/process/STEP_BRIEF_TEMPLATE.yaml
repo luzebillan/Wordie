@@ -6,8 +6,8 @@ id: S-000
 title: "<imperative, specific: 'Implement CardRepository.insert per contracts/cards.ts'>"
 phase: 0
 kind: build            # build | test-author | governance | research | audit
-implementer: flash     # flash | argon | claude  (see WORKFLOW.md §1 eligibility)
-verifier: argon        # never the same conversation as the implementer
+implementer: hydrogen  # hydrogen | claude  (see WORKFLOW.md §1 eligibility)
+verifier: hydrogen     # never the same conversation as the implementer
 depends_on: []         # step IDs that must be 'done'
 uses_holdout: false    # true only for verifier/audit runs of the hidden test set
 
