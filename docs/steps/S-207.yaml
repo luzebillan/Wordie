@@ -1,0 +1,62 @@
+id: S-207
+title: "Fix CONTRACTS.md C1/C2 defects (UsefulExpression CreateCardInput & taxonomy delete/reorder IPC) and align Phase 2/3 watch items"
+phase: 2
+kind: governance
+implementer: claude
+verifier: owner
+depends_on: [G2]
+uses_holdout: false
+
+goal: >
+  docs/CONTRACTS.md fixes both G2 §4.B contract defects before Phase 3 begins: (C1) the
+  `useful_expression` branch of `CreateCardInput` explicitly includes `readonly expression: string`
+  (and aligns `examples` optionality/default `[]` with `ADR-0009` §2 and `SPEC.md` `BANK-3`), and
+  (C2) §4.4 adds `delete-taxonomy-field` and `reorder-taxonomy-fields` IPC channels to fulfill
+  `SPEC.md` `SET-6` ("full CRUD and reordering for domains and fields") with `taxonomy_fields`
+  in `ADR-0009`. Also resolves the minor `G2.md` §4.B alignment items: remove `degraded` from
+  the `PracticeRewriteResponse` payload in `docs/ARCHITECTURE.md:153` (`degraded` lives on
+  `OkResult<T>` per `ADR-0008:30`), update `docs/ROADMAP.md` `S-304` `kind` to `governance`
+  (matching `GUARDRAILS.md:207` lock on `docs/process/evidence/**`), and update the IPC channel
+  count in `docs/ROADMAP.md` `S-603t`.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md        # §7 locked files
+  - docs/gates/G2.md                  # §4.B defects C1, C2 and watch items, §5 owner decision
+  - docs/CONTRACTS.md
+  - docs/ARCHITECTURE.md              # L153
+  - docs/adr/0008-error-model-and-result-types.md
+  - docs/adr/0009-schema-and-migration-mapping.md
+  - docs/SPEC.md                      # §1 BANK-3, §7 SET-6
+  - docs/ROADMAP.md                   # S-304, S-603t
+
+reuse:
+  - "docs/CONTRACTS.md: preserve existing style, <= 300 lines cap, and Result<Res, DomainError> IPC envelope"
+  - "docs/adr/0009-schema-and-migration-mapping.md: taxonomy_fields(domain, field, sort_order) primary key (domain, field)"
+
+allowed_paths:
+  - "docs/steps/S-207.yaml"
+  - "docs/CONTRACTS.md"
+  - "docs/ARCHITECTURE.md"
+  - "docs/ROADMAP.md"
+
+diff_budget: 100
+
+out_of_scope:
+  - "Modifying ADR-0008 or ADR-0009 unless an irreconcilable contradiction is found (escalate if so)"
+  - "Creating Phase 3 scaffold files in package.json or src/** (deferred to S-301..S-305)"
+  - "Quoting any card expression or gloss from wordie.sqlite"
+
+acceptance:
+  - cmd: "python -c \"import pathlib; txt=pathlib.Path('docs/CONTRACTS.md').read_text(encoding='utf-8'); req=['delete-taxonomy-field','reorder-taxonomy-fields','CardEntity','CreateCardInput','UpdateCardInput']; missing=[r for r in req if r not in txt]; print(f'lines={len(txt.splitlines())} missing={missing}'); assert not missing and len(txt.splitlines()) <= 300\""
+    expect: "exit 0; missing=[]; lines <= 300"
+  - cmd: "python -c \"import pathlib; t=pathlib.Path('docs/ROADMAP.md').read_text(encoding='utf-8'); assert len(t.splitlines()) <= 200; print('ROADMAP lines=', len(t.splitlines()))\""
+    expect: "exit 0; lines <= 200"
+  - cmd: "python spike/check_no_card_text.py"
+    expect: "exit 0; hits=0"
+  - cmd: "git diff --stat -- . ':!docs/steps/S-207.yaml' ':!docs/CONTRACTS.md' ':!docs/ARCHITECTURE.md' ':!docs/ROADMAP.md'"
+    expect: "empty"
+
+escalate_if:
+  - "Adding `delete-taxonomy-field` or `reorder-taxonomy-fields` conflicts with `ADR-0009` foreign keys (`ON DELETE CASCADE`)"
