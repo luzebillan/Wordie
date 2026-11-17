@@ -2,10 +2,10 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-15 (S-206)
-- **Phase:** 2 (Architecture — `G2` ready)
-- **Last completed step:** S-206, Replaced Argon/Flash agent roster with Gemini 4 Hydrogen (`Hydrogen`) in `WORKFLOW.md`, `GUARDRAILS.md`, `STEP_BRIEF_TEMPLATE.yaml`, Phase 3–7 `ROADMAP.md`, and added mandatory end-of-turn handoff rule to `AGENTS.md` / `WORKFLOW.md`
-- **Ready steps:** Next is **G2** (`kind: audit`, Phase Gate 2 audit; implementer: Claude, verifier: owner).
+- **Last updated:** 2026-11-18 (G2)
+- **Phase:** 2 → 3 transition (`G2` passed with remediation step `S-207` before `S-301`)
+- **Last completed step:** G2, Phase Gate 2 audit (`docs/gates/G2.md`, `docs/steps/G2.yaml`) executed by Hydrogen (owner-authorized) and approved (`go`) by owner; `S-207` brief (`docs/steps/S-207.yaml`) created
+- **Ready steps:** Next is **S-207** (`kind: governance`, fix `CONTRACTS.md` C1/C2 defects and align `ARCHITECTURE.md:153` / `S-304` `kind` before `S-301`; implementer: Claude, verifier: owner).
 - **Guardrail enforcement:** manual (verifier) until the Phase 3 tooling lands.
 
 ## Key facts (don't re-derive)
