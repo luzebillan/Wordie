@@ -41,13 +41,13 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-205 | Detailed step ledger for phases 3–7 | governance | Claude | owner (gate) | S-204 | done |
 | S-206 | Replace Argon/Flash roster with Hydrogen & add end-of-turn handoff rule (`WORKFLOW`, `GUARDRAILS`, `STEP_BRIEF_TEMPLATE`, `AGENTS`, `ROADMAP`, `STATUS`) | governance | Hydrogen (owner-authorized) | owner | S-205 | done |
 | G2 | Phase gate 2 | audit | Claude (Hydrogen, owner-authorized) | owner | S-206 | done |
-| S-207 | Fix `CONTRACTS.md` C1/C2 defects (`UsefulExpression` `CreateCardInput` & taxonomy delete/reorder IPC) + align `ARCHITECTURE.md:153` / `S-304` kind | governance | Claude (Hydrogen, owner-authorized) | owner | G2 | ready |
+| S-207 | Fix `CONTRACTS.md` C1/C2 defects (`UsefulExpression` `CreateCardInput` & taxonomy delete/reorder IPC) + align `ARCHITECTURE.md:153` / `S-304` kind | governance | Claude (Hydrogen, owner-authorized) | owner | G2 | done |
 
 ## Phase 3: Foundation (goal: tooling, guardrails, and locked contracts before product code)
 
 | ID | Title | Kind | Implementer | Verifier | Depends | Status |
 |---|---|---|---|---|---|---|
-| S-301 | Project scaffold (`package.json`, Electron + Vite + React + TS `strict` configs, directory skeleton per `ARCHITECTURE.md`) | governance | Claude | Hydrogen | S-207 | todo |
+| S-301 | Project scaffold (`package.json`, Electron + Vite + React + TS `strict` configs, directory skeleton per `ARCHITECTURE.md`) | governance | Claude | Hydrogen | S-207 | ready |
 | S-302 | Lint, architecture, and mutation guardrails (`eslint.config.mjs` strict-type-checked + W1–W4/W6/W13/W14 bans, `.dependency-cruiser.cjs`, `knip.json`, `.jscpd.json`, `stryker.config.mjs`, `governance/thresholds.json`, `governance/boundary-allowlist.json`) | governance | Claude | Hydrogen | S-301 | todo |
 | S-303 | Scope guard, locked-file manifest, and CI workflow (`scripts/check_scope.py`, `scripts/check_locked_manifest.py`, `scripts/check_adr_citations.py`, `governance/locked-manifest.json`, `.github/workflows/ci.yml`) | governance | Claude | Hydrogen | S-302 | todo |
 | S-304 | Prove guardrails against `../Wordie-legacy` (must flag every `GUARDRAILS.md` §1 pattern: 180 `any`, 29 empty catches, alias chains, duplicate helpers, oversized files, fetch mocks, language regexes; output `docs/process/evidence/guardrail-verification.md`) | governance | Hydrogen | Hydrogen | S-303 | todo |

@@ -2,10 +2,10 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-18 (G2)
-- **Phase:** 2 → 3 transition (`G2` passed with remediation step `S-207` before `S-301`)
-- **Last completed step:** G2, Phase Gate 2 audit (`docs/gates/G2.md`, `docs/steps/G2.yaml`) executed by Hydrogen (owner-authorized) and approved (`go`) by owner; `S-207` brief (`docs/steps/S-207.yaml`) created
-- **Ready steps:** Next is **S-207** (`kind: governance`, fix `CONTRACTS.md` C1/C2 defects and align `ARCHITECTURE.md:153` / `S-304` `kind` before `S-301`; implementer: Claude, verifier: owner).
+- **Last updated:** 2026-11-18 (S-207)
+- **Phase:** 3 — Foundation (`S-207` complete; `S-301` ready)
+- **Last completed step:** S-207 (`docs(S-207)` at `3033ac9`: fixed `CONTRACTS.md` C1/C2 defects, aligned `ARCHITECTURE.md:153` & `ROADMAP.md` `S-304`/`S-603t`; executed by Hydrogen with owner-authorized override, approved by owner)
+- **Ready steps:** Next is **S-301** (`kind: governance`, project scaffold: `package.json`, Electron + Vite + React + TS `strict` configs, directory skeleton per `ARCHITECTURE.md`; implementer: Claude, verifier: Hydrogen). Per `WORKFLOW.md` §2, Claude writes `docs/steps/S-301.yaml` and executes `S-301`.
 - **Guardrail enforcement:** manual (verifier) until the Phase 3 tooling lands.
 
 ## Key facts (don't re-derive)
