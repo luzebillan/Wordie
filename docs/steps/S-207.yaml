@@ -2,7 +2,7 @@ id: S-207
 title: "Fix CONTRACTS.md C1/C2 defects (UsefulExpression CreateCardInput & taxonomy delete/reorder IPC) and align Phase 2/3 watch items"
 phase: 2
 kind: governance
-implementer: claude
+implementer: hydrogen    # owner-authorized override ("Owner-authorized override: execute S-207 with Hydrogen")
 verifier: owner
 depends_on: [G2]
 uses_holdout: false

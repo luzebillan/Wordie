@@ -41,7 +41,7 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-205 | Detailed step ledger for phases 3–7 | governance | Claude | owner (gate) | S-204 | done |
 | S-206 | Replace Argon/Flash roster with Hydrogen & add end-of-turn handoff rule (`WORKFLOW`, `GUARDRAILS`, `STEP_BRIEF_TEMPLATE`, `AGENTS`, `ROADMAP`, `STATUS`) | governance | Hydrogen (owner-authorized) | owner | S-205 | done |
 | G2 | Phase gate 2 | audit | Claude (Hydrogen, owner-authorized) | owner | S-206 | done |
-| S-207 | Fix `CONTRACTS.md` C1/C2 defects (`UsefulExpression` `CreateCardInput` & taxonomy delete/reorder IPC) + align `ARCHITECTURE.md:153` / `S-304` kind | governance | Claude | owner | G2 | ready |
+| S-207 | Fix `CONTRACTS.md` C1/C2 defects (`UsefulExpression` `CreateCardInput` & taxonomy delete/reorder IPC) + align `ARCHITECTURE.md:153` / `S-304` kind | governance | Claude (Hydrogen, owner-authorized) | owner | G2 | ready |
 
 ## Phase 3: Foundation (goal: tooling, guardrails, and locked contracts before product code)
 
@@ -50,7 +50,7 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-301 | Project scaffold (`package.json`, Electron + Vite + React + TS `strict` configs, directory skeleton per `ARCHITECTURE.md`) | governance | Claude | Hydrogen | S-207 | todo |
 | S-302 | Lint, architecture, and mutation guardrails (`eslint.config.mjs` strict-type-checked + W1–W4/W6/W13/W14 bans, `.dependency-cruiser.cjs`, `knip.json`, `.jscpd.json`, `stryker.config.mjs`, `governance/thresholds.json`, `governance/boundary-allowlist.json`) | governance | Claude | Hydrogen | S-301 | todo |
 | S-303 | Scope guard, locked-file manifest, and CI workflow (`scripts/check_scope.py`, `scripts/check_locked_manifest.py`, `scripts/check_adr_citations.py`, `governance/locked-manifest.json`, `.github/workflows/ci.yml`) | governance | Claude | Hydrogen | S-302 | todo |
-| S-304 | Prove guardrails against `../Wordie-legacy` (must flag every `GUARDRAILS.md` §1 pattern: 180 `any`, 29 empty catches, alias chains, duplicate helpers, oversized files, fetch mocks, language regexes; output `docs/process/evidence/guardrail-verification.md`) | research | Hydrogen | Hydrogen | S-303 | todo |
+| S-304 | Prove guardrails against `../Wordie-legacy` (must flag every `GUARDRAILS.md` §1 pattern: 180 `any`, 29 empty catches, alias chains, duplicate helpers, oversized files, fetch mocks, language regexes; output `docs/process/evidence/guardrail-verification.md`) | governance | Hydrogen | Hydrogen | S-303 | todo |
 | S-305 | Commit locked TypeScript contracts & structured logger (`src/shared/contracts/{result,errors,cards,settings,ipc}.ts`, `src/shared/logger/index.ts` per `CONTRACTS.md` & `ADR-0008`) | governance | Claude | Hydrogen | S-303 | todo |
 | S-306t | Write and lock tests for `LanguagePack` (`en` & `zh`: `contentLemmas`, `ftsTokens`, `splitSentences`) | test-author | Hydrogen | Hydrogen | S-305 | todo |
 | S-306 | Implement `src/text/lang/{types,en,zh}.ts` (Stryker mutation score ≥ 70%) | build | Hydrogen | Hydrogen | S-306t | todo |
@@ -100,7 +100,7 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-601 | Implement pure `src/domain/rewrite/**` (correction applier, `rankP2UnionSynonyms`, `rankDenseQ3`, `validatePassBEdits`; Stryker ≥ 70%) | build | Hydrogen | Hydrogen | S-601t | todo |
 | S-602t | Write and lock behavior tests (recorded LLM fixtures) for `rewrite-service` (`practice-rewrite`, `practice-pure-listener`, `practice-ai-version`, `Q3` degraded fallback `RW-24`) | test-author | Hydrogen | Hydrogen | S-601 | todo |
 | S-602 | Implement `src/main/services/rewrite-service.ts` and verify on `eval/rewrite-visible.json` + hidden holdout (`uses_holdout: true`; `CompositeScore >= 75.0`, `Precision >= 0.80`, `VocabRecall >= 0.50`, `TrapViolationRate == 0`) | build | Hydrogen | Hydrogen | S-602t | todo |
-| S-603t | Write and lock contract tests for all 41 IPC `invoke` handlers, preload bridge, and renderer IPC client (`CONTRACTS.md` §4) | test-author | Hydrogen | Hydrogen | S-602 | todo |
+| S-603t | Write and lock contract tests for all 43 IPC `invoke` handlers, preload bridge, and renderer IPC client (`CONTRACTS.md` §4) | test-author | Hydrogen | Hydrogen | S-602 | todo |
 | S-603 | Implement `src/main/boundary/ipc-handlers/**`, `src/preload/index.ts`, and `src/renderer/boundary/ipc-client/**` | build | Hydrogen | Hydrogen | S-603t | todo |
 | S-604 | Implement app shell UI: frameless `Titlebar`, `SplashScreen`, `Dashboard` & `Sidebar` router, global shortcut dispatcher, and toast/degraded-mode banner (`APP-1..5`, `SET-5`) | build | Hydrogen | Hydrogen | S-603 | todo |
 | S-605 | Implement Practice workspace UI (`PracticePage`: Rewrite inline diff chips for `correction` & `vocabulary`, click-to-preview `CardPreviewModal`, Pure Listener, AI Version, `NewCardModal` overlay, 50-session milestone bar; `RW-25`, `PRAC-1..4`) | build | Hydrogen | Hydrogen | S-604 | todo |

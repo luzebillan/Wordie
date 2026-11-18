@@ -1,6 +1,6 @@
 # Wordie v3 Contracts: Domain Types, IPC, LLM Gateway & Response Schemas
 
-Status: **Accepted (`S-204`).** Blueprint for `src/shared/contracts/**` and `prompts/**` (both hash-locked in Phase 3 per `GUARDRAILS.md` §7). No implementation step may alter these types or schemas without a `kind: governance` step.
+Status: **Accepted (`S-204`, updated `S-207`).** Blueprint for `src/shared/contracts/**` and `prompts/**` (both hash-locked in Phase 3 per `GUARDRAILS.md` §7). No implementation step may alter these types or schemas without a `kind: governance` step.
 
 ---
 
@@ -39,7 +39,7 @@ export type UsefulExpressionCard = CardBase & {
   readonly kind: 'useful_expression';
   readonly definition: string;
   readonly nuance?: string;
-  readonly examples: readonly string[];
+  readonly examples: readonly string[]; // Normalized to [] when omitted on input (ADR-0009, BANK-3)
   readonly style: RegisterStyle;
 };
 
@@ -69,10 +69,10 @@ export type ReadyVersionCard = CardBase & {
 export type CardEntity = UsefulExpressionCard | DailyWordCard | GlossaryCard | ReadyVersionCard;
 
 export type CreateCardInput =
-  | Omit<UsefulExpressionCard, keyof CardBase> & { readonly languagePair?: LanguagePair }
-  | Omit<DailyWordCard, keyof CardBase> & { readonly languagePair?: LanguagePair }
-  | Omit<GlossaryCard, keyof CardBase> & { readonly languagePair?: LanguagePair }
-  | Omit<ReadyVersionCard, keyof CardBase> & { readonly languagePair?: LanguagePair };
+  | (Omit<UsefulExpressionCard, keyof CardBase | 'examples'> & { readonly expression: string; readonly examples?: readonly string[]; readonly languagePair?: LanguagePair })
+  | (Omit<DailyWordCard, keyof CardBase> & { readonly languagePair?: LanguagePair })
+  | (Omit<GlossaryCard, keyof CardBase> & { readonly languagePair?: LanguagePair })
+  | (Omit<ReadyVersionCard, keyof CardBase> & { readonly languagePair?: LanguagePair });
 
 export type UpdateCardInput = { readonly id: number; readonly patch: CreateCardInput };
 ```
@@ -267,6 +267,8 @@ export type PracticeRewriteResponse = {
 | `validate-ai-api` | `{ url: string; apiKey: string; model: string }` | `{ model: string; latencyMs: number }` | `SET-2`, `F-042` |
 | `get-taxonomy-counts` | `void` | `ReadonlyArray<{ domain: string; field: string; sortOrder: number; cardCount: number }>` | `GLOS-2`, `SET-6`, `F-034`, `F-046` |
 | `upsert-taxonomy-field` | `{ domain: string; field: string; sortOrder?: number }` | `{ domain: string; field: string }` | `GLOS-2`, `SET-6`, `F-034`, `F-046` |
+| `delete-taxonomy-field` | `{ domain: string; field?: string }` | `{ deletedCount: number }` | `SET-6`, `F-046` |
+| `reorder-taxonomy-fields` | `{ items: ReadonlyArray<{ domain: string; field: string; sortOrder: number }> }` | `{ updatedCount: number }` | `SET-6`, `F-046` |
 | `migrate-glossary-domain` | `{ fromDomain: string; toDomain: string }` | `{ updatedCards: number }` | `SET-6`, `F-046` |
 | `migrate-glossary-field` | `{ domain: string; fromField: string; toField: string; targetDomain?: string }` | `{ updatedCards: number }` | `SET-6`, `F-046` |
 | `get-orphaned-glossary-tags` | `void` | `ReadonlyArray<TaxonomyTag & { cardCount: number }>` | `SET-6`, `F-046` |

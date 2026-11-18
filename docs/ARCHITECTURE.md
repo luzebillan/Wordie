@@ -150,7 +150,7 @@ sequenceDiagram
     GW-->>Svc: { edits: RawPolishEdit[] }
     Svc->>Dom: validatePassBEdits(correctedDraft, edits, candidates) [RW-21a..c, RW-22]
     Dom-->>Svc: { validEdits, rejectedDiagnostics }
-    Svc-->>UI: Result.ok({ correctedDraft, corrections, vocabularyEdits, degraded, diagnostics })
+    Svc-->>UI: Result.ok({ correctedDraft, corrections, vocabularyEdits, diagnostics }, degraded)
 ```
 
 ### 6.5 Self-Contained Backup & v2→v3 Migration (`DATA-1`, `MIG-1..3`, `ADR-0005`)
