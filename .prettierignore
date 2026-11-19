@@ -1,0 +1,11 @@
+docs/
+eval/
+spike/
+scripts/
+dist/
+dist-electron/
+node_modules/
+coverage/
+reports/
+package-lock.json
+AGENTS.md
