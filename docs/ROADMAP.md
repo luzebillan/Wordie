@@ -42,78 +42,79 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-206 | Replace Argon/Flash roster with Hydrogen & add end-of-turn handoff rule (`WORKFLOW`, `GUARDRAILS`, `STEP_BRIEF_TEMPLATE`, `AGENTS`, `ROADMAP`, `STATUS`) | governance | Hydrogen (owner-authorized) | owner | S-205 | done |
 | G2 | Phase gate 2 | audit | Claude (Hydrogen, owner-authorized) | owner | S-206 | done |
 | S-207 | Fix `CONTRACTS.md` C1/C2 defects (`UsefulExpression` `CreateCardInput` & taxonomy delete/reorder IPC) + align `ARCHITECTURE.md:153` / `S-304` kind | governance | Claude (Hydrogen, owner-authorized) | owner | G2 | done |
+| S-208 | Adopt Gemini 4 Neon subagent-isolated orchestration, ban owner-waived verification, and reserve Claude Opus 5.5 for phase gates (`WORKFLOW`, `GUARDRAILS`, `STEP_BRIEF_TEMPLATE`, `AGENTS`, `ROADMAP`, `STATUS`) | governance | Neon (owner-authorized) | owner | S-207 | done |
 
 ## Phase 3: Foundation (goal: tooling, guardrails, and locked contracts before product code)
 
 | ID | Title | Kind | Implementer | Verifier | Depends | Status |
 |---|---|---|---|---|---|---|
-| S-301 | Project scaffold (`package.json`, Electron + Vite + React + TS `strict` configs, directory skeleton per `ARCHITECTURE.md`) | governance | Claude | Hydrogen | S-207 | ready |
-| S-302 | Lint, architecture, and mutation guardrails (`eslint.config.mjs` strict-type-checked + W1–W4/W6/W13/W14 bans, `.dependency-cruiser.cjs`, `knip.json`, `.jscpd.json`, `stryker.config.mjs`, `governance/thresholds.json`, `governance/boundary-allowlist.json`) | governance | Claude | Hydrogen | S-301 | todo |
-| S-303 | Scope guard, locked-file manifest, and CI workflow (`scripts/check_scope.py`, `scripts/check_locked_manifest.py`, `scripts/check_adr_citations.py`, `governance/locked-manifest.json`, `.github/workflows/ci.yml`) | governance | Claude | Hydrogen | S-302 | todo |
-| S-304 | Prove guardrails against `../Wordie-legacy` (must flag every `GUARDRAILS.md` §1 pattern: 180 `any`, 29 empty catches, alias chains, duplicate helpers, oversized files, fetch mocks, language regexes; output `docs/process/evidence/guardrail-verification.md`) | governance | Hydrogen | Hydrogen | S-303 | todo |
-| S-305 | Commit locked TypeScript contracts & structured logger (`src/shared/contracts/{result,errors,cards,settings,ipc}.ts`, `src/shared/logger/index.ts` per `CONTRACTS.md` & `ADR-0008`) | governance | Claude | Hydrogen | S-303 | todo |
-| S-306t | Write and lock tests for `LanguagePack` (`en` & `zh`: `contentLemmas`, `ftsTokens`, `splitSentences`) | test-author | Hydrogen | Hydrogen | S-305 | todo |
-| S-306 | Implement `src/text/lang/{types,en,zh}.ts` (Stryker mutation score ≥ 70%) | build | Hydrogen | Hydrogen | S-306t | todo |
-| S-307 | Record/replay LLM test harness & Rewrite evaluation runner (`test/harness/record-replay.ts`, `test/harness/rewrite-eval-runner.ts`) | build | Hydrogen | Hydrogen | S-306 | todo |
-| G3 | Phase gate 3 | audit | Claude | owner | S-304, S-307 | todo |
+| S-301 | Project scaffold (`package.json`, Electron + Vite + React + TS `strict` configs, directory skeleton per `ARCHITECTURE.md`) | governance | Neon | Opus (or Neon → G3) | S-208 | ready |
+| S-302 | Lint, architecture, and mutation guardrails (`eslint.config.mjs` strict-type-checked + W1–W4/W6/W13/W14 bans, `.dependency-cruiser.cjs`, `knip.json`, `.jscpd.json`, `stryker.config.mjs`, `governance/thresholds.json`, `governance/boundary-allowlist.json`) | governance | Neon | Opus (or Neon → G3) | S-301 | todo |
+| S-303 | Scope guard, locked-file manifest, and CI workflow (`scripts/check_scope.py`, `scripts/check_locked_manifest.py`, `scripts/check_adr_citations.py`, `governance/locked-manifest.json`, `.github/workflows/ci.yml`) | governance | Neon | Opus (or Neon → G3) | S-302 | todo |
+| S-304 | Prove guardrails against `../Wordie-legacy` (must flag every `GUARDRAILS.md` §1 pattern: 180 `any`, 29 empty catches, alias chains, duplicate helpers, oversized files, fetch mocks, language regexes; output `docs/process/evidence/guardrail-verification.md`) | governance | Neon | Neon (subagent) | S-303 | todo |
+| S-305 | Commit locked TypeScript contracts & structured logger (`src/shared/contracts/{result,errors,cards,settings,ipc}.ts`, `src/shared/logger/index.ts` per `CONTRACTS.md` & `ADR-0008`) | governance | Neon | Opus (or Neon → G3) | S-303 | todo |
+| S-306t | Write and lock tests for `LanguagePack` (`en` & `zh`: `contentLemmas`, `ftsTokens`, `splitSentences`) | test-author | Neon | Neon (subagent) | S-305 | todo |
+| S-306 | Implement `src/text/lang/{types,en,zh}.ts` (Stryker mutation score ≥ 70%) | build | Neon | Neon (subagent) | S-306t | todo |
+| S-307 | Record/replay LLM test harness & Rewrite evaluation runner (`test/harness/record-replay.ts`, `test/harness/rewrite-eval-runner.ts`) | build | Neon | Neon (subagent) | S-306 | todo |
+| G3 | Phase gate 3 | audit | Claude Opus | owner | S-304, S-307 | todo |
 
 ## Phase 4: Data layer (goal: SQLite schema, repositories, backup archive, and v2→v3 import verified on real data)
 
 | ID | Title | Kind | Implementer | Verifier | Depends | Status |
 |---|---|---|---|---|---|---|
-| S-401t | Write and lock unit tests for pure card domain invariants & C3 text builder (`BANK-1..3`, `ADR-0007`) | test-author | Hydrogen | Hydrogen | G3 | todo |
-| S-401 | Implement `src/domain/cards/**` (structural validation, C3 `${expression} — ${meaning}` builder, counter rules; Stryker ≥ 70%) | build | Hydrogen | Hydrogen | S-401t | todo |
-| S-402t | Write and lock contract tests for SQLite connection, migration `001_init.sql`, Kysely schema, and `zod` row mappers (`ADR-0009`) | test-author | Hydrogen | Hydrogen | S-401 | todo |
-| S-402 | Implement `src/main/boundary/db/{connection,migrations,schema,mappers}.ts` (`PRAGMA user_version = 1`, `WAL`, `foreign_keys = ON`, `cards_fts`) | build | Hydrogen | Hydrogen | S-402t | todo |
-| S-403t | Write and lock tests for card, taxonomy, review-log, and settings repositories + FTS5 CJK/diacritic sync (`BANK`, `GLOS-2`, `SET-6`, `SRCH-2`) | test-author | Hydrogen | Hydrogen | S-402 | todo |
-| S-403 | Implement `src/main/boundary/db/repos/{cards,taxonomy,review-logs,settings}-repo.ts` (atomic card+tags+FTS5+BLOB transactions) | build | Hydrogen | Hydrogen | S-403t | todo |
-| S-404t | Write and lock tests for local image asset validation/storage and self-contained `.wordie-backup.zip` pack/unpack (`DW-2`, `DATA-1`, `ADR-0005`, `ADR-0009`) | test-author | Hydrogen | Hydrogen | S-403 | todo |
-| S-404 | Implement `src/main/boundary/fs-archive/**` and `src/main/services/backup-service.ts` (hash-verified `manifest.json` + `data.json` + `images/*`) | build | Hydrogen | Hydrogen | S-404t | todo |
-| S-405t | Write and lock tests for deterministic v2→v3 archive import (`MIG-1..3`, `ADR-0009`, `V2ImportReport` invariants on synthetic & archived data) | test-author | Hydrogen | Hydrogen | S-404 | todo |
-| S-405 | Implement `src/main/services/migration-service.ts` and verify against a read-only temp copy of archived `wordie.sqlite` (`1,064` imported, `#11`/`#725` skipped, `#413` normalized, `#867` untagged, `187` cleared image refs; Stryker ≥ 70%) | build | Hydrogen | Hydrogen | S-405t | todo |
-| G4 | Phase gate 4 | audit | Claude | owner | S-405 | todo |
+| S-401t | Write and lock unit tests for pure card domain invariants & C3 text builder (`BANK-1..3`, `ADR-0007`) | test-author | Neon | Neon (subagent) | G3 | todo |
+| S-401 | Implement `src/domain/cards/**` (structural validation, C3 `${expression} — ${meaning}` builder, counter rules; Stryker ≥ 70%) | build | Neon | Neon (subagent) | S-401t | todo |
+| S-402t | Write and lock contract tests for SQLite connection, migration `001_init.sql`, Kysely schema, and `zod` row mappers (`ADR-0009`) | test-author | Neon | Neon (subagent) | S-401 | todo |
+| S-402 | Implement `src/main/boundary/db/{connection,migrations,schema,mappers}.ts` (`PRAGMA user_version = 1`, `WAL`, `foreign_keys = ON`, `cards_fts`) | build | Neon | Neon (subagent) | S-402t | todo |
+| S-403t | Write and lock tests for card, taxonomy, review-log, and settings repositories + FTS5 CJK/diacritic sync (`BANK`, `GLOS-2`, `SET-6`, `SRCH-2`) | test-author | Neon | Neon (subagent) | S-402 | todo |
+| S-403 | Implement `src/main/boundary/db/repos/{cards,taxonomy,review-logs,settings}-repo.ts` (atomic card+tags+FTS5+BLOB transactions) | build | Neon | Neon (subagent) | S-403t | todo |
+| S-404t | Write and lock tests for local image asset validation/storage and self-contained `.wordie-backup.zip` pack/unpack (`DW-2`, `DATA-1`, `ADR-0005`, `ADR-0009`) | test-author | Neon | Neon (subagent) | S-403 | todo |
+| S-404 | Implement `src/main/boundary/fs-archive/**` and `src/main/services/backup-service.ts` (hash-verified `manifest.json` + `data.json` + `images/*`) | build | Neon | Neon (subagent) | S-404t | todo |
+| S-405t | Write and lock tests for deterministic v2→v3 archive import (`MIG-1..3`, `ADR-0009`, `V2ImportReport` invariants on synthetic & archived data) | test-author | Neon | Neon (subagent) | S-404 | todo |
+| S-405 | Implement `src/main/services/migration-service.ts` and verify against a read-only temp copy of archived `wordie.sqlite` (`1,064` imported, `#11`/`#725` skipped, `#413` normalized, `#867` untagged, `187` cleared image refs; Stryker ≥ 70%) | build | Neon | Neon (subagent) | S-405t | todo |
+| G4 | Phase gate 4 | audit | Claude Opus | owner | S-405 | todo |
 
 ## Phase 5: Core services (goal: LLM gateway, ONNX embedder, search, SRS, and card/taxonomy/settings services)
 
 | ID | Title | Kind | Implementer | Verifier | Depends | Status |
 |---|---|---|---|---|---|---|
-| S-501 | Commit and hash-lock default prompt templates (`prompts/*.txt` for all 9 `PromptId` entries per `CONTRACTS.md` §3.2) | governance | Claude | Hydrogen | G4 | todo |
-| S-502t | Write and lock contract/parser tests for `callStructured` (1-retry schema repair, custom prompt override `SET-4`, typed `DomainError` mapping `ADR-0008`) | test-author | Hydrogen | Hydrogen | S-501 | todo |
-| S-502 | Implement `src/main/boundary/llm-gateway/**` (`callStructured<T>(promptId, input, schema)`) | build | Hydrogen | Hydrogen | S-502t | todo |
-| S-503t | Write and lock contract tests for local ONNX embedder boundary (`M1` `q8`, `384`-d `Float32Array` $\leftrightarrow$ `1,536`-byte `BLOB`, degraded fallback) | test-author | Hydrogen | Hydrogen | G4 | todo |
-| S-503 | Implement `src/main/boundary/embedder/**` (`Xenova/paraphrase-multilingual-MiniLM-L12-v2`, mean pool, L2 norm per `ADR-0007`) | build | Hydrogen | Hydrogen | S-503t | todo |
-| S-504t | Write and lock unit/service tests for search query parser (`is:due`, `tag:`, `type:`), cosine top-$K$ ranker, and `search-service` (`SRCH-1..3`, `NEW-3`, `LIB-4`) | test-author | Hydrogen | Hydrogen | S-503 | todo |
-| S-504a | Implement pure `src/domain/search/**` (filter token parser + cosine similarity ranker; Stryker ≥ 70%) | build | Hydrogen | Hydrogen | S-504t | todo |
-| S-504b | Implement `src/main/services/search-service.ts` (combining FTS5, structured filters, and in-memory `M1/C3` vector similarity) | build | Hydrogen | Hydrogen | S-504a | todo |
-| S-505t | Write and lock unit/service tests for spaced-repetition scheduling, grading (`easyThreshold`, `goodThreshold`, `srsReward`, `srsPenalty`), undo, and `revision-service` (`REV-1..6`, `LIB-3`) | test-author | Hydrogen | Hydrogen | S-403 | todo |
-| S-505a | Implement pure `src/domain/srs/**` (SM-2/response-time scheduler, reset-to-New, undo snapshot; Stryker ≥ 70%) | build | Hydrogen | Hydrogen | S-505t | todo |
-| S-505b | Implement `src/main/services/revision-service.ts` (due queue, atomic review + `review_logs`, session undo, AI cloze `REV-5`) | build | Hydrogen | Hydrogen | S-505a, S-502 | todo |
-| S-506t | Write and lock tests for `card-service`, `taxonomy-service`, `settings-service`, `boundary/http-sketch`, and `boundary/updater` (`NEW-2`, `DW-1..2`, `GLOS-1..2`, `RV-1..2`, `SET-1..6`, `APP-4`) | test-author | Hydrogen | Hydrogen | S-502, S-503 | todo |
-| S-506 | Implement `src/main/services/{card,taxonomy,settings}-service.ts`, `src/main/boundary/http-sketch/**`, and `src/main/boundary/updater/**` | build | Hydrogen | Hydrogen | S-506t | todo |
-| G5 | Phase gate 5 | audit | Claude | owner | S-504b, S-505b, S-506 | todo |
+| S-501 | Commit and hash-lock default prompt templates (`prompts/*.txt` for all 9 `PromptId` entries per `CONTRACTS.md` §3.2) | governance | Neon | Opus (or Neon → G5) | G4 | todo |
+| S-502t | Write and lock contract/parser tests for `callStructured` (1-retry schema repair, custom prompt override `SET-4`, typed `DomainError` mapping `ADR-0008`) | test-author | Neon | Neon (subagent) | S-501 | todo |
+| S-502 | Implement `src/main/boundary/llm-gateway/**` (`callStructured<T>(promptId, input, schema)`) | build | Neon | Neon (subagent) | S-502t | todo |
+| S-503t | Write and lock contract tests for local ONNX embedder boundary (`M1` `q8`, `384`-d `Float32Array` $\leftrightarrow$ `1,536`-byte `BLOB`, degraded fallback) | test-author | Neon | Neon (subagent) | G4 | todo |
+| S-503 | Implement `src/main/boundary/embedder/**` (`Xenova/paraphrase-multilingual-MiniLM-L12-v2`, mean pool, L2 norm per `ADR-0007`) | build | Neon | Neon (subagent) | S-503t | todo |
+| S-504t | Write and lock unit/service tests for search query parser (`is:due`, `tag:`, `type:`), cosine top-$K$ ranker, and `search-service` (`SRCH-1..3`, `NEW-3`, `LIB-4`) | test-author | Neon | Neon (subagent) | S-503 | todo |
+| S-504a | Implement pure `src/domain/search/**` (filter token parser + cosine similarity ranker; Stryker ≥ 70%) | build | Neon | Neon (subagent) | S-504t | todo |
+| S-504b | Implement `src/main/services/search-service.ts` (combining FTS5, structured filters, and in-memory `M1/C3` vector similarity) | build | Neon | Neon (subagent) | S-504a | todo |
+| S-505t | Write and lock unit/service tests for spaced-repetition scheduling, grading (`easyThreshold`, `goodThreshold`, `srsReward`, `srsPenalty`), undo, and `revision-service` (`REV-1..6`, `LIB-3`) | test-author | Neon | Neon (subagent) | S-403 | todo |
+| S-505a | Implement pure `src/domain/srs/**` (SM-2/response-time scheduler, reset-to-New, undo snapshot; Stryker ≥ 70%) | build | Neon | Neon (subagent) | S-505t | todo |
+| S-505b | Implement `src/main/services/revision-service.ts` (due queue, atomic review + `review_logs`, session undo, AI cloze `REV-5`) | build | Neon | Neon (subagent) | S-505a, S-502 | todo |
+| S-506t | Write and lock tests for `card-service`, `taxonomy-service`, `settings-service`, `boundary/http-sketch`, and `boundary/updater` (`NEW-2`, `DW-1..2`, `GLOS-1..2`, `RV-1..2`, `SET-1..6`, `APP-4`) | test-author | Neon | Neon (subagent) | S-502, S-503 | todo |
+| S-506 | Implement `src/main/services/{card,taxonomy,settings}-service.ts`, `src/main/boundary/http-sketch/**`, and `src/main/boundary/updater/**` | build | Neon | Neon (subagent) | S-506t | todo |
+| G5 | Phase gate 5 | audit | Claude Opus | owner | S-504b, S-505b, S-506 | todo |
 
 ## Phase 6: Features (goal: Rewrite pipeline verified on visible + hidden test sets, IPC wiring, and full React UI)
 
 | ID | Title | Kind | Implementer | Verifier | Depends | Status |
 |---|---|---|---|---|---|---|
-| S-601t | Write and lock unit tests for pure Rewrite domain: Pass A correction applier, two-channel candidate set union (`P2` dense top-20 $\cup$ synonym-lemma match ≤ 30), `Q3` window chunker, and `RW-21a..c`/`RW-22` validator (`RW-10..23`, `ADR-0007`) | test-author | Hydrogen | Hydrogen | G5 | todo |
-| S-601 | Implement pure `src/domain/rewrite/**` (correction applier, `rankP2UnionSynonyms`, `rankDenseQ3`, `validatePassBEdits`; Stryker ≥ 70%) | build | Hydrogen | Hydrogen | S-601t | todo |
-| S-602t | Write and lock behavior tests (recorded LLM fixtures) for `rewrite-service` (`practice-rewrite`, `practice-pure-listener`, `practice-ai-version`, `Q3` degraded fallback `RW-24`) | test-author | Hydrogen | Hydrogen | S-601 | todo |
-| S-602 | Implement `src/main/services/rewrite-service.ts` and verify on `eval/rewrite-visible.json` + hidden holdout (`uses_holdout: true`; `CompositeScore >= 75.0`, `Precision >= 0.80`, `VocabRecall >= 0.50`, `TrapViolationRate == 0`) | build | Hydrogen | Hydrogen | S-602t | todo |
-| S-603t | Write and lock contract tests for all 43 IPC `invoke` handlers, preload bridge, and renderer IPC client (`CONTRACTS.md` §4) | test-author | Hydrogen | Hydrogen | S-602 | todo |
-| S-603 | Implement `src/main/boundary/ipc-handlers/**`, `src/preload/index.ts`, and `src/renderer/boundary/ipc-client/**` | build | Hydrogen | Hydrogen | S-603t | todo |
-| S-604 | Implement app shell UI: frameless `Titlebar`, `SplashScreen`, `Dashboard` & `Sidebar` router, global shortcut dispatcher, and toast/degraded-mode banner (`APP-1..5`, `SET-5`) | build | Hydrogen | Hydrogen | S-603 | todo |
-| S-605 | Implement Practice workspace UI (`PracticePage`: Rewrite inline diff chips for `correction` & `vocabulary`, click-to-preview `CardPreviewModal`, Pure Listener, AI Version, `NewCardModal` overlay, 50-session milestone bar; `RW-25`, `PRAC-1..4`) | build | Hydrogen | Hydrogen | S-604 | todo |
-| S-606 | Implement New Cards workspace UI (`NewCardsPage`: `UsefulExpressions`, `DailyWords` with image upload/download, `Glossary` with `GlossaryTaxonomySelector`, `ReadyVersions` with AI pair drafting, live `FuzzyMatchList` with `+1` counter buttons; `NEW-1..4`, `DW-1..2`, `GLOS-1..2`, `RV-1..2`) | build | Hydrogen | Hydrogen | S-604 | todo |
-| S-607 | Implement Library & Search UI (`LibraryPage` grid/table toggle, `AdvancedFilterBar`, batch delete/reset with `ConfirmDialog`, `CardPreviewModal` with Web Speech & similar cards, `CardEditForm`, `SearchResultsPage` + `Ctrl+K` popup; `LIB-1..5`, `SRCH-1..3`) | build | Hydrogen | Hydrogen | S-606 | todo |
-| S-608 | Implement Revision & Settings UI (`RevisionPage` with flip/forget/undo/shuffle/inline-edit/AI-cloze/reversal; `SettingsModal` across General, API, Prompts with mandatory `SET-4` warning banner, Shortcuts recorder, `GlossaryTaxonomyManager`, and Backup/Data actions; `REV-1..6`, `SET-1..6`, `DATA-1`) | build | Hydrogen | Hydrogen | S-607 | todo |
-| G6 | Phase gate 6 | audit | Claude | owner | S-605, S-608 | todo |
+| S-601t | Write and lock unit tests for pure Rewrite domain: Pass A correction applier, two-channel candidate set union (`P2` dense top-20 $\cup$ synonym-lemma match ≤ 30), `Q3` window chunker, and `RW-21a..c`/`RW-22` validator (`RW-10..23`, `ADR-0007`) | test-author | Neon | Neon (subagent) | G5 | todo |
+| S-601 | Implement pure `src/domain/rewrite/**` (correction applier, `rankP2UnionSynonyms`, `rankDenseQ3`, `validatePassBEdits`; Stryker ≥ 70%) | build | Neon | Neon (subagent) | S-601t | todo |
+| S-602t | Write and lock behavior tests (recorded LLM fixtures) for `rewrite-service` (`practice-rewrite`, `practice-pure-listener`, `practice-ai-version`, `Q3` degraded fallback `RW-24`) | test-author | Neon | Neon (subagent) | S-601 | todo |
+| S-602 | Implement `src/main/services/rewrite-service.ts` and verify on `eval/rewrite-visible.json` + hidden holdout (`uses_holdout: true`; `CompositeScore >= 75.0`, `Precision >= 0.80`, `VocabRecall >= 0.50`, `TrapViolationRate == 0`) | build | Neon | Neon (subagent) | S-602t | todo |
+| S-603t | Write and lock contract tests for all 43 IPC `invoke` handlers, preload bridge, and renderer IPC client (`CONTRACTS.md` §4) | test-author | Neon | Neon (subagent) | S-602 | todo |
+| S-603 | Implement `src/main/boundary/ipc-handlers/**`, `src/preload/index.ts`, and `src/renderer/boundary/ipc-client/**` | build | Neon | Neon (subagent) | S-603t | todo |
+| S-604 | Implement app shell UI: frameless `Titlebar`, `SplashScreen`, `Dashboard` & `Sidebar` router, global shortcut dispatcher, and toast/degraded-mode banner (`APP-1..5`, `SET-5`) | build | Neon | Neon (subagent) | S-603 | todo |
+| S-605 | Implement Practice workspace UI (`PracticePage`: Rewrite inline diff chips for `correction` & `vocabulary`, click-to-preview `CardPreviewModal`, Pure Listener, AI Version, `NewCardModal` overlay, 50-session milestone bar; `RW-25`, `PRAC-1..4`) | build | Neon | Neon (subagent) | S-604 | todo |
+| S-606 | Implement New Cards workspace UI (`NewCardsPage`: `UsefulExpressions`, `DailyWords` with image upload/download, `Glossary` with `GlossaryTaxonomySelector`, `ReadyVersions` with AI pair drafting, live `FuzzyMatchList` with `+1` counter buttons; `NEW-1..4`, `DW-1..2`, `GLOS-1..2`, `RV-1..2`) | build | Neon | Neon (subagent) | S-604 | todo |
+| S-607 | Implement Library & Search UI (`LibraryPage` grid/table toggle, `AdvancedFilterBar`, batch delete/reset with `ConfirmDialog`, `CardPreviewModal` with Web Speech & similar cards, `CardEditForm`, `SearchResultsPage` + `Ctrl+K` popup; `LIB-1..5`, `SRCH-1..3`) | build | Neon | Neon (subagent) | S-606 | todo |
+| S-608 | Implement Revision & Settings UI (`RevisionPage` with flip/forget/undo/shuffle/inline-edit/AI-cloze/reversal; `SettingsModal` across General, API, Prompts with mandatory `SET-4` warning banner, Shortcuts recorder, `GlossaryTaxonomyManager`, and Backup/Data actions; `REV-1..6`, `SET-1..6`, `DATA-1`) | build | Neon | Neon (subagent) | S-607 | todo |
+| G6 | Phase gate 6 | audit | Claude Opus | owner | S-605, S-608 | todo |
 
 ## Phase 7: Cutover (goal: migration rehearsal, 100% parity verification, packaging, and v3.0.0 release)
 
 | ID | Title | Kind | Implementer | Verifier | Depends | Status |
 |---|---|---|---|---|---|---|
-| S-701 | Full v2→v3 import & backup round-trip rehearsal on a copy of the archived v2 dataset + Playwright E2E smoke suite across all 6 pages | build | Hydrogen | Hydrogen | G6 | todo |
-| S-702 | Feature parity & requirement verification audit (`55/55` `FEATURE_INVENTORY.md` items and `57/57` `SPEC.md` requirements verified with `file:line` & test evidence) | research | Hydrogen | Hydrogen | S-701 | todo |
-| S-703 | Production Electron build/packaging verification, cutover runbook, and `v3.0.0` release tag | ops | Claude | owner | S-702 | todo |
-| G7 | Final release gate | audit | Claude | owner | S-703 | todo |
+| S-701 | Full v2→v3 import & backup round-trip rehearsal on a copy of the archived v2 dataset + Playwright E2E smoke suite across all 6 pages | build | Neon | Neon (subagent) | G6 | todo |
+| S-702 | Feature parity & requirement verification audit (`55/55` `FEATURE_INVENTORY.md` items and `57/57` `SPEC.md` requirements verified with `file:line` & test evidence) | research | Neon | Neon (subagent) | S-701 | todo |
+| S-703 | Production Electron build/packaging verification, cutover runbook, and `v3.0.0` release tag | ops | Neon | Opus (or Neon → G7) | S-702 | todo |
+| G7 | Final release gate | audit | Claude Opus | owner | S-703 | todo |

@@ -176,13 +176,13 @@ The result is a single table, *pattern → caught yes/no*. You can check it with
 
 ## 5. What this means for model assignment
 
-| | Hydrogen | Claude |
+| | Gemini 4 Neon (High) | Claude Opus 5.5 |
 |---|---|---|
-| May implement | All non-governance/non-audit steps: routine contract-locked steps with `diff_budget` ≤ 200; prompts, migrations, retrieval, services, and UI with `diff_budget` ≤ 400 | Governance steps (configs, thresholds, contracts) and phase gate audits |
-| Verifies | Every Hydrogen step, in a **fresh** conversation with an adversarial checklist | Phase audits and random spot checks of verified steps |
+| May implement | All non-audit steps: routine contract-locked steps (`diff_budget` ≤ 200; `Hydrogen` optional manual backup), `test-author`, complex `build`/UI/migration/retrieval (`diff_budget` ≤ 400), and `governance` / `ops` steps under brief constraints | Non-negotiable Phase Gate audits (`G3`–`G7`) and 3rd-rejection / contract escalations |
+| Verifies | Every step in an isolated `invoke_subagent` (`TypeName: "self"`, `Model: "inherit"`, zero file edits verified by `git status --porcelain`). **`owner-waived` skipping is prohibited.** Any `governance` step verified by `Neon` is pinned into the next Phase Gate's mandatory `Opus` inspection list | Phase Gate audits (using Orchestrator's pre-packaged **Audit Dossier** to fit within one 5h quota window), mandatory re-audit of Neon-verified `governance` steps, random spot checks, and optional `governance` verification |
 
 > [!WARNING]
-> When Hydrogen verifies Hydrogen's work, they share same-model blind spots. Fresh-conversation isolation, the hidden test set, the mutation score, machine gates, and Claude's phase audits exist to catch what same-model review misses. The rules accept that **[R] items will sometimes slip through**; the [M] and [S] layers are designed so that such misses stay small and local.
+> When `Neon` verifies `Neon`'s work, they share same-model blind spots. Strict `invoke_subagent` context isolation (no implementer narrative passed to the verifier), zero `owner-waived` bypasses, locked tests, mutation scores, the hidden test set, machine gates, and non-negotiable `Claude Opus 5.5` Phase Gates exist to catch what same-model review misses. The rules accept that **[R] items will sometimes slip through**; the [M] and [S] layers are designed so that such misses stay small and local.
 
 ---
 

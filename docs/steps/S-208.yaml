@@ -1,0 +1,56 @@
+id: S-208
+phase: 2
+title: "Adopt Gemini 4 Neon subagent-isolated orchestration, abolish owner-waived verification, and reserve Claude Opus 5.5 for phase gates"
+kind: governance
+implementer: neon    # Executed by Neon per owner authorization before Phase 3 restart
+verifier: owner
+depends_on: [S-207]
+uses_holdout: false
+
+goal: >
+  Update AGENTS.md, WORKFLOW.md, GUARDRAILS.md, STEP_BRIEF_TEMPLATE.yaml, ROADMAP.md, and STATUS.md
+  so Gemini 4 Neon (High) executes Orchestrator, Test-Author, Implementer (including governance and ops),
+  and isolated subagent Verifier roles; invoke_subagent provides strict fresh-context verification with
+  zero file edits; owner-waived verification is permanently banned; and Claude Opus 5.5 (no Sonnet)
+  is reserved for Phase Gate audits (G3-G7) via pre-packaged Audit Dossiers plus 3rd-rejection escalations.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/process/STEP_BRIEF_TEMPLATE.yaml
+  - docs/ROADMAP.md
+  - docs/STATUS.md
+
+reuse: []
+
+allowed_paths:
+  - "docs/steps/S-208.yaml"
+  - "AGENTS.md"
+  - "docs/process/WORKFLOW.md"
+  - "docs/process/GUARDRAILS.md"
+  - "docs/process/STEP_BRIEF_TEMPLATE.yaml"
+  - "docs/ROADMAP.md"
+  - "docs/STATUS.md"
+
+diff_budget: 300
+
+out_of_scope:
+  - "Changing runtime app LLM default gemini-3.8-flash in SPEC.md, CONTRACTS.md, or STATUS.md"
+  - "Rewriting historical Phase 0-2 rows (S-001..S-207) in ROADMAP.md or completed step briefs"
+  - "Executing S-301"
+
+acceptance:
+  - cmd: "python -c \"import re,pathlib; bad=[f'{p}:{i+1}' for p in ['AGENTS.md','docs/process/WORKFLOW.md','docs/process/STEP_BRIEF_TEMPLATE.yaml'] for i,l in enumerate(pathlib.Path(p).read_text(encoding='utf-8').splitlines()) if re.search(r'\\b(argon|flash|sonnet)\\b',l,re.I)]; assert not bad, bad; print('OK: 0 disallowed model names')\""
+    expect: "OK: 0 disallowed model names"
+  - cmd: "python -c \"import pathlib; lines=pathlib.Path('docs/ROADMAP.md').read_text(encoding='utf-8').splitlines(); t='\\n'.join(lines); p3=t.split('## Phase 3: Foundation')[1]; assert '| S-208 |' in t and 'done' in [l for l in lines if '| S-208 |' in l][0]; s301=[l for l in lines if '| S-301 |' in l][0]; assert 'S-208' in s301 and 'ready' in s301; assert all(w not in p3 for w in ['Hydrogen','Argon','Flash','Sonnet']), 'stale name in P3-7'; assert 'Neon' in p3 and 'Opus' in p3 and len(lines)<=200; print('OK, lines=',len(lines))\""
+    expect: "OK and <= 200 lines; S-208 done; S-301 depends on S-208 & ready"
+  - cmd: "python -c \"import pathlib; w=pathlib.Path('docs/process/WORKFLOW.md').read_text(encoding='utf-8'); a=pathlib.Path('AGENTS.md').read_text(encoding='utf-8'); assert all(k in w for k in ['invoke_subagent','Audit Dossier','owner-waived','Neon','Opus']) and all(k in a for k in ['invoke_subagent','owner-waived','Neon','Claude Opus 5.5']); print('OK: workflow & AGENTS checks passed')\""
+    expect: "OK: workflow & AGENTS checks passed"
+  - cmd: "python spike/check_no_card_text.py"
+    expect: "exit 0, hits=0"
+  - cmd: "git diff --stat -- . ':!docs/steps/S-208.yaml' ':!AGENTS.md' ':!docs/process/WORKFLOW.md' ':!docs/process/GUARDRAILS.md' ':!docs/process/STEP_BRIEF_TEMPLATE.yaml' ':!docs/ROADMAP.md' ':!docs/STATUS.md'"
+    expect: "empty"
+
+escalate_if:
+  - "Diff budget of 300 changed lines is exceeded or an unlisted file must be modified"

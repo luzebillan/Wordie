@@ -2,11 +2,11 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-18 (S-207)
-- **Phase:** 3 — Foundation (`S-207` complete; `S-301` ready)
-- **Last completed step:** S-207 (`docs(S-207)` at `3033ac9`: fixed `CONTRACTS.md` C1/C2 defects, aligned `ARCHITECTURE.md:153` & `ROADMAP.md` `S-304`/`S-603t`; executed by Hydrogen with owner-authorized override, approved by owner)
-- **Ready steps:** Next is **S-301** (`kind: governance`, project scaffold: `package.json`, Electron + Vite + React + TS `strict` configs, directory skeleton per `ARCHITECTURE.md`; implementer: Claude, verifier: Hydrogen). Per `WORKFLOW.md` §2, Claude writes `docs/steps/S-301.yaml` and executes `S-301`.
-- **Guardrail enforcement:** manual (verifier) until the Phase 3 tooling lands.
+- **Last updated:** 2026-11-19 (S-208)
+- **Phase:** 3 — Foundation (`S-208` complete; `S-301` ready)
+- **Last completed step:** S-208 (`docs(S-208)`: rolled back unverified Phase 3 Run 1 to `archive/phase3-run1` (`9ab7b24`), adopted `Gemini 4 Neon (High)` + `invoke_subagent` isolation, banned `owner-waived` verification, and reserved `Claude Opus 5.5` for Phase Gates)
+- **Ready steps:** Next is **S-301** (`kind: governance`, project scaffold: `package.json`, Electron + Vite + React + TS `strict` configs, directory skeleton per `ARCHITECTURE.md`; implementer: `Neon` via `invoke_subagent`, verifier: `Claude Opus 5.5` or isolated `Neon` subagent → mandatory `G3` `Opus` audit).
+- **Guardrail enforcement:** manual (isolated subagent verifier) until the Phase 3 tooling lands.
 
 ## Key facts (don't re-derive)
 - Branch `v3` = rewrite. `legacy/v2` + tag `v2.3.0` = frozen v2, checked out at `../Wordie-legacy`.
@@ -25,6 +25,7 @@ _Updated by the orchestrator after every verified step. Keep this under one scre
 - **S-103 & S-103a retrieval & embedding strategy (`docs/adr/0007-retrieval-and-embedding-strategy.md`):** Adopted `M1` (`Xenova/paraphrase-multilingual-MiniLM-L12-v2`, `q8`, 384-d `Float32` BLOB) on `C3` (`expr — gloss` across all card kinds) for all local embeddings. Pass A piggybacks `{span, plainMeaning, synonyms: string[]}`, and candidate retrieval uses the weightless **two-channel set union** of `M1/C3` dense top-20 on `plainMeaning` (`P2`) and exact content-lemma matches on `synonyms[]` (capped at 30 candidates, filtered by any-overlap `RW-22`; `BM25` and weighted RRF dropped), with `M1/C3/Q3` as the declared degraded fallback (`degraded: ['intent_extraction_empty']`). Hidden-set confirmation (`rewrite-hidden.json`): retrieval `R@20 = 0.9333` (`R@30 = 0.9667`), `M1/C3/Q3 R@20 = 0.8667`, `P3 CompositeScore = 90.0` (`Prec = 1.0`, `VocabRec = 0.50` vs `0.8387` visible—identifying Pass B conservativeness as the Phase 5/6 bottleneck).
 - **G0 attribution:** the G0 audit was executed by Argon, not Claude (corrected in `docs/gates/G0.md`); owner chose not to re-run it.
 - **S-206 agent roster update:** Gemini `Argon` and `Flash` are replaced by Gemini 4 `Hydrogen` across orchestration, implementation, and fresh-conversation verification for Phases 3–7; `Claude` stays on `governance` and `audit` steps, and the app runtime default `aiModel` (`gemini-3.8-flash`) is unchanged.
+- **S-208 agent roster & orchestration update:** `Gemini 4 Neon (High)` drives Orchestrator, Test-Author, Implementer (including `governance`/`ops`), and isolated `invoke_subagent` step Verifier (`Hydrogen` optional manual backup); `owner-waived` verification is banned; `Claude Opus 5.5` (no Sonnet) is reserved for Phase Gates (`G3`–`G7`, pre-packaged Audit Dossiers + mandatory re-audit of Neon-verified `governance` steps) and 3rd-rejection escalations; app runtime `aiModel` (`gemini-3.8-flash`) unchanged.
 
 ## Questions for the human
 - None currently queued (S-005 escalations resolved in S-006 / ADR-0005).
@@ -32,8 +33,8 @@ _Updated by the orchestrator after every verified step. Keep this under one scre
 ## Known risks
 | Risk | Mitigation | Owner |
 |---|---|---|
-| v2 backups omitted cached `images/` and `state`/`lapses` | Self-contained v3 backup archive (`DATA-1`, ADR-0005) verified by integration tests | Claude + Hydrogen |
-| Custom user prompt overrides could break structured JSON output | Mandatory caution banner in Settings (`SET-4`) + `callStructured` zod validation and typed error reporting (ADR-0005) | Claude + Hydrogen |
-| The bank may contain few good fits for typical drafts, capping Rewrite quality | Precision-first metric (RW-23); spike measures actual coverage | Claude |
-| Third-party LLM relay: privacy and inconsistent JSON-mode support | Gateway validation + repair (ADR-0002/0003); owner informed | Claude |
-| Verifier and implementer share Gemini blind spots | Hidden test set, mutation testing, Claude phase audits | Claude |
+| v2 backups omitted cached `images/` and `state`/`lapses` | Self-contained v3 backup archive (`DATA-1`, ADR-0005) verified by integration tests | Opus + Neon |
+| Custom user prompt overrides could break structured JSON output | Mandatory caution banner in Settings (`SET-4`) + `callStructured` zod validation and typed error reporting (ADR-0005) | Opus + Neon |
+| The bank may contain few good fits for typical drafts, capping Rewrite quality | Precision-first metric (RW-23); spike measures actual coverage | Opus |
+| Third-party LLM relay: privacy and inconsistent JSON-mode support | Gateway validation + repair (ADR-0002/0003); owner informed | Opus |
+| Verifier and implementer share Gemini blind spots | Isolated subagent verification, hidden test set, mutation testing, mandatory Opus phase audits | Opus |

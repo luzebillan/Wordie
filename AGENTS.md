@@ -30,14 +30,14 @@ Stop and report `ESCALATION` (do not work around it) when:
 
 ## 4. Definition of done
 
-A step is done only when **every command in the brief's `acceptance` list passes** and an independent verifier has signed off. Your own statement that it works counts for nothing.
+A step is done only when **every command in the brief's `acceptance` list passes** and an independent verifier has signed off in an isolated fresh conversation (manual or via Orchestrator `invoke_subagent`). **`owner-waived` verification is prohibited.** Your own statement that it works counts for nothing.
 Report using the evidence format in `docs/process/WORKFLOW.md` §Reports: commands run + their real output. Never summarize results you did not observe.
 
 ## 5. Conversation handoff (end of turn)
 
 At the end of every step, verification, audit, or orchestration turn that finishes a unit of work, append a **Next-Step Handoff** block telling the human:
 - the next ready step in `docs/ROADMAP.md` (ID, title, `kind`, `implementer`, `verifier`), or the pending verification/gate step;
-- whether a **new conversation** and/or **model switch** (`Hydrogen` vs `Claude`) is required — explicitly warn about same-model blind-spot risk when `Hydrogen` verifies `Hydrogen` (must be a fresh conversation) and note when `Claude` is required (`governance` / `audit`);
+- whether the next step runs inside the current **Gemini 4 Neon (High) Orchestrator** session via isolated `invoke_subagent` calls, OR requires a **new conversation + model switch to `Claude Opus 5.5`** (mandatory for Phase Gates `G3`–`G7` and 3rd-rejection escalations; optional for `governance` step verification). When `Neon` verifies `Neon` (including substituting for `Opus` on `governance` steps), warn about same-model blind spots, require isolated fresh-conversation context, and flag any Neon-verified `governance` step for the upcoming `G<n>` Opus audit;
 - the exact prompt (or one-word reply) to trigger the next action.
 
 ## 6. Where things are
