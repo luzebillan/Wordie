@@ -2,11 +2,13 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-19 (S-208)
-- **Phase:** 3 — Foundation (`S-208` complete; `S-301` ready)
-- **Last completed step:** S-208 (`docs(S-208)`: rolled back unverified Phase 3 Run 1 to `archive/phase3-run1` (`9ab7b24`), adopted `Gemini 4 Neon (High)` + `invoke_subagent` isolation, banned `owner-waived` verification, and reserved `Claude Opus 5.5` for Phase Gates)
-- **Ready steps:** Next is **S-301** (`kind: governance`, project scaffold: `package.json`, Electron + Vite + React + TS `strict` configs, directory skeleton per `ARCHITECTURE.md`; implementer: `Neon` via `invoke_subagent`, verifier: `Claude Opus 5.5` or isolated `Neon` subagent → mandatory `G3` `Opus` audit).
-- **Guardrail enforcement:** manual (isolated subagent verifier) until the Phase 3 tooling lands.
+- **Last updated:** 2026-11-19 (S-301)
+- **Phase:** 3 — Foundation (`S-301` complete; `S-302` ready)
+- **Last completed step:** S-301 (`chore(S-301)` `724ad9d`: exact-pinned `package.json` + `package-lock.json` per `ADR-0003`, strict `tsconfig*.json`, plain Vite renderer/main/preload configs, Vitest/Prettier configs, minimal secure Electron/React entrypoints, and 20-dir `ARCHITECTURE.md` skeleton; verified by isolated `Neon` subagent → **pinned to mandatory `G3` `Opus` audit**).
+- **Ready steps:** Next is **S-302** (`kind: governance`, lint/architecture/mutation guardrails: `eslint.config.mjs`, `.dependency-cruiser.cjs`, `knip.json`, `.jscpd.json`, `stryker.config.mjs`, `governance/thresholds.json`, `governance/boundary-allowlist.json`; implementer: `Neon` via `invoke_subagent`, verifier: `Claude Opus 5.5` or isolated `Neon` subagent → mandatory `G3` `Opus` audit).
+- **Guardrail enforcement:** manual (isolated subagent verifier) until `S-302`–`S-303` land.
+- **G3 Opus Audit Pin List (Neon-verified `governance` steps):** `S-301` (`724ad9d`).
+- **Phase 3/5 watch notes:** (1) `tsconfig.json` includes `test/**/*.ts` while `vitest.config.ts` includes `test/**/*.test.{ts,tsx}` — add `test/**/*.tsx` before Phase 6 UI tests (or in `S-302`/`S-303` governance); (2) npm 12 blocked postinstall scripts for `onnxruntime-node`/`protobufjs`/`esbuild` — verify ONNX runtime loading in `S-503`.
 
 ## Key facts (don't re-derive)
 - Branch `v3` = rewrite. `legacy/v2` + tag `v2.3.0` = frozen v2, checked out at `../Wordie-legacy`.
