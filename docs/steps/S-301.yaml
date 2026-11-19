@@ -1,0 +1,100 @@
+id: S-301
+title: "Create Wordie v3 project scaffold (package.json, Electron + Vite + React + TS strict configs, directory skeleton)"
+phase: 3
+kind: governance
+implementer: neon
+verifier: neon           # Isolated invoke_subagent; pinned to mandatory Claude Opus 5.5 inspection at G3
+depends_on: [S-208]
+uses_holdout: false
+
+goal: >
+  Establish the clean Wordie v3 Node/TypeScript/Electron/Vite/React project scaffold per ADR-0003,
+  ARCHITECTURE.md §1-§2, and GUARDRAILS.md W1/W9/W11: exact-pinned package.json + package-lock.json,
+  strict TypeScript configs (strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes), plain Vite
+  configs for renderer/main/preload, Vitest and Prettier configs, minimal compiling Electron/preload/React
+  entrypoints (contextIsolation: true, nodeIntegration: false, sandbox: true), and the complete src/**
+  directory skeleton tracked in git via .gitkeep.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/ARCHITECTURE.md
+  - docs/adr/0003-technology-stack.md
+  - spike/package.json
+
+reuse:
+  - "spike/package.json: exact @huggingface/transformers version (4.3.2) validated in Phase 1"
+  - ".gitignore: already ignores node_modules/, dist/, dist-electron/, coverage/, reports/"
+
+allowed_paths:
+  - "package.json"
+  - "package-lock.json"
+  - "tsconfig.base.json"
+  - "tsconfig.json"
+  - "tsconfig.main.json"
+  - "tsconfig.preload.json"
+  - "tsconfig.renderer.json"
+  - "vite.config.ts"
+  - "vite.main.config.ts"
+  - "vite.preload.config.ts"
+  - "vitest.config.ts"
+  - ".prettierrc.json"
+  - ".prettierignore"
+  - "src/main/index.ts"
+  - "src/preload/index.ts"
+  - "src/renderer/index.html"
+  - "src/renderer/main.tsx"
+  - "src/renderer/App.tsx"
+  - "src/**/.gitkeep"
+  - "test/.gitkeep"
+
+diff_budget: 400         # excluding generated package-lock.json
+
+out_of_scope:
+  - "Installing or configuring ESLint, dependency-cruiser, knip, jscpd, Stryker, or governance/* files (S-302)"
+  - "Creating CI workflows or scripts/check_*.py (S-303)"
+  - "Implementing domain contracts, schemas, logger, repositories, services, IPC channels, or UI pages (S-305+)"
+  - "Adding packages outside ADR-0003 / ARCHITECTURE.md §2 (no tailwindcss, lucide-react, lancedb, natural, sharp, electron-vite, vite-plugin-electron)"
+  - "Using unpinned semver ranges (^, ~, *, latest) in package.json"
+  - "Adding tautological or placeholder unit tests (W6)"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, docs/steps/S-301.yaml, or any Phase 0-2 file"
+
+acceptance:
+  - cmd: "python -c \"import json,re,pathlib; p=json.loads(pathlib.Path('package.json').read_text(encoding='utf-8')); assert p['private'] is True and p['type']=='module' and p['main']=='dist-electron/main/index.js'; deps=p['dependencies']; dev=p['devDependencies']; all_d={**deps,**dev}; bad={k:v for k,v in all_d.items() if not re.fullmatch(r'\\d+\\.\\d+\\.\\d+',v)}; assert not bad, f'Unpinned: {bad}'; assert deps['@huggingface/transformers']=='4.3.2'; req_deps={'react','react-dom','zod','better-sqlite3','kysely','@huggingface/transformers','electron-updater'}; req_dev={'electron','vite','@vitejs/plugin-react','typescript','vitest','prettier','@playwright/test','@types/node','@types/react','@types/react-dom','@types/better-sqlite3'}; assert req_deps<=set(deps) and req_dev<=set(dev), (req_deps-set(deps), req_dev-set(dev)); forbid={'@lancedb/lancedb','@xenova/transformers','natural','sharp','tailwindcss','lucide-react','electron-vite','vite-plugin-electron'}; assert not (forbid & set(all_d)), forbid & set(all_d); assert pathlib.Path('package-lock.json').is_file(); print('OK: package.json pinned & ADR-0003 compliant')\""
+    expect: "OK: package.json pinned & ADR-0003 compliant"
+  - cmd: "python -c \"import json,pathlib; b=json.loads(pathlib.Path('tsconfig.base.json').read_text(encoding='utf-8'))['compilerOptions']; assert b['strict'] is True and b['noUncheckedIndexedAccess'] is True and b['exactOptionalPropertyTypes'] is True; [assert_ext for f in ['tsconfig.json','tsconfig.main.json','tsconfig.preload.json','tsconfig.renderer.json'] for assert_ext in [json.loads(pathlib.Path(f).read_text(encoding='utf-8'))['extends']] if assert_ext=='./tsconfig.base.json'] or None; assert all(json.loads(pathlib.Path(f).read_text(encoding='utf-8')).get('extends')=='./tsconfig.base.json' for f in ['tsconfig.json','tsconfig.main.json','tsconfig.preload.json','tsconfig.renderer.json']); print('OK: strict tsconfig chain verified')\""
+    expect: "OK: strict tsconfig chain verified"
+  - cmd: "python -c \"import pathlib; dirs=['src/shared/contracts','src/shared/logger','src/text/lang','src/domain/cards','src/domain/srs','src/domain/rewrite','src/domain/search','src/main/boundary/ipc-handlers','src/main/boundary/llm-gateway','src/main/boundary/embedder','src/main/boundary/db','src/main/boundary/fs-archive','src/main/boundary/http-sketch','src/main/boundary/updater','src/main/services','src/preload','src/renderer/boundary/ipc-client','src/renderer/pages','src/renderer/components','test']; missing=[d for d in dirs if not pathlib.Path(d).is_dir()]; assert not missing, missing; print('OK: all',len(dirs),'architecture directories present')\""
+    expect: "OK: all 20 architecture directories present"
+  - cmd: "python -c \"import re,pathlib; m=pathlib.Path('src/main/index.ts').read_text(encoding='utf-8'); pr=pathlib.Path('src/preload/index.ts').read_text(encoding='utf-8'); assert all(k in m for k in ['contextIsolation: true','nodeIntegration: false','sandbox: true']); assert 'contextBridge.exposeInMainWorld' in pr; hits=[]; [hits.append(f'{p}:{pat}') for p in pathlib.Path('src').rglob('*.ts*') for pat in [r'console\\.',r'eslint-disable',r'@ts-ignore',r'@ts-expect-error',r':\\s*any\\b',r'\\bas\\s+any\\b'] if re.search(pat,p.read_text(encoding='utf-8'))]; assert not hits, hits; print('OK: security flags & zero guardrail escapes in src/')\""
+    expect: "OK: security flags & zero guardrail escapes in src/"
+  - cmd: "npm run typecheck"
+    expect: "exit 0"
+  - cmd: "npm run build"
+    expect: "exit 0 and creates dist/renderer/index.html, dist-electron/main/index.js, dist-electron/preload/index.cjs"
+  - cmd: "python -c \"import pathlib; files=['dist/renderer/index.html','dist-electron/main/index.js','dist-electron/preload/index.cjs']; missing=[f for f in files if not pathlib.Path(f).is_file()]; assert not missing, missing; print('OK: build outputs present')\""
+    expect: "OK: build outputs present"
+  - cmd: "npm test"
+    expect: "exit 0 (vitest run --passWithNoTests)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (prettier --check passes with 0 unformatted files)"
+  - cmd: "python spike/check_no_card_text.py"
+    expect: "exit 0, hits=0"
+
+escalate_if:
+  - "npm install fails due to network block or native addon build failure (e.g. better-sqlite3 / electron)"
+  - "Non-generated diff exceeds 400 changed lines or requires editing a file outside allowed_paths"
+  - "Any pinned ADR-0003 dependency has an irreconcilable peer/TypeScript conflict under Node 22"
+
+notes: >
+  - Package manager: npm with package-lock.json (GUARDRAILS.md §7 locks package.json and package-lock.json).
+  - Use npm install --save-exact (or pin exact X.Y.Z strings in package.json before npm install) so zero ^ or ~ ranges appear.
+  - Keep Vite build minimal with plain vite (no electron-vite or vite-plugin-electron):
+    * vite.config.ts: renderer root src/renderer, base './', build.outDir '../../dist/renderer', emptyOutDir: true, react plugin.
+    * vite.main.config.ts: build.ssr or build.lib entry src/main/index.ts, formats: ['es'], fileName: () => 'index.js', outDir: 'dist-electron/main', externalizing electron, node:* builtins, better-sqlite3, kysely, @huggingface/transformers, electron-updater.
+    * vite.preload.config.ts: build.lib entry src/preload/index.ts, formats: ['cjs'], fileName: () => 'index.cjs', outDir: 'dist-electron/preload', externalizing electron and node:* builtins (CJS required for Electron sandbox: true).
+  - Preload script path in src/main/index.ts: resolve relative to import.meta.dirname or fileURLToPath(new URL('../preload/index.cjs', import.meta.url)) so it works cleanly under ESM.
+  - .prettierignore should exclude docs/, eval/, spike/, scripts/, dist/, dist-electron/, node_modules/, coverage/, reports/, package-lock.json, and AGENTS.md so Phase 0-2 docs are untouched.
+  - Every architecture directory without a source file yet must contain a 0-byte .gitkeep so git tracks the full skeleton.
+  - Do NOT edit docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-301.yaml; leave git staging clean or commit your step changes as requested by the Orchestrator.
