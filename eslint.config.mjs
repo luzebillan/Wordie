@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import js from '@eslint/js';
 import vitest from '@vitest/eslint-plugin';
+import ts from 'typescript';
 import tseslint from 'typescript-eslint';
 
 const readJson = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
@@ -59,6 +60,65 @@ const checkDisables = (text, file, list) => {
   return errs;
 };
 
+const tf = ts.TypeFlags;
+const unknownTf =
+  tf.Any |
+  tf.Unknown |
+  tf.Never |
+  tf.TypeParameter |
+  tf.IndexedAccess |
+  tf.Conditional |
+  tf.Substitution |
+  tf.Index;
+const tfPrim = [
+  [tf.StringLike, 'string'],
+  [tf.NumberLike, 'number'],
+  [tf.BooleanLike, 'boolean'],
+  [tf.BigIntLike, 'bigint'],
+  [tf.ESSymbolLike, 'symbol'],
+  [tf.Undefined | tf.Void, 'undefined'],
+  [tf.Null, 'object'],
+];
+const typeofOutcomes = (type) => {
+  const out = new Set();
+  for (const m of type.isUnion() ? type.types : [type]) {
+    if (m.flags & unknownTf) return null;
+    const hit = tfPrim.find(([mask]) => (m.flags & mask) !== 0);
+    if (hit) out.add(hit[1]);
+    else if (m.flags & tf.NonPrimitive) (out.add('object'), out.add('function'));
+    else if (m.flags & tf.Object) {
+      const fn = m.getCallSignatures().length > 0 || m.getConstructSignatures().length > 0;
+      const mem = m.getProperties().length > 0 || m.getStringIndexType() || m.getNumberIndexType();
+      if (!fn && !mem) return null;
+      out.add(fn ? 'function' : 'object');
+    } else return null;
+  }
+  return out;
+};
+const isOr = (n) => n?.type === 'LogicalExpression' && (n.operator === '||' || n.operator === '??');
+const hasNullish = (n) =>
+  isOr(n) && (n.operator === '??' || hasNullish(n.left) || hasNullish(n.right));
+const isPureBool = (t) => {
+  const parts = t.isUnion() ? t.types : [t];
+  return (
+    parts.length > 0 &&
+    parts.every((m) => !(m.flags & unknownTf) && (m.flags & tf.BooleanLike) !== 0)
+  );
+};
+const flatOr = (n, a = []) =>
+  isOr(n) ? (flatOr(n.left, a), flatOr(n.right, a), a) : (a.push(n), a);
+const memKey = (n, src) => {
+  const m = n.type === 'ChainExpression' ? n.expression : n;
+  if (m.type !== 'MemberExpression') return null;
+  const k =
+    !m.computed && m.property.type === 'Identifier'
+      ? m.property.name
+      : m.computed && m.property.type === 'Literal' && typeof m.property.value === 'string'
+        ? m.property.value
+        : null;
+  return k === null ? null : [src.getText(m.object).replace(/\s+/g, ''), k];
+};
+
 const wordiePlugin = {
   processors: {
     guardDisable: {
@@ -90,6 +150,70 @@ const wordiePlugin = {
           }
         },
       }),
+    },
+    'no-redundant-typeof': {
+      meta: { type: 'problem', schema: [] },
+      create: (ctx) => {
+        const ps = ctx.sourceCode.parserServices;
+        const checker = ps?.program?.getTypeChecker();
+        if (!checker) return {};
+        return {
+          BinaryExpression(node) {
+            if (!['===', '!==', '==', '!='].includes(node.operator)) return;
+            const isT = (x) => x.type === 'UnaryExpression' && x.operator === 'typeof';
+            const [u, lit] = isT(node.left)
+              ? [node.left, node.right]
+              : isT(node.right)
+                ? [node.right, node.left]
+                : [null, null];
+            if (!u || lit.type !== 'Literal' || typeof lit.value !== 'string') return;
+            const tsNode = ps.esTreeNodeToTSNodeMap.get(u.argument);
+            const outs = tsNode ? typeofOutcomes(checker.getTypeAtLocation(tsNode)) : null;
+            if (!outs) return;
+            if (outs.size === 1 && outs.has(lit.value))
+              ctx.report({ node, message: `Redundant typeof check for '${lit.value}' (W1).` });
+            else if (!outs.has(lit.value))
+              ctx.report({ node, message: `Impossible typeof check for '${lit.value}' (W1).` });
+          },
+        };
+      },
+    },
+    'no-shotgun-alias': {
+      meta: { type: 'problem', schema: [] },
+      create: (ctx) => {
+        const ps = ctx.sourceCode.parserServices;
+        const checker = ps?.program?.getTypeChecker();
+        return {
+          LogicalExpression(node) {
+            if (!isOr(node) || isOr(node.parent)) return;
+            const byBase = new Map();
+            for (const term of flatOr(node)) {
+              const pair = memKey(term, ctx.sourceCode);
+              if (pair === null) continue;
+              const list = byBase.get(pair[0]) ?? [];
+              list.push([pair[1], term]);
+              byBase.set(pair[0], list);
+            }
+            const orOnly = !hasNullish(node);
+            for (const [base, entries] of byBase) {
+              if (new Set(entries.map(([k]) => k)).size < 3) continue;
+              const allBool =
+                orOnly &&
+                checker !== undefined &&
+                entries.every(([, term]) => {
+                  const tsNode = ps.esTreeNodeToTSNodeMap.get(term);
+                  return tsNode !== undefined && isPureBool(checker.getTypeAtLocation(tsNode));
+                });
+              if (!allBool) {
+                ctx.report({
+                  node,
+                  message: `Shotgun field-name alias chain on '${base}' banned (W3).`,
+                });
+              }
+            }
+          },
+        };
+      },
     },
   },
 };
@@ -151,6 +275,10 @@ const rel = '/^(\\.|src\\/)/';
 const mockBans = [
   ban(`AssignmentExpression > MemberExpression.left${fetchObj}${fetchProp}`, 'No fetch mock (W6).'),
   ban(
+    `CallExpression:matches([callee.object.name="Object"][callee.property.name="defineProperty"], [callee.object.name="Reflect"][callee.property.name="set"])${anyOf('arguments.0.name', hosts)}[arguments.1.value="fetch"]`,
+    'No fetch mock (W6).',
+  ),
+  ban(
     `${vi}[callee.property.name="spyOn"][arguments.1.value="fetch"]${anyOf('arguments.0.name', hosts)}`,
     'No spy.',
   ),
@@ -193,6 +321,8 @@ export default tseslint.config(
       complexity: ['error', { max: thresholds.cyclomaticComplexityMax }],
       'max-depth': ['error', { max: thresholds.nestingDepthMax }],
       'wordie/no-noisy-comments': 'error',
+      'wordie/no-redundant-typeof': 'error',
+      'wordie/no-shotgun-alias': 'error',
       'no-restricted-syntax': ['error', ...srcBase, ...langBans],
     },
   },
