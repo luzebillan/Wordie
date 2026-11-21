@@ -1,0 +1,70 @@
+name: Wordie v3 CI
+
+on:
+  push:
+    branches: [v3]
+  pull_request:
+    branches: [v3]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: npm ci
+      - name: Scope guard
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE="${{ github.event.pull_request.base.sha }}"; HEAD="${{ github.event.pull_request.head.sha }}"
+          elif [ "${{ github.event_name }}" = "push" ] && [ -n "${{ github.event.before }}" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            BASE="${{ github.event.before }}"; HEAD="${{ github.sha }}"
+          else
+            BASE="HEAD~1"; HEAD="HEAD"
+          fi
+          python scripts/check_scope.py --base "$BASE" --head "$HEAD"
+      - name: Locked-file manifest, ADR citations, and card-text checks
+        run: |
+          python scripts/check_locked_manifest.py
+          python scripts/check_adr_citations.py
+          if [ -f "C:/Users/luzeb/Documents/wordie-archive-2026-10-27/appdata-wordie/wordie.sqlite" ]; then
+            python spike/check_no_card_text.py
+          else
+            echo "Skipping spike/check_no_card_text.py: local v2 archive not present on hosted runner."
+          fi
+      - name: Typecheck and format check
+        run: |
+          npm run typecheck
+          npm run format:check
+      - name: Lint
+        run: npm run lint
+      - name: Architecture, unused exports, and duplication
+        run: |
+          npm run depcruise
+          npm run knip
+          npm run jscpd
+      - name: Tests and build
+        run: |
+          npm test
+          npm run build
+      - name: Mutation testing
+        run: |
+          if [ -n "$(find src/domain src/text/lang -type f -name '*.ts' 2>/dev/null)" ] || [ -f src/main/services/rewrite-service.ts ] || [ -f src/main/services/migration-service.ts ]; then
+            npm run mutation
+          else
+            echo "Pre-S-306 notice: no core mutation target .ts files present yet; running Stryker with --allowEmpty."
+            npx stryker run --allowEmpty
+          fi
