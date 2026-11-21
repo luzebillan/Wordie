@@ -2,12 +2,12 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-21 (S-302)
-- **Phase:** 3 — Foundation (`S-302` complete; `S-303` ready)
-- **Last completed step:** S-302 (`chore(S-302)` `c1345f8`: exact-pinned guardrail devDependencies + scripts, `governance/thresholds.json`, `governance/boundary-allowlist.json`, `eslint.config.mjs` with `strictTypeChecked` + W1–W6/W13/W14 bans & AST-backed un-suppressible disable guard, `.dependency-cruiser.cjs`, `knip.json`, `.jscpd.json`, `stryker.config.mjs`, and `.prettierrc.json` `endOfLine: auto`; verified by isolated `Neon` subagent on Run 3 after 2 adversarial reject-fix cycles → **pinned to mandatory `G3` `Opus` audit**).
-- **Ready steps:** Next is **S-303** (`kind: governance`, scope guard, locked-file manifest, and CI workflow: `scripts/check_scope.py`, `scripts/check_locked_manifest.py`, `scripts/check_adr_citations.py`, `governance/locked-manifest.json`, `.github/workflows/ci.yml`; implementer: `Neon` via `invoke_subagent`, verifier: `Claude Opus 5.5` or isolated `Neon` subagent → mandatory `G3` `Opus` audit).
-- **Guardrail enforcement:** Local lint/depcruise/knip/jscpd/Stryker configs active (`S-302`); scope guard, locked-file SHA-256 manifest, ADR citation checker, and GitHub Actions CI land in `S-303`.
-- **G3 Opus Audit Pin List (Neon-verified `governance` steps):** `S-301` (`724ad9d`), `S-302` (`c1345f8`).
+- **Last updated:** 2026-11-21 (S-303)
+- **Phase:** 3 — Foundation (`S-303` complete; `S-304` & `S-305` ready)
+- **Last completed step:** S-303 (`chore(S-303)` `e652e67`: `scripts/check_scope.py`, `scripts/check_locked_manifest.py`, `scripts/check_adr_citations.py`, `governance/locked-manifest.json` covering 42 locked files with LF-normalized UTF-8 SHA-256 hashes, and `.github/workflows/ci.yml` enforcing `GUARDRAILS.md` §3 gate order on branch `v3`; verified by isolated `Neon` subagent on Run 2 after 1 adversarial reject-fix cycle → **pinned to mandatory `G3` `Opus` audit**).
+- **Ready steps:** Next is **S-304** (`kind: governance`, prove guardrails against `../Wordie-legacy` and produce `docs/process/evidence/guardrail-verification.md`; implementer: `Neon`, verifier: isolated `Neon` subagent → mandatory `G3` `Opus` audit); **S-305** (`kind: governance`, locked TypeScript contracts & structured logger) is also unblocked.
+- **Guardrail enforcement:** Full local + GitHub Actions CI governance suite active (`S-302` lint/depcruise/knip/jscpd/Stryker + `S-303` scope guard, locked-file SHA-256 manifest, ADR citation checker, and CI workflow); empirical proof against `../Wordie-legacy` runs next in `S-304`.
+- **G3 Opus Audit Pin List (Neon-verified `governance` steps):** `S-301` (`724ad9d`), `S-302` (`c1345f8`), `S-303` (`e652e67`; note: `ci.yml:43-47` conditional `check_no_card_text.py` guard when external Windows archive DB is absent on `ubuntu-latest`).
 - **Phase 3/5 watch notes:** (1) `tsconfig.json` includes `test/**/*.ts` while `vitest.config.ts` includes `test/**/*.test.{ts,tsx}` — add `test/**/*.tsx` before Phase 6 UI tests (or in `S-302`/`S-303` governance); (2) npm 12 blocked postinstall scripts for `onnxruntime-node`/`protobufjs`/`esbuild` — verify ONNX runtime loading in `S-503`.
 
 ## Key facts (don't re-derive)
