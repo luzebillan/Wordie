@@ -1,0 +1,152 @@
+id: S-305
+title: "Commit locked TypeScript contracts and structured logger"
+phase: 3
+kind: governance
+implementer: neon
+verifier: neon           # Isolated invoke_subagent; pinned to mandatory Claude Opus 5.5 inspection at G3
+depends_on: [S-303]
+uses_holdout: false
+
+goal: >
+  Commit the hash-locked shared TypeScript contracts and zod prompt response schemas per
+  docs/CONTRACTS.md and docs/adr/0008-error-model-and-result-types.md
+  (src/shared/contracts/{result,errors,cards,settings,prompts,ipc}.ts) together with the
+  structured logger (src/shared/logger/index.ts — the sole module permitted to call console.*),
+  update knip.json to register the new contract/logger entrypoints and ratchet zod out of
+  ignoreDependencies, and update governance/locked-manifest.json to hash-lock all contracts.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/ARCHITECTURE.md
+  - docs/CONTRACTS.md
+  - docs/adr/0008-error-model-and-result-types.md
+  - tsconfig.base.json
+  - tsconfig.json
+  - tsconfig.main.json
+  - tsconfig.preload.json
+  - tsconfig.renderer.json
+  - eslint.config.mjs
+  - .dependency-cruiser.cjs
+  - knip.json
+  - governance/boundary-allowlist.json
+  - governance/locked-manifest.json
+
+reuse:
+  - "zod@3.25.76 (already installed in package.json): sole permitted runtime import under src/shared/** per ARCHITECTURE.md §4"
+  - "scripts/check_locked_manifest.py --update: regenerate governance/locked-manifest.json with LF-normalized SHA-256 hashes for all new src/shared/contracts/*.ts files and knip.json"
+
+allowed_paths:
+  - "src/shared/contracts/result.ts"
+  - "src/shared/contracts/errors.ts"
+  - "src/shared/contracts/cards.ts"
+  - "src/shared/contracts/settings.ts"
+  - "src/shared/contracts/prompts.ts"
+  - "src/shared/contracts/ipc.ts"
+  - "src/shared/contracts/.gitkeep"
+  - "src/shared/logger/index.ts"
+  - "src/shared/logger/.gitkeep"
+  - "knip.json"
+  - "governance/locked-manifest.json"
+
+diff_budget: 400         # excluding generated governance/locked-manifest.json
+
+out_of_scope:
+  - "Implementing any domain logic, repositories, services, preload bridge, IPC handlers, or prompt .txt files (Phases 4-6)"
+  - "Adding new npm dependencies or modifying package.json / package-lock.json"
+  - "Importing electron, node:*, src/domain/**, src/text/**, src/main/**, src/preload/**, or src/renderer/** inside src/shared/**"
+  - "Adding speculative abstractions, factories, or helpers not required by CONTRACTS.md or ADR-0008 (W12)"
+  - "Editing eslint.config.mjs, tsconfig*.json, .dependency-cruiser.cjs, governance/thresholds.json, governance/boundary-allowlist.json, or any test/**"
+  - "Adding eslint-disable, @ts-ignore, or @ts-expect-error anywhere"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-305.yaml"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across tsconfig.main.json, tsconfig.preload.json, tsconfig.renderer.json, and tsconfig.json"
+  - cmd: "npm run lint && npm run depcruise && npm run knip && npm run jscpd && npm run build && npm test && npm run format:check"
+    expect: "exit 0 across all checks (0 lint errors/warnings, 0 depcruise violations, 0 knip issues, 0% jscpd, clean build and Prettier format)"
+  - cmd: "node -e \"import('node:fs').then(async fs=>{const [{ok,err},{PROMPT_RESPONSE_SCHEMAS},{createLogger,logger}]=await Promise.all([import('./src/shared/contracts/result.ts'),import('./src/shared/contracts/prompts.ts'),import('./src/shared/logger/index.ts')]); const r1=ok(42); if(!r1.ok||r1.value!==42||'degraded' in r1) throw new Error('bad ok()'); const r2=ok([],['intent_extraction_empty']); if(!r2.ok||r2.degraded?.[0]!=='intent_extraction_empty') throw new Error('bad degraded ok()'); const r3=ok('x',[]); if('degraded' in r3) throw new Error('empty degraded should be omitted'); const e1=err({code:'NOT_FOUND',entity:'card',id:1,message:'missing'}); if(e1.ok||e1.error.code!=='NOT_FOUND') throw new Error('bad err()'); const expectedPrompts=['generate-expression','generate-daily-word','generate-glossary','generate-ready-version','generate-revision-cloze','practice-pure-listener','practice-ai-version','rewrite-pass-a','rewrite-pass-b']; const gotPrompts=Object.keys(PROMPT_RESPONSE_SCHEMAS); if(gotPrompts.length!==9||expectedPrompts.some(k=>!gotPrompts.includes(k))) throw new Error('prompt schema keys mismatch: '+gotPrompts); if(!PROMPT_RESPONSE_SCHEMAS['generate-revision-cloze'].safeParse({sentenceWithBlank:'He ___ fast.',answer:'ran',hintZh:'跑'}).success) throw new Error('valid cloze rejected'); if(PROMPT_RESPONSE_SCHEMAS['generate-revision-cloze'].safeParse({sentenceWithBlank:'no blank',answer:'ran',hintZh:'跑'}).success) throw new Error('invalid cloze accepted'); if(!PROMPT_RESPONSE_SCHEMAS['rewrite-pass-b'].safeParse({edits:[{span:'a',replacement:'b',cardId:1,explanation:'c'}]}).success) throw new Error('valid pass-b rejected'); if(PROMPT_RESPONSE_SCHEMAS['rewrite-pass-b'].safeParse({edits:[{span:'a',replacement:'b',cardId:0,explanation:'c'}]}).success) throw new Error('non-positive cardId accepted'); const l=createLogger('probe'); if(typeof l.debug!=='function'||typeof l.info!=='function'||typeof l.warn!=='function'||typeof l.error!=='function'||typeof logger.info!=='function') throw new Error('bad logger'); const k=JSON.parse(fs.readFileSync('knip.json','utf8')); if((k.ignoreDependencies||[]).includes('zod')) throw new Error('zod still in knip ignoreDependencies'); console.log('OK: runtime contracts, all 9 zod prompt schemas, logger, and knip ratchet verified');})\""
+    expect: "OK: runtime contracts, all 9 zod prompt schemas, logger, and knip ratchet verified"
+  - cmd: "node -e \"import('typescript').then(ts=>{const prog=ts.createProgram(['src/shared/contracts/errors.ts','src/shared/contracts/cards.ts','src/shared/contracts/settings.ts','src/shared/contracts/ipc.ts'],{strict:true,noUncheckedIndexedAccess:true,exactOptionalPropertyTypes:true,moduleResolution:ts.ModuleResolutionKind.Bundler,target:ts.ScriptTarget.ES2023,module:ts.ModuleKind.ESNext,skipLibCheck:true}); const checker=prog.getTypeChecker(); const getType=(f,n)=>{const sf=prog.getSourceFile(f); const sym=checker.getExportsOfModule(checker.getSymbolAtLocation(sf)).find(s=>s.name===n); if(!sym) throw new Error('Missing export '+n+' in '+f); return checker.getDeclaredTypeOfSymbol(sym);}; const unionKeys=(t)=>t.types.map(x=>x.value).sort(); const errCodes=getType('src/shared/contracts/errors.ts','DomainError').types.map(t=>checker.getTypeOfSymbol(t.getProperty('code')).value).sort(); const expErr=['CONFLICT_ERROR','DB_ERROR','EMBEDDER_ERROR','EXTERNAL_API_ERROR','FS_ARCHIVE_ERROR','LLM_SCHEMA_INVALID','LLM_UNCONFIGURED','LLM_UNREACHABLE','NOT_FOUND','UPDATER_ERROR','VALIDATION_ERROR']; if(JSON.stringify(errCodes)!==JSON.stringify(expErr)) throw new Error('DomainError codes mismatch: '+errCodes); const pIds=unionKeys(getType('src/shared/contracts/settings.ts','PromptId')); if(pIds.length!==9) throw new Error('PromptId count: '+pIds.length); const sIds=unionKeys(getType('src/shared/contracts/settings.ts','ShortcutId')); if(sIds.length!==22) throw new Error('ShortcutId count: '+sIds.length); const ipcProps=getType('src/shared/contracts/ipc.ts','IpcChannelMap').getProperties().map(s=>s.name); if(ipcProps.length!==43) throw new Error('IpcChannelMap count expected 43, got '+ipcProps.length); for(const req of ['delete-taxonomy-field','reorder-taxonomy-fields','practice-rewrite','import-v2-archive','ping']) if(!ipcProps.includes(req)) throw new Error('Missing IPC channel: '+req); for(const legacy of ['ai-rewrite-practice','open-win','get-card-entity','get-card-entities']) if(ipcProps.includes(legacy)) throw new Error('Legacy channel present: '+legacy); const createCard=getType('src/shared/contracts/cards.ts','CreateCardInput'); const ue=createCard.types.find(t=>checker.getTypeOfSymbol(t.getProperty('kind')).value==='useful_expression'); if(!ue.getProperty('expression')||ue.getProperty('expression').flags&ts.SymbolFlags.Optional) throw new Error('UsefulExpression CreateCardInput must require expression'); if(!(ue.getProperty('examples').flags&ts.SymbolFlags.Optional)) throw new Error('UsefulExpression CreateCardInput examples must be optional'); console.log('OK: AST type checks passed (11 DomainErrors, 9 PromptIds, 22 ShortcutIds, 43 IPC channels, S-207 UsefulExpression/taxonomy fixes)');})\""
+    expect: "OK: AST type checks passed (11 DomainErrors, 9 PromptIds, 22 ShortcutIds, 43 IPC channels, S-207 UsefulExpression/taxonomy fixes)"
+  - cmd: "python scripts/check_locked_manifest.py"
+    expect: "exit 0; 0 mismatches and 0 missing entries (all 6 src/shared/contracts/*.ts files and knip.json hash-locked)"
+  - cmd: "python scripts/check_scope.py --brief docs/steps/S-305.yaml --working-tree"
+    expect: "exit 0 (all changed files in allowed_paths, non-generated diff <= 400, governance kind allowed, 0 directive escapes)"
+  - cmd: "python scripts/check_adr_citations.py && python spike/check_no_card_text.py"
+    expect: "exit 0 (0 ADR errors, 0 card-text hits)"
+
+escalate_if:
+  - "Any contract type in docs/CONTRACTS.md conflicts with docs/adr/0008-error-model-and-result-types.md or tsconfig exactOptionalPropertyTypes"
+  - "Non-generated diff cannot fit within 400 lines without omitting contract fields from CONTRACTS.md or ADR-0008"
+  - "Any dependency-cruiser, ESLint, or tsconfig rule blocks a contract required by CONTRACTS.md"
+
+notes: >
+  Exact module contents (stay strictly faithful to CONTRACTS.md & ADR-0008, keep formatting concise
+  under Prettier printWidth=100 so total non-generated diff stays <= 400 lines, and use `import type`
+  for type-only imports per verbatimModuleSyntax):
+
+  1. src/shared/contracts/result.ts (ADR-0008 §1):
+     - Export `DegradedReason = 'intent_extraction_empty' | 'embedder_unavailable'`.
+     - Export `OkResult<T>`, `ErrResult<E = DomainError>`, `Result<T, E = DomainError>`.
+     - Export `ok<T>(value: T, degraded?: readonly DegradedReason[]): OkResult<T>` — because
+       `exactOptionalPropertyTypes: true`, include `degraded` ONLY when `degraded !== undefined && degraded.length > 0`.
+     - Export `err<E = DomainError>(error: E): ErrResult<E>`.
+
+  2. src/shared/contracts/errors.ts (ADR-0008 §2):
+     - Export all 11 closed `DomainError` discriminated-union variants (each with `readonly code`,
+       `readonly message: string`, and exact fields from ADR-0008 §2 table):
+       `VALIDATION_ERROR`, `NOT_FOUND`, `CONFLICT_ERROR`, `DB_ERROR`, `EMBEDDER_ERROR`,
+       `LLM_UNCONFIGURED`, `LLM_UNREACHABLE`, `LLM_SCHEMA_INVALID`, `EXTERNAL_API_ERROR`,
+       `FS_ARCHIVE_ERROR`, `UPDATER_ERROR`.
+     - Export `DomainError` union and `DomainErrorCode = DomainError['code']`.
+
+  3. src/shared/contracts/cards.ts (CONTRACTS.md §1):
+     - Export exact types from CONTRACTS.md §1: `LanguagePair`, `CardKind`, `SrsState`,
+       `RegisterStyle`, `SyntacticCategory`, `TaxonomyTag`, `CardBase`, `UsefulExpressionCard`,
+       `DailyWordCard`, `GlossaryCard`, `ReadyVersionCard`, `CardEntity`, `CreateCardInput`
+       (including S-207 fix: UsefulExpression requires `expression: string` and optional `examples`),
+       and `UpdateCardInput`.
+
+  4. src/shared/contracts/settings.ts (CONTRACTS.md §2):
+     - Export exact types from CONTRACTS.md §2: `PromptId` (9 entries), `ShortcutId` (22 entries),
+       `AppSettings` (all 19 fields with exact readonly types), and `V2ImportReport`.
+
+  5. src/shared/contracts/prompts.ts (CONTRACTS.md §3.1 & §3.2):
+     - Import `z` from `zod` and type-only imports (`CardKind`, `PromptId`).
+     - Define and export `PROMPT_RESPONSE_SCHEMAS` mapping all 9 `PromptId` keys to the exact
+       `zod` schemas in CONTRACTS.md §3.2 (including `sentenceWithBlank: z.string().includes('___')`,
+       `cardId: z.number().int().positive()`, exact `min`/`max` bounds and enums).
+     - Export `PromptInputMap` (exact 9 input payloads from §3.2), `PromptOutputMap`
+       (`{ [K in PromptId]: z.infer<(typeof PROMPT_RESPONSE_SCHEMAS)[K]> }`), and
+       `CallStructuredSuccess<T>` (`{ readonly data: T; readonly attempts: 1 | 2; readonly tokensUsed: number; readonly isCustomPrompt: boolean }`).
+
+  6. src/shared/contracts/ipc.ts (CONTRACTS.md §4):
+     - Export `CorrectionEdit`, `VocabularyEdit`, `PracticeRewriteResponse`,
+       `WindowMaximizedEvent`, `UpdaterEvent`, `IpcChannelMap` (all 43 channels across §4.1–§4.4,
+       including `delete-taxonomy-field` and `reorder-taxonomy-fields`, excluding removed legacy
+       channels `ai-rewrite-practice`, `open-win`, `get-card-entity`, `get-card-entities`),
+       `IpcChannel = keyof IpcChannelMap`, and `WordieApi` (typed `invoke`, `onWindowMaximized`,
+       `onUpdaterEvent`).
+     - Notice `save-settings` request is `Partial<AppSettings>` and `generate-expression`..`practice-ai-version`
+       responses reference `PromptOutputMap[...]` from `./prompts`.
+     - Ensure `ipc.ts` stays <= 300 lines (max-lines).
+
+  7. src/shared/logger/index.ts (ARCHITECTURE.md §2, GUARDRAILS.md W2):
+     - Sole module allowed to call `console.*` (no Node-only or DOM-only imports so it passes
+       both tsconfig.main.json and tsconfig.renderer.json; no `any`, no `try/catch`).
+     - Export `LogLevel = 'debug' | 'info' | 'warn' | 'error'`, `LogContext = Readonly<Record<string, unknown>>`,
+       `Logger`, `createLogger(scope: string): Logger`, and default `logger = createLogger('wordie')`.
+     - Emit structured objects `{ ts: new Date().toISOString(), level, scope, message }` (plus
+       `context` only when `context !== undefined`) via `console[level](entry)`.
+
+  8. Placeholder cleanup, knip.json, and locked-manifest.json:
+     - Delete `src/shared/contracts/.gitkeep` and `src/shared/logger/.gitkeep`.
+     - Update `knip.json`: add `"src/shared/contracts/*.ts"` and `"src/shared/logger/index.ts"`
+       to `entry` (Phase 3 contracts/logger before Phase 4-6 consumers), and remove `"zod"` from
+       `ignoreDependencies` (now actively imported by `src/shared/contracts/prompts.ts`).
+     - Run `npx prettier --write` on modified/created files, regenerate `governance/locked-manifest.json`
+       via `python scripts/check_locked_manifest.py --update`, ensure `npm run format:check` passes,
+       and rerun every acceptance command.
+     - Do NOT edit `docs/ROADMAP.md`, `docs/STATUS.md`, or `docs/steps/S-305.yaml`.
