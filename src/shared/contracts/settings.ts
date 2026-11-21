@@ -1,0 +1,67 @@
+export type PromptId =
+  | 'generate-expression'
+  | 'generate-daily-word'
+  | 'generate-glossary'
+  | 'generate-ready-version'
+  | 'generate-revision-cloze'
+  | 'practice-pure-listener'
+  | 'practice-ai-version'
+  | 'rewrite-pass-a'
+  | 'rewrite-pass-b';
+export type ShortcutId =
+  | 'nav.newCards'
+  | 'nav.library'
+  | 'nav.revision'
+  | 'nav.practice'
+  | 'nav.search'
+  | 'nav.settings'
+  | 'modal.close'
+  | 'card.submit'
+  | 'card.clear'
+  | 'card.new'
+  | 'practice.clear'
+  | 'revision.flip'
+  | 'revision.forget'
+  | 'revision.undo'
+  | 'revision.shuffle'
+  | 'revision.edit'
+  | 'revision.save'
+  | 'revision.cancel'
+  | 'tab.usefulExpressions'
+  | 'tab.dailyWords'
+  | 'tab.glossary'
+  | 'tab.readyVersions';
+export type AppSettings = Readonly<{
+  skipSplashScreen: boolean;
+  theme: 'system' | 'light' | 'dark';
+  themeColor: string;
+  autoDownloadUpdates: boolean;
+  sketchEngineUrl: string;
+  sketchEngineKey: string;
+  sketchEngineValidUntil: string;
+  aiUrl: string;
+  aiKey: string;
+  aiModel: string;
+  semanticMatchDistance: number;
+  srsReward: number;
+  srsPenalty: number;
+  rewriteDivider: number;
+  easyThreshold: number;
+  goodThreshold: number;
+  practiceUsageCount: number;
+  customPrompts: Partial<Record<PromptId, string>>;
+  customShortcuts: Record<ShortcutId, string>;
+}>;
+export type V2ImportReport = Readonly<{
+  sourceCardCount: number;
+  importedCardCount: number;
+  skippedCards: ReadonlyArray<
+    Readonly<{ id: number; reason: 'image_only_missing_asset' | 'reversed_language_fields' }>
+  >;
+  normalizedNewlineCardIds: readonly number[];
+  untaggedGlossaryIds: readonly number[];
+  clearedImageRefs: readonly number[];
+  importedTagCount: number;
+  importedReviewLogCount: number;
+  skippedReviewLogIds: readonly number[];
+}>;

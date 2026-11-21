@@ -1,0 +1,146 @@
+import type { CardEntity, CardKind, CreateCardInput, SrsState } from './cards';
+import type { TaxonomyTag, UpdateCardInput } from './cards';
+import type { DomainError } from './errors';
+import type { PromptOutputMap as P } from './prompts';
+import type { Result } from './result';
+import type { AppSettings, PromptId, ShortcutId, V2ImportReport } from './settings';
+
+type EditBase = Readonly<{
+  span: string;
+  start: number;
+  end: number;
+  replacement: string;
+  explanation: string;
+}>;
+export type CorrectionEdit = EditBase & Readonly<{ kind: 'correction' }>;
+export type VocabularyEdit = EditBase & Readonly<{ kind: 'vocabulary'; cardId: number }>;
+export type PracticeRewriteResponse = Readonly<{
+  originalDraft: string;
+  correctedDraft: string;
+  corrections: readonly CorrectionEdit[];
+  vocabularyEdits: readonly VocabularyEdit[];
+  emptyReason?: 'no_matching_cards_in_bank';
+  diagnostics: Readonly<{
+    candidateCount: number;
+    rejectedByValidator: Readonly<{
+      rw21aSpanMissing: number;
+      rw21bNoOp: number;
+      rw21cCardMismatch: number;
+      rw22AlreadyUsed: number;
+      overlappingSpan: number;
+    }>;
+  }>;
+}>;
+export type WindowMaximizedEvent = Readonly<{ isMaximized: boolean }>;
+export type UpdaterEvent = Readonly<{
+  type: 'update-available' | 'download-progress' | 'update-downloaded' | 'update-error';
+  version?: string;
+  percent?: number;
+  error?: DomainError;
+}>;
+
+type Ipc<Req, Res> = Readonly<{ req: Readonly<Req>; res: Readonly<Res> }>;
+type Ids = { ids: readonly [number, ...number[]] };
+type Updated = { updatedCards: number };
+type TaxItem = Readonly<{ domain: string; field: string; sortOrder: number }>;
+type Counter = 'encounterCount' | 'useCount' | 'manualReviewCount';
+
+export type IpcChannelMap = Readonly<{
+  'get-cards': Ipc<{ kind?: CardKind; state?: SrsState; tag?: TaxonomyTag }, readonly CardEntity[]>;
+  'get-card': Ipc<{ id: number }, CardEntity>;
+  'create-card': Ipc<CreateCardInput, CardEntity>;
+  'update-card': Ipc<UpdateCardInput, CardEntity>;
+  'delete-cards': Ipc<Ids, { deletedCount: number }>;
+  'reset-cards-progress': Ipc<Ids, { resetCount: number }>;
+  'search-cards': Ipc<{ query: string; limit?: number }, readonly CardEntity[]>;
+  'find-similar-cards': Ipc<
+    { text: string; limit?: number; excludeId?: number },
+    readonly Readonly<{ card: CardEntity; similarity: number }>[]
+  >;
+  'get-random-cards': Ipc<{ limit: number; kind?: CardKind }, readonly CardEntity[]>;
+  'increment-card-counter': Ipc<{ id: number; counter: Counter }, CardEntity>;
+  'upload-local-image': Ipc<{ sourcePath: string }, { imageFilename: string }>;
+  'download-image': Ipc<{ url: string }, { imageFilename: string }>;
+  'get-due-cards': Ipc<{ limit?: number }, readonly CardEntity[]>;
+  'review-card': Ipc<
+    { id: number; outcome: 'remembered' | 'forgotten'; elapsedSeconds: number },
+    { card: CardEntity; reviewLogId: number; rating: 'easy' | 'good' | 'forgot' }
+  >;
+  'undo-review': Ipc<{ reviewLogId: number }, CardEntity>;
+  'get-dashboard-stats': Ipc<
+    void,
+    {
+      dueCount: number;
+      reviewedTodayCount: number;
+      totalCards: number;
+      byKind: Record<CardKind, Readonly<{ total: number; due: number; reviewedToday: number }>>;
+    }
+  >;
+  'generate-expression': Ipc<{ expression: string; context?: string }, P['generate-expression']>;
+  'generate-daily-word': Ipc<{ promptZh: string; context?: string }, P['generate-daily-word']>;
+  'generate-glossary': Ipc<{ term: string; context?: string }, P['generate-glossary']>;
+  'generate-ready-version': Ipc<{ text: string }, P['generate-ready-version']>;
+  'generate-revision-cloze': Ipc<{ cardId: number }, P['generate-revision-cloze']>;
+  'practice-pure-listener': Ipc<{ draft: string }, P['practice-pure-listener']>;
+  'practice-ai-version': Ipc<{ draft: string }, P['practice-ai-version']>;
+  'practice-rewrite': Ipc<{ draft: string }, PracticeRewriteResponse>;
+  'get-settings': Ipc<
+    void,
+    {
+      settings: AppSettings;
+      defaultPrompts: Record<PromptId, string>;
+      defaultShortcuts: Record<ShortcutId, string>;
+    }
+  >;
+  'save-settings': Ipc<Partial<AppSettings>, AppSettings>;
+  'validate-sketch-engine': Ipc<{ url: string; apiKey: string }, { validUntil: string }>;
+  'validate-ai-api': Ipc<
+    { url: string; apiKey: string; model: string },
+    { model: string; latencyMs: number }
+  >;
+  'get-taxonomy-counts': Ipc<void, readonly (TaxItem & Readonly<{ cardCount: number }>)[]>;
+  'upsert-taxonomy-field': Ipc<TaxonomyTag & { sortOrder?: number }, TaxonomyTag>;
+  'delete-taxonomy-field': Ipc<{ domain: string; field?: string }, { deletedCount: number }>;
+  'reorder-taxonomy-fields': Ipc<{ items: readonly TaxItem[] }, { updatedCount: number }>;
+  'migrate-glossary-domain': Ipc<{ fromDomain: string; toDomain: string }, Updated>;
+  'migrate-glossary-field': Ipc<
+    { domain: string; fromField: string; toField: string; targetDomain?: string },
+    Updated
+  >;
+  'get-orphaned-glossary-tags': Ipc<
+    void,
+    readonly (TaxonomyTag & { readonly cardCount: number })[]
+  >;
+  'batch-migrate-glossary-tags': Ipc<
+    { mappings: readonly Readonly<{ from: TaxonomyTag; to: TaxonomyTag | null }>[] },
+    Updated
+  >;
+  'export-data': Ipc<
+    { destinationPath?: string },
+    { archivePath: string; cardCount: number; imageCount: number }
+  >;
+  'import-data': Ipc<
+    { archivePath?: string },
+    { cardCount: number; tagCount: number; reviewLogCount: number; imageCount: number }
+  >;
+  'import-v2-archive': Ipc<{ sqlitePath: string; configJsonPath?: string }, V2ImportReport>;
+  'clear-data': Ipc<{ confirm: true }, { cleared: true }>;
+  'window-control': Ipc<
+    { action: 'minimize' | 'toggle-maximize' | 'close' | 'is-maximized' },
+    { isMaximized: boolean }
+  >;
+  'updater-control': Ipc<
+    { action: 'get-version' | 'check' | 'start-download' | 'cancel-download' | 'quit-and-install' },
+    { version: string; updateAvailable?: boolean }
+  >;
+  ping: Ipc<void, 'pong'>;
+}>;
+export type IpcChannel = keyof IpcChannelMap;
+export type WordieApi = Readonly<{
+  invoke: <C extends IpcChannel>(
+    channel: C,
+    ...args: [undefined] extends [IpcChannelMap[C]['req']] ? [] : [payload: IpcChannelMap[C]['req']]
+  ) => Promise<Result<IpcChannelMap[C]['res']>>;
+  onWindowMaximized: (listener: (event: WindowMaximizedEvent) => void) => () => void;
+  onUpdaterEvent: (listener: (event: UpdaterEvent) => void) => () => void;
+}>;
