@@ -1,0 +1,134 @@
+id: S-302
+title: "Configure lint, architecture, duplication, and mutation guardrails"
+phase: 3
+kind: governance
+implementer: neon
+verifier: neon           # Isolated invoke_subagent; pinned to mandatory Claude Opus 5.5 inspection at G3
+depends_on: [S-301]
+uses_holdout: false
+
+goal: >
+  Establish the machine-enforced Phase 3 guardrail suite per ADR-0003, ADR-0008, ARCHITECTURE.md §3-§4,
+  and GUARDRAILS.md W1-W14: exact-pinned guardrail devDependencies and npm scripts in package.json,
+  governance/thresholds.json and governance/boundary-allowlist.json as single-source-of-truth manifests,
+  eslint.config.mjs (strictTypeChecked + W1-W6/W13/W14 bans), .dependency-cruiser.cjs (all layer rules
+  and circular-dependency ban), knip.json, .jscpd.json (<= 3%), stryker.config.mjs (>= 70% break),
+  and endOfLine: auto in .prettierrc.json so Windows checkouts pass format:check.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/ARCHITECTURE.md
+  - docs/adr/0003-technology-stack.md
+  - docs/adr/0008-error-model-and-result-types.md
+  - package.json
+  - tsconfig.base.json
+  - tsconfig.json
+  - vitest.config.ts
+  - .prettierrc.json
+
+reuse:
+  - "tsconfig.json / tsconfig.base.json: strict TS configs consumed by typescript-eslint and dependency-cruiser"
+  - "vitest.config.ts: Vitest config reused by @stryker-mutator/vitest-runner"
+  - ".gitignore / .prettierignore: already ignore reports/ (route jscpd and Stryker reports/temp files under reports/)"
+  - "governance/thresholds.json & governance/boundary-allowlist.json: read directly by eslint.config.mjs so thresholds and allowed boundaries have one locked source of truth"
+
+allowed_paths:
+  - "package.json"
+  - "package-lock.json"
+  - ".prettierrc.json"
+  - "eslint.config.mjs"
+  - ".dependency-cruiser.cjs"
+  - "knip.json"
+  - ".jscpd.json"
+  - "stryker.config.mjs"
+  - "governance/thresholds.json"
+  - "governance/boundary-allowlist.json"
+
+diff_budget: 400         # excluding generated package-lock.json
+
+out_of_scope:
+  - "Creating scripts/check_*.py, governance/locked-manifest.json, or .github/workflows/ci.yml (S-303)"
+  - "Running guardrails against ../Wordie-legacy or creating docs/process/evidence/guardrail-verification.md (S-304)"
+  - "Editing any file under src/**, test/**, tsconfig*.json, vite*.config.ts, vitest.config.ts, .gitignore, or .prettierignore"
+  - "Adding runtime dependencies or devDependencies not required by ADR-0003 / GUARDRAILS.md"
+  - "Using unpinned semver ranges (^, ~, *, latest) in package.json"
+  - "Relaxing any threshold below GUARDRAILS.md §8 or setting allowEmpty: true in stryker.config.mjs"
+  - "Adding eslint-disable, @ts-ignore, or @ts-expect-error anywhere"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, docs/steps/S-302.yaml, or any Phase 0-2 file"
+
+acceptance:
+  - cmd: "python -c \"import json,re,pathlib; p=json.loads(pathlib.Path('package.json').read_text(encoding='utf-8')); all_d={**p['dependencies'],**p['devDependencies']}; bad={k:v for k,v in all_d.items() if not re.fullmatch(r'\\d+\\.\\d+\\.\\d+',v)}; assert not bad, f'Unpinned: {bad}'; req_dev={'eslint','@eslint/js','typescript-eslint','@vitest/eslint-plugin','dependency-cruiser','knip','jscpd','@stryker-mutator/core','@stryker-mutator/vitest-runner'}; miss_d=req_dev-set(p['devDependencies']); assert not miss_d, f'Missing devDeps: {miss_d}'; req_scripts={'lint','depcruise','knip','jscpd','mutation','typecheck','build','test','format:check'}; miss_s=req_scripts-set(p['scripts']); assert not miss_s, f'Missing scripts: {miss_s}'; pr=json.loads(pathlib.Path('.prettierrc.json').read_text(encoding='utf-8')); assert pr.get('endOfLine')=='auto', pr; print('OK: package.json pinned, scripts present, prettier endOfLine=auto')\""
+    expect: "OK: package.json pinned, scripts present, prettier endOfLine=auto"
+  - cmd: "python -c \"import json,pathlib; t=json.loads(pathlib.Path('governance/thresholds.json').read_text(encoding='utf-8')); assert t['fileLinesMax']==300 and t['uiComponentLinesMax']==250 and t['functionLinesMax']==60 and t['cyclomaticComplexityMax']==12 and t['nestingDepthMax']==3 and t['diffBudgetDefault']==400 and t['diffBudgetRoutine']==200 and t['directiveEscapesDomainServicesMax']==0 and t['directiveEscapesElsewhereMax']==5 and t['duplicationPercentMax']==3 and t['mutationScoreMin']==70 and t['knipUnusedMax']==0, t; b=json.loads(pathlib.Path('governance/boundary-allowlist.json').read_text(encoding='utf-8')); exp_b={'src/main/boundary/ipc-handlers/**','src/main/boundary/llm-gateway/**','src/main/boundary/embedder/**','src/main/boundary/db/**','src/main/boundary/fs-archive/**','src/main/boundary/http-sketch/**','src/main/boundary/updater/**','src/renderer/boundary/ipc-client/**'}; assert set(b['boundaries'])==exp_b, b['boundaries']; assert set(b['jsonParseAllowed'])=={'src/main/boundary/llm-gateway/**','src/main/boundary/db/**','src/main/boundary/fs-archive/**'}; assert b['consoleAllowed']==['src/shared/logger/**']; assert b['languageRegexAllowed']==['src/text/lang/**']; assert set(b['fetchAllowed'])=={'src/main/boundary/llm-gateway/**','src/main/boundary/http-sketch/**'}; assert b['testHarnessAllowed']==['test/harness/**']; print('OK: governance thresholds and boundary allowlist verified')\""
+    expect: "OK: governance thresholds and boundary allowlist verified"
+  - cmd: "npm run typecheck"
+    expect: "exit 0"
+  - cmd: "npm run lint"
+    expect: "exit 0 (0 errors, 0 warnings)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0 (0 violations)"
+  - cmd: "npm run knip"
+    expect: "exit 0 (0 unused exports, files, or non-allowlisted dependencies)"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (duplication <= 3%)"
+  - cmd: "npx stryker run --allowEmpty"
+    expect: "exit 0 (stryker.config.mjs loads cleanly with vitest runner; thresholds.break == 70, allowEmpty not enabled in config)"
+  - cmd: "python -c \"import subprocess,json; p=subprocess.run(['node','-e','import(process.argv[1]).then(m=>console.log(JSON.stringify(m.default)))','./stryker.config.mjs'],capture_output=True,text=True,check=True); cfg=json.loads(p.stdout); assert cfg['testRunner']=='vitest' and cfg['thresholds']['break']==70 and cfg.get('allowEmpty') is not True; m=cfg['mutate']; assert any('src/domain' in x for x in m) and any('src/text/lang' in x for x in m) and any('rewrite-service' in x for x in m) and any('migration-service' in x for x in m), m; print('OK: stryker.config.mjs strict thresholds and core mutate globs verified')\""
+    expect: "OK: stryker.config.mjs strict thresholds and core mutate globs verified"
+  - cmd: "python -c \"import subprocess; nl=chr(10); cases=[('W1-any','export const x: any = 1;','src/main/index.ts'),('W1-defensive-or','export function f(xs: string[]): string[] { return xs || []; }','src/main/index.ts'),('W2-empty-catch','export function f(): void { try { Math.random(); } catch {} }','src/main/index.ts'),('W2-console','export function f(): void { console.warn(1); }','src/main/index.ts'),('W3-json-parse','export function f(s: string): unknown { return JSON.parse(s); }','src/main/index.ts'),('W4-lang-regex','export function f(s: string): boolean { return /[a-zA-Z]/.test(s); }','src/main/index.ts'),('W6-vitest-branch','export const t = process.env.VITEST !== undefined;','src/main/index.ts'),('W13-changelog','// FIXED: hack'+nl+'export const x = 1;','src/main/index.ts'),('W13-bare-todo','// TODO: later'+nl+'export const x = 1;','src/main/index.ts'),('W13-emoji','// '+chr(0x1F680)+' ship'+nl+'export const x = 1;','src/main/index.ts'),('W14-ts-ignore','// @ts-ignore'+nl+'export const x = 1;','src/main/index.ts'),('W14-eslint-disable','// eslint-disable-next-line no-console'+nl+'export const x = 1;','src/main/index.ts')]; fails=[]; [fails.append(name) for name,code,fn in cases if subprocess.run(f'npx eslint --stdin --stdin-filename {fn}',input=code,text=True,encoding='utf-8',shell=True,capture_output=True).returncode==0]; assert not fails, f'Rules failed to catch: {fails}'; print('OK: all',len(cases),'negative ESLint guardrail probes caught')\""
+    expect: "OK: all 12 negative ESLint guardrail probes caught"
+  - cmd: "python -c \"import subprocess,json; cfg=lambda p: json.loads(subprocess.run(f'npx eslint --print-config {p}',shell=True,capture_output=True,text=True,check=True).stdout)['rules']; d=cfg('src/domain/cards/x.ts'); s=cfg('src/main/services/x.ts'); l=cfg('src/shared/logger/x.ts'); lg=cfg('src/text/lang/en.ts'); gw=cfg('src/main/boundary/llm-gateway/x.ts'); ui=cfg('src/renderer/pages/Home.tsx'); t=cfg('test/sample.test.ts'); assert d['no-console'][0]==2 and l['no-console'][0]==0; assert ui['max-lines'][1]['max']==250 and d['max-lines'][1]['max']==300; assert d['max-lines-per-function'][1]['max']==60 and d['complexity'][1]['max']==12 and d['max-depth'][1]['max']==3; assert d['@typescript-eslint/ban-ts-comment'][1]['ts-expect-error'] is True and s['@typescript-eslint/ban-ts-comment'][1]['ts-expect-error'] is True; assert t['vitest/expect-expect'][0]==2 and t['vitest/no-disabled-tests'][0]==2 and t['vitest/no-focused-tests'][0]==2; assert any('TryStatement' in str(x) for x in d['no-restricted-syntax']) and not any('TryStatement' in str(x) for x in gw['no-restricted-syntax']); assert any('JSON' in str(x) for x in d['no-restricted-syntax']) and not any('JSON' in str(x) for x in gw['no-restricted-syntax']); assert any('a-zA-Z' in str(x) for x in d['no-restricted-syntax']) and not any('a-zA-Z' in str(x) for x in lg['no-restricted-syntax']); print('OK: layer-scoped ESLint config verified across domain/services/logger/lang/boundary/ui/test')\""
+    expect: "OK: layer-scoped ESLint config verified across domain/services/logger/lang/boundary/ui/test"
+  - cmd: "npm run build"
+    expect: "exit 0"
+  - cmd: "npm test"
+    expect: "exit 0"
+  - cmd: "npm run format:check"
+    expect: "exit 0"
+  - cmd: "python spike/check_no_card_text.py"
+    expect: "exit 0, hits=0"
+
+escalate_if:
+  - "npm install fails due to network block or irreconcilable peer conflict under Node 22 / TypeScript 5.9 / Vitest 4"
+  - "Non-generated diff exceeds 400 changed lines or requires editing src/** or any file outside allowed_paths"
+  - "Any existing S-301 scaffold file fails strictTypeChecked and would require modifying src/** to pass"
+
+notes: >
+  - Install guardrail devDependencies with exact versions (npm install -D --save-exact, zero ^ or ~):
+    eslint, @eslint/js, typescript-eslint, @vitest/eslint-plugin, @eslint-community/eslint-plugin-eslint-comments (optional if W14 eslint-disable ban is implemented cleanly via plugin or custom inline ESLint rule),
+    dependency-cruiser, knip, jscpd, @stryker-mutator/core, @stryker-mutator/vitest-runner.
+  - package.json scripts to add:
+    * "lint": "eslint ."
+    * "depcruise": "depcruise src --config .dependency-cruiser.cjs"
+    * "knip": "knip"
+    * "jscpd": "jscpd"
+    * "mutation": "stryker run"
+  - .prettierrc.json: add "endOfLine": "auto" (resolves Windows core.autocrlf=true CRLF mismatch on checked-out files).
+  - governance/thresholds.json keys (exact values from GUARDRAILS.md §8):
+    fileLinesMax (300), uiComponentLinesMax (250), functionLinesMax (60), cyclomaticComplexityMax (12),
+    nestingDepthMax (3), diffBudgetDefault (400), diffBudgetRoutine (200),
+    directiveEscapesDomainServicesMax (0), directiveEscapesElsewhereMax (5),
+    duplicationPercentMax (3), mutationScoreMin (70), knipUnusedMax (0).
+  - governance/boundary-allowlist.json keys (exact paths from ARCHITECTURE.md §2-§4 & GUARDRAILS.md W2-W6):
+    boundaries (all 8 sanctioned **/boundary/** globs), jsonParseAllowed (llm-gateway, db, fs-archive),
+    consoleAllowed (src/shared/logger/**), languageRegexAllowed (src/text/lang/**),
+    fetchAllowed (llm-gateway, http-sketch), testHarnessAllowed (test/harness/**).
+  - eslint.config.mjs (flat config):
+    * Ignore dist/, dist-electron/, node_modules/, coverage/, reports/, docs/, eval/, spike/, scripts/, and root *.cjs / *.mjs tool configs so typescript-eslint projectService runs cleanly on **/*.{ts,tsx}.
+    * Enable @eslint/js recommended + tseslint.configs.strictTypeChecked + @typescript-eslint/strict-boolean-expressions + @typescript-eslint/prefer-nullish-coalescing + @typescript-eslint/no-unnecessary-condition + @typescript-eslint/no-unnecessary-type-assertion + @typescript-eslint/no-explicit-any + linterOptions.reportUnusedDisableDirectives: 'error'.
+    * W1: ban defensive || [], || {}, || '' via no-restricted-syntax outside **/boundary/**.
+    * W2: no-console everywhere except consoleAllowed; no-empty (allowEmptyCatch: false) + empty-catch and catch-returning-[]/{}/''/null banned everywhere; TryStatement and .catch() banned outside boundaries and test/** (ADR-0008 §3).
+    * W3: JSON.parse banned outside jsonParseAllowed and test/harness/**.
+    * W4: language-sniffing regex literals ([a-zA-Z], [A-Za-z], \u4e00, \u9fff, Script=Han, sc=Han) banned outside languageRegexAllowed.
+    * W5: max-lines (300; 250 in src/renderer/pages/**/*.tsx, src/renderer/components/**/*.tsx, src/renderer/App.tsx), max-lines-per-function (60), complexity (12), max-depth (3) — read from governance/thresholds.json.
+    * W6: ban NODE_ENV === 'test', process.env.VITEST / process.env['VITEST'], import.meta.vitest in src/**; ban globalThis.fetch / global.fetch assignment, vi.spyOn(globalThis, 'fetch'), vi.stubGlobal('fetch', ...), and vi.mock of internal modules (^(\.|src/)) in test/** outside test/harness/**; enable vitest/expect-expect, vitest/no-disabled-tests, vitest/no-focused-tests on test/**/*.test.{ts,tsx}; also ban fetch global in src/** outside fetchAllowed (ARCHITECTURE.md §4).
+    * W13: local inline ESLint rule checking all comments for emoji ([\u{2600}-\u{27BF}\u{1F300}-\u{1FAFF}]), changelog/plan-ID markers (\b(FIXED|FIX:|UPDATED:|CHANGED:|NEW:|CU-\d)\b), and TODO/FIXME lacking a step ID (S-\d{3}).
+    * W14: ban @ts-ignore / @ts-nocheck everywhere; ban @ts-expect-error in src/domain/** and src/main/services/**, require ': ADR-xxxx' description elsewhere; ban eslint-disable in src/domain/** and src/main/services/** and require ADR-xxxx description elsewhere.
+  - .dependency-cruiser.cjs: enforce no-circular and every forbidden import row in ARCHITECTURE.md §4 (shared, text/lang, domain, main/services, main/boundary except ipc-handlers->services, preload, renderer) with tsConfig: { fileName: 'tsconfig.json' }.
+  - knip.json: configure entrypoints (src/main/index.ts, src/preload/index.ts, src/renderer/main.tsx, vite*.config.ts, vitest.config.ts, eslint.config.mjs, stryker.config.mjs) and list ONLY the 7 pre-installed ADR-0003 packages not yet imported in Phase 3 (better-sqlite3, @types/better-sqlite3, kysely, zod, @huggingface/transformers, electron-updater, @playwright/test) in ignoreDependencies (ratcheted down as Phases 3-7 adopt them).
+  - .jscpd.json: threshold 3, path ["src"], reporters ["console", "json"], output "reports/jscpd", gitignore true.
+  - stryker.config.mjs: testRunner 'vitest', vitest: { configFile: 'vitest.config.ts' }, mutate core modules (src/domain/**/*.ts, src/text/lang/**/*.ts, src/main/services/rewrite-service.ts, src/main/services/migration-service.ts, excluding *.test.ts/*.d.ts), thresholds { high: 80, low: 70, break: 70 }, tempDirName 'reports/stryker-tmp', reporters ['clear-text', 'json', 'html'], htmlReporter/jsonReporter under reports/mutation/. Do NOT set allowEmpty: true in stryker.config.mjs.
+  - Run npm run format:check at the end and ensure all edited/created files conform to Prettier.
+  - Do NOT edit docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-302.yaml.
