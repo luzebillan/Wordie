@@ -2,12 +2,12 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-19 (S-301)
-- **Phase:** 3 — Foundation (`S-301` complete; `S-302` ready)
-- **Last completed step:** S-301 (`chore(S-301)` `724ad9d`: exact-pinned `package.json` + `package-lock.json` per `ADR-0003`, strict `tsconfig*.json`, plain Vite renderer/main/preload configs, Vitest/Prettier configs, minimal secure Electron/React entrypoints, and 20-dir `ARCHITECTURE.md` skeleton; verified by isolated `Neon` subagent → **pinned to mandatory `G3` `Opus` audit**).
-- **Ready steps:** Next is **S-302** (`kind: governance`, lint/architecture/mutation guardrails: `eslint.config.mjs`, `.dependency-cruiser.cjs`, `knip.json`, `.jscpd.json`, `stryker.config.mjs`, `governance/thresholds.json`, `governance/boundary-allowlist.json`; implementer: `Neon` via `invoke_subagent`, verifier: `Claude Opus 5.5` or isolated `Neon` subagent → mandatory `G3` `Opus` audit).
-- **Guardrail enforcement:** manual (isolated subagent verifier) until `S-302`–`S-303` land.
-- **G3 Opus Audit Pin List (Neon-verified `governance` steps):** `S-301` (`724ad9d`).
+- **Last updated:** 2026-11-21 (S-302)
+- **Phase:** 3 — Foundation (`S-302` complete; `S-303` ready)
+- **Last completed step:** S-302 (`chore(S-302)` `c1345f8`: exact-pinned guardrail devDependencies + scripts, `governance/thresholds.json`, `governance/boundary-allowlist.json`, `eslint.config.mjs` with `strictTypeChecked` + W1–W6/W13/W14 bans & AST-backed un-suppressible disable guard, `.dependency-cruiser.cjs`, `knip.json`, `.jscpd.json`, `stryker.config.mjs`, and `.prettierrc.json` `endOfLine: auto`; verified by isolated `Neon` subagent on Run 3 after 2 adversarial reject-fix cycles → **pinned to mandatory `G3` `Opus` audit**).
+- **Ready steps:** Next is **S-303** (`kind: governance`, scope guard, locked-file manifest, and CI workflow: `scripts/check_scope.py`, `scripts/check_locked_manifest.py`, `scripts/check_adr_citations.py`, `governance/locked-manifest.json`, `.github/workflows/ci.yml`; implementer: `Neon` via `invoke_subagent`, verifier: `Claude Opus 5.5` or isolated `Neon` subagent → mandatory `G3` `Opus` audit).
+- **Guardrail enforcement:** Local lint/depcruise/knip/jscpd/Stryker configs active (`S-302`); scope guard, locked-file SHA-256 manifest, ADR citation checker, and GitHub Actions CI land in `S-303`.
+- **G3 Opus Audit Pin List (Neon-verified `governance` steps):** `S-301` (`724ad9d`), `S-302` (`c1345f8`).
 - **Phase 3/5 watch notes:** (1) `tsconfig.json` includes `test/**/*.ts` while `vitest.config.ts` includes `test/**/*.test.{ts,tsx}` — add `test/**/*.tsx` before Phase 6 UI tests (or in `S-302`/`S-303` governance); (2) npm 12 blocked postinstall scripts for `onnxruntime-node`/`protobufjs`/`esbuild` — verify ONNX runtime loading in `S-503`.
 
 ## Key facts (don't re-derive)
