@@ -1,0 +1,121 @@
+id: S-304
+title: "Prove v3 guardrails against ../Wordie-legacy and fix any rule gaps"
+phase: 3
+kind: governance
+implementer: neon
+verifier: neon           # Isolated invoke_subagent; pinned to mandatory Claude Opus 5.5 inspection at G3
+depends_on: [S-303]
+uses_holdout: false
+
+goal: >
+  Empirically prove the Phase 3 guardrail suite (eslint.config.mjs, strict TypeScript settings,
+  and .jscpd.json) against the read-only legacy codebase at ../Wordie-legacy per GUARDRAILS.md §4:
+  every known anti-pattern from GUARDRAILS.md §1 (180 any escapes, 29 empty catches & silent catch
+  fallbacks, 67 console.warn/error calls, 153 defensive || defaults, 84 runtime typeof checks,
+  11 shotgun alias chains, 10 duplicate LLM-output repair/parse helpers & repeated normalize chains,
+  10 language-sniffing regexes, 15 oversized files > 400 lines, 54 tautological Rewrite tests via
+  fetch mocks, plus W13 comment noise) must be flagged by machine rules. Fix any genuine rule gap
+  discovered in eslint.config.mjs (tighten only, never relax), commit a reproducible runner
+  (docs/process/evidence/verify_legacy_guardrails.mjs), record the single-table proof in
+  docs/process/evidence/guardrail-verification.md, and update governance/locked-manifest.json.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/process/evidence/scan_legacy.py
+  - eslint.config.mjs
+  - tsconfig.base.json
+  - .jscpd.json
+  - governance/thresholds.json
+  - governance/boundary-allowlist.json
+  - governance/locked-manifest.json
+  - scripts/check_locked_manifest.py
+  - scripts/check_scope.py
+
+reuse:
+  - "eslint.config.mjs: import the exact v3 flat ESLint configuration directly in verify_legacy_guardrails.mjs without relaxing or duplicating rules"
+  - "docs/process/evidence/scan_legacy.py: baseline legacy pattern inventory and reference line locations for GUARDRAILS.md §1"
+  - "tsconfig.base.json & .jscpd.json: v3 strict TypeScript compiler flags and 3% duplication threshold"
+  - "scripts/check_locked_manifest.py --update: regenerate governance/locked-manifest.json after creating/editing locked files"
+
+allowed_paths:
+  - "docs/process/evidence/verify_legacy_guardrails.mjs"
+  - "docs/process/evidence/guardrail-verification.md"
+  - "eslint.config.mjs"
+  - "governance/locked-manifest.json"
+
+diff_budget: 400         # excluding generated governance/locked-manifest.json
+
+out_of_scope:
+  - "Modifying any file inside ../Wordie-legacy (strictly read-only worktree)"
+  - "Relaxing any ESLint rule, TypeScript flag, or threshold in eslint.config.mjs or governance/thresholds.json"
+  - "Adding or upgrading npm dependencies (package.json and package-lock.json must stay untouched)"
+  - "Editing src/**, test/**, governance/thresholds.json, governance/boundary-allowlist.json, .jscpd.json, knip.json, .dependency-cruiser.cjs, stryker.config.mjs, scripts/check_*.py, or .github/workflows/ci.yml"
+  - "Leaving temporary copies or report artifacts outside gitignored reports/ or OS temp dir"
+  - "Quoting real user vocabulary card text from wordie.sqlite inside docs/process/evidence/guardrail-verification.md"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-304.yaml"
+
+acceptance:
+  - cmd: "node docs/process/evidence/verify_legacy_guardrails.mjs ../Wordie-legacy"
+    expect: "exit 0; executes real v3 eslint.config.mjs (type-checked), strict tsc check, and jscpd (threshold 3%) against a read-only temp staging of ../Wordie-legacy; reports machine counts and caught=YES for every GUARDRAILS.md §1 pattern with 0 uncovered gaps"
+  - cmd: "python -c \"import pathlib; md=pathlib.Path('docs/process/evidence/guardrail-verification.md').read_text(encoding='utf-8'); req=['any','empty catch','console','|| []','typeof','alias','duplicate','[a-zA-Z]','400','fetch','YES']; miss=[k for k in req if k.lower() not in md.lower()]; assert not miss, f'Missing sections/tokens: {miss}'; assert '| NO |' not in md.upper() and '| NO ' not in md.upper(), 'Report contains uncaught NO row'; print('OK: guardrail-verification.md covers all §1 patterns with zero NO rows')\""
+    expect: "OK: guardrail-verification.md covers all §1 patterns with zero NO rows"
+  - cmd: "python -c \"import subprocess; out=subprocess.run(['git','-C','../Wordie-legacy','status','--porcelain'],capture_output=True,text=True,check=True).stdout.strip(); assert out=='', f'../Wordie-legacy modified: {out}'; print('OK: ../Wordie-legacy untouched')\""
+    expect: "OK: ../Wordie-legacy untouched"
+  - cmd: "python scripts/check_locked_manifest.py"
+    expect: "exit 0; 0 mismatches and 0 missing entries (includes guardrail-verification.md, verify_legacy_guardrails.mjs, and eslint.config.mjs)"
+  - cmd: "python scripts/check_scope.py --brief docs/steps/S-304.yaml --working-tree"
+    expect: "exit 0 (all changed files in allowed_paths, non-generated diff <= 400, governance kind allowed, directive escapes within thresholds)"
+  - cmd: "python scripts/check_adr_citations.py"
+    expect: "exit 0"
+  - cmd: "npm run typecheck && npm run lint && npm run depcruise && npm run knip && npm run jscpd && npm test && npm run build && npm run format:check"
+    expect: "exit 0 across all v3 checks (0 errors, 0 warnings)"
+  - cmd: "python spike/check_no_card_text.py"
+    expect: "exit 0, hits=0"
+
+escalate_if:
+  - "Fixing a discovered guardrail gap requires adding a new npm dependency or editing a locked file outside allowed_paths (e.g. .jscpd.json, governance/thresholds.json, scripts/check_scope.py)"
+  - "Running eslint.config.mjs with type information against ../Wordie-legacy fails due to an unresolvable parser crash or missing legacy type packages that prevents verifying type-checked rules"
+  - "Non-generated diff exceeds 400 changed lines"
+
+notes: >
+  Execution design for S-304:
+  1. Never write to ../Wordie-legacy. In docs/process/evidence/verify_legacy_guardrails.mjs,
+     copy ../Wordie-legacy/{electron,src,test} into a temporary directory created via fs.mkdtempSync
+     in os.tmpdir() (always cleaned up in finally {}), and write a temporary tsconfig.json there
+     inheriting v3's strict flags from tsconfig.base.json (strict, noUncheckedIndexedAccess,
+     exactOptionalPropertyTypes, jsx: react-jsx, moduleResolution: bundler, paths: { "@/*": ["./src/*"] },
+     include: ["electron/**/*", "src/**/*", "test/**/*"]).
+  2. Run the REAL v3 eslint.config.mjs programmatically via `ESLint` from `eslint` (passing
+     `overrideConfigFile: true` and mapping only `languageOptions.parserOptions` so `tsconfigRootDir`
+     points to the temp staging directory and `projectService: false` + `project: './tsconfig.json'`
+     — or `projectService: true` with `tsconfigRootDir: tmpDir` — loads every legacy .ts/.tsx file
+     with full TypeScript type information without altering ANY rule or selector from eslint.config.mjs).
+     Verify `fatal` parse error count is 0 across all linted files!
+  3. Also run `jscpd` (using v3's 3% threshold from .jscpd.json) against `<tmpDir>/electron` and
+     `<tmpDir>/src` (outputting to a temp dir inside tmpDir, not dirtying the repo), and run strict
+     `tsc --noEmit -p <tmpDir>/tsconfig.json` to observe compile-time catches as well.
+  4. Cross-check EVERY single pattern in GUARDRAILS.md §1 (and scan_legacy.py):
+     - `any` type escapes (baseline 180): `@typescript-eslint/no-explicit-any`
+     - `catch` blocks / empty catches (baseline 152 / 29) & silent catch fallbacks (7): `no-empty` + `no-restricted-syntax` (`catchBans`, `tryBans`)
+     - `console.warn/error` (baseline 67): `no-console`
+     - Defensive defaults `|| []`, `|| ''`, `|| {}` (baseline 153): `no-restricted-syntax` (`orBans`) + `@typescript-eslint/prefer-nullish-coalescing` / `no-unnecessary-condition`
+     - Runtime `typeof` checks in already-typed code (baseline 84): verify how many legacy `typeof` lines are caught by `@typescript-eslint/no-unnecessary-condition` / type-checked rules (check if any gap exists in eslint.config.mjs!)
+     - Shotgun field-name alias chains (baseline 11, e.g. electron/main/ai.ts:718, 723, 724, 725, 2017, 2114): verify whether EVERY single one of the 11 alias-chain lines in ../Wordie-legacy is flagged by ESLint; if any escapes (or if shotgun `a.x || a.y || a.z` / `a.x ?? a.y ?? a.z` is not explicitly banned), tighten eslint.config.mjs!
+     - Duplicate LLM-output repair/parse helpers (baseline 10) & repeated normalize chains (baseline 6): verify `no-restricted-syntax` (`JSON.parse` ban), `jscpd` duplication > 3% failure, and size/complexity rules catch them!
+     - Language-sniffing regexes (`/[a-zA-Z]/.test()`, baseline 10): verify EVERY single one of the 10 lines is flagged by `langBans`!
+     - Oversized files > 400 lines (baseline 15): verify ALL 15 files are flagged by `max-lines`!
+     - Tautological Rewrite tests (baseline 54 green tests via fetch mocks in ../Wordie-legacy/test/**): inspect the actual legacy Rewrite test file(s) and verify `mockBans` flags their fetch mocking! If legacy mocks `fetch` via a pattern not currently covered by `mockBans` (e.g. `vi.fn()` assigned via `Object.defineProperty` or `global.fetch` or `vi.stubGlobal` or `mockResolvedValue` on `fetch`), tighten `mockBans` in eslint.config.mjs!
+     - Bonus W13 comment noise (changelog/plan-ID comments: 3; emoji in source: 6): verify `wordie/no-noisy-comments` flags them!
+  5. If you tighten eslint.config.mjs to close any gap discovered in step 4:
+     - Keep eslint.config.mjs formatted with Prettier (`npx prettier --write eslint.config.mjs`).
+     - Re-verify ALL S-302 rules still pass on v3 (`npm run lint`, `npm run format:check`, and no S-302 layer exemptions broken).
+     - Document every discovered gap and exact fix in `docs/process/evidence/guardrail-verification.md`.
+  6. Write `docs/process/evidence/guardrail-verification.md` containing:
+     - Header with date, legacy worktree commit/tag (`v2.3.0`), and exact reproduction command.
+     - Single summary table: `Pattern (GUARDRAILS.md §1) | Legacy baseline (scan_legacy.py) | V3 Guardrail Tool & Rule(s) | Flagged Count / Example (file:line) | Caught`.
+     - Section documenting any rule gaps found and fixed in S-304 (or explicit statement if 0 gaps required rule edits, backed by per-line coverage checks).
+     - Raw machine summary output from `node docs/process/evidence/verify_legacy_guardrails.mjs ../Wordie-legacy`.
+  7. After finalizing all files, run `python scripts/check_locked_manifest.py --update`, ensure Prettier passes on `governance/locked-manifest.json` and `eslint.config.mjs`, and verify EVERY acceptance command passes.
+  8. Do NOT edit docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-304.yaml.
