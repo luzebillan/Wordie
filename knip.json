@@ -1,0 +1,22 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/main/index.ts",
+    "src/preload/index.ts",
+    "src/renderer/main.tsx",
+    "vite*.config.ts",
+    "vitest.config.ts",
+    "eslint.config.mjs",
+    "stryker.config.mjs"
+  ],
+  "project": ["src/**/*.{ts,tsx}", "test/**/*.{ts,tsx}"],
+  "ignoreDependencies": [
+    "better-sqlite3",
+    "@types/better-sqlite3",
+    "kysely",
+    "zod",
+    "@huggingface/transformers",
+    "electron-updater",
+    "@playwright/test"
+  ]
+}

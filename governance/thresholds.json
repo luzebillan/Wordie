@@ -1,0 +1,14 @@
+{
+  "fileLinesMax": 300,
+  "uiComponentLinesMax": 250,
+  "functionLinesMax": 60,
+  "cyclomaticComplexityMax": 12,
+  "nestingDepthMax": 3,
+  "diffBudgetDefault": 400,
+  "diffBudgetRoutine": 200,
+  "directiveEscapesDomainServicesMax": 0,
+  "directiveEscapesElsewhereMax": 5,
+  "duplicationPercentMax": 3,
+  "mutationScoreMin": 70,
+  "knipUnusedMax": 0
+}

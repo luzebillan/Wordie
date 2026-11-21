@@ -1,0 +1,21 @@
+{
+  "boundaries": [
+    "src/main/boundary/ipc-handlers/**",
+    "src/main/boundary/llm-gateway/**",
+    "src/main/boundary/embedder/**",
+    "src/main/boundary/db/**",
+    "src/main/boundary/fs-archive/**",
+    "src/main/boundary/http-sketch/**",
+    "src/main/boundary/updater/**",
+    "src/renderer/boundary/ipc-client/**"
+  ],
+  "jsonParseAllowed": [
+    "src/main/boundary/llm-gateway/**",
+    "src/main/boundary/db/**",
+    "src/main/boundary/fs-archive/**"
+  ],
+  "consoleAllowed": ["src/shared/logger/**"],
+  "languageRegexAllowed": ["src/text/lang/**"],
+  "fetchAllowed": ["src/main/boundary/llm-gateway/**", "src/main/boundary/http-sketch/**"],
+  "testHarnessAllowed": ["test/harness/**"]
+}

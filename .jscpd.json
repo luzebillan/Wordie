@@ -1,0 +1,7 @@
+{
+  "threshold": 3,
+  "path": ["src"],
+  "reporters": ["console", "json"],
+  "output": "reports/jscpd",
+  "gitignore": true
+}
