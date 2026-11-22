@@ -1,0 +1,97 @@
+id: S-307b
+title: "Implement Rewrite evaluation dataset loader and schema validator"
+phase: 3
+kind: build
+implementer: neon
+verifier: neon           # Isolated invoke_subagent
+depends_on: [S-307a]
+uses_holdout: false
+
+goal: >
+  Build test/harness/eval-loader.ts to read and strictly zod-validate Practice Rewrite evaluation
+  datasets conforming to eval/case-schema.json and ADR-0006 §1/§3 (used for both
+  eval/rewrite-visible.json and verifier-only hidden holdout evaluation in S-307c and S-602),
+  together with unit tests in test/harness/eval-loader.test.ts verifying eval/rewrite-visible.json
+  quotas and strict rejection of malformed datasets.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/adr/0006-rewrite-test-set-design.md
+  - eval/case-schema.json
+  - src/shared/contracts/cards.ts
+  - eslint.config.mjs
+  - knip.json
+
+reuse:
+  - "zod@3.25.76: strict runtime schema validation matching eval/case-schema.json"
+  - "src/shared/contracts/cards.ts: CardKind union"
+
+allowed_paths:
+  - "test/harness/eval-loader.ts"
+  - "test/harness/eval-loader.test.ts"
+
+diff_budget: 250
+
+out_of_scope:
+  - "Reading, copying, or referencing C:\\Users\\luzeb\\Documents\\wordie-holdout\\rewrite-hidden.json (uses_holdout: false)"
+  - "Implementing the ADR-0006 scorer or holdout-gap runner (S-307c)"
+  - "Modifying test/harness/record-replay.ts, src/**, eval/**, test/text/lang.test.ts, or any locked file"
+  - "Using console.*, empty catches, silent fallback catches, defensive || [] / || '' / || {}, language-sniffing regexes, or eslint-disable/@ts-expect-error"
+  - "Quoting real vocabulary card text from wordie.sqlite or eval/rewrite-visible.json inside test files"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-307b.yaml"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across all 4 tsconfigs"
+  - cmd: "npm run lint && npm run depcruise && npm run knip && npm run jscpd"
+    expect: "exit 0 (0 ESLint errors/warnings, 0 depcruise violations, 0 knip unused exports/files, <= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (all tests in lang.test.ts, record-replay.test.ts, and eval-loader.test.ts pass)"
+  - cmd: "npm run mutation"
+    expect: "exit 0 (Stryker >= 70% on core modules with no regressions)"
+  - cmd: "npm run build && npm run format:check"
+    expect: "exit 0 (clean Vite builds and Prettier formatting)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=50 errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-307b.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, diff <= 250, 0 directive escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py && python -B spike/check_no_card_text.py"
+    expect: "exit 0 (0 ADR errors, 0 card-text hits)"
+
+escalate_if:
+  - "eval/rewrite-visible.json fails validation against eval/case-schema.json"
+  - "Loader + tests cannot fit within 250 lines or ESLint limits"
+
+notes: >
+  Design requirements (each file <= 150 lines, every function/describe <= 60 lines, complexity <= 12,
+  nesting depth <= 3, zero unused exports for knip):
+
+  1. `test/harness/eval-loader.ts`:
+     - Define strict `.strict()` zod schemas matching EVERY constraint in `eval/case-schema.json`:
+       * `id`: `z.string().regex(/^RW-(?:VIS|HID)-\d{3}$/)`
+       * `split`: `z.enum(['visible', 'hidden'])` (and superRefine/refine: `VIS` matches `'visible'`, `HID` matches `'hidden'`)
+       * `category`: `z.enum(['positive_fit', 'collision_trap', 'zero_fit', 'real_regression'])`
+       * `draft`, `cleanDraft`, `notes`: `z.string().min(1)`
+       * `expectedCorrections`: array of `.strict()` objects `{ span: min(1), acceptableReplacements: array(min(1)).min(1), errorType: enum(['grammar','spelling','punctuation','fragment']) }`
+       * `acceptableEdits`: array of `.strict()` objects `{ targetSpan: min(1), acceptableCardIds: array(int 1..1066).min(1) with uniqueItems, referenceReplacements: array(min(1)).min(1), cardKind: enum(['useful_expression','daily_word','glossary','ready_version']) }`
+       * `forbiddenCardIds`: `array(int 1..1066)` with uniqueItems
+       * Root array `.min(1)` with unique case `id`s!
+       * Also verify ADR-0006 §3 substring invariants: every `expectedCorrections[i].span` is in `draft` (and `expectedCorrections.length === 0` iff `draft === cleanDraft`), and every `acceptableEdits[i].targetSpan` is in `cleanDraft`.
+     - Export types (`ExpectedCorrection`, `AcceptableEdit`, `RewriteEvalCase` — inferred or readonly interfaces matching `eval/case-schema.json` and using `CardKind` from `src/shared/contracts/cards.ts`) and `loadRewriteEvalSet(filePath: string): readonly RewriteEvalCase[]` (reads UTF-8 JSON, throws descriptive Error with `{ cause }` on I/O or JSON syntax failure, validates via `zod` and throws descriptive Error on schema failure — never prints holdout case text in error messages!).
+     - Only export symbols that are actually used/imported by `eval-loader.test.ts` (and `S-307c`) so `knip` stays at 0 unused exports.
+
+  2. `test/harness/eval-loader.test.ts`:
+     - Uses `loadRewriteEvalSet('eval/rewrite-visible.json')` to verify:
+       * 50 cases total, all `split === 'visible'`.
+       * Exact ADR-0006 §2 visible quotas: 30 cases with non-empty `acceptableEdits` (`29` `positive_fit` + `1` `real_regression` `RW-VIS-002`), 10 trap cases (`9` `collision_trap` + `1` `real_regression` `RW-VIS-001` with non-empty `forbiddenCardIds`), 10 `zero_fit` cases (`acceptableEdits.length === 0`), and 25 cases with `expectedCorrections.length > 0` / 25 clean cases.
+     - Uses `os.tmpdir()` (cleaned in `finally`) to verify fail-loud rejection of:
+       * missing file, corrupt JSON, empty array, unknown extra property (`additionalProperties: false`),
+       * duplicate `acceptableCardIds` / `forbiddenCardIds` / case `id`,
+       * `split`/`id` prefix mismatch (`RW-HID-001` with `split: 'visible'`),
+       * out-of-range cardId (`0` or `1067`),
+       * broken `draft`/`cleanDraft` substring invariant (`expectedCorrections` span not in `draft`, or `targetSpan` not in `cleanDraft`).
+     - Use ONLY synthetic generic strings in temp fixtures (zero real card text from `wordie.sqlite`).
+     - Keep every `describe` and `it` <= 60 lines, Prettier-formatted.
+     - Do NOT edit `docs/ROADMAP.md`, `docs/STATUS.md`, or `docs/steps/S-307b.yaml`.
