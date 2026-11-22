@@ -1,0 +1,75 @@
+id: G3
+title: "Run Phase 3 (Foundation) gate audit and finalize docs/gates/G3.md for the owner's go/no-go"
+phase: 3
+kind: audit
+implementer: opus
+verifier: owner
+depends_on: [S-304, S-307c, S-308a]
+uses_holdout: false
+
+goal: >
+  Complete the mandatory Claude Opus 5.5 Phase Gate 3 audit in docs/gates/G3.md using the
+  Orchestrator's pre-packaged Audit Dossier (§7 of docs/gates/G3.md): inspect all 8 pinned
+  Neon-verified governance steps (S-301, S-302, S-303, S-303a, S-304, S-305, S-308, S-308a),
+  spot-check the 3 deterministically sampled build/test-author steps (S-307c, S-307b, S-306t;
+  seed 20261123), rerun targeted machine spot-checks, complete §1 Claude audit row and §4 Audit
+  findings in docs/gates/G3.md, and present the finished gate page for the human owner's go/no-go.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md          # §1, §8 phase gates
+  - docs/process/GUARDRAILS.md        # §7 locked files, §8 thresholds
+  - docs/process/VERIFIER_CHECKLIST.md
+  - docs/process/PHASE_GATE_TEMPLATE.md
+  - docs/gates/G3.md                  # Pre-packaged Audit Dossier
+  - docs/ROADMAP.md
+  - docs/STATUS.md
+
+reuse:
+  - "docs/gates/G3.md §7: pre-packaged commit ranges, diff stats, watch notes, and raw machine outputs"
+  - "git show <commit>: inspect pinned governance diffs and sampled build/test-author diffs directly"
+  - "python scripts/check_locked_manifest.py && python scripts/check_scope.py --base 0cb782e --head <pre-G3-head>"
+
+allowed_paths:
+  - "docs/gates/G3.md"
+
+diff_budget: 250
+
+audit_procedure:
+  1_pinned_governance_audit: >
+    Inspect all 8 Neon-verified governance steps listed in docs/gates/G3.md §7.A
+    (S-301 724ad9d, S-302 c1345f8, S-303 e652e67, S-303a d2eb9e4, S-304 27ac8b7, S-305 3e09bdd,
+    S-308 abae88b, S-308a 1c12316), focusing on guardrail soundness, locked-manifest integrity,
+    scope-guard bypasses, ESLint custom rule correctness, contract fidelity (including ADR-0010
+    Revision SM-2 & Option 1+ cloze prefetch), and the watch notes recorded in §7.A.
+  2_sampled_step_reverify: >
+    Re-verify the 3 sampled non-governance steps from random.Random(20261123).sample(
+    ['S-306t','S-306','S-307a','S-307b','S-307c'], 3) -> ['S-307c', 'S-307b', 'S-306t']:
+    inspect their diffs/tests against VERIFIER_CHECKLIST.md (especially W6 no-fake-LLM-response,
+    aggregate-only holdout safety, and LanguagePack coverage).
+  3_targeted_spot_checks: >
+    Rerun targeted machine checks directly (typecheck, lint, test, check_locked_manifest.py,
+    check_scope.py, check_adr_citations.py, check_no_card_text.py) to verify the dossier matches HEAD.
+  4_finalize_gate_page: >
+    Update docs/gates/G3.md §1 (Claude audit row), §4 (Audit findings with file:line evidence
+    and concrete pass/defect verdicts), and §5 (any blocking questions). Leave §6 Decision blank
+    for the human owner. Commit as `docs(G3): complete Claude Opus 5.5 Phase Gate 3 audit`.
+
+out_of_scope:
+  - "Fixing defects directly during G3 (record defects in G3.md §4 and recommend follow-up steps or no-go)"
+  - "Editing any locked file, source code, test, ADR, ROADMAP.md, or STATUS.md"
+
+acceptance:
+  - cmd: "python -c \"import random; assert random.Random(20261123).sample(['S-306t','S-306','S-307a','S-307b','S-307c'], 3) == ['S-307c','S-307b','S-306t']; print('OK: G3 sample seed verified')\""
+    expect: "OK: G3 sample seed verified"
+  - cmd: "python scripts/check_locked_manifest.py && python scripts/check_adr_citations.py && python spike/check_no_card_text.py"
+    expect: "exit 0 (51 locked files, 0 errors, 0 ADR errors, 0 card-text hits)"
+  - cmd: "python scripts/check_scope.py --brief docs/steps/G3.yaml --working-tree"
+    expect: "exit 0 (only docs/gates/G3.md modified, diff <= 250)"
+  - cmd: "owner reads finalized docs/gates/G3.md and completes §3 hands-on checks"
+    expect: "owner writes go / no-go in §6"
+
+escalate_if:
+  - "Any guardrail rule in S-302..S-304 has a bypassable hole or false-negative that lets W1-W6/W14 slip into Phase 4"
+  - "Any contract in S-305/S-308/S-308a contradicts ADR-0008, ADR-0009, ADR-0010, or SPEC.md"
+  - "Any sampled step (S-307c, S-307b, S-306t) fails its acceptance checks or violates holdout safety"
