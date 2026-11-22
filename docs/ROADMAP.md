@@ -60,7 +60,8 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-307b | Rewrite evaluation dataset loader & schema validator (`test/harness/eval-loader.ts`, `test/harness/eval-loader.test.ts`) | build | Neon | Neon (subagent) | S-307a | done |
 | S-307c | Rewrite evaluation scorer & holdout-gap runner (`test/harness/rewrite-eval-runner.ts`, `test/harness/rewrite-eval-runner.test.ts`) | build | Neon | Neon (subagent) | S-307b | done |
 | S-308 | Amend Revision contracts & ADR-0010 for 4-button Anki SM-2 (`Forgot`/`Hard`/`Good`/`Easy`, `Ctrl+E` edit) and Option 1+ bounded Useful Expressions cloze prefetch | governance | Neon | Opus (or Neon → G3) | S-305, S-307c | done |
-| G3 | Phase gate 3 | audit | Claude Opus | owner | S-304, S-307c, S-308 | ready |
+| S-308a | Remove obsolete `elapsed_seconds` column from `ADR-0009` `review_logs` DDL and `ADR-0010` (clean v3 schema per `ADR-0005`) | governance | Neon | Opus (or Neon → G3) | S-308 | ready |
+| G3 | Phase gate 3 | audit | Claude Opus | owner | S-304, S-307c, S-308a | todo |
 
 ## Phase 4: Data layer (goal: SQLite schema, repositories, backup archive, and v2→v3 import verified on real data)
 
