@@ -59,7 +59,8 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-307a | Record/replay LLM test harness (`test/harness/record-replay.ts`, `test/harness/record-replay.test.ts`) | build | Neon | Neon (subagent) | S-306 | done |
 | S-307b | Rewrite evaluation dataset loader & schema validator (`test/harness/eval-loader.ts`, `test/harness/eval-loader.test.ts`) | build | Neon | Neon (subagent) | S-307a | done |
 | S-307c | Rewrite evaluation scorer & holdout-gap runner (`test/harness/rewrite-eval-runner.ts`, `test/harness/rewrite-eval-runner.test.ts`) | build | Neon | Neon (subagent) | S-307b | done |
-| G3 | Phase gate 3 | audit | Claude Opus | owner | S-304, S-307c | ready |
+| S-308 | Amend Revision contracts & ADR-0010 for 4-button Anki SM-2 (`Forgot`/`Hard`/`Good`/`Easy`, `Ctrl+E` edit) and Option 1+ bounded Useful Expressions cloze prefetch | governance | Neon | Opus (or Neon → G3) | S-305, S-307c | ready |
+| G3 | Phase gate 3 | audit | Claude Opus | owner | S-304, S-307c, S-308 | todo |
 
 ## Phase 4: Data layer (goal: SQLite schema, repositories, backup archive, and v2→v3 import verified on real data)
 
@@ -89,9 +90,9 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-504t | Write and lock unit/service tests for search query parser (`is:due`, `tag:`, `type:`), cosine top-$K$ ranker, and `search-service` (`SRCH-1..3`, `NEW-3`, `LIB-4`) | test-author | Neon | Neon (subagent) | S-503 | todo |
 | S-504a | Implement pure `src/domain/search/**` (filter token parser + cosine similarity ranker; Stryker ≥ 70%) | build | Neon | Neon (subagent) | S-504t | todo |
 | S-504b | Implement `src/main/services/search-service.ts` (combining FTS5, structured filters, and in-memory `M1/C3` vector similarity) | build | Neon | Neon (subagent) | S-504a | todo |
-| S-505t | Write and lock unit/service tests for spaced-repetition scheduling, grading (`easyThreshold`, `goodThreshold`, `srsReward`, `srsPenalty`), undo, and `revision-service` (`REV-1..6`, `LIB-3`) | test-author | Neon | Neon (subagent) | S-403 | todo |
-| S-505a | Implement pure `src/domain/srs/**` (SM-2/response-time scheduler, reset-to-New, undo snapshot; Stryker ≥ 70%) | build | Neon | Neon (subagent) | S-505t | todo |
-| S-505b | Implement `src/main/services/revision-service.ts` (due queue, atomic review + `review_logs`, session undo, AI cloze `REV-5`) | build | Neon | Neon (subagent) | S-505a, S-502 | todo |
+| S-505t | Write and lock unit/service tests for standard Anki SM-2 4-button scheduling, session requeue, undo, and bounded cloze prefetch (`REV-1..6`, `LIB-3`, `ADR-0010`) | test-author | Neon | Neon (subagent) | S-403 | todo |
+| S-505a | Implement pure `src/domain/srs/**` (Anki SM-2 4-rating scheduler, 3 AM day cutoff, deterministic fuzz, session queue & prefetch lookahead helpers, reset-to-New, undo snapshot; Stryker ≥ 70%) | build | Neon | Neon (subagent) | S-505t | todo |
+| S-505b | Implement `src/main/services/revision-service.ts` (due queue, atomic review + `review_logs`, session undo, Option 1+ bounded lookahead LLM cloze prefetch cache & circuit-breaker `REV-5`, `ADR-0010`) | build | Neon | Neon (subagent) | S-505a, S-502 | todo |
 | S-506t | Write and lock tests for `card-service`, `taxonomy-service`, `settings-service`, `boundary/http-sketch`, and `boundary/updater` (`NEW-2`, `DW-1..2`, `GLOS-1..2`, `RV-1..2`, `SET-1..6`, `APP-4`) | test-author | Neon | Neon (subagent) | S-502, S-503 | todo |
 | S-506 | Implement `src/main/services/{card,taxonomy,settings}-service.ts`, `src/main/boundary/http-sketch/**`, and `src/main/boundary/updater/**` | build | Neon | Neon (subagent) | S-506t | todo |
 | G5 | Phase gate 5 | audit | Claude Opus | owner | S-504b, S-505b, S-506 | todo |
@@ -104,13 +105,13 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-601 | Implement pure `src/domain/rewrite/**` (correction applier, `rankP2UnionSynonyms`, `rankDenseQ3`, `validatePassBEdits`; Stryker ≥ 70%) | build | Neon | Neon (subagent) | S-601t | todo |
 | S-602t | Write and lock behavior tests (recorded LLM fixtures) for `rewrite-service` (`practice-rewrite`, `practice-pure-listener`, `practice-ai-version`, `Q3` degraded fallback `RW-24`) | test-author | Neon | Neon (subagent) | S-601 | todo |
 | S-602 | Implement `src/main/services/rewrite-service.ts` and verify on `eval/rewrite-visible.json` + hidden holdout (`uses_holdout: true`; `CompositeScore >= 75.0`, `Precision >= 0.80`, `VocabRecall >= 0.50`, `TrapViolationRate == 0`) | build | Neon | Neon (subagent) | S-602t | todo |
-| S-603t | Write and lock contract tests for all 43 IPC `invoke` handlers, preload bridge, and renderer IPC client (`CONTRACTS.md` §4) | test-author | Neon | Neon (subagent) | S-602 | todo |
+| S-603t | Write and lock contract tests for all 44 IPC `invoke` handlers, preload bridge, push events, and renderer IPC client (`CONTRACTS.md` §4) | test-author | Neon | Neon (subagent) | S-602 | todo |
 | S-603 | Implement `src/main/boundary/ipc-handlers/**`, `src/preload/index.ts`, and `src/renderer/boundary/ipc-client/**` | build | Neon | Neon (subagent) | S-603t | todo |
 | S-604 | Implement app shell UI: frameless `Titlebar`, `SplashScreen`, `Dashboard` & `Sidebar` router, global shortcut dispatcher, and toast/degraded-mode banner (`APP-1..5`, `SET-5`) | build | Neon | Neon (subagent) | S-603 | todo |
 | S-605 | Implement Practice workspace UI (`PracticePage`: Rewrite inline diff chips for `correction` & `vocabulary`, click-to-preview `CardPreviewModal`, Pure Listener, AI Version, `NewCardModal` overlay, 50-session milestone bar; `RW-25`, `PRAC-1..4`) | build | Neon | Neon (subagent) | S-604 | todo |
 | S-606 | Implement New Cards workspace UI (`NewCardsPage`: `UsefulExpressions`, `DailyWords` with image upload/download, `Glossary` with `GlossaryTaxonomySelector`, `ReadyVersions` with AI pair drafting, live `FuzzyMatchList` with `+1` counter buttons; `NEW-1..4`, `DW-1..2`, `GLOS-1..2`, `RV-1..2`) | build | Neon | Neon (subagent) | S-604 | todo |
 | S-607 | Implement Library & Search UI (`LibraryPage` grid/table toggle, `AdvancedFilterBar`, batch delete/reset with `ConfirmDialog`, `CardPreviewModal` with Web Speech & similar cards, `CardEditForm`, `SearchResultsPage` + `Ctrl+K` popup; `LIB-1..5`, `SRCH-1..3`) | build | Neon | Neon (subagent) | S-606 | todo |
-| S-608 | Implement Revision & Settings UI (`RevisionPage` with flip/forget/undo/shuffle/inline-edit/AI-cloze/reversal; `SettingsModal` across General, API, Prompts with mandatory `SET-4` warning banner, Shortcuts recorder, `GlossaryTaxonomyManager`, and Backup/Data actions; `REV-1..6`, `SET-1..6`, `DATA-1`) | build | Neon | Neon (subagent) | S-607 | todo |
+| S-608 | Implement Revision & Settings UI (`RevisionPage` with 4-button Anki SM-2 `Space`/`F`/`H`/`E`, `Ctrl+E` inline-edit, undo/shuffle/reversal, prefetched cloze + Retry/plain-card/Skip & circuit-breaker banner; `SettingsModal` across General, API, Prompts with mandatory `SET-4` warning banner, Shortcuts recorder, `GlossaryTaxonomyManager`, and Backup/Data actions; `REV-1..6`, `SET-1..6`, `DATA-1`, `ADR-0010`) | build | Neon | Neon (subagent) | S-607 | todo |
 | G6 | Phase gate 6 | audit | Claude Opus | owner | S-605, S-608 | todo |
 
 ## Phase 7: Cutover (goal: migration rehearsal, 100% parity verification, packaging, and v3.0.0 release)

@@ -1,0 +1,159 @@
+id: S-308
+title: "Amend Revision contracts and ADR for 4-button Anki SM-2 and bounded Useful Expressions cloze prefetch"
+phase: 3
+kind: governance
+implementer: neon
+verifier: neon           # Isolated invoke_subagent; pinned to mandatory Claude Opus 5.5 inspection at G3
+depends_on: [S-305, S-307c]
+uses_holdout: false
+
+goal: >
+  Record ADR-0010 and align docs/SPEC.md, docs/adr/0009-schema-and-migration-mapping.md,
+  docs/ARCHITECTURE.md, docs/CONTRACTS.md, and the hash-locked TypeScript contracts
+  (src/shared/contracts/{settings,ipc}.ts) for two owner-ratified Revision decisions before
+  Phase 4 begins: (1) replace response-time grading with explicit 4-button standard Anki SM-2
+  ('forgot' | 'hard' | 'good' | 'easy'), shortcuts Space (flip/Good), F (Forgot), H (Hard),
+  E (Easy), move revision.edit from E to Ctrl+E, remove easyThreshold/goodThreshold/srsReward/
+  srsPenalty from AppSettings, and update ADR-0009 review_logs DDL to include 'hard' and nullable
+  elapsed_seconds; (2) specify Option 1+ bounded lookahead LLM-only cloze prefetch for
+  Useful Expressions (in-memory main-process cache keyed by cardId + epoch, lookahead K=3,
+  concurrency <= 2, shuffle-safe, epoch invalidation on requeue, per-card error isolation and
+  quota/auth circuit-breaker with manual Resume, explicit Retry / Review-without-cloze / Skip)
+  via sync-revision-prefetch IPC and revision-cloze-event push channel; then update
+  governance/locked-manifest.json.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - docs/ARCHITECTURE.md
+  - docs/CONTRACTS.md
+  - docs/adr/0008-error-model-and-result-types.md
+  - docs/adr/0009-schema-and-migration-mapping.md
+  - docs/DATA_INVENTORY.md
+  - src/shared/contracts/settings.ts
+  - src/shared/contracts/ipc.ts
+  - src/shared/contracts/prompts.ts
+  - src/shared/contracts/errors.ts
+  - src/shared/contracts/result.ts
+  - governance/locked-manifest.json
+
+reuse:
+  - "docs/adr/0000-template.md: ADR structure and headings"
+  - "scripts/check_locked_manifest.py --update: regenerate governance/locked-manifest.json with LF-normalized SHA-256 hashes"
+  - "src/shared/contracts/prompts.ts: PromptOutputMap['generate-revision-cloze'] (unchanged LLM-only cloze schema)"
+
+allowed_paths:
+  - "docs/adr/0010-revision-anki-sm2-and-cloze-prefetch.md"
+  - "docs/adr/0009-schema-and-migration-mapping.md"
+  - "docs/SPEC.md"
+  - "docs/ARCHITECTURE.md"
+  - "docs/CONTRACTS.md"
+  - "src/shared/contracts/settings.ts"
+  - "src/shared/contracts/ipc.ts"
+  - "governance/locked-manifest.json"
+
+diff_budget: 400         # excluding generated governance/locked-manifest.json
+
+out_of_scope:
+  - "Implementing src/domain/srs/**, src/main/services/revision-service.ts, SQLite migrations, IPC handlers, or RevisionPage UI (Phases 4-6)"
+  - "Modifying src/shared/contracts/prompts.ts (LLM-only generate-revision-cloze schema stays unchanged)"
+  - "Removing Sketch Engine credential validation (SET-2 / F-041 / validate-sketch-engine stays intact)"
+  - "Adding new npm dependencies or modifying package.json / package-lock.json / eslint / tsconfig / knip"
+  - "Quoting any card expression or gloss from wordie.sqlite"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-308.yaml"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across tsconfig.main.json, tsconfig.preload.json, tsconfig.renderer.json, and tsconfig.json"
+  - cmd: "npm run lint && npm run depcruise && npm run knip && npm run jscpd && npm run build && npm test && npm run format:check"
+    expect: "exit 0 across all checks (0 lint errors/warnings, 0 depcruise violations, 0 knip issues, 0% jscpd, clean build and Prettier format)"
+  - cmd: "node -e \"import('typescript').then(ts=>{const prog=ts.createProgram(['src/shared/contracts/settings.ts','src/shared/contracts/ipc.ts'],{strict:true,noUncheckedIndexedAccess:true,exactOptionalPropertyTypes:true,moduleResolution:ts.ModuleResolutionKind.Bundler,target:ts.ScriptTarget.ES2023,module:ts.ModuleKind.ESNext,skipLibCheck:true}); const checker=prog.getTypeChecker(); const getType=(f,n)=>{const sf=prog.getSourceFile(f); const sym=checker.getExportsOfModule(checker.getSymbolAtLocation(sf)).find(s=>s.name===n); if(!sym) throw new Error('Missing export '+n+' in '+f); return checker.getDeclaredTypeOfSymbol(sym);}; const unionKeys=(t)=>t.types.map(x=>x.value).sort(); const sIds=unionKeys(getType('src/shared/contracts/settings.ts','ShortcutId')); if(sIds.length!==24||!sIds.includes('revision.hard')||!sIds.includes('revision.easy')||!sIds.includes('revision.edit')) throw new Error('ShortcutId mismatch: '+sIds.length); const appProps=getType('src/shared/contracts/settings.ts','AppSettings').getProperties().map(p=>p.name); if(appProps.length!==15) throw new Error('AppSettings count expected 15, got '+appProps.length+': '+appProps.join(',')); for(const dropped of ['easyThreshold','goodThreshold','srsReward','srsPenalty']) if(appProps.includes(dropped)) throw new Error('Stale SRS setting present: '+dropped); const ratings=unionKeys(getType('src/shared/contracts/ipc.ts','ReviewRating')); if(JSON.stringify(ratings)!==JSON.stringify(['easy','forgot','good','hard'])) throw new Error('ReviewRating mismatch: '+ratings); const ipcType=getType('src/shared/contracts/ipc.ts','IpcChannelMap'); const ipcProps=ipcType.getProperties().map(s=>s.name); if(ipcProps.length!==44) throw new Error('IpcChannelMap count expected 44, got '+ipcProps.length); if(!ipcProps.includes('sync-revision-prefetch')) throw new Error('Missing sync-revision-prefetch'); const rcProp=ipcType.getProperty('review-card'); const rcType=checker.getTypeOfSymbol(rcProp); const rcReq=checker.getTypeOfSymbol(rcType.getProperty('req')).getProperties().map(p=>p.name).sort(); const rcRes=checker.getTypeOfSymbol(rcType.getProperty('res')).getProperties().map(p=>p.name).sort(); if(JSON.stringify(rcReq)!==JSON.stringify(['id','rating'])) throw new Error('review-card req mismatch: '+rcReq); if(JSON.stringify(rcRes)!==JSON.stringify(['card','rating','requeueInSession','reviewLogId'])) throw new Error('review-card res mismatch: '+rcRes); const apiProps=getType('src/shared/contracts/ipc.ts','WordieApi').getProperties().map(p=>p.name); if(!apiProps.includes('onRevisionClozeEvent')) throw new Error('Missing WordieApi.onRevisionClozeEvent'); getType('src/shared/contracts/ipc.ts','RevisionClozeEntry'); getType('src/shared/contracts/ipc.ts','RevisionPrefetchSnapshot'); getType('src/shared/contracts/ipc.ts','RevisionClozeEvent'); console.log('OK: S-308 AST contract checks passed (24 ShortcutIds, 15 AppSettings, 44 IPC channels, 4-rating SM-2, prefetch types)');})\""
+    expect: "OK: S-308 AST contract checks passed (24 ShortcutIds, 15 AppSettings, 44 IPC channels, 4-rating SM-2, prefetch types)"
+  - cmd: "python -c \"import pathlib; files=['docs/SPEC.md','docs/CONTRACTS.md','docs/ARCHITECTURE.md','docs/adr/0009-schema-and-migration-mapping.md','docs/adr/0010-revision-anki-sm2-and-cloze-prefetch.md']; [print(f'{f}: {len(pathlib.Path(f).read_text(encoding=chr(117)+chr(116)+chr(102)+chr(45)+chr(56)).splitlines())} lines') for f in files]; assert all(len(pathlib.Path(f).read_text(encoding='utf-8').splitlines())<=300 for f in files); adr9=pathlib.Path('docs/adr/0009-schema-and-migration-mapping.md').read_text(encoding='utf-8'); assert \\\"CHECK (rating IN ('forgot', 'hard', 'good', 'easy'))\\\" in adr9 and 'elapsed_seconds' in adr9 and 'IS NULL OR elapsed_seconds >= 0' in adr9; spec=pathlib.Path('docs/SPEC.md').read_text(encoding='utf-8'); contracts=pathlib.Path('docs/CONTRACTS.md').read_text(encoding='utf-8'); arch=pathlib.Path('docs/ARCHITECTURE.md').read_text(encoding='utf-8'); assert all(k not in (spec+contracts+arch) for k in ['easyThreshold','goodThreshold','srsReward','srsPenalty']); assert 'Ctrl+E' in spec and 'sync-revision-prefetch' in contracts; print('OK: doc line caps, ADR-0009 DDL, and zero stale timer/SRS tokens verified')\""
+    expect: "OK: doc line caps, ADR-0009 DDL, and zero stale timer/SRS tokens verified"
+  - cmd: "python scripts/check_locked_manifest.py"
+    expect: "exit 0; 0 mismatches and 0 missing entries (ADR-0010 added and all amended locked files re-hashed)"
+  - cmd: "python scripts/check_scope.py --brief docs/steps/S-308.yaml --working-tree"
+    expect: "exit 0 (all changed files in allowed_paths, non-generated diff <= 400, governance kind allowed, 0 directive escapes)"
+  - cmd: "python scripts/check_adr_citations.py && python spike/check_no_card_text.py"
+    expect: "exit 0 (0 ADR errors, 0 card-text hits)"
+
+escalate_if:
+  - "Any change in docs/CONTRACTS.md pushes the file over 300 lines even after concise formatting"
+  - "Any contract type conflicts with tsconfig exactOptionalPropertyTypes or knip/eslint rules"
+  - "Non-generated diff cannot fit within 400 lines"
+
+notes: >
+  Exact details for each file (keep every doc <= 300 lines, keep non-generated diff <= 400 lines,
+  and avoid uncited measured metrics in ADR-0010 so check_adr_citations.py passes cleanly):
+
+  1. docs/adr/0010-revision-anki-sm2-and-cloze-prefetch.md (NEW, ~90 lines):
+     - Status: Accepted; Date: 2026-11-23; Deciders: Owner, Neon (S-308, pending G3 Opus audit);
+       Supersedes: none (amends ADR-0009 review_logs DDL, SPEC.md REV-2/REV-4/REV-5/SET-3,
+       ARCHITECTURE.md §2/§6.3, and CONTRACTS.md §2/§4.2).
+     - Decision §1 — Explicit 4-Button Standard Anki SM-2 (No Timer):
+       * Ratings: 'forgot' (1) | 'hard' (2) | 'good' (3) | 'easy' (4).
+       * Learning / Relearning (state in {0, 1, 3}):
+         - forgot: state = (state === 3 ? 3 : 1), repetitions = 0, nextReviewDate = now + 1m, requeueInSession = true.
+         - hard:   state = (state === 3 ? 3 : 1), nextReviewDate = now + 5m, requeueInSession = true.
+         - good:   state = 2, intervalDays = 1, repetitions += 1, nextReviewDate = logicalDayAt3AM(now, 1), requeueInSession = false.
+         - easy:   state = 2, intervalDays = applyFuzz(4, rng), easeFactor += 0.15, repetitions += 1, nextReviewDate = logicalDayAt3AM(now, intervalDays), requeueInSession = false.
+       * Review (state === 2):
+         - forgot: state = 3, lapses += 1, easeFactor = max(1.3, easeFactor - 0.20), intervalDays = 0, repetitions = 0, nextReviewDate = now + 10m, requeueInSession = true.
+         - hard:   easeFactor = max(1.3, easeFactor - 0.15), intervalDays = applyFuzz(max(intervalDays + 1, round(intervalDays * 1.2)), rng), repetitions += 1, nextReviewDate = logicalDayAt3AM(now, intervalDays), requeueInSession = false.
+         - good:   intervalDays = applyFuzz(max(intervalDays + 1, round(intervalDays * easeFactor)), rng), repetitions += 1, nextReviewDate = logicalDayAt3AM(now, intervalDays), requeueInSession = false.
+         - easy:   easeFactor += 0.15, intervalDays = applyFuzz(max(intervalDays + 1, round(intervalDays * easeFactor * 1.3)), rng), repetitions += 1, nextReviewDate = logicalDayAt3AM(now, intervalDays), requeueInSession = false.
+       * Logical day boundary: 03:00 local time (if hour < 3, count as previous calendar day before adding intervalDays, then set 03:00:00.000).
+       * Standard Anki fuzz: interval < 2 -> unchanged; interval === 2 -> [2, 3]; interval < 7 -> +/-round(0.25*ivl); interval < 30 -> +/-max(2, round(0.15*ivl)); else +/-max(4, round(0.05*ivl)), lower bound 1. Pure domain accepts injected rng: () => number for deterministic unit/Stryker tests.
+       * Shortcuts: Space (revision.flip) flips card when front is shown and submits 'good' when answer is revealed; F (revision.forget), H (revision.hard), E (revision.easy) submit when answer is revealed; revision.edit moves from E to Ctrl+E.
+       * Settings & schema: drop easyThreshold, goodThreshold, srsReward, srsPenalty from AppSettings; amend ADR-0009 review_logs.rating CHECK to ('forgot','hard','good','easy') and elapsed_seconds to nullable REAL (preserving historical v2 archive values on import per DATA_INVENTORY.md, writing NULL on v3 reviews).
+     - Decision §2 — Option 1+ Bounded Lookahead LLM-Only Cloze Prefetch:
+       * Keep v3 LLM-only generate-revision-cloze via callStructured (no Sketch Engine concordance dependency in Revision, eliminating '0 sentences matched' misses).
+       * In-memory cache in revision-service (zero SQLite schema changes) keyed by (cardId, epoch), storing RevisionClozeEntry (pending | ready | failed).
+       * Lazy start on Revision entry; active card gets priority 0; background worker prefetches next K = 3 upcoming useful_expression cards with max concurrency = 2.
+       * Shuffle-safe: cached entries survive queue shuffles; sync-revision-prefetch updates upcoming card order and targets only the next 3 uncached useful_expression cards.
+       * Requeue-safe: when review-card returns requeueInSession = true for a useful_expression card (re-inserted ~4 slots ahead in the session queue), revision-service increments that card's epoch and invalidates its cached cloze so a fresh cloze is pre-generated before the user reaches it again.
+       * Non-disruptive error isolation (no silent fallbacks per ADR-0008): failed card records typed DomainError and worker advances immediately to the next card. Bounded request timeout + 1 transient retry for timeout/5xx; circuit-breaker pauses background prefetching immediately on LLM_UNCONFIGURED or LLM_UNREACHABLE with HTTP 401/402/403/429 (post-retry) and emits circuit-paused event with explicit manual Resume (sync-revision-prefetch with resumePaused: true). Reaching a failed card displays the typed DomainError with explicit Retry (generate-revision-cloze with forceRegenerate: true), Review without cloze (explicit user-triggered plain-card reveal), and Skip.
+       * New cards: reloading due cards on app restart or via "Review New Cards" after completing a session feeds get-due-cards into sync-revision-prefetch.
+     - Alternatives considered: timer-based grading (rejected by user after 1+ month of real usage); Option 2 full-queue blocking pre-generation on app startup with separate 2nd queue (rejected due to multi-minute startup blocks on 360 Useful Expressions, wasted API quota when not reviewing, head-of-line stalls, and broken short-interval relearning spacing).
+
+  2. docs/adr/0009-schema-and-migration-mapping.md:
+     - Note amendment by ADR-0010 in header/context.
+     - Update review_logs DDL:
+       rating TEXT NOT NULL CHECK (rating IN ('forgot', 'hard', 'good', 'easy')),
+       elapsed_seconds REAL CHECK (elapsed_seconds IS NULL OR elapsed_seconds >= 0),
+     - In §5 step 4 (Review Logs), note v2 'again' maps to 'forgot' if present and v2 elapsedTime values preserve into nullable elapsed_seconds.
+
+  3. docs/SPEC.md:
+     - Update REV-2 (4-button Anki SM-2, Space flip/Good, F/H/E, requeue on forgot & learning hard, remove timer/thresholds/srsReward/srsPenalty, cite ADR-0010).
+     - Update REV-4 (Ctrl+E for revision.edit).
+     - Update REV-5 (LLM-only cloze + Option 1+ bounded lookahead prefetch K=3, shuffle/requeue cache invalidation, per-card error isolation & quota circuit-breaker, explicit Retry / Review without cloze / Skip, cite ADR-0010).
+     - Update SET-3 (keep semanticMatchDistance and rewriteDivider; note timer/multiplier SRS knobs removed per ADR-0010).
+
+  4. docs/ARCHITECTURE.md:
+     - Update src/domain/srs/ row in §2 (standard Anki SM-2 4-rating scheduler, session queue & cloze prefetch lookahead state, undo, reset-to-New).
+     - Update §6.3 (4-button rating + Option 1+ bounded lookahead prefetcher in revision-service).
+
+  5. docs/CONTRACTS.md (MUST stay <= 300 lines!):
+     - §2: Add 'revision.hard' | 'revision.easy' to ShortcutId; remove srsReward, srsPenalty, easyThreshold, goodThreshold from AppSettings (keep concise).
+     - §4.2: Update review-card Req to `{ id: number; rating: ReviewRating }` and Res to `{ card: CardEntity; reviewLogId: number; rating: ReviewRating; requeueInSession: boolean }`. Add `sync-revision-prefetch` (`{ upcomingCardIds: readonly number[]; activeCardId?: number; resumePaused?: boolean }` -> `RevisionPrefetchSnapshot`).
+     - §4.3: Update `generate-revision-cloze` Req to `{ cardId: number; forceRegenerate?: boolean }`.
+     - §4.4 push events: Add `revision-cloze-event` (`RevisionClozeEvent`, subscribed via `window.wordieApi.onRevisionClozeEvent`), and define concise type block for `ReviewRating`, `RevisionClozeEntry`, `RevisionPrefetchSnapshot`, `RevisionClozeEvent`.
+
+  6. src/shared/contracts/settings.ts:
+     - Add 'revision.hard' and 'revision.easy' to ShortcutId (24 entries).
+     - Remove srsReward, srsPenalty, easyThreshold, goodThreshold from AppSettings (15 fields).
+
+  7. src/shared/contracts/ipc.ts:
+     - Export ReviewRating, RevisionClozeEntry, RevisionPrefetchSnapshot, RevisionClozeEvent.
+     - Update 'review-card', 'generate-revision-cloze', add 'sync-revision-prefetch' (44 channels).
+     - Add `onRevisionClozeEvent: (listener: (event: RevisionClozeEvent) => void) => () => void;` to WordieApi.
+
+  8. Formatting, manifest & commit:
+     - Run `npx prettier --write src/shared/contracts/settings.ts src/shared/contracts/ipc.ts`.
+     - Run `python scripts/check_locked_manifest.py --update`.
+     - Run EVERY acceptance command and verify exit 0.
+     - Do NOT edit docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-308.yaml.
+     - Commit all changes with message `feat(S-308): amend Revision contracts for Anki SM-2 and cloze prefetch`.
