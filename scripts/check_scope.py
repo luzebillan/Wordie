@@ -13,9 +13,10 @@ from scripts.check_locked_manifest import LOCKED_GLOBS, MANIFEST_REL, match_glob
 THRESHOLDS_PATH = REPO_ROOT / "governance" / "thresholds.json"
 MANIFEST_PATH = REPO_ROOT / MANIFEST_REL
 GENERATED_EXCLUDED = {"package-lock.json", MANIFEST_REL}
-ORCHESTRATOR_PATHS = ["docs/ROADMAP.md", "docs/STATUS.md", "docs/steps/*.yaml", "docs/gates/*.md"]
+ORCHESTRATOR_PATHS = ["docs/ROADMAP.md", "docs/STATUS.md", "docs/steps/*.yaml", "docs/gates/*.md", MANIFEST_REL]
 COMMIT_RE = re.compile(r"^(feat|fix|chore|docs|refactor|test|ci|build|perf)\((S-\d{3}[a-z]?|G\d+|orchestrator)\): .{1,85}$")
 ESCAPE_RE = re.compile(r"\beslint-disable\b|@(?:ts-ignore|ts-expect-error|ts-nocheck)\b")
+SHA256_RE = re.compile(r"\A[0-9a-f]{64}\Z")
 
 def _clean_scalar(raw: str) -> str:
     quote: str | None = None
@@ -76,8 +77,74 @@ def _collect_diff(rev_spec: str, include_untracked: bool = False) -> tuple[dict[
                 counts[norm], statuses[norm] = len((REPO_ROOT / norm).read_bytes().splitlines()), "A"
     return counts, statuses
 
-def check_changes(brief: dict[str, Any], counts: dict[str, int], statuses: dict[str, str], label: str) -> list[str]:
-    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+def check_monotonic_test_lock(old_manifest: dict[str, Any], new_manifest: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    for key in ("schemaVersion", "lineEndings", "lockedGlobs"):
+        if old_manifest.get(key) != new_manifest.get(key):
+            errors.append(f"manifest {key} changed")
+    if set(new_manifest) != set(old_manifest):
+        errors.append("manifest top-level keys changed")
+    old_tests_raw, new_tests_raw = old_manifest.get("lockedTestFiles", []), new_manifest.get("lockedTestFiles", [])
+    old_files, new_files = old_manifest.get("files", {}), new_manifest.get("files", {})
+    if not (isinstance(old_tests_raw, list) and isinstance(new_tests_raw, list) and all(isinstance(p, str) for p in old_tests_raw + new_tests_raw)):
+        return errors + ["manifest lockedTestFiles must be a list of strings"]
+    if not (isinstance(old_files, dict) and isinstance(new_files, dict)):
+        return errors + ["manifest files must be an object"]
+    old_tests, new_tests = set(old_tests_raw), set(new_tests_raw)
+    if len(new_tests_raw) != len(new_tests):
+        errors.append("lockedTestFiles contains duplicate entries")
+    if removed := sorted(old_tests - new_tests):
+        errors.append(f"lockedTestFiles removed entries: {removed}")
+    added = new_tests - old_tests
+    if not added:
+        errors.append("no new lockedTestFiles added (no-op manifest edit forbidden)")
+    for rel in sorted(added):
+        if rel == MANIFEST_REL or "\\" in rel or any(s in ("", ".", "..") for s in rel.split("/")) or not match_glob(rel, "test/**"):
+            errors.append(f"invalid lockedTestFiles addition outside test/**: {rel}")
+    for rel, old_digest in sorted(old_files.items()):
+        if rel not in new_files:
+            errors.append(f"manifest removed file entry: {rel}")
+        elif new_files[rel] != old_digest:
+            errors.append(f"manifest modified existing file hash: {rel}")
+    added_files = set(new_files) - set(old_files)
+    if extra := sorted(added_files - added):
+        errors.append(f"manifest added non-lockedTestFiles entries: {extra}")
+    if missing := sorted(added - added_files):
+        errors.append(f"lockedTestFiles entries missing from files: {missing}")
+    for rel in sorted(added & added_files):
+        val = new_files[rel]
+        if not isinstance(val, str) or not SHA256_RE.fullmatch(val):
+            errors.append(f"invalid sha256 digest for {rel}")
+    return errors
+
+def _load_manifest_at(ref: str) -> dict[str, Any] | None:
+    try:
+        data = json.loads(_git("show", f"{ref}:{MANIFEST_REL}"))
+    except (subprocess.CalledProcessError, json.JSONDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+def _load_manifest_pair(old_ref: str, new_ref: str | None) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    old_m = _load_manifest_at(old_ref)
+    if new_ref is not None:
+        new_m = _load_manifest_at(new_ref)
+    else:
+        try:
+            raw = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+            new_m = raw if isinstance(raw, dict) else None
+        except (OSError, json.JSONDecodeError):
+            new_m = None
+    return (old_m, new_m) if old_m is not None and new_m is not None else None
+
+def check_changes(
+    brief: dict[str, Any],
+    counts: dict[str, int],
+    statuses: dict[str, str],
+    label: str,
+    manifest_pair: tuple[dict[str, Any], dict[str, Any]] | None = None,
+    base_manifest: dict[str, Any] | None = None,
+) -> list[str]:
+    manifest = base_manifest if base_manifest is not None else (manifest_pair[0] if manifest_pair is not None else json.loads(MANIFEST_PATH.read_text(encoding="utf-8")))
     locked_globs = list(dict.fromkeys(LOCKED_GLOBS + list(manifest.get("lockedGlobs", []))))
     locked_tests = {p.replace("\\", "/") for p in manifest.get("lockedTestFiles", [])}
     allowed, budget, kind, errors = list(brief["allowed_paths"]), int(brief["diff_budget"]), str(brief["kind"]), []
@@ -86,7 +153,12 @@ def check_changes(brief: dict[str, Any], counts: dict[str, int], statuses: dict[
             errors.append(f"{label}: path outside allowed_paths: {rel}")
         is_locked = rel == MANIFEST_REL or rel in locked_tests or any(match_glob(rel, g) for g in locked_globs)
         if is_locked and kind != "governance":
-            if not (kind == "test-author" and statuses.get(rel) == "A" and match_glob(rel, "test/**") and rel not in locked_tests):
+            if kind == "orchestrator" and rel == MANIFEST_REL:
+                if statuses.get(rel) != "M" or manifest_pair is None:
+                    errors.append(f"{label}: cannot verify monotonic test lock without manifest diff")
+                else:
+                    errors.extend(f"{label}: {e}" for e in check_monotonic_test_lock(manifest_pair[0], manifest_pair[1]))
+            elif not (kind == "test-author" and statuses.get(rel) == "A" and match_glob(rel, "test/**") and rel not in locked_tests):
                 errors.append(f"{label}: locked file modified by kind={kind}: {rel}")
     counted = sum(n for rel, n in counts.items() if rel not in GENERATED_EXCLUDED)
     if counted > budget:
@@ -132,9 +204,16 @@ def _check_commit_range(base: str, head: str, brief_path: pathlib.Path | None) -
             except FileNotFoundError as exc:
                 errors.append(f"commit {c[:7]}: {exc}")
             else:
-                errors.extend(check_changes(brief, *_collect_diff(f"{c}~1..{c}"), f"{c[:7]}({scope})"))
+                counts, statuses = _collect_diff(f"{c}~1..{c}")
+                base_m = _load_manifest_at(f"{c}~1")
+                pair = _load_manifest_pair(f"{c}~1", c) if brief["kind"] == "orchestrator" and MANIFEST_REL in counts else None
+                errors.extend(check_changes(brief, counts, statuses, f"{c[:7]}({scope})", pair, base_m))
     if brief_path:
-        errors.extend(check_changes(parse_brief(brief_path), *_collect_diff(f"{base}..{head}"), f"{base[:7]}..{head[:7]}"))
+        brief = parse_brief(brief_path)
+        counts, statuses = _collect_diff(f"{base}..{head}")
+        base_m = _load_manifest_at(base)
+        pair = _load_manifest_pair(base, head) if brief["kind"] == "orchestrator" and MANIFEST_REL in counts else None
+        errors.extend(check_changes(brief, counts, statuses, f"{base[:7]}..{head[:7]}", pair, base_m))
     return errors
 
 def main() -> int:
@@ -154,7 +233,11 @@ def main() -> int:
         return 1 if errs else 0
     if args.working_tree:
         if not args.brief: p.error("--working-tree requires --brief")
-        errors = check_changes(parse_brief(args.brief), *_collect_diff("HEAD", True), f"working-tree({args.brief.name})")
+        brief = parse_brief(args.brief)
+        counts, statuses = _collect_diff("HEAD", True)
+        base_m = _load_manifest_at("HEAD")
+        pair = _load_manifest_pair("HEAD", None) if brief["kind"] == "orchestrator" and MANIFEST_REL in counts else None
+        errors = check_changes(brief, counts, statuses, f"working-tree({args.brief.name})", pair, base_m)
     elif args.base and args.head:
         errors = _check_commit_range(args.base, args.head, args.brief)
     else:
