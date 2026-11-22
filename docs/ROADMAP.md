@@ -58,8 +58,8 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-306 | Implement `src/text/lang/{types,en,zh}.ts` (Stryker mutation score ≥ 70%) | build | Neon | Neon (subagent) | S-306t | done |
 | S-307a | Record/replay LLM test harness (`test/harness/record-replay.ts`, `test/harness/record-replay.test.ts`) | build | Neon | Neon (subagent) | S-306 | done |
 | S-307b | Rewrite evaluation dataset loader & schema validator (`test/harness/eval-loader.ts`, `test/harness/eval-loader.test.ts`) | build | Neon | Neon (subagent) | S-307a | done |
-| S-307c | Rewrite evaluation scorer & holdout-gap runner (`test/harness/rewrite-eval-runner.ts`, `test/harness/rewrite-eval-runner.test.ts`) | build | Neon | Neon (subagent) | S-307b | ready |
-| G3 | Phase gate 3 | audit | Claude Opus | owner | S-304, S-307c | todo |
+| S-307c | Rewrite evaluation scorer & holdout-gap runner (`test/harness/rewrite-eval-runner.ts`, `test/harness/rewrite-eval-runner.test.ts`) | build | Neon | Neon (subagent) | S-307b | done |
+| G3 | Phase gate 3 | audit | Claude Opus | owner | S-304, S-307c | ready |
 
 ## Phase 4: Data layer (goal: SQLite schema, repositories, backup archive, and v2→v3 import verified on real data)
 
