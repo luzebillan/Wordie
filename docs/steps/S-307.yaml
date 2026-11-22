@@ -1,0 +1,156 @@
+id: S-307
+title: "Implement record/replay LLM test harness and Rewrite evaluation runner"
+phase: 3
+kind: build
+implementer: neon
+verifier: neon           # Isolated invoke_subagent
+depends_on: [S-306]
+uses_holdout: false
+
+goal: >
+  Build the Phase 3 testing infrastructure required by GUARDRAILS.md W6, ADR-0006 §1/§4, and
+  WORKFLOW.md §6: (1) test/harness/record-replay.ts — the sole sanctioned globalThis.fetch
+  record/replay interceptor for deterministic offline replay of recorded LLM responses (zero
+  hand-written fake answers in behavior tests), (2) test/harness/rewrite-eval-runner.ts —
+  zod-validated loader for eval/case-schema.json datasets (visible + hidden holdout) and
+  aggregate ADR-0006 §4 scorer (Precision, VocabRecall, CorrectionRecall, FalseCorrectionRate,
+  TrapViolationRate, ZeroFitFPR, DeterministicValidationRate via enLanguagePack.contentLemmas,
+  CompositeScore, and holdout gap check without leaking holdout text), and
+  (3) test/harness/harness.test.ts verifying both modules and loading eval/rewrite-visible.json.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/adr/0006-rewrite-test-set-design.md
+  - docs/adr/0007-retrieval-and-embedding-strategy.md
+  - eval/case-schema.json
+  - spike/lib/stage2c.mjs
+  - src/shared/contracts/cards.ts
+  - src/shared/contracts/errors.ts
+  - src/shared/contracts/result.ts
+  - src/shared/contracts/ipc.ts
+  - src/text/lang/en.ts
+  - eslint.config.mjs
+  - knip.json
+
+reuse:
+  - "src/shared/contracts/ipc.ts: PracticeRewriteResponse, CorrectionEdit, VocabularyEdit"
+  - "src/shared/contracts/cards.ts: CardKind"
+  - "src/shared/contracts/result.ts & errors.ts: Result, DomainError"
+  - "src/text/lang/en.ts: enLanguagePack.contentLemmas for RW-21c and RW-22 deterministic validation"
+  - "zod@3.25.76: boundary validation of fixture tapes and eval/case-schema.json datasets"
+
+allowed_paths:
+  - "test/harness/record-replay.ts"
+  - "test/harness/rewrite-eval-runner.ts"
+  - "test/harness/harness.test.ts"
+
+diff_budget: 400
+
+out_of_scope:
+  - "Reading, copying, or referencing C:\\Users\\luzeb\\Documents\\wordie-holdout\\rewrite-hidden.json (uses_holdout: false)"
+  - "Making live network/LLM API calls during tests"
+  - "Modifying src/**, test/text/lang.test.ts, eval/**, package.json, knip.json, eslint.config.mjs, or any locked file"
+  - "Using console.* (no-console applies in test/harness/**), empty catches, silent fallback catches, defensive || [] / || '' / || {}, language-sniffing regexes, or eslint-disable/@ts-expect-error"
+  - "Quoting real vocabulary card text from wordie.sqlite inside test/harness/**"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-307.yaml"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across all 4 tsconfigs"
+  - cmd: "npm run lint && npm run depcruise && npm run knip && npm run jscpd"
+    expect: "exit 0 (0 ESLint errors/warnings, 0 depcruise violations, 0 knip unused exports/files, <= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (test/text/lang.test.ts and test/harness/harness.test.ts all pass)"
+  - cmd: "npm run mutation"
+    expect: "exit 0 (Stryker >= 70% on core modules with no regressions)"
+  - cmd: "npm run build && npm run format:check"
+    expect: "exit 0 (clean Vite builds and Prettier formatting)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=50 errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-307.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, diff <= 400, 0 directive escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py && python -B spike/check_no_card_text.py"
+    expect: "exit 0 (0 ADR errors, 0 card-text hits)"
+
+escalate_if:
+  - "Any ADR-0006 §4 scoring rule contradicts CONTRACTS.md PracticeRewriteResponse"
+  - "Implementation + harness tests cannot fit cleanly within diff_budget (400 lines) and ESLint max-lines (300) / max-lines-per-function (60) / complexity (12)"
+
+notes: >
+  Design requirements (keep total diff <= 400 lines across all 3 files, every file <= 300 lines,
+  every function <= 60 lines, complexity <= 12, nesting depth <= 3, zero unused exports for knip):
+
+  1. `test/harness/record-replay.ts`:
+     - Types: `RecordReplayMode = 'replay' | 'record'`, `RecordedResponse`, `FixtureEntry`,
+       `FixtureTape`, `RecordReplayOptions`, `RecordReplayHandle`.
+     - `buildRequestKey(method: string, url: string, body: string): string`:
+       * Normalizes `method.toUpperCase()`, strips URL query credentials if any, canonicalizes JSON
+         bodies by recursively sorting object keys (falling back cleanly if body is plain non-JSON text),
+         and returns SHA-256 hex digest via `node:crypto`. Never includes `Authorization` or API keys!
+     - `installRecordReplay(options: RecordReplayOptions): RecordReplayHandle`:
+       * Defaults `mode` to `'replay'`.
+       * In `'replay'` mode: reads and `zod`-validates `options.fixturePath` immediately (throws
+         descriptive `Error` if file missing or schema invalid). Intercepts `globalThis.fetch`; on
+         cache miss throws `Error` naming the missing key and fixture path (never silently calls live
+         network or returns empty body); on hit returns a fresh `new Response(entry.response.body, {
+         status, statusText, headers })`.
+       * In `'record'` mode: loads existing valid tape if file exists (starts empty tape if absent),
+         calls `options.realFetch ?? originalFetch`, strips sensitive headers (`authorization`,
+         `set-cookie`, `x-api-key`), saves entry with sorted tape keys to `options.fixturePath`
+         (creating parent dirs as needed), and returns a fresh `new Response(...)`.
+       * `restore()` restores the exact captured `originalFetch` on `globalThis.fetch` (idempotent).
+     - `withRecordReplay<T>(options: RecordReplayOptions, fn: (handle: RecordReplayHandle) => Promise<T>): Promise<T>`:
+       * Calls `installRecordReplay(options)`, executes `await fn(handle)`, and always calls `handle.restore()` in `finally`.
+
+  2. `test/harness/rewrite-eval-runner.ts`:
+     - Types: `ExpectedCorrection`, `AcceptableEdit`, `RewriteEvalCase`, `EvalBankCard`,
+       `RewriteExecutor = (evalCase: RewriteEvalCase) => Promise<Result<PracticeRewriteResponse, DomainError>>`,
+       `RewriteEvalSummary`, `HoldoutGapResult`.
+     - `loadRewriteEvalSet(filePath: string): readonly RewriteEvalCase[]`:
+       * Reads JSON and validates strictly with `zod` against `eval/case-schema.json` constraints
+         (`id` matching `RW-(VIS|HID)-\d{3}`, `split`, `category`, non-empty `draft`/`cleanDraft`/`notes`,
+         `expectedCorrections`, `acceptableEdits` with card IDs `1..1066`, `forbiddenCardIds`).
+     - `scoreRewriteResults(cases, results, bankCards): RewriteEvalSummary`:
+       * Pure deterministic scorer returning aggregate metrics ONLY (never returns holdout case text/drafts/notes per WORKFLOW.md §6!).
+       * Independently validates every surfaced `VocabularyEdit` in each `ok` response using
+         `enLanguagePack.contentLemmas`:
+         - `RW-21a`: non-empty `span`, exact substring at `correctedDraft.slice(start, end) === span`,
+           and non-overlapping with previously accepted edits in the same case.
+         - `RW-21b`: non-empty `replacement` and `replacement.trim().toLowerCase() !== span.trim().toLowerCase()`.
+         - `RW-21c`: `cardId` exists in `bankCards` and `contentLemmas(replacement)` shares >= 1 lemma with `contentLemmas(card.expression)`.
+         - `RW-22`: `contentLemmas(span)` shares 0 lemmas with `contentLemmas(card.expression)`.
+         - `deterministicValidationRate = totalSurfaced > 0 ? round4(detValid / totalSurfaced) : 1`.
+       * `precision`: among surfaced `VocabularyEdit`s, count `tp` matching an `acceptableEdits` slot
+         (where `ae.acceptableCardIds.includes(ed.cardId)` and `ed` overlaps `ae.targetSpan` in
+         `correctedDraft`, or substring overlap if Pass A shifted offsets); `totalSurfaced > 0 ? round4(tp / totalSurfaced) : 1`.
+       * `vocabRecall`: unique matched `${case.id}#${slotIndex}` slots divided by total `acceptableEdits` slots (or `1` if `0`).
+       * `correctionRecall`: across all `expectedCorrections`, matched when a returned `CorrectionEdit`
+         targets `exp.span` with a trimmed lowercase replacement in `exp.acceptableReplacements` (or
+         `correctedDraft` contains an acceptable replacement and no longer contains `exp.span`); divided by total expected corrections (or `1` if `0`).
+       * `falseCorrectionRate`: across clean cases (`expectedCorrections.length === 0`), fraction where
+         `corrections.length > 0 || correctedDraft !== evalCase.draft` (or `0` if `0` clean cases).
+       * `trapViolationRate`: across trap cases (`category === 'collision_trap' || forbiddenCardIds.length > 0`),
+         fraction surfacing any `forbiddenCardIds` entry or any no-op vocabulary edit (or `0` if `0` trap cases).
+       * `zeroFitFpr`: across `category === 'zero_fit'` cases, fraction surfacing >= 1 vocabulary edit (or `0` if `0`).
+       * `compositeScore` (ADR-0006 §4): forced to `0` if `trapViolationRate > 0 || deterministicValidationRate < 1 || failedCases > 0`;
+         otherwise `round2(100 * (0.50 * precision + 0.20 * vocabRecall + 0.15 * (1 - zeroFitFpr) + 0.15 * correctionRecall))`.
+       * `passedGates`: `compositeScore >= 75 && precision >= 0.8 && vocabRecall >= 0.5 && trapViolationRate === 0 && zeroFitFpr <= 0.15 && deterministicValidationRate === 1 && failedCases === 0`.
+     - `runRewriteEval(cases, executor, bankCards): Promise<RewriteEvalSummary>`: runs `executor` on each case and calls `scoreRewriteResults`.
+     - `checkHoldoutGap(visible: RewriteEvalSummary, hidden: RewriteEvalSummary): HoldoutGapResult`:
+       returns `{ gap: round2(Math.abs(visible.compositeScore - hidden.compositeScore)), passed: gap <= 10 }`.
+
+  3. `test/harness/harness.test.ts`:
+     - Uses `os.tmpdir()` (cleaned in `finally`) for record/replay tape tests; zero real network calls.
+     - Tests `buildRequestKey`, `withRecordReplay` (record -> offline replay, sensitive header stripping,
+       cache miss error, invalid/missing tape error, `globalThis.fetch` restoration on throw).
+     - Tests `loadRewriteEvalSet('eval/rewrite-visible.json')` (verifies 50 cases, `split === 'visible'`,
+       30 positive/regression-fit, 10 trap/regression-trap, 10 zero_fit).
+     - Tests `runRewriteEval` / `scoreRewriteResults` (perfect score 100, exact weighted partial score,
+       trap violation forces score 0, RW-21a/21b/21c/22/overlap deterministic failure forces score 0,
+       executor `err(...)` forces score 0, `falseCorrectionRate`, `zeroFitFpr`) and `checkHoldoutGap`.
+     - Use ONLY synthetic phrases in unit tests (zero real cards from wordie.sqlite).
+     - Do NOT leave unused exported symbols (`knip` must report 0 issues!).
+     - Run Prettier (`npm run format:check`) and every acceptance command before finishing.
+     - Do NOT edit `docs/ROADMAP.md`, `docs/STATUS.md`, or `docs/steps/S-307.yaml`.
