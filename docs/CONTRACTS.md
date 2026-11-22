@@ -1,6 +1,6 @@
 # Wordie v3 Contracts: Domain Types, IPC, LLM Gateway & Response Schemas
 
-Status: **Accepted (`S-204`, updated `S-207`).** Blueprint for `src/shared/contracts/**` and `prompts/**` (both hash-locked in Phase 3 per `GUARDRAILS.md` §7). No implementation step may alter these types or schemas without a `kind: governance` step.
+Status: **Accepted (`S-204`, updated `S-207`, `S-308`).** Blueprint for `src/shared/contracts/**` and `prompts/**` (both hash-locked in Phase 3 per `GUARDRAILS.md` §7). No implementation step may alter these types or schemas without a `kind: governance` step.
 
 ---
 
@@ -96,8 +96,8 @@ export type PromptId =
 export type ShortcutId =
   | 'nav.newCards' | 'nav.library' | 'nav.revision' | 'nav.practice' | 'nav.search' | 'nav.settings'
   | 'modal.close' | 'card.submit' | 'card.clear' | 'card.new' | 'practice.clear'
-  | 'revision.flip' | 'revision.forget' | 'revision.undo' | 'revision.shuffle'
-  | 'revision.edit' | 'revision.save' | 'revision.cancel'
+  | 'revision.flip' | 'revision.forget' | 'revision.hard' | 'revision.easy' | 'revision.undo'
+  | 'revision.shuffle' | 'revision.edit' | 'revision.save' | 'revision.cancel'
   | 'tab.usefulExpressions' | 'tab.dailyWords' | 'tab.glossary' | 'tab.readyVersions';
 
 export type AppSettings = {
@@ -113,13 +113,9 @@ export type AppSettings = {
   readonly aiUrl: string;                         // default: 'https://bboluo.com/v1'
   readonly aiKey: string;                         // default: '' (omitted from backup exports)
   readonly aiModel: string;                       // default: 'gemini-3.8-flash'
-  // Algorithm & SRS parameters (SET-3, zod range-validated)
+  // Retrieval & practice parameters (SET-3, zod range-validated; SRS timer knobs removed per ADR-0010)
   readonly semanticMatchDistance: number;         // default: 1.4, range [0.1, 2.0]
-  readonly srsReward: number;                     // default: 2.5, range [1.1, 5.0]
-  readonly srsPenalty: number;                    // default: 0.2, range [0.05, 0.9]
   readonly rewriteDivider: number;                // default: 20, integer range [5, 30]
-  readonly easyThreshold: number;                 // default: 2, seconds > 0
-  readonly goodThreshold: number;                 // default: 30, seconds > easyThreshold
   readonly practiceUsageCount: number;            // default: 0, integer >= 0 (PRAC-1)
   // Custom Prompt Overrides & Shortcuts (SET-4, SET-5, ADR-0005)
   readonly customPrompts: Partial<Record<PromptId, string>>;
@@ -201,8 +197,9 @@ Every `ipcRenderer.invoke` channel returns `Promise<Result<Res, DomainError>>` (
 | Channel | Request (`Req`) | Response (`Res` inside `Result<Res>`) | Spec / Feature IDs |
 |---|---|---|---|
 | `get-due-cards` | `{ limit?: number }` | `readonly CardEntity[]` | `REV-1`, `F-012` |
-| `review-card` | `{ id: number; outcome: 'remembered' \| 'forgotten'; elapsedSeconds: number }` | `{ card: CardEntity; reviewLogId: number; rating: 'easy' \| 'good' \| 'forgot' }` | `REV-2`, `F-013..014`, `F-019` |
+| `review-card` | `{ id: number; rating: ReviewRating }` | `{ card: CardEntity; reviewLogId: number; rating: ReviewRating; requeueInSession: boolean }` | `REV-2`, `ADR-0010`, `F-013..014`, `F-019` |
 | `undo-review` | `{ reviewLogId: number }` | `CardEntity` | `REV-3`, `F-015` |
+| `sync-revision-prefetch` | `{ upcomingCardIds: readonly number[]; activeCardId?: number; resumePaused?: boolean }` | `RevisionPrefetchSnapshot` | `REV-5`, `ADR-0010` |
 | `get-dashboard-stats` | `void` | `{ dueCount: number; reviewedTodayCount: number; totalCards: number; byKind: Record<CardKind, { total: number; due: number; reviewedToday: number }> }` | `APP-2`, `NEW-1`, `REV-1`, `F-012`, `F-029`, `F-048` |
 
 ### 4.3 AI Synthesis & Practice → Rewrite Channels (`NEW-2`, `DW-1`, `GLOS-1`, `RV-2`, `REV-5`, `RW`, `PRAC`)
@@ -213,7 +210,7 @@ Every `ipcRenderer.invoke` channel returns `Promise<Result<Res, DomainError>>` (
 | `generate-daily-word` | `{ promptZh: string; context?: string }` | Schema of `generate-daily-word` (§3.2) | `DW-1`, `F-031` |
 | `generate-glossary` | `{ term: string; context?: string }` | Schema of `generate-glossary` (§3.2) | `GLOS-1`, `F-033` |
 | `generate-ready-version` | `{ text: string }` | Schema of `generate-ready-version` (§3.2) | `RV-2`, `F-036` |
-| `generate-revision-cloze` | `{ cardId: number }` | Schema of `generate-revision-cloze` (§3.2) | `REV-5`, `F-018` |
+| `generate-revision-cloze` | `{ cardId: number; forceRegenerate?: boolean }` | Schema of `generate-revision-cloze` (§3.2) | `REV-5`, `ADR-0010`, `F-018` |
 | `practice-pure-listener` | `{ draft: string }` | Schema of `practice-pure-listener` (§3.2) | `PRAC-2`, `F-022` |
 | `practice-ai-version` | `{ draft: string }` | Schema of `practice-ai-version` (§3.2) | `PRAC-3`, `F-025` |
 | `practice-rewrite` | `{ draft: string }` | `PracticeRewriteResponse` (below) | `RW-1..25`, `F-023`, `F-028` |
@@ -281,6 +278,20 @@ export type PracticeRewriteResponse = {
 | `updater-control` | `{ action: 'get-version' \| 'check' \| 'start-download' \| 'cancel-download' \| 'quit-and-install' }` | `{ version: string; updateAvailable?: boolean }` | `APP-4`, `F-050` |
 | `ping` | `void` | `'pong'` | `APP-5`, `F-051` |
 
-**Main $\rightarrow$ Renderer Push Events (subscribed via `window.wordieApi.onUpdaterEvent` / `onWindowMaximized`):**
+**Main $\rightarrow$ Renderer Push Events (`window.wordieApi.onWindowMaximized` / `onUpdaterEvent` / `onRevisionClozeEvent`):**
 - `window-maximized`: `{ isMaximized: boolean }` (`APP-1`, `F-047`).
 - `updater-event`: `{ type: 'update-available' \| 'download-progress' \| 'update-downloaded' \| 'update-error'; version?: string; percent?: number; error?: DomainError }` (`APP-4`, `F-050`).
+- `revision-cloze-event`: `RevisionClozeEvent` (`REV-5`, `ADR-0010`).
+
+```ts
+export type ReviewRating = 'forgot' | 'hard' | 'good' | 'easy';
+export type RevisionClozeEntry =
+  | Readonly<{ cardId: number; epoch: number; status: 'pending' }>
+  | Readonly<{ cardId: number; epoch: number; status: 'ready'; cloze: PromptOutputMap['generate-revision-cloze'] }>
+  | Readonly<{ cardId: number; epoch: number; status: 'failed'; error: DomainError }>;
+export type RevisionPrefetchSnapshot = Readonly<{ entries: readonly RevisionClozeEntry[]; circuitPaused: boolean; pauseError?: DomainError }>;
+export type RevisionClozeEvent =
+  | Readonly<{ type: 'entry-updated'; entry: RevisionClozeEntry }>
+  | Readonly<{ type: 'circuit-paused'; error: DomainError }>
+  | Readonly<{ type: 'circuit-resumed' }>;
+```

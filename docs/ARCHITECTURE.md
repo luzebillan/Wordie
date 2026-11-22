@@ -41,7 +41,7 @@ Every file is capped at `≤ 300` lines (`≤ 250` for UI components) and `≤ 6
 | `src/shared/logger/` | Shared infra | Structured logger; the **only** module permitted to call `console.*` (`GUARDRAILS.md` W2). |
 | `src/text/lang/**` | Language extension | Language-pack interface + `en` and `zh` implementations (`ADR-0003`). The **only** folder permitted to use language-detection or character-script regexes (`GUARDRAILS.md` W4). |
 | `src/domain/cards/` | Pure domain | Card structural invariants, C3 embedding text builder (`${expr} — ${gloss}`, `ADR-0007`), and counter rules (`BANK-1..3`, `DW-1`, `GLOS-1..2`, `RV-1`, `NEW-4`). |
-| `src/domain/srs/` | Pure domain | Spaced-repetition scheduling (`REV-2`), response-time grading (`easyThreshold`, `goodThreshold`, `srsReward`, `srsPenalty`), undo state restoration (`REV-3`), and reset-to-New (`LIB-3`, `SRCH-3`). |
+| `src/domain/srs/` | Pure domain | Standard Anki SM-2 4-rating scheduler (`REV-2`, `ADR-0010`), 03:00 logical day cutoff, deterministic fuzz, session queue & cloze prefetch lookahead state, undo state restoration (`REV-3`), and reset-to-New (`LIB-3`, `SRCH-3`). |
 | `src/domain/rewrite/` | Pure domain | Deterministic Pass A / Pass B edit-list validator (`RW-10..12`, `RW-20..23`), `RW-21a..c` + any-overlap `RW-22` filter (`ADR-0007`), non-overlapping span resolver, and two-channel candidate set union (`P2` dense top-20 $\cup$ synonym-lemma match up to 30). |
 | `src/domain/search/` | Pure domain | Structured search query parser (`is:due`, `tag:<field>`, `type:<kind>`, `SRCH-2`, `LIB-2`) and cosine similarity top-$K$ ranker (`NEW-3`, `LIB-4`). |
 | `src/main/boundary/ipc-handlers/` | Main boundary | Registers `ipcMain.handle` channels, parses incoming payloads with `zod`, invokes main services, and returns `Result<T, DomainError>` (`APP-1`, `APP-5`). |
@@ -118,9 +118,9 @@ Per `ADR-0003` and `GUARDRAILS.md` W12, **only one extension interface exists in
 - **Live Similarity (`NEW-3`, `LIB-4`):** `search-service` embeds the query string with `M1`, loads in-memory `C3` card vectors from `boundary/db`, ranks cards by brute-force cosine similarity (`domain/search`), and returns top matches in `< 15 ms` with zero network calls.
 - **Global & Full Search (`SRCH-1..2`, `LIB-2`):** `domain/search` parses filter tokens (`is:due`, `tag:<field>`, `type:<kind>`) and passes remaining text tokens (segmented via `LanguagePack.ftsTokens`) to SQLite FTS5 (`boundary/db`).
 
-### 6.3 Spaced-Repetition Review Session (`REV-1..6`)
-1. `revision-service.getDueQueue()` queries `nextReviewDate <= now` (`REV-1`).
-2. On `Space` (`remember`) or `F` (`forget`), `domain/srs` computes the new `(state, repetitions, interval, easeFactor, lapses, nextReviewDate)` from elapsed response time and settings (`SET-3`), and `boundary/db` atomically updates `cards` and inserts a `review_logs` row containing `previousState` (`REV-2`).
+### 6.3 Spaced-Repetition Review Session (`REV-1..6`, `ADR-0010`)
+1. `revision-service.getDueQueue()` queries `nextReviewDate <= now` (`REV-1`); entering Revision or updating queue order invokes `sync-revision-prefetch`, running Option 1+ bounded lookahead (`K = 3`, concurrency `<= 2`) LLM-only cloze prefetching in `revision-service` with per-card error isolation, quota/auth circuit-breaker, and `revision-cloze-event` push updates (`REV-5`).
+2. On explicit 4-button rating (`Space` flip/`Good`, `F` `Forgot`, `H` `Hard`, `E` `Easy`), `domain/srs` computes the new `(state, repetitions, intervalDays, easeFactor, lapses, nextReviewDate, requeueInSession)` via standard Anki SM-2 (`REV-2`), `boundary/db` atomically updates `cards` and inserts a `review_logs` row containing `previousState`, and `revision-service` increments the card's cloze `epoch` when requeued.
 3. On `Ctrl+Z` (`undo`), `revision-service` reads the latest session `review_logs` row, restores `previousState` on the card, and deletes the log entry in one transaction (`REV-3`).
 
 ### 6.4 Practice → Rewrite Pipeline (`RW-1..25`, `ADR-0002`, `ADR-0007`)

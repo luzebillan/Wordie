@@ -1,6 +1,6 @@
 # ADR-0009: SQLite v3 schema, FTS5 indexing, backup archive format, and v2→v3 data mapping
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by `ADR-0010`: `review_logs` 4-rating check & nullable `elapsed_seconds`)
 - **Date:** 2026-11-11
 - **Deciders:** Owner, Claude (`S-203`)
 - **Supersedes:** none (completes the schema and FTS5 tokenizer open items in `ADR-0003` and specifies `BANK-1..3`, `SRCH-2`, `DATA-1`, `MIG-1..3`)
@@ -65,8 +65,8 @@ CREATE INDEX idx_card_tags_domain_field ON card_tags (domain, field);
 CREATE TABLE review_logs (
   id                  INTEGER PRIMARY KEY AUTOINCREMENT,
   card_id             INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
-  rating              TEXT    NOT NULL CHECK (rating IN ('easy', 'good', 'forgot')),
-  elapsed_seconds     REAL    NOT NULL CHECK (elapsed_seconds >= 0),
+  rating              TEXT    NOT NULL CHECK (rating IN ('forgot', 'hard', 'good', 'easy')),
+  elapsed_seconds     REAL    CHECK (elapsed_seconds IS NULL OR elapsed_seconds >= 0),
   is_correct          INTEGER NOT NULL CHECK (is_correct IN (0, 1)),
   is_first_try        INTEGER NOT NULL CHECK (is_first_try IN (0, 1)),
   reviewed_at         TEXT    NOT NULL, -- UTC ISO-8601 (...Z)
@@ -126,7 +126,7 @@ When importing from a read-only copy of `appdata-wordie/wordie.sqlite` (`1,066` 
    - **`Glossary` (`394` source $\rightarrow$ `394` imported; `DATA_INVENTORY.md:69,162-168`):** 2-line `front` splits on `\n` into `(termCn, termEn)`; 2-line `back` splits on `\n` into `(defCn, defEn)`. `SQLite id = 867` (`label = NULL`) imports with `0` tags and is recorded in `V2ImportReport.untaggedGlossaryIds = [867]`.
    - **`Ready Versions` (`64` source $\rightarrow$ `64` imported; `DATA_INVENTORY.md:70,170-172`):** `front` $\rightarrow$ `sourceZh`, `[back.trim()]` $\rightarrow$ `translationsEn`, `label` $\rightarrow$ `syntactic_category`.
 3. **Taxonomy & Tags (`598` `card_tags` across `112` distinct `(domain, field)` pairs in `10` domains; `DATA_INVENTORY.md:178-184`):** Populate `taxonomy_fields` with all `112` distinct pairs and copy all `598` `card_tags` rows 1-to-1.
-4. **Review Logs (`3` source rows $\rightarrow$ `2` imported + `1` skipped; `DATA_INVENTORY.md:186-190`):** `review_logs` rows `id = 1` (`cardId = 7`) and `id = 2` (`cardId = 10`) copy 1-to-1; `id = 3` (`cardId = 11`, referencing skipped placeholder card `11`) is skipped and recorded in `V2ImportReport.skippedReviewLogIds = [3]`.
+4. **Review Logs (`3` source rows $\rightarrow$ `2` imported + `1` skipped; `DATA_INVENTORY.md:186-190`):** `review_logs` rows `id = 1` (`cardId = 7`) and `id = 2` (`cardId = 10`) copy 1-to-1 (mapping any v2 `'again'` rating to `'forgot'` if present, and preserving historical v2 `elapsedTime` values into nullable `elapsed_seconds`, whereas v3 reviews write `NULL` per `ADR-0010`); `id = 3` (`cardId = 11`, referencing skipped placeholder card `11`) is skipped and recorded in `V2ImportReport.skippedReviewLogIds = [3]`.
 5. **Settings (`DATA_INVENTORY.md:192-209`):** Merge `wordie.sqlite` `settings` and `config.json` (with `config.json` taking precedence on overlapping keys `sketchEngineValidUntil` and `aiModel`), omitting legacy `semantic_model_version` and redacting/excluding secrets from backups.
 6. **Embeddings & FTS5:** Regenerate `embedding_blob` (`1,536` bytes) for all `1,064` imported cards using `M1` on `C3` (`ADR-0007`) and populate `cards_fts`.
 

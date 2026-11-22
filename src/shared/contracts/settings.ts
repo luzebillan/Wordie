@@ -22,6 +22,8 @@ export type ShortcutId =
   | 'practice.clear'
   | 'revision.flip'
   | 'revision.forget'
+  | 'revision.hard'
+  | 'revision.easy'
   | 'revision.undo'
   | 'revision.shuffle'
   | 'revision.edit'
@@ -43,11 +45,7 @@ export type AppSettings = Readonly<{
   aiKey: string;
   aiModel: string;
   semanticMatchDistance: number;
-  srsReward: number;
-  srsPenalty: number;
   rewriteDivider: number;
-  easyThreshold: number;
-  goodThreshold: number;
   practiceUsageCount: number;
   customPrompts: Partial<Record<PromptId, string>>;
   customShortcuts: Record<ShortcutId, string>;

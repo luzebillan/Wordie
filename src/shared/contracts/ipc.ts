@@ -31,6 +31,25 @@ export type PracticeRewriteResponse = Readonly<{
     }>;
   }>;
 }>;
+export type ReviewRating = 'forgot' | 'hard' | 'good' | 'easy';
+export type RevisionClozeEntry =
+  | Readonly<{ cardId: number; epoch: number; status: 'pending' }>
+  | Readonly<{
+      cardId: number;
+      epoch: number;
+      status: 'ready';
+      cloze: P['generate-revision-cloze'];
+    }>
+  | Readonly<{ cardId: number; epoch: number; status: 'failed'; error: DomainError }>;
+export type RevisionPrefetchSnapshot = Readonly<{
+  entries: readonly RevisionClozeEntry[];
+  circuitPaused: boolean;
+  pauseError?: DomainError;
+}>;
+export type RevisionClozeEvent =
+  | Readonly<{ type: 'entry-updated'; entry: RevisionClozeEntry }>
+  | Readonly<{ type: 'circuit-paused'; error: DomainError }>
+  | Readonly<{ type: 'circuit-resumed' }>;
 export type WindowMaximizedEvent = Readonly<{ isMaximized: boolean }>;
 export type UpdaterEvent = Readonly<{
   type: 'update-available' | 'download-progress' | 'update-downloaded' | 'update-error';
@@ -63,10 +82,14 @@ export type IpcChannelMap = Readonly<{
   'download-image': Ipc<{ url: string }, { imageFilename: string }>;
   'get-due-cards': Ipc<{ limit?: number }, readonly CardEntity[]>;
   'review-card': Ipc<
-    { id: number; outcome: 'remembered' | 'forgotten'; elapsedSeconds: number },
-    { card: CardEntity; reviewLogId: number; rating: 'easy' | 'good' | 'forgot' }
+    { id: number; rating: ReviewRating },
+    { card: CardEntity; reviewLogId: number; rating: ReviewRating; requeueInSession: boolean }
   >;
   'undo-review': Ipc<{ reviewLogId: number }, CardEntity>;
+  'sync-revision-prefetch': Ipc<
+    { upcomingCardIds: readonly number[]; activeCardId?: number; resumePaused?: boolean },
+    RevisionPrefetchSnapshot
+  >;
   'get-dashboard-stats': Ipc<
     void,
     {
@@ -80,7 +103,10 @@ export type IpcChannelMap = Readonly<{
   'generate-daily-word': Ipc<{ promptZh: string; context?: string }, P['generate-daily-word']>;
   'generate-glossary': Ipc<{ term: string; context?: string }, P['generate-glossary']>;
   'generate-ready-version': Ipc<{ text: string }, P['generate-ready-version']>;
-  'generate-revision-cloze': Ipc<{ cardId: number }, P['generate-revision-cloze']>;
+  'generate-revision-cloze': Ipc<
+    { cardId: number; forceRegenerate?: boolean },
+    P['generate-revision-cloze']
+  >;
   'practice-pure-listener': Ipc<{ draft: string }, P['practice-pure-listener']>;
   'practice-ai-version': Ipc<{ draft: string }, P['practice-ai-version']>;
   'practice-rewrite': Ipc<{ draft: string }, PracticeRewriteResponse>;
@@ -143,4 +169,5 @@ export type WordieApi = Readonly<{
   ) => Promise<Result<IpcChannelMap[C]['res']>>;
   onWindowMaximized: (listener: (event: WindowMaximizedEvent) => void) => () => void;
   onUpdaterEvent: (listener: (event: UpdaterEvent) => void) => () => void;
+  onRevisionClozeEvent: (listener: (event: RevisionClozeEvent) => void) => () => void;
 }>;
