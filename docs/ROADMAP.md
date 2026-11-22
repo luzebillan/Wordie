@@ -55,8 +55,8 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-304 | Prove guardrails against `../Wordie-legacy` (must flag every `GUARDRAILS.md` §1 pattern: 180 `any`, 29 empty catches, alias chains, duplicate helpers, oversized files, fetch mocks, language regexes; output `docs/process/evidence/guardrail-verification.md`) | governance | Neon | Neon (subagent) | S-303 | done |
 | S-305 | Commit locked TypeScript contracts & structured logger (`src/shared/contracts/{result,errors,cards,settings,ipc}.ts`, `src/shared/logger/index.ts` per `CONTRACTS.md` & `ADR-0008`) | governance | Neon | Opus (or Neon → G3) | S-303 | done |
 | S-306t | Write and lock tests for `LanguagePack` (`en` & `zh`: `contentLemmas`, `ftsTokens`, `splitSentences`) | test-author | Neon | Neon (subagent) | S-305, S-303a | done |
-| S-306 | Implement `src/text/lang/{types,en,zh}.ts` (Stryker mutation score ≥ 70%) | build | Neon | Neon (subagent) | S-306t | ready |
-| S-307 | Record/replay LLM test harness & Rewrite evaluation runner (`test/harness/record-replay.ts`, `test/harness/rewrite-eval-runner.ts`) | build | Neon | Neon (subagent) | S-306 | todo |
+| S-306 | Implement `src/text/lang/{types,en,zh}.ts` (Stryker mutation score ≥ 70%) | build | Neon | Neon (subagent) | S-306t | done |
+| S-307 | Record/replay LLM test harness & Rewrite evaluation runner (`test/harness/record-replay.ts`, `test/harness/rewrite-eval-runner.ts`) | build | Neon | Neon (subagent) | S-306 | ready |
 | G3 | Phase gate 3 | audit | Claude Opus | owner | S-304, S-307 | todo |
 
 ## Phase 4: Data layer (goal: SQLite schema, repositories, backup archive, and v2→v3 import verified on real data)
