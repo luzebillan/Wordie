@@ -1,0 +1,108 @@
+id: S-306
+title: "Implement en and zh LanguagePack modules under src/text/lang"
+phase: 3
+kind: build
+implementer: neon
+verifier: neon           # Isolated invoke_subagent
+depends_on: [S-306t]
+uses_holdout: false
+
+goal: >
+  Implement the sanctioned LanguagePack extension point in src/text/lang/{types,en,zh}.ts per
+  ARCHITECTURE.md §5, ADR-0003, ADR-0007, and ADR-0009 §3 so every locked unit test in
+  test/text/lang.test.ts passes with zero lint/architecture/duplication/knip violations and
+  Stryker mutation score >= 70%.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/ARCHITECTURE.md
+  - docs/adr/0003-technology-stack.md
+  - docs/adr/0007-retrieval-and-embedding-strategy.md
+  - docs/adr/0009-schema-and-migration-mapping.md
+  - test/text/lang.test.ts
+  - spike/lib/core.mjs
+  - scripts/generate_rewrite_eval.py
+  - stryker.config.mjs
+  - eslint.config.mjs
+  - .dependency-cruiser.cjs
+  - knip.json
+
+reuse:
+  - "test/text/lang.test.ts: SHA-256 locked unit test suite specifying exact behavior for enLanguagePack and zhLanguagePack"
+  - "spike/lib/core.mjs:16-37 & scripts/generate_rewrite_eval.py:40-100: reference STOP_WORDS, IRREGULAR_LEMMAS, and suffix rules"
+
+allowed_paths:
+  - "src/text/lang/types.ts"
+  - "src/text/lang/en.ts"
+  - "src/text/lang/zh.ts"
+  - "src/text/lang/.gitkeep"
+
+diff_budget: 200
+
+out_of_scope:
+  - "Modifying test/text/lang.test.ts or any locked file (W6, W14)"
+  - "Adding new npm dependencies or modifying package.json, knip.json, stryker.config.mjs, or eslint.config.mjs"
+  - "Importing node:*, electron, or src/{domain,main,preload,renderer}/** inside src/text/lang/**"
+  - "Using try/catch, console.*, JSON.parse, defensive || [] / || '' / || {}, any, or eslint-disable/@ts-expect-error"
+  - "Adding speculative registries, factories, or third language packs beyond en and zh (W12)"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-306.yaml"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across tsconfig.main.json, tsconfig.preload.json, tsconfig.renderer.json, and tsconfig.json"
+  - cmd: "npm run lint && npm run depcruise && npm run knip && npm run jscpd"
+    expect: "exit 0 (0 ESLint errors/warnings, 0 depcruise violations, 0 knip unused exports/files, <= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (all locked tests in test/text/lang.test.ts pass)"
+  - cmd: "npm run mutation"
+    expect: "exit 0 (strict Stryker mutation score >= 70% across src/text/lang/**/*.ts; no --allowEmpty)"
+  - cmd: "npm run build && npm run format:check"
+    expect: "exit 0 (clean Vite main/preload/renderer builds and Prettier format)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=50 errors=0; test/text/lang.test.ts hash verified intact)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-306.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, diff <= 200, 0 directive escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py && python -B spike/check_no_card_text.py"
+    expect: "exit 0 (0 ADR errors, 0 card-text hits)"
+
+escalate_if:
+  - "Any locked test in test/text/lang.test.ts contradicts ARCHITECTURE.md §5, ADR-0007, or ADR-0009 §3"
+  - "Stryker mutation score cannot reach >= 70% without altering locked tests or introducing dead code"
+  - "Implementation exceeds diff_budget (200 lines) or triggers an unavoidable depcruise/ESLint/knip conflict"
+
+notes: >
+  Implementation notes:
+  1. `src/text/lang/types.ts`:
+     - Export `SentenceSpan` (`readonly text: string; readonly start: number; readonly end: number`)
+       and `LanguagePack` (`readonly code: 'en' | 'zh'; contentLemmas(text: string): ReadonlySet<string>; ftsTokens(text: string): string[]; splitSentences(text: string): SentenceSpan[]`).
+     - Keep `LanguageCode` unexported (or inline `'en' | 'zh'` on `LanguagePack.code`) so `knip` does
+       not report an unused exported type (only `LanguagePack` and `SentenceSpan` are imported externally).
+  2. `src/text/lang/en.ts`:
+     - Export `enLanguagePack: LanguagePack` (`code: 'en'`).
+     - `contentLemmas(text)`: exact parity with `spike/lib/core.mjs:16-37` & `scripts/generate_rewrite_eval.py:40-100`.
+       Omit the mathematically subsumed `-es` branch (`core.mjs:25`, dead code whose cases all fall through
+       to `-s` with identical result) so Stryker does not encounter an equivalent/unkillable mutant.
+       Keep `lemma()` clean and well within `complexity <= 12` and `max-depth <= 3`!
+     - `ftsTokens(text)`: NFD normalize + strip combining diacritical marks (`[\u0300-\u036f]`),
+       lowercase, extract alphanumeric word tokens (`[a-z0-9]+`).
+     - `splitSentences(text)`: split AFTER `[.!?]+` followed by whitespace (not after `\b(?:Mr|MR)\.`),
+       keeping terminal punctuation inside `span.text`, trimming surrounding whitespace, and computing
+       exact UTF-16 `start`/`end` offsets against the original `text` (`text.slice(start, end) === span.text`).
+  3. `src/text/lang/zh.ts`:
+     - Export `zhLanguagePack: LanguagePack` (`code: 'zh'`).
+     - `ftsTokens(text)`: segment every CJK Han ideograph (`\p{Script=Han}`) as a single-char token,
+       and fold Latin diacritics + lowercase ASCII alphanumeric runs (`[a-z0-9]+`) in source order;
+       drop all punctuation and whitespace.
+     - `contentLemmas(text)`: extract unique Han ideographs (`\p{Script=Han}`), excluding the 12 core
+       Chinese stop particles (`的`, `了`, `在`, `是`, `和`, `与`, `也`, `都`, `就`, `着`, `这`, `那`).
+     - `splitSentences(text)`: split AFTER `[。！？!?]+` or newline runs (`\r?\n+`), keeping terminal
+       punctuation inside `span.text`, trimming whitespace, and preserving exact UTF-16 offsets into `text`.
+  4. Shared helper / duplication check (`W8`, `jscpd`):
+     - Both `en.ts` and `zh.ts` share diacritic folding or trimmed-span push logic if needed — keep code
+       concise so `npm run jscpd` stays at 0% (<= 3%) and total diff across all 3 files stays <= 200 lines.
+     - Remove placeholder `src/text/lang/.gitkeep`.
+     - Zero `try/catch`, zero `console.*`, zero `|| []`/`|| ''`/`|| {}`, zero `eslint-disable`/`@ts-expect-error`,
+       zero unused exports (`knip`), and Prettier-formatted (`npm run format:check`).
+     - Do NOT edit `test/text/lang.test.ts`, `docs/ROADMAP.md`, `docs/STATUS.md`, or `docs/steps/S-306.yaml`.
