@@ -62,8 +62,8 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-307c | Rewrite evaluation scorer & holdout-gap runner (`test/harness/rewrite-eval-runner.ts`, `test/harness/rewrite-eval-runner.test.ts`) | build | Neon | Neon (subagent) | S-307b | done |
 | S-308 | Amend Revision contracts & ADR-0010 for 4-button Anki SM-2 (`Forgot`/`Hard`/`Good`/`Easy`, `Ctrl+E` edit) and Option 1+ bounded Useful Expressions cloze prefetch | governance | Neon | Opus (or Neon → G3) | S-305, S-307c | done |
 | S-308a | Remove obsolete `elapsed_seconds` column from `ADR-0009` `review_logs` DDL and `ADR-0010` (clean v3 schema per `ADR-0005`) | governance | Neon | Opus (or Neon → G3) | S-308 | done |
-| S-308b | Align `SrsState = 3` (`Relearning`, not `Memorized`) and `review_logs.is_correct`/`is_first_try` write rules across `SPEC`, `CONTRACTS`, `ADR-0009`, `ADR-0010` (G3 Defect D1) | governance | Neon | Opus (or Neon → G4) | S-308a | ready |
-| G3 | Phase gate 3 | audit | Claude Opus (Neon finalization, owner-authorized) | owner | S-304, S-307c, S-308a | verify |
+| S-308b | Align `SrsState = 3` (`Relearning`, not `Memorized`) and `review_logs.is_correct`/`is_first_try` write rules across `SPEC`, `CONTRACTS`, `ADR-0009`, `ADR-0010` (G3 Defect D1) | governance | Neon | Opus (or Neon → G4) | S-308a | done |
+| G3 | Phase gate 3 | audit | Claude Opus (Neon finalization, owner-authorized) | owner | S-304a, S-307c, S-308b | verify |
 
 ## Phase 4: Data layer (goal: SQLite schema, repositories, backup archive, and v2→v3 import verified on real data)
 
