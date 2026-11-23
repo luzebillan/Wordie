@@ -1,0 +1,127 @@
+id: S-401t
+title: "Write and lock unit tests for pure card domain invariants and C3 text builder"
+phase: 4
+kind: test-author
+implementer: neon
+verifier: neon           # Isolated invoke_subagent; orchestrator locks test/domain/cards.test.ts after approval
+depends_on: [G3]
+uses_holdout: false
+
+goal: >
+  Author high-signal, mutation-resistant unit tests in test/domain/cards.test.ts covering the pure
+  card domain module (src/domain/cards/index.ts per SPEC.md BANK-1..3, DW-2, NEW-4, CONTRACTS.md §1,
+  ADR-0007 §1, ADR-0008, and ADR-0009 §2): structural validation and canonical expression/meaning
+  derivation for all four card kinds, image filename validation, C3 embedding text building, initial
+  card defaults, and immutable counter increments. Tests must fail red before S-401 implementation
+  and pass strict TypeScript + v3 ESLint checks against the contract so they can be SHA-256 locked
+  before S-401 runs.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - docs/CONTRACTS.md
+  - docs/ARCHITECTURE.md
+  - docs/adr/0007-retrieval-and-embedding-strategy.md
+  - docs/adr/0008-error-model-and-result-types.md
+  - docs/adr/0009-schema-and-migration-mapping.md
+  - src/shared/contracts/cards.ts
+  - src/shared/contracts/errors.ts
+  - src/shared/contracts/result.ts
+  - vitest.config.ts
+  - tsconfig.base.json
+  - eslint.config.mjs
+
+reuse:
+  - "vitest: describe, it, expect (pure unit tests — zero mocks)"
+  - "src/shared/contracts/cards.ts: CardBase, CardEntity, CreateCardInput, UsefulExpressionCard, DailyWordCard, GlossaryCard, ReadyVersionCard"
+  - "src/shared/contracts/result.ts & errors.ts: Result, DomainError"
+
+allowed_paths:
+  - "test/domain/cards.test.ts"
+
+diff_budget: 280
+
+out_of_scope:
+  - "Implementing src/domain/cards/** (S-401)"
+  - "Editing governance/locked-manifest.json (orchestrator locks test/domain/cards.test.ts after verification via --lock-test)"
+  - "Using vi.mock, globalThis.fetch, language-sniffing regex literals, eslint-disable, @ts-ignore, @ts-expect-error, .skip, or .only"
+  - "Quoting any real vocabulary cards from wordie.sqlite"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, docs/steps/S-401t.yaml, or any file outside test/domain/cards.test.ts"
+
+acceptance:
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-401t.yaml --working-tree"
+    expect: "exit 0 (only test/domain/cards.test.ts added, diff <= 280, test-author allowed for new test/**, 0 directive escapes)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=51 errors=0)"
+  - cmd: "npx prettier --check test/domain/cards.test.ts"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B -c \"import subprocess; r=subprocess.run('npx vitest run test/domain/cards.test.ts',shell=True,capture_output=True,text=True); assert r.returncode!=0, 'Expected TDD red failure before S-401 implementation'; out=r.stdout+r.stderr; assert 'src/domain/cards' in out or 'Cannot find module' in out or 'Failed to load url' in out, out[-500:]; print('OK: TDD red failure verified (missing S-401 implementation)')\""
+    expect: "OK: TDD red failure verified (missing S-401 implementation)"
+  - cmd: "node --input-type=module -e \"import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { ESLint } from 'eslint'; import ts from 'typescript'; import v3Config from './eslint.config.mjs'; const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'wordie_s401t_')); try { fs.mkdirSync(path.join(tmp,'src','shared','contracts'),{recursive:true}); fs.mkdirSync(path.join(tmp,'src','domain','cards'),{recursive:true}); fs.mkdirSync(path.join(tmp,'test','domain'),{recursive:true}); for (const f of ['cards.ts','errors.ts','result.ts']) fs.copyFileSync(path.join('src','shared','contracts',f),path.join(tmp,'src','shared','contracts',f)); fs.writeFileSync(path.join(tmp,'src','domain','cards','index.d.ts'),\\\"import type { CardBase, CardEntity, DailyWordCard, GlossaryCard, ReadyVersionCard, UsefulExpressionCard } from '../../shared/contracts/cards';\\nimport type { DomainError } from '../../shared/contracts/errors';\\nimport type { Result } from '../../shared/contracts/result';\\nexport type CardCounter = 'encounterCount' | 'useCount' | 'manualReviewCount';\\ntype CardMetaKeys = 'id' | 'encounterCount' | 'useCount' | 'manualReviewCount' | 'state' | 'repetitions' | 'intervalDays' | 'easeFactor' | 'lapses' | 'nextReviewDate' | 'createdAt' | 'updatedAt';\\nexport type NormalizedCardDraft = Omit<UsefulExpressionCard, CardMetaKeys> | Omit<DailyWordCard, CardMetaKeys> | Omit<GlossaryCard, CardMetaKeys> | Omit<ReadyVersionCard, CardMetaKeys>;\\nexport type NewCardDefaults = Pick<CardBase, Exclude<CardMetaKeys, 'id'>>;\\nexport declare function isValidImageFilename(filename: string): boolean;\\nexport declare function validateCreateCardInput(input: unknown): Result<NormalizedCardDraft, DomainError>;\\nexport declare function buildC3Text(card: Pick<CardBase, 'expression' | 'meaning'>): string;\\nexport declare function createNewCardDefaults(nowIso: string): NewCardDefaults;\\nexport declare function incrementCardCounter(card: CardEntity, counter: CardCounter, nowIso: string): CardEntity;\\n\\\"); fs.copyFileSync('test/domain/cards.test.ts',path.join(tmp,'test','domain','cards.test.ts')); const base=JSON.parse(fs.readFileSync('tsconfig.base.json','utf8')); fs.writeFileSync(path.join(tmp,'tsconfig.json'),JSON.stringify({compilerOptions:{...base.compilerOptions,lib:['ES2023'],types:['node'],typeRoots:[path.resolve('node_modules/@types')],paths:{vitest:[path.resolve('node_modules/vitest')]}},include:['src/shared/contracts/*.ts','src/domain/cards/*.d.ts','test/domain/cards.test.ts']},null,2)); const parsed=ts.readConfigFile(path.join(tmp,'tsconfig.json'),ts.sys.readFile); const cfg=ts.parseJsonConfigFileContent(parsed.config,ts.sys,tmp); const prog=ts.createProgram(cfg.fileNames,cfg.options); const diags=ts.getPreEmitDiagnostics(prog).filter(d=>d.file&&d.file.fileName.endsWith('cards.test.ts')); if(diags.length>0){throw new Error('TS errors: '+diags.map(d=>ts.flattenDiagnosticMessageText(d.messageText,' ')).join('; '));} const adapted=v3Config.map(c=>c.languageOptions?.parserOptions?{...c,languageOptions:{...c.languageOptions,parserOptions:{...c.languageOptions.parserOptions,projectService:false,project:path.join(tmp,'tsconfig.json'),tsconfigRootDir:tmp}}}:c); const eslint=new ESLint({cwd:tmp,overrideConfigFile:true,overrideConfig:adapted}); const res=await eslint.lintFiles([path.join(tmp,'test','domain','cards.test.ts')]); const msgs=res.flatMap(r=>r.messages); if(msgs.length>0){throw new Error('ESLint errors: '+msgs.map(m=>m.line+':'+m.ruleId+':'+m.message).join('; '));} console.log('OK: test/domain/cards.test.ts passes strict tsc and v3 ESLint against card domain contract (0 errors, 0 warnings)'); } finally { fs.rmSync(tmp,{recursive:true,force:true}); }\""
+    expect: "OK: test/domain/cards.test.ts passes strict tsc and v3 ESLint against card domain contract (0 errors, 0 warnings)"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0, hits=0"
+
+escalate_if:
+  - "Any card invariant contradicts SPEC.md BANK-1..3, CONTRACTS.md §1, ADR-0007 §1, ADR-0008, or ADR-0009 §2"
+  - "Required test coverage cannot fit cleanly within 280 lines and ESLint max-lines-per-function (60)"
+
+notes: >
+  Exact module contract under test (`src/domain/cards/index.ts` — S-401 will implement this exact surface):
+  - `export type CardCounter = 'encounterCount' | 'useCount' | 'manualReviewCount';`
+  - `export type NormalizedCardDraft` = discriminated union of the 4 card kinds omitting `CardMetaKeys`
+    (`id`, counters, SRS fields, timestamps), so each branch carries `languagePair: 'zh-en'`,
+    canonical `expression: string`, canonical `meaning: string`, and all validated kind-specific fields.
+  - `export type NewCardDefaults = Pick<CardBase, Exclude<CardMetaKeys, 'id'>>;`
+  - `export function isValidImageFilename(filename: string): boolean`
+  - `export function validateCreateCardInput(input: unknown): Result<NormalizedCardDraft, DomainError>`
+  - `export function buildC3Text(card: Pick<CardBase, 'expression' | 'meaning'>): string`
+  - `export function createNewCardDefaults(nowIso: string): NewCardDefaults`
+  - `export function incrementCardCounter(card: CardEntity, counter: CardCounter, nowIso: string): CardEntity`
+
+  IMPORTANT: Import and reference ALL exported symbols (`isValidImageFilename`, `validateCreateCardInput`,
+  `buildC3Text`, `createNewCardDefaults`, `incrementCardCounter`, plus types `CardCounter`,
+  `NormalizedCardDraft`, `NewCardDefaults` if referenced) so `knip` reports 0 unused exports in S-401!
+
+  Behavioral specifications tests must assert thoroughly (to achieve >= 70% Stryker mutation score in S-401):
+  1. `isValidImageFilename(filename)` (`BANK-3`, `DW-2`, `CONTRACTS.md:50`):
+     - Accepts valid filenames matching `/^img_\d{13}_[0-9a-f]{8}\.(png|jpg|jpeg|webp)$/` across all 4 extensions (`.png`, `.jpg`, `.jpeg`, `.webp`).
+     - Rejects invalid prefix, wrong timestamp digit count (12 or 14 digits), uppercase hex (`A-F`), wrong hex length (7 or 9), unsupported extension (`.gif`, `.svg`), path traversal (`../img_...`), and leading/trailing spaces.
+  2. `validateCreateCardInput(input)` — common rules (`BANK-1..3`, `ADR-0008`, `ADR-0009` §2):
+     - Defaults omitted `languagePair` to `'zh-en'`; accepts explicit `'zh-en'`; rejects unsupported `languagePair` (e.g., `'zh-fr'`).
+     - Rejects unknown `kind`, non-object input (`null`, primitive), and unknown extra keys (`.strict()`, e.g., legacy `front`/`back` fields).
+     - On any failure, returns `{ ok: false, error: { code: 'VALIDATION_ERROR', message: ..., issues: [...] } }` with non-empty `message` and non-empty `issues` entries carrying `{ path, message }`.
+  3. `validateCreateCardInput` — `useful_expression` (`BANK-3`, `ADR-0009:94`):
+     - Trims `expression`, `definition`, `nuance`, and `examples` items; derives canonical `expression = trimmed expression`, `meaning = trimmed definition`.
+     - Normalizes omitted `examples` to `[]`; omits `nuance` (`undefined` / absent key) when omitted or whitespace-only.
+     - Accepts all 6 `RegisterStyle` values (`General`, `Formal`, `Informal`, `Academic`, `Spoken`, `Written`); rejects invalid `style`.
+     - Rejects empty/whitespace `expression`, multiline `expression` containing `\n` or `\r` (`BANK-3` single-line rule), empty/whitespace `definition`, and blank string inside `examples`.
+  4. `validateCreateCardInput` — `daily_word` (`BANK-3`, `ADR-0009:95`):
+     - Accepts text-only (`promptZh` + `candidates`), image-only (`imageFilename` + `candidates`, canonical `meaning === ''`), and both (`promptZh` + `imageFilename` + `candidates`).
+     - Derives canonical `expression = candidates.join(' / ')` and `meaning = promptZh ?? ''`.
+     - Rejects missing BOTH `promptZh` and `imageFilename` (including whitespace-only `promptZh`).
+     - Rejects placeholder `promptZh` equal to `"[Image Only]"` (case-insensitive / with outer spaces, e.g. `" [image only] "`, `BANK-3`).
+     - Rejects empty `candidates`, blank candidate items, duplicate candidates (case-insensitive trimmed, e.g. `['Alpha', ' alpha ']`), and invalid `imageFilename`.
+  5. `validateCreateCardInput` — `glossary` (`BANK-3`, `ADR-0009:96`):
+     - Trims `termCn`, `termEn`, `defCn`, `defEn`, and each tag's `domain`/`field`; derives canonical `expression = termEn`, `meaning = defEn`.
+     - Accepts `0` tags (`tags: []`, e.g., untagged glossary card) and multiple distinct `(domain, field)` tags.
+     - Rejects blank `termCn`/`termEn`/`defCn`/`defEn`, blank tag `domain`/`field`, and duplicate `(domain, field)` tags on the same card.
+  6. `validateCreateCardInput` — `ready_version` (`BANK-3`, `ADR-0009:97`):
+     - Trims `sourceZh` and `translationsEn`; derives canonical `expression = translationsEn.join(' / ')`, `meaning = sourceZh`.
+     - Accepts all 4 `SyntacticCategory` values (`Noun Phrase`, `Verb Phrase`, `Adjective Phrase`, `Sentence`); rejects invalid category.
+     - Rejects blank `sourceZh`, empty `translationsEn`, blank translation items, and duplicate translations (case-insensitive trimmed).
+  7. `buildC3Text(card)` (`ADR-0007` §1, `spike/lib/core.mjs:40`):
+     - Formats `${expression} — ${meaning}` (exact U+2014 em-dash with surrounding spaces) when `meaning` is non-empty across all 4 card kinds.
+     - Returns `expression` without trailing `" — "` when `meaning` is empty (image-only `DailyWordCard`).
+  8. `createNewCardDefaults(nowIso)` & `incrementCardCounter(card, counter, nowIso)` (`BANK-2`, `LIB-3`, `NEW-4`, `RW-25`):
+     - `createNewCardDefaults(nowIso)` returns `{ encounterCount: 0, useCount: 0, manualReviewCount: 0, state: 0, repetitions: 0, intervalDays: 0, easeFactor: 2.5, lapses: 0, nextReviewDate: nowIso, createdAt: nowIso, updatedAt: nowIso }`.
+     - `incrementCardCounter` increments ONLY the specified counter (`encounterCount`, `useCount`, or `manualReviewCount`) by `1`, updates `updatedAt` to `nowIso`, leaves the other counters, `createdAt`, and SRS fields untouched, and does NOT mutate the original `card` object.
+
+  ESLint & style constraints for `test/domain/cards.test.ts`:
+  - Keep EVERY `describe(...)` and `it(...)` callback <= 60 lines (`max-lines-per-function: 60`) by using separate focused top-level `describe(...)` blocks.
+  - Keep total file length <= 280 lines (`diff_budget: 280`, `max-lines: 300`).
+  - Use strictly synthetic placeholder text only — NEVER quote any real vocabulary cards from `wordie.sqlite`.
+  - No language-sniffing regex literals, no `eslint-disable`, no `@ts-expect-error`, no `any`, no mocks.
+  - Run `npx prettier --write test/domain/cards.test.ts` and verify every acceptance command before finishing.
