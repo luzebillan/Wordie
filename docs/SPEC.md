@@ -24,7 +24,7 @@ Wordie is a personal, offline-first desktop app for building and actively using 
 - **BANK-2** Every card record carries:
   - `id` (integer primary key), `languagePair` (`'zh-en'` at launch), and `kind` (`'useful_expression' | 'daily_word' | 'glossary' | 'ready_version'`).
   - Usage counters (`encounterCount`, `useCount`, `manualReviewCount`, all integers `>= 0`) and timestamps (`createdAt`, `updatedAt` in UTC ISO-8601).
-  - Spaced-repetition state (`state`: `0` New, `1` Learning, `2` Review, `3` Relearning/Memorized; `repetitions`; `interval` in days; `easeFactor`; `lapses`; `nextReviewDate` in UTC ISO-8601).
+  - Spaced-repetition state (`state`: `0` New, `1` Learning, `2` Review, `3` Relearning; `repetitions`; `interval` in days; `easeFactor`; `lapses`; `nextReviewDate` in UTC ISO-8601).
   - Local vector embedding stored as a `Float32` `BLOB` column in the same SQLite transaction boundary (ADR-0003; no separate LanceDB store).
 - **BANK-3** Card-kind structural invariants (enforced by zod at every boundary):
   - *Useful Expressions*: target-language expression (`en`, non-empty single line), target-language explanation/definition (`en`), optional nuance/examples, and mandatory register `style` (`'General' | 'Formal' | 'Informal' | 'Academic' | 'Spoken' | 'Written'`).
@@ -36,7 +36,7 @@ Wordie is a personal, offline-first desktop app for building and actively using 
 
 ### Library (`LIB`)
 - **LIB-1** Library view displays all cards across all four card kinds and toggles between a responsive card grid and a dense table layout (`F-001`).
-- **LIB-2** Advanced filter bar filters the library by card kind, SRS status stage (`New`, `Learning`, `Review`, `Memorized` with live counts), hierarchical taxonomy `Domain/Field` badges (`F-034`), and text query (`F-002`).
+- **LIB-2** Advanced filter bar filters the library by card kind, SRS status stage (`New`, `Learning`, `Review`, `Relearning` with live counts), hierarchical taxonomy `Domain/Field` badges (`F-034`), and text query (`F-002`).
 - **LIB-3** Users can act on individual cards via row/card context menu (`F-005`) or on multiple selected cards via the batch toolbar to permanently delete cards after a confirmation modal (`F-003`) or reset SRS progress back to `New` (`state = 0`, `repetitions = 0`, `interval = 0`, `lapses = 0`, `easeFactor = 2.5`; `F-004`).
 - **LIB-4** Card preview modal (`Escape` / `modal.close` to dismiss) shows full structured card fields, taxonomy badges, encounter/use/manual-review counters, Web Speech synthesis pronunciation playback, and semantically similar cards (`F-006`).
 - **LIB-5** Inline type-specific edit form (`Ctrl+Enter` / `card.submit` to save) validates and updates card fields, register style, syntactic category, or taxonomy tags according to BANK-3 (`F-007`).

@@ -31,7 +31,7 @@ CREATE TABLE cards (
   encounter_count     INTEGER NOT NULL DEFAULT 0 CHECK (encounter_count >= 0),
   use_count           INTEGER NOT NULL DEFAULT 0 CHECK (use_count >= 0),
   manual_review_count INTEGER NOT NULL DEFAULT 0 CHECK (manual_review_count >= 0),
-  state               INTEGER NOT NULL DEFAULT 0 CHECK (state IN (0, 1, 2, 3)),
+  state               INTEGER NOT NULL DEFAULT 0 CHECK (state IN (0, 1, 2, 3)), -- 0: New, 1: Learning, 2: Review, 3: Relearning (ADR-0010)
   repetitions         INTEGER NOT NULL DEFAULT 0 CHECK (repetitions >= 0),
   interval_days       INTEGER NOT NULL DEFAULT 0 CHECK (interval_days >= 0),
   ease_factor         REAL    NOT NULL DEFAULT 2.5 CHECK (ease_factor >= 1.3),
@@ -66,8 +66,8 @@ CREATE TABLE review_logs (
   id                  INTEGER PRIMARY KEY AUTOINCREMENT,
   card_id             INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
   rating              TEXT    NOT NULL CHECK (rating IN ('forgot', 'hard', 'good', 'easy')),
-  is_correct          INTEGER NOT NULL CHECK (is_correct IN (0, 1)),
-  is_first_try        INTEGER NOT NULL CHECK (is_first_try IN (0, 1)),
+  is_correct          INTEGER NOT NULL CHECK (is_correct IN (0, 1)), -- 0 on 'forgot', 1 on 'hard'|'good'|'easy' (ADR-0010)
+  is_first_try        INTEGER NOT NULL CHECK (is_first_try IN (0, 1)), -- 1 on first attempt in session, 0 after requeue (ADR-0010)
   reviewed_at         TEXT    NOT NULL, -- UTC ISO-8601 (...Z)
   previous_state_json TEXT    NOT NULL  -- zod-validated SRS snapshot for REV-3 undo
 );

@@ -14,7 +14,7 @@
 
 ### 1. Explicit 4-Button Standard Anki SM-2 (No Response-Time Grading)
 
-1. **Ratings:** Revision must use the closed 4-button union `ReviewRating = 'forgot' | 'hard' | 'good' | 'easy'` (grades 1–4). Elapsed response time must not be used to compute SRS state, intervals, or ease.
+1. **Ratings & `SrsState` labels:** Revision must use the closed 4-button union `ReviewRating = 'forgot' | 'hard' | 'good' | 'easy'` (grades 1–4). Elapsed response time must not be used to compute SRS state, intervals, or ease. Canonical `SrsState` stage names are `0: New`, `1: Learning`, `2: Review`, and `3: Relearning` (never `Memorized`, which in v2 referred to daily reviewed count rather than `state === 3`).
 2. **Learning / Relearning transitions (`state` in `{0, 1, 3}`):**
    - `forgot`: `state = (state === 3 ? 3 : 1)`, `repetitions = 0`, `nextReviewDate = now + 1m`, `requeueInSession = true`.
    - `hard`: `state = (state === 3 ? 3 : 1)`, `nextReviewDate = now + 5m`, `requeueInSession = true`.
@@ -28,7 +28,7 @@
 4. **Logical day cutoff (`03:00` local time):** `logicalDayAt3AM(now, intervalDays)` treats local hours `< 3` as the previous calendar day before adding `intervalDays`, then sets local time to `03:00:00.000` (stored as UTC ISO-8601 `...Z`).
 5. **Standard Anki fuzz:** `applyFuzz(ivl, rng)` must leave `ivl < 2` unchanged; choose from `[2, 3]` for `ivl === 2`; apply `±round(0.25 * ivl)` for `ivl < 7`, `±max(2, round(0.15 * ivl))` for `ivl < 30`, and `±max(4, round(0.05 * ivl))` for `ivl >= 30`, clamped to `>= 1`. Pure `src/domain/srs/` functions must accept an injected `rng: () => number` for deterministic unit and Stryker mutation tests.
 6. **Shortcuts:** `Space` (`revision.flip`) flips the card when the front is shown and submits `'good'` when the answer is revealed. When the answer is revealed, `F` (`revision.forget`), `H` (`revision.hard`), and `E` (`revision.easy`) submit their respective ratings. Inline quick-edit (`revision.edit`) moves from `E` to `Ctrl+E`.
-7. **Settings & schema:** `easyThreshold`, `goodThreshold`, `srsReward`, and `srsPenalty` must be removed from `AppSettings`. `ADR-0009` `review_logs` DDL checks `rating IN ('forgot', 'hard', 'good', 'easy')` and removes the response-time column entirely so v3 carries zero permanently-NULL legacy columns (`ADR-0005`), intentionally omitting v2's obsolete `elapsedTime` on import (`DATA_INVENTORY.md:186-190`).
+7. **Settings & schema:** `easyThreshold`, `goodThreshold`, `srsReward`, and `srsPenalty` must be removed from `AppSettings`. `ADR-0009` `review_logs` DDL checks `rating IN ('forgot', 'hard', 'good', 'easy')` and removes the response-time column entirely so v3 carries zero permanently-NULL legacy columns (`ADR-0005`), intentionally omitting v2's obsolete `elapsedTime` on import (`DATA_INVENTORY.md:186-190`). For 4-button SM-2 writes to `review_logs`, `is_correct = 0` when `rating === 'forgot'` and `1` when `rating` is `'hard' | 'good' | 'easy'`; `is_first_try = 1` on a card's first review attempt in the current session and `0` on subsequent in-session requeue attempts.
 
 ### 2. Option 1+ Bounded Lookahead LLM-Only Cloze Prefetch
 

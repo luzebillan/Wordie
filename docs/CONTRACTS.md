@@ -1,6 +1,6 @@
 # Wordie v3 Contracts: Domain Types, IPC, LLM Gateway & Response Schemas
 
-Status: **Accepted (`S-204`, updated `S-207`, `S-308`).** Blueprint for `src/shared/contracts/**` and `prompts/**` (both hash-locked in Phase 3 per `GUARDRAILS.md` §7). No implementation step may alter these types or schemas without a `kind: governance` step.
+Status: **Accepted (`S-204`, updated `S-207`, `S-308`, `S-308b`).** Blueprint for `src/shared/contracts/**` and `prompts/**` (both hash-locked in Phase 3 per `GUARDRAILS.md` §7). No implementation step may alter these types or schemas without a `kind: governance` step.
 
 ---
 
@@ -11,7 +11,7 @@ Every card returned from SQLite, passed over IPC, or rendered in UI is a strictl
 ```ts
 export type LanguagePair = 'zh-en';
 export type CardKind = 'useful_expression' | 'daily_word' | 'glossary' | 'ready_version';
-export type SrsState = 0 | 1 | 2 | 3; // 0: New, 1: Learning, 2: Review, 3: Memorized
+export type SrsState = 0 | 1 | 2 | 3; // 0: New, 1: Learning, 2: Review, 3: Relearning (ADR-0010)
 export type RegisterStyle = 'General' | 'Formal' | 'Informal' | 'Academic' | 'Spoken' | 'Written';
 export type SyntacticCategory = 'Noun Phrase' | 'Verb Phrase' | 'Adjective Phrase' | 'Sentence';
 
