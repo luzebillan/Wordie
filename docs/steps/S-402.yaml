@@ -1,0 +1,119 @@
+id: S-402
+title: "Implement SQLite connection, migration 001_init.sql, Kysely schema, and zod row mappers"
+phase: 4
+kind: build
+implementer: neon
+verifier: neon           # Isolated invoke_subagent
+depends_on: [S-402t]
+uses_holdout: false
+
+goal: >
+  Implement src/main/boundary/db/{schema,migrations,connection,mappers}.ts per ADR-0008, ADR-0009,
+  ADR-0010, and SPEC.md BANK-1..3 / SRCH-2 so every locked contract test in test/boundary/db.test.ts
+  passes with zero lint/architecture/duplication/knip/format violations.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - docs/CONTRACTS.md
+  - docs/ARCHITECTURE.md
+  - docs/adr/0008-error-model-and-result-types.md
+  - docs/adr/0009-schema-and-migration-mapping.md
+  - docs/adr/0010-revision-anki-sm2-and-cloze-prefetch.md
+  - src/shared/contracts/cards.ts
+  - src/shared/contracts/errors.ts
+  - src/shared/contracts/result.ts
+  - src/shared/contracts/ipc.ts
+  - src/domain/cards/index.ts
+  - test/boundary/db.test.ts
+  - eslint.config.mjs
+  - .dependency-cruiser.cjs
+  - knip.json
+
+reuse:
+  - "test/boundary/db.test.ts: SHA-256 locked contract test suite specifying exact behavior"
+  - "better-sqlite3 & kysely (installed in package.json)"
+  - "zod (installed in package.json)"
+  - "src/domain/cards/index.ts: isValidImageFilename, NormalizedCardDraft"
+  - "src/shared/contracts/{cards,errors,result,ipc}.ts: CardEntity, DomainError, Result, ok, err, ReviewRating, SrsState, TaxonomyTag"
+
+allowed_paths:
+  - "src/main/boundary/db/schema.ts"
+  - "src/main/boundary/db/migrations.ts"
+  - "src/main/boundary/db/connection.ts"
+  - "src/main/boundary/db/mappers.ts"
+  - "src/main/boundary/db/.gitkeep"
+
+diff_budget: 400
+
+out_of_scope:
+  - "Modifying test/boundary/db.test.ts or any locked file (W6, W14)"
+  - "Implementing repositories under src/main/boundary/db/repos/** (S-403t / S-403)"
+  - "Adding new npm dependencies or modifying package.json, knip.json, or eslint.config.mjs"
+  - "Importing src/main/services/**, src/preload/**, src/renderer/**, or electron inside src/main/boundary/db/**"
+  - "Using console.*, defensive || [] / || '' / || {}, empty/silent catch blocks, any, language-sniffing regexes, or eslint-disable/@ts-expect-error"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-402.yaml"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across tsconfig.main.json, tsconfig.preload.json, tsconfig.renderer.json, and tsconfig.json"
+  - cmd: "npm run lint && npm run depcruise && npm run knip && npm run jscpd"
+    expect: "exit 0 (0 ESLint errors/warnings, 0 depcruise violations, 0 knip unused exports/files, <= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (all locked tests in test/boundary/db.test.ts and all existing suites pass)"
+  - cmd: "npm run build && npm run format:check"
+    expect: "exit 0 (clean Vite main/preload/renderer builds and Prettier format)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=53 errors=0; test/boundary/db.test.ts hash verified intact)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-402.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, diff <= 400, 0 directive escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py && python -B spike/check_no_card_text.py"
+    expect: "exit 0 (0 ADR errors, 0 card-text hits)"
+
+escalate_if:
+  - "Any locked test in test/boundary/db.test.ts contradicts ADR-0008, ADR-0009, ADR-0010, or CONTRACTS.md"
+  - "Implementation exceeds diff_budget (400 lines) or triggers an unavoidable depcruise/ESLint/knip conflict"
+
+notes: >
+  Implementation notes:
+  1. Delete placeholder `src/main/boundary/db/.gitkeep`.
+  2. Export ONLY the exact symbols required by `test/boundary/db.test.ts` and internal cross-imports
+     between these 4 files so `knip` reports 0 unused exports:
+     - `schema.ts`: `DatabaseSchema`, `CardRow`, `ReviewLogRow` (keep individual table interfaces
+       unexported unless referenced by another file).
+     - `migrations.ts`: `LATEST_SCHEMA_VERSION`, `SqlMigration`, `MIGRATIONS`, `runMigrations`.
+     - `connection.ts`: `DbTransaction`, `DbHandle`, `openDatabase`.
+     - `mappers.ts`: `PreviousSrsState`, `ReviewLogRecord`, `serializeCardPayload`,
+       `mapCardRowToEntity`, `serializePreviousState`, `mapReviewLogRow`.
+  3. Critical runtime details (verified empirically on Windows + better-sqlite3@13.2.0 + kysely@0.29.9):
+     - `openDatabase(dbPath)`: open `new Database(dbPath)` directly WITHOUT creating missing parent
+       directories so invalid paths fail with `err({ code: 'DB_ERROR', action: 'open_database', ... })`.
+     - Set `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`, and `PRAGMA busy_timeout = 5000`,
+       then run `runMigrations(sqlite)`. If migration fails, close `sqlite` before returning the error.
+     - `DbHandle.close()`: call `await kysely.destroy()` AND `if (sqlite.open) sqlite.close()`!
+       Kysely does NOT close an externally passed `better-sqlite3` instance on `destroy()`, and leaving
+       it open causes Windows `EBUSY` errors during temp directory cleanup.
+     - `DbHandle.runTransaction(action, fn)`: wrap `kysely.transaction().execute(async (trx) => ...)`.
+       If `fn(trx)` returns `err(domainError)`, throw a private `RollbackError(domainError)` so Kysely
+       issues `ROLLBACK`, then catch `RollbackError` and return `err(domainError)`. For any SQLite/other
+       thrown error, extract `sqliteCode` if present (string `code` property on thrown error object)
+       and return `err({ code: 'DB_ERROR', action, ...(sqliteCode !== undefined ? { sqliteCode } : {}), message })`.
+  4. `migrations.ts`:
+     - Exact DDL from `ADR-0009` §1 (`cards`, `idx_cards_kind_state_due`, `idx_cards_next_review`,
+       `taxonomy_fields`, `card_tags`, `idx_card_tags_domain_field`, `review_logs` with 7 columns
+       and NO `elapsed_seconds`, `idx_review_logs_card_date`, `settings`, `cards_fts` using
+       `tokenize = 'unicode61 remove_diacritics 2'`).
+     - Reject `fromVersion > LATEST_SCHEMA_VERSION` with `err({ code: 'DB_ERROR', action: 'migrate', ... })`.
+  5. `mappers.ts`:
+     - `src/main/boundary/db/**` is allowlisted for `try/catch` and `JSON.parse` (NOT for silent catch
+       fallbacks or `|| []`/`|| ''`/`|| {}`!).
+     - Validate `row` metadata + `payload_json` with strict `zod` schemas, verify `payload.kind === row.kind`,
+       column consistency (`style`, `syntactic_category`, `image_filename`), and `isValidImageFilename`
+       (imported from `src/domain/cards`), omitting absent optional keys (`nuance`, `promptZh`,
+       `imageFilename`) so `toStrictEqual` passes.
+  6. Keep every file <= 300 lines, every function <= 60 lines, complexity <= 12, max-depth <= 3,
+     total diff <= 400 lines, 0% jscpd duplication, Prettier-formatted.
+  7. Leave changes uncommitted in the working tree so the isolated verifier can run `--working-tree`
+     and every acceptance command directly.

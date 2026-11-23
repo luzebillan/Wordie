@@ -71,8 +71,8 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 |---|---|---|---|---|---|---|
 | S-401t | Write and lock unit tests for pure card domain invariants & C3 text builder (`BANK-1..3`, `ADR-0007`) | test-author | Neon | Neon (subagent) | G3 | done |
 | S-401 | Implement `src/domain/cards/**` (structural validation, C3 `${expression} — ${meaning}` builder, counter rules; Stryker ≥ 70%) | build | Neon | Neon (subagent) | S-401t | done |
-| S-402t | Write and lock contract tests for SQLite connection, migration `001_init.sql`, Kysely schema, and `zod` row mappers (`ADR-0009`) | test-author | Neon | Neon (subagent) | S-401 | in-progress |
-| S-402 | Implement `src/main/boundary/db/{connection,migrations,schema,mappers}.ts` (`PRAGMA user_version = 1`, `WAL`, `foreign_keys = ON`, `cards_fts`) | build | Neon | Neon (subagent) | S-402t | todo |
+| S-402t | Write and lock contract tests for SQLite connection, migration `001_init.sql`, Kysely schema, and `zod` row mappers (`ADR-0009`) | test-author | Neon | Neon (subagent) | S-401 | done |
+| S-402 | Implement `src/main/boundary/db/{connection,migrations,schema,mappers}.ts` (`PRAGMA user_version = 1`, `WAL`, `foreign_keys = ON`, `cards_fts`) | build | Neon | Neon (subagent) | S-402t | in-progress |
 | S-403t | Write and lock tests for card, taxonomy, review-log, and settings repositories + FTS5 CJK/diacritic sync (`BANK`, `GLOS-2`, `SET-6`, `SRCH-2`) | test-author | Neon | Neon (subagent) | S-402 | todo |
 | S-403 | Implement `src/main/boundary/db/repos/{cards,taxonomy,review-logs,settings}-repo.ts` (atomic card+tags+FTS5+BLOB transactions) | build | Neon | Neon (subagent) | S-403t | todo |
 | S-404t | Write and lock tests for local image asset validation/storage and self-contained `.wordie-backup.zip` pack/unpack (`DW-2`, `DATA-1`, `ADR-0005`, `ADR-0009`) | test-author | Neon | Neon (subagent) | S-403 | todo |
