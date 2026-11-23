@@ -218,14 +218,25 @@ const wordiePlugin = {
   },
 };
 
+const emptyVals = (prop) => [
+  `[${prop}.type="ArrayExpression"][${prop}.elements.length=0]`,
+  `[${prop}.type="ObjectExpression"][${prop}.properties.length=0]`,
+  `[${prop}.type="Literal"][${prop}.value=""]`,
+  `[${prop}.type="Literal"][${prop}.value=null]`,
+];
+const catchCall = 'CallExpression[callee.property.name="catch"] > ArrowFunctionExpression';
 const catchBans = [
   ban('CatchClause[body.body.length=0]', 'Empty catch block banned (W2).'),
   ...[
-    'ArrayExpression"][argument.elements.length=0]',
-    'ObjectExpression"][argument.properties.length=0]',
-    'Literal"][argument.value=""]',
-    'Literal"][argument.value=null]',
-  ].map((s) => ban(`CatchClause ReturnStatement[argument.type="${s}`, 'Silent fallback (W2).')),
+    ...emptyVals('argument').map((s) => `CatchClause ReturnStatement${s}`),
+    ...emptyVals('expression').map((s) => `CatchClause ReturnStatement > TSAsExpression${s}`),
+    ...emptyVals('body').map((s) => `${catchCall}${s}`),
+    ...emptyVals('expression').map((s) => `${catchCall} > TSAsExpression${s}`),
+    ...emptyVals('argument').map((s) => `${catchCall} > BlockStatement > ReturnStatement${s}`),
+    ...emptyVals('expression').map(
+      (s) => `${catchCall} > BlockStatement > ReturnStatement > TSAsExpression${s}`,
+    ),
+  ].map((s) => ban(s, 'Silent fallback (W2).')),
 ];
 const orBans = [
   'ArrayExpression"][right.elements.length=0]',
@@ -237,7 +248,11 @@ const tryBans = [
   ban('CallExpression[callee.property.name="catch"]', '.catch() is boundary-only (ADR-0008).'),
 ];
 const jsonBans = [
-  ban('CallExpression[callee.object.name="JSON"][callee.property.name="parse"]', 'No JSON.parse.'),
+  ban(`MemberExpression[object.name="JSON"]${p('property', 'parse')}`, 'No JSON.parse.'),
+  ban(
+    `VariableDeclarator[init.name="JSON"] > ObjectPattern Property${p('key', 'parse')}`,
+    'No JSON.parse.',
+  ),
 ];
 const langRe =
   '/\\[a-zA-Z\\]|\\[A-Za-z\\]|\\\\u(?:3400|4dbf|4e00|9fff)|\\\\p\\{Han\\}|Script=Han|sc=Han|[\\u3400-\\u9fff]/i';
@@ -276,6 +291,10 @@ const mockBans = [
   ban(`AssignmentExpression > MemberExpression.left${fetchObj}${fetchProp}`, 'No fetch mock (W6).'),
   ban(
     `CallExpression:matches([callee.object.name="Object"][callee.property.name="defineProperty"], [callee.object.name="Reflect"][callee.property.name="set"])${anyOf('arguments.0.name', hosts)}[arguments.1.value="fetch"]`,
+    'No fetch mock (W6).',
+  ),
+  ban(
+    `CallExpression[callee.object.name="Object"][callee.property.name="assign"]${anyOf('arguments.0.name', hosts)} > ObjectExpression Property${p('key', 'fetch')}`,
     'No fetch mock (W6).',
   ),
   ban(
@@ -341,6 +360,7 @@ export default tseslint.config(
     syntax(
       [g],
       catchBans,
+      orBans,
       langBans,
       testBranchBans,
       allowlist.jsonParseAllowed.includes(g) ? [] : jsonBans,
