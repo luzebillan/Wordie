@@ -2,12 +2,12 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-23 (`S-304a` and `S-308b` queued to close all real G3 audit findings before owner `G3 go`)
-- **Phase:** 3 — Foundation (`G3` in `verify`; executing pre-Phase-4 governance fixes `S-304a` and `S-308b` before owner `go`)
-- **Last completed step:** `G3` (`docs(G3)` `c3e78f8`: Phase Gate 3 audit finalized — evidence collected by `Claude Opus 5.5` across all 8 pinned governance steps, 3 sampled steps `S-307c`/`S-307b`/`S-306t`, Stryker `98.28%`, `verify_legacy_guardrails.mjs` `0` gaps, and custom ESLint probes; finalized by `Gemini 4 Neon (High)` with owner authorization; native `better-sqlite3` and `onnxruntime-node` verified loadable in Node).
-- **Ready steps:** **`S-304a`** (`kind: governance`, closes G3 ESLint bypasses + `tsconfig.json` `test/**/*.tsx`) and **`S-308b`** (`kind: governance`, fixes G3 Defect D1 `SrsState = 3` + `review_logs` rules) are `ready`; after both finish and update `docs/gates/G3.md`, **`G3`** awaits owner `go`/`no-go` to unlock Phase 4 (`S-401t`..`S-405`).
-- **Guardrail enforcement:** Full Phase 3 local + GitHub Actions CI governance suite active, empirically proven against `../Wordie-legacy`, with monotonic test-file locking active (`51` locked files, including `1` locked test file `test/text/lang.test.ts`).
-- **G4 Opus Audit Pin List (Neon-verified `governance` steps):** `S-304a`, `S-308b` (queued).
+- **Last updated:** 2026-11-23 (`S-304a` done; executing `S-308b` before owner `G3 go`)
+- **Phase:** 3 — Foundation (`G3` in `verify`; `S-304a` done, `S-308b` in progress before owner `go`)
+- **Last completed step:** `S-304a` (`chore(S-304a)` `d282a93`: closed all G3 ESLint guardrail bypasses — `orBans` in boundaries, `TSAsExpression`/`.catch()` silent fallbacks, `JSON.parse` aliases/destructuring, `Object.assign` fetch mock — and added `test/**/*.tsx` to `tsconfig.json`; `33` non-generated lines, `51` locked files, `verify_legacy_guardrails.mjs` now flags `12` silent fallbacks with `0` gaps; verified on Run 1 by isolated `Neon` subagent, pinned to `G4` Opus audit).
+- **Ready steps:** **`S-308b`** (`kind: governance`, fixes G3 Defect D1 `SrsState = 3` + `review_logs` rules) is executing next; after completion and updating `docs/gates/G3.md`, **`G3`** awaits owner `go`/`no-go` to unlock Phase 4 (`S-401t`..`S-405`).
+- **Guardrail enforcement:** Full Phase 3 local + GitHub Actions CI governance suite active, empirically proven against `../Wordie-legacy` (hardened in `S-304a`), with monotonic test-file locking active (`51` locked files, including `1` locked test file `test/text/lang.test.ts`).
+- **G4 Opus Audit Pin List (Neon-verified `governance` steps):** `S-304a` (`d282a93`; note: `catchCall` matches arrow functions only, not `function() {}`), `S-308b` (queued).
 - **Phase 4/5/6 watch notes:** (1) `better-sqlite3` and `onnxruntime-node` load cleanly in Node (verified `2026-11-23`); verify Electron-packaged native ABI in `S-703`.
 
 ## Key facts (don't re-derive)
