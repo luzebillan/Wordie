@@ -63,13 +63,13 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-308 | Amend Revision contracts & ADR-0010 for 4-button Anki SM-2 (`Forgot`/`Hard`/`Good`/`Easy`, `Ctrl+E` edit) and Option 1+ bounded Useful Expressions cloze prefetch | governance | Neon | Opus (or Neon → G3) | S-305, S-307c | done |
 | S-308a | Remove obsolete `elapsed_seconds` column from `ADR-0009` `review_logs` DDL and `ADR-0010` (clean v3 schema per `ADR-0005`) | governance | Neon | Opus (or Neon → G3) | S-308 | done |
 | S-308b | Align `SrsState = 3` (`Relearning`, not `Memorized`) and `review_logs.is_correct`/`is_first_try` write rules across `SPEC`, `CONTRACTS`, `ADR-0009`, `ADR-0010` (G3 Defect D1) | governance | Neon | Opus (or Neon → G4) | S-308a | done |
-| G3 | Phase gate 3 | audit | Claude Opus (Neon finalization, owner-authorized) | owner | S-304a, S-307c, S-308b | verify |
+| G3 | Phase gate 3 | audit | Claude Opus (Neon finalization, owner-authorized) | owner | S-304a, S-307c, S-308b | done |
 
 ## Phase 4: Data layer (goal: SQLite schema, repositories, backup archive, and v2→v3 import verified on real data)
 
 | ID | Title | Kind | Implementer | Verifier | Depends | Status |
 |---|---|---|---|---|---|---|
-| S-401t | Write and lock unit tests for pure card domain invariants & C3 text builder (`BANK-1..3`, `ADR-0007`) | test-author | Neon | Neon (subagent) | G3 | todo |
+| S-401t | Write and lock unit tests for pure card domain invariants & C3 text builder (`BANK-1..3`, `ADR-0007`) | test-author | Neon | Neon (subagent) | G3 | ready |
 | S-401 | Implement `src/domain/cards/**` (structural validation, C3 `${expression} — ${meaning}` builder, counter rules; Stryker ≥ 70%) | build | Neon | Neon (subagent) | S-401t | todo |
 | S-402t | Write and lock contract tests for SQLite connection, migration `001_init.sql`, Kysely schema, and `zod` row mappers (`ADR-0009`) | test-author | Neon | Neon (subagent) | S-401 | todo |
 | S-402 | Implement `src/main/boundary/db/{connection,migrations,schema,mappers}.ts` (`PRAGMA user_version = 1`, `WAL`, `foreign_keys = ON`, `cards_fts`) | build | Neon | Neon (subagent) | S-402t | todo |

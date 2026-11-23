@@ -2,10 +2,10 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-23 (`S-304a` & `S-308b` done; all G3 audit findings closed — `G3` ready for owner `go`/`no-go`)
-- **Phase:** 3 — Foundation (**all `15` Phase 3 steps `S-301`–`S-308b` complete; `G3` in `verify` awaiting owner `go` to unlock Phase 4**)
-- **Last completed step:** `S-308b` (`docs(S-308b)` `d9bf834`: aligned `SrsState = 3` as `Relearning` — never `Memorized` — across `SPEC.md`, `CONTRACTS.md`, `ADR-0009`, and `ADR-0010`, and specified 4-rating `review_logs.is_correct` / `is_first_try` write rules; `18` non-generated lines, `51` locked files, `0` remaining `Memorized` label conflicts; verified on Run 1 by isolated `Neon` subagent, pinned to `G4` Opus audit).
-- **Ready steps:** **`G3`** (`docs/gates/G3.md`, `status: verify`, `0` open defects) awaits human owner `go`/`no-go` in §6 to unlock Phase 4 (`S-401t`..`S-405`).
+- **Last updated:** 2026-11-23 (`G3` marked `done` on owner `go`; Phase 4 unlocked starting with `S-401t`)
+- **Phase:** 4 — Data layer (in progress; Phase 3 complete and `G3` passed `go` on `2026-11-23`)
+- **Last completed step:** `G3` (Phase Gate 3 passed `go` by owner on `2026-11-23`; all `15` Phase 3 steps `S-301`–`S-308b` done, `0` open defects, `98.28%` Stryker mutation score, `51` locked files).
+- **Ready steps:** `S-401t` (Write and lock unit tests for pure card domain invariants & C3 text builder; `kind: test-author`, `implementer: Neon`, `verifier: Neon (subagent)`).
 - **Guardrail enforcement:** Full Phase 3 local + GitHub Actions CI governance suite active, empirically proven against `../Wordie-legacy` and hardened in `S-304a` (`d282a93`), with monotonic test-file locking active (`51` locked files, including `1` locked test file `test/text/lang.test.ts`).
 - **G4 Opus Audit Pin List (Neon-verified `governance` steps):** `S-304a` (`d282a93`; note: `catchCall` matches arrow functions only, not `function() {}`), `S-308b` (`d9bf834`).
 - **Phase 4/5/6 watch notes:** (1) `better-sqlite3` and `onnxruntime-node` load cleanly in Node (verified `2026-11-23`); verify Electron-packaged native ABI in `S-703`.
