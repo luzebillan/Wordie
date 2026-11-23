@@ -1,0 +1,98 @@
+id: S-401
+title: "Implement pure card domain invariants, C3 text builder, and counter rules in src/domain/cards"
+phase: 4
+kind: build
+implementer: neon
+verifier: neon           # Isolated invoke_subagent
+depends_on: [S-401t]
+uses_holdout: false
+
+goal: >
+  Implement src/domain/cards/** (structural validation with zod and canonical expression/meaning
+  derivation for all four card kinds, image filename validation, C3 embedding text builder, initial
+  card defaults, and immutable counter increments) so every locked unit test in
+  test/domain/cards.test.ts passes with zero lint/architecture/duplication/knip violations and
+  Stryker mutation score >= 70%.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - docs/CONTRACTS.md
+  - docs/ARCHITECTURE.md
+  - docs/adr/0007-retrieval-and-embedding-strategy.md
+  - docs/adr/0008-error-model-and-result-types.md
+  - docs/adr/0009-schema-and-migration-mapping.md
+  - src/shared/contracts/cards.ts
+  - src/shared/contracts/errors.ts
+  - src/shared/contracts/result.ts
+  - test/domain/cards.test.ts
+  - stryker.config.mjs
+  - eslint.config.mjs
+  - .dependency-cruiser.cjs
+  - knip.json
+
+reuse:
+  - "test/domain/cards.test.ts: SHA-256 locked unit test suite specifying exact behavior"
+  - "src/shared/contracts/cards.ts: CardBase, CardEntity, LanguagePair, RegisterStyle, SyntacticCategory, TaxonomyTag, UsefulExpressionCard, DailyWordCard, GlossaryCard, ReadyVersionCard"
+  - "src/shared/contracts/result.ts & errors.ts: ok, err, Result, DomainError"
+  - "zod: schema validation (already installed in package.json)"
+
+allowed_paths:
+  - "src/domain/cards/index.ts"
+  - "src/domain/cards/schemas.ts"
+  - "src/domain/cards/.gitkeep"
+
+diff_budget: 200
+
+out_of_scope:
+  - "Modifying test/domain/cards.test.ts or any locked file (W6, W14)"
+  - "Adding new npm dependencies or modifying package.json, knip.json, stryker.config.mjs, or eslint.config.mjs"
+  - "Importing node:*, electron, better-sqlite3, or src/{main,preload,renderer}/** inside src/domain/cards/**"
+  - "Using try/catch, console.*, JSON.parse, defensive || [] / || '' / || {}, any, language-sniffing regexes, or eslint-disable/@ts-expect-error"
+  - "Adding speculative registries, factories, or unnecessary generics (W12)"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-401.yaml"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across tsconfig.main.json, tsconfig.preload.json, tsconfig.renderer.json, and tsconfig.json"
+  - cmd: "npm run lint && npm run depcruise && npm run knip && npm run jscpd"
+    expect: "exit 0 (0 ESLint errors/warnings, 0 depcruise violations, 0 knip unused exports/files, <= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (all locked tests in test/domain/cards.test.ts and existing suites pass)"
+  - cmd: "npm run mutation"
+    expect: "exit 0 (Stryker mutation score >= 70% overall and across src/domain/cards/**/*.ts)"
+  - cmd: "npm run build && npm run format:check"
+    expect: "exit 0 (clean Vite main/preload/renderer builds and Prettier format)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=52 errors=0; test/domain/cards.test.ts hash verified intact)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-401.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, diff <= 200, 0 directive escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py && python -B spike/check_no_card_text.py"
+    expect: "exit 0 (0 ADR errors, 0 card-text hits)"
+
+escalate_if:
+  - "Any locked test in test/domain/cards.test.ts contradicts SPEC.md BANK-1..3, CONTRACTS.md §1, ADR-0007 §1, ADR-0008, or ADR-0009 §2"
+  - "Stryker mutation score cannot reach >= 70% without altering locked tests"
+  - "Implementation exceeds diff_budget (200 lines) or triggers an unavoidable depcruise/ESLint/knip conflict"
+
+notes: >
+  Implementation notes:
+  1. Export the exact surface imported by `test/domain/cards.test.ts` from `src/domain/cards/index.ts`:
+     - Types: `CardCounter`, `NormalizedCardDraft`, `NewCardDefaults`
+     - Functions: `isValidImageFilename`, `validateCreateCardInput`, `buildC3Text`,
+       `createNewCardDefaults`, `incrementCardCounter`
+     - Do NOT export extra unused symbols (causes `knip` failure).
+  2. Delete placeholder `src/domain/cards/.gitkeep`.
+  3. Keep `src/domain/cards/index.ts` (and optional `schemas.ts` if splitting helps keep each function
+     <= 60 lines and complexity <= 12) well within `diff_budget: 200`, `max-depth: 3`, and `0%` jscpd.
+  4. Avoid `langBans` regex triggers (`/[a-zA-Z]/`, `/[a-z]/i`, etc.):
+     `/^img_\d{13}_[0-9a-f]{8}\.(png|jpg|jpeg|webp)$/` is compliant (no `i` flag, uses `[0-9a-f]`).
+  5. For `validateCreateCardInput`, use `z.discriminatedUnion` (or strict per-kind `zod` schemas) with
+     `safeParse` (never `try/catch`!) and map `ZodIssue` entries to `{ path: issue.path.join('.'), message: issue.message }`
+     inside `err({ code: 'VALIDATION_ERROR', message: ..., issues })`.
+  6. Note `toStrictEqual` in `test/domain/cards.test.ts` for omitted `nuance`, `promptZh`, and `imageFilename`:
+     omit optional properties completely (do NOT emit `nuance: undefined`) when absent or whitespace-only!
+  7. Leave changes uncommitted in the working tree so the isolated verifier can run `--working-tree`
+     and every acceptance command directly.

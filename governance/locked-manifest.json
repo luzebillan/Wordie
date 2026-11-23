@@ -23,7 +23,7 @@
     "prompts/**",
     "eval/**"
   ],
-  "lockedTestFiles": ["test/text/lang.test.ts"],
+  "lockedTestFiles": ["test/domain/cards.test.ts", "test/text/lang.test.ts"],
   "files": {
     ".dependency-cruiser.cjs": "849b2e793b85ddfd8c28d0bd2fddae00b1542f3b3f3f5d8390118dff54c4f98b",
     ".github/workflows/ci.yml": "4c1aeeb9b8161b9424e082ab77fab282c8e0e3eb8926ed79c9f050a0b901e664",
@@ -69,6 +69,7 @@
     "src/shared/contracts/result.ts": "9fd1d4f092c80e361b717e099e60283fec2c3a0f1b91a87af925b7764dbdb066",
     "src/shared/contracts/settings.ts": "26403d9a59345f4199f3ba8dd7766757cb327befb53cebfc62e720b010ddf24d",
     "stryker.config.mjs": "384e09a8bfade83928bb99f338c332a1cf9cc1d7893f093b303e3c9bc24e399d",
+    "test/domain/cards.test.ts": "206a289dfd3a7befe3f5da48cf02cedf989f7cf96de4eb3eb77e865a8092b35f",
     "test/text/lang.test.ts": "217ae518e711c9d2d674e1085733e2315d5e5ad3cc1e12a1eb3dcac28f9e8ce8",
     "tsconfig.base.json": "a89e552cdf56276903e2f4c23bb9e0899ddbc4bb128327784eac681fee541a9f",
     "tsconfig.json": "20bdf0205e66151b2a3c72bcff96e7c7b5049e332feb0c23103bdd623e28d948",
