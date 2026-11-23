@@ -1,0 +1,87 @@
+id: S-304a
+title: "Close G3 ESLint guardrail bypasses (boundary orBans, silent catch/TSAs, JSON.parse, Object.assign fetch) and add test/**/*.tsx to tsconfig.json"
+phase: 3
+kind: governance
+implementer: neon
+verifier: neon           # Isolated invoke_subagent; pinned to G4 Claude Opus 5.5 audit
+depends_on: [S-304]
+uses_holdout: false
+
+goal: >
+  Close the concrete ESLint guardrail gaps uncovered by G3 bypass probes before Phase 4 writes
+  `src/main/boundary/{db,fs-archive}/**`: (1) include `orBans` in `allowlist.boundaries`
+  overrides so defensive `|| []` / `|| ''` / `|| {}` remain banned in boundaries; (2) extend
+  `catchBans` to catch `catch { return [] as T; }` (`TSAsExpression`) and `.catch(() => [])` /
+  `.catch(() => ({}))` / `.catch(() => '')` / `.catch(() => null)` silent fallbacks; (3) extend
+  `jsonBans` to catch `JSON.parse.call(...)`, `JSON['parse']`, and `const { parse } = JSON`;
+  (4) extend `mockBans` to catch `Object.assign(globalThis|global|window, { fetch: ... })`;
+  (5) include `test/**/*.tsx` in `tsconfig.json` to match `vitest.config.ts`; and (6) regenerate
+  `governance/locked-manifest.json`.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - eslint.config.mjs
+  - tsconfig.json
+  - vitest.config.ts
+  - governance/boundary-allowlist.json
+  - docs/gates/G3.md
+
+reuse:
+  - "eslint.config.mjs: existing helpers `ban`, `syntax`, `anyOf`, `p`, `hosts`, `orBans`, `catchBans`, `jsonBans`, `mockBans`"
+  - "scripts/check_locked_manifest.py --update: regenerate SHA-256 hashes for locked configs"
+
+allowed_paths:
+  - "eslint.config.mjs"
+  - "tsconfig.json"
+  - "governance/locked-manifest.json"
+
+diff_budget: 60          # excluding generated governance/locked-manifest.json
+
+out_of_scope:
+  - "Editing src/**, test/**, governance/thresholds.json, governance/boundary-allowlist.json, or docs/**"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, docs/gates/G3.md, or docs/steps/S-304a.yaml"
+  - "Weakening or removing any existing ESLint rule or threshold"
+
+acceptance:
+  - cmd: "node --input-type=module -e \"import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { ESLint } from 'eslint'; import v3Config from './eslint.config.mjs'; const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'wordie_s304a_')); try { const w=(rel,txt)=>{ const full=path.join(tmp,rel); fs.mkdirSync(path.dirname(full),{recursive:true}); fs.writeFileSync(full,txt); return full; }; const fB=w('src/main/boundary/db/probe.ts','export const a=(x:string[]|undefined)=>x||[];\\nexport const b=(f:()=>string[]):string[]=>{try{return f();}catch{return [] as string[];}};\\nexport const c=(p:Promise<string[]>)=>p.catch(()=>[]);\\n'); const fS=w('src/main/index.ts','export const g=(x:string):unknown=>JSON.parse.call(JSON,x);\\nexport const h=(x:string):unknown=>{const {parse}=JSON;return parse(x);};\\n'); const fT=w('test/text/probe.test.ts','export const m=()=>Object.assign(globalThis,{fetch:()=>Promise.resolve(new Response())});\\n'); const base=JSON.parse(fs.readFileSync('tsconfig.base.json','utf8')); fs.writeFileSync(path.join(tmp,'tsconfig.json'),JSON.stringify({compilerOptions:{...base.compilerOptions,lib:['ES2023','DOM'],types:['node'],typeRoots:[path.resolve('node_modules/@types')]},include:['src/**/*.ts','test/**/*.ts']},null,2)); const adapted=v3Config.map(c=>c.languageOptions?.parserOptions?{...c,languageOptions:{...c.languageOptions,parserOptions:{...c.languageOptions.parserOptions,projectService:false,project:path.join(tmp,'tsconfig.json'),tsconfigRootDir:tmp}}}:c); const eslint=new ESLint({cwd:tmp,overrideConfigFile:true,overrideConfig:adapted}); const res=await eslint.lintFiles([fB,fS,fT]); const byFile=Object.fromEntries(res.map(r=>[path.basename(r.filePath),r.messages.map(m=>m.line+':'+m.message)])); const check=(name,line,pat)=>{ const hits=(byFile[name]||[]).filter(x=>x.startsWith(line+':')&&pat.test(x)); if(hits.length===0) throw new Error('Missed '+name+':'+line+' got '+JSON.stringify(byFile[name])); }; check('probe.ts',1,/Defensive \\|\\|/); check('probe.ts',2,/Silent fallback/); check('probe.ts',3,/Silent fallback/); check('index.ts',1,/No JSON\\.parse/); check('index.ts',2,/No JSON\\.parse/); check('probe.test.ts',1,/No fetch mock/); console.log('OK: all 6 G3 ESLint bypass probes caught'); } finally { fs.rmSync(tmp,{recursive:true,force:true}); }\""
+    expect: "OK: all 6 G3 ESLint bypass probes caught"
+  - cmd: "node docs/process/evidence/verify_legacy_guardrails.mjs ../Wordie-legacy"
+    expect: "exit 0 (RESULT uncovered_gaps=0 failed_probes=0)"
+  - cmd: "npm run typecheck && npm run lint && npm run depcruise && npm run knip && npm run jscpd && npm test && npm run build && npm run format:check"
+    expect: "exit 0 (0 errors, 35 tests pass)"
+  - cmd: "python scripts/check_locked_manifest.py && python scripts/check_adr_citations.py && python spike/check_no_card_text.py"
+    expect: "exit 0 (checked=51 errors=0, 0 ADR errors, 0 card-text hits)"
+  - cmd: "python scripts/check_scope.py --brief docs/steps/S-304a.yaml --working-tree"
+    expect: "exit 0 (only eslint.config.mjs, tsconfig.json, governance/locked-manifest.json touched; non-generated diff <= 60)"
+
+escalate_if:
+  - "Tightening eslint.config.mjs causes any false positive on existing v3 code or breaks verify_legacy_guardrails.mjs"
+  - "Changes exceed diff_budget of 60 non-generated lines"
+
+notes: >
+  1. `eslint.config.mjs`:
+     - In `catchBans`:
+       * Keep existing `CatchClause[body.body.length=0]` and direct `CatchClause ReturnStatement` bans.
+       * Add `TSAsExpression` variants (`CatchClause ReturnStatement > TSAsExpression[expression.type=...]`)
+         for empty array `[]`, empty object `{}`, empty string `""`, and `null` with message `'Silent fallback (W2).'`.
+       * Add promise `.catch()` silent-fallback bans for `CallExpression[callee.property.name="catch"] > ArrowFunctionExpression`
+         returning `[]`, `{}`, `""`, or `null` directly (expression body) or via `TSAsExpression`, with message `'Silent fallback (W2).'`.
+     - In `jsonBans`:
+       * Replace the narrow `CallExpression` selector with:
+         - `MemberExpression[object.name="JSON"]${p('property', 'parse')}` (catches `JSON.parse(...)`,
+           `JSON['parse'](...)`, `JSON.parse.call(...)`, `const fn = JSON.parse`), and
+         - `VariableDeclarator[init.name="JSON"] > ObjectPattern Property${p('key', 'parse')}`
+           (catches `const { parse } = JSON`), both with message `'No JSON.parse.'`.
+     - In `mockBans`:
+       * Add `CallExpression[callee.object.name="Object"][callee.property.name="assign"]${anyOf('arguments.0.name', hosts)} > ObjectExpression Property${p('key', 'fetch')}`
+         with message `'No fetch mock (W6).'`.
+     - In `allowlist.boundaries.map(...)`:
+       * Include `orBans` alongside `catchBans, langBans, testBranchBans` so defensive `|| []` / `|| ''` / `|| {}`
+         are banned inside boundaries too.
+  2. `tsconfig.json`:
+     - Add `"test/**/*.tsx"` to `include` right after `"test/**/*.ts"`.
+  3. Run `python scripts/check_locked_manifest.py --update`, format with Prettier if needed, verify EVERY
+     acceptance command exits 0, and commit with
+     `chore(S-304a): close G3 ESLint guardrail bypasses and add test tsx include`.

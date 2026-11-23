@@ -2,13 +2,13 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-23 (`G3` finalized for owner `go`/`no-go`; `S-308b` brief added for G3 Defect D1)
-- **Phase:** 3 — Foundation (`G3` audit complete in `docs/gates/G3.md` awaiting owner `go`/`no-go`; follow-up `S-308b` ready)
-- **Last completed step:** `G3` (`docs(G3)` `c3e78f8`: Phase Gate 3 audit finalized — evidence collected by `Claude Opus 5.5` across all 8 pinned governance steps, 3 sampled steps `S-307c`/`S-307b`/`S-306t`, Stryker `98.28%`, `verify_legacy_guardrails.mjs` `0` gaps, and custom ESLint probes; finalized by `Gemini 4 Neon (High)` with owner authorization; 1 doc defect D1 queued as `S-308b`).
-- **Ready steps:** **`S-308b`** (`kind: governance`, fixes G3 Defect D1: `SrsState = 3` `Relearning` vs `Memorized` doc conflict + `review_logs.is_correct`/`is_first_try` rules) is `ready` immediately; **`G3`** is in `verify` awaiting human owner `go`/`no-go` in `docs/gates/G3.md` §6 to unlock Phase 4 (`S-401t`..`S-405`).
+- **Last updated:** 2026-11-23 (`S-304a` and `S-308b` queued to close all real G3 audit findings before owner `G3 go`)
+- **Phase:** 3 — Foundation (`G3` in `verify`; executing pre-Phase-4 governance fixes `S-304a` and `S-308b` before owner `go`)
+- **Last completed step:** `G3` (`docs(G3)` `c3e78f8`: Phase Gate 3 audit finalized — evidence collected by `Claude Opus 5.5` across all 8 pinned governance steps, 3 sampled steps `S-307c`/`S-307b`/`S-306t`, Stryker `98.28%`, `verify_legacy_guardrails.mjs` `0` gaps, and custom ESLint probes; finalized by `Gemini 4 Neon (High)` with owner authorization; native `better-sqlite3` and `onnxruntime-node` verified loadable in Node).
+- **Ready steps:** **`S-304a`** (`kind: governance`, closes G3 ESLint bypasses + `tsconfig.json` `test/**/*.tsx`) and **`S-308b`** (`kind: governance`, fixes G3 Defect D1 `SrsState = 3` + `review_logs` rules) are `ready`; after both finish and update `docs/gates/G3.md`, **`G3`** awaits owner `go`/`no-go` to unlock Phase 4 (`S-401t`..`S-405`).
 - **Guardrail enforcement:** Full Phase 3 local + GitHub Actions CI governance suite active, empirically proven against `../Wordie-legacy`, with monotonic test-file locking active (`51` locked files, including `1` locked test file `test/text/lang.test.ts`).
-- **G4 Opus Audit Pin List (Neon-verified `governance` steps):** `S-308b` (queued).
-- **Phase 4/5/6 watch notes:** (1) npm 12 blocked postinstall scripts — verify `better-sqlite3` native bindings in `S-402` and `onnxruntime-node` in `S-503`; (2) `tsconfig.json` includes `test/**/*.ts` while `vitest.config.ts` includes `test/**/*.test.{ts,tsx}` — add `test/**/*.tsx` before Phase 6 UI tests; (3) non-blocking ESLint hardening notes from `G3` (`Object.assign(globalThis, { fetch })`, `JSON.parse.call`/`{ parse } = JSON`, `orBans` in boundary override).
+- **G4 Opus Audit Pin List (Neon-verified `governance` steps):** `S-304a`, `S-308b` (queued).
+- **Phase 4/5/6 watch notes:** (1) `better-sqlite3` and `onnxruntime-node` load cleanly in Node (verified `2026-11-23`); verify Electron-packaged native ABI in `S-703`.
 
 ## Key facts (don't re-derive)
 - Branch `v3` = rewrite. `legacy/v2` + tag `v2.3.0` = frozen v2, checked out at `../Wordie-legacy`.
