@@ -2,10 +2,10 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-24 (`S-404t` done; `S-404a` ready)
-- **Phase:** 4 — Data layer (in progress; `8/12` steps done)
-- **Last completed step:** `S-404t` (`test(S-404t)` `6d3ac79`: authored and SHA-256 locked `test/boundary/fs-archive.test.ts` + `test/services/backup-service.test.ts`, `391` lines covering `DW-2`, `DATA-1`, `ADR-0005`, and `ADR-0009` §4; approved Run 2 by isolated `Neon` verifier after Run 1 caught 2 PNG/WebP magic-byte & SHA-256 tamper isolation defects).
-- **Ready steps:** `S-404a` (`docs/steps/S-404a.yaml`; `kind: build`, `implementer: Neon`, `verifier: Neon (subagent)`), followed by `S-404b`.
+- **Last updated:** 2026-11-24 (`S-404a` done; `S-404b` ready)
+- **Phase:** 4 — Data layer (in progress; `9/12` steps done)
+- **Last completed step:** `S-404a` (`feat(S-404a)` `78a6fcc`: implemented `src/main/boundary/fs-archive/{images,backup-archive}.ts`, `399` lines using zero-dep Node 22 `node:zlib` PKZIP + SHA-256 manifest + magic-byte validation; `63/63` locked tests pass, `0` TS/lint/depcruise/jscpd/format/manifest/scope/card-text issues; approved Run 1 by isolated `Neon` verifier).
+- **Ready steps:** `S-404b` (`docs/steps/S-404b.yaml`; `kind: build`, `implementer: Neon`, `verifier: Neon (subagent)`).
 - **Guardrail enforcement:** Full Phase 3 local + GitHub Actions CI governance suite active, empirically proven against `../Wordie-legacy` and hardened in `S-304a` (`d282a93`), with monotonic test-file locking active (`57` locked files, including `7` locked test files).
 - **G4 Opus Audit Pin List (Neon-verified `governance` steps):** `S-304a` (`d282a93`; note: `catchCall` matches arrow functions only, not `function() {}`), `S-308b` (`d9bf834`).
 - **Phase 4/5/6 watch notes:** (1) `better-sqlite3` and `onnxruntime-node` load cleanly in Node (verified `2026-11-23`); verify Electron-packaged native ABI in `S-703`.

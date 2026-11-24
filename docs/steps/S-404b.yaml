@@ -1,0 +1,123 @@
+id: S-404b
+title: "Implement backup-service for atomic self-contained backup export, import, and confirmed clearData"
+phase: 4
+kind: build
+implementer: neon
+verifier: neon           # Isolated invoke_subagent
+depends_on: [S-404a]
+uses_holdout: false
+
+goal: >
+  Implement src/main/services/backup-service.ts per DATA-1, ADR-0005, ADR-0008, and ADR-0009 §4
+  so the full repository CI suite (including locked test/services/backup-service.test.ts and
+  test/boundary/fs-archive.test.ts) passes with zero lint, typecheck, depcruise, knip, jscpd,
+  or format violations.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - docs/CONTRACTS.md
+  - docs/ARCHITECTURE.md
+  - docs/adr/0005-archive-policy-and-prompt-overrides.md
+  - docs/adr/0008-error-model-and-result-types.md
+  - docs/adr/0009-schema-and-migration-mapping.md
+  - src/shared/contracts/cards.ts
+  - src/shared/contracts/errors.ts
+  - src/shared/contracts/result.ts
+  - src/domain/cards/index.ts
+  - src/main/boundary/db/connection.ts
+  - src/main/boundary/db/mappers.ts
+  - src/main/boundary/db/repos/cards-repo.ts
+  - src/main/boundary/db/repos/taxonomy-repo.ts
+  - src/main/boundary/db/repos/review-logs-repo.ts
+  - src/main/boundary/db/repos/settings-repo.ts
+  - src/main/boundary/fs-archive/images.ts
+  - src/main/boundary/fs-archive/backup-archive.ts
+  - test/services/backup-service.test.ts
+
+reuse:
+  - "test/services/backup-service.test.ts: SHA-256 locked service contract suite"
+  - "src/main/boundary/fs-archive/{images,backup-archive}.ts: readLocalImage, replaceLocalImages, clearLocalImages, writeBackupArchive, readBackupArchive"
+  - "src/main/boundary/db/repos/{cards,taxonomy,review-logs,settings}-repo.ts: listCards, listCardEmbeddings, syncCardsFts, clearAllCards, listTaxonomyCounts, listReviewLogs, getAllSettings"
+  - "src/main/boundary/db/mappers.ts: serializeCardPayload, serializePreviousState"
+  - "src/domain/cards/index.ts: validateCreateCardInput"
+
+allowed_paths:
+  - "src/main/services/backup-service.ts"
+  - "src/main/services/.gitkeep"
+
+diff_budget: 250
+
+out_of_scope:
+  - "Modifying test/services/backup-service.test.ts, test/boundary/fs-archive.test.ts, or any locked file (W6, W14)"
+  - "Modifying src/main/boundary/** or src/domain/**"
+  - "Using try/catch, .catch(), JSON.parse, better-sqlite3, node:fs, eslint-disable, or @ts-expect-error inside src/main/services/** (strict service rules in eslint.config.mjs and .dependency-cruiser.cjs)"
+  - "Creating interfaces, classes, or factories (ARCHITECTURE.md §5 / W12)"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-404b.yaml"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across tsconfig.main.json, tsconfig.preload.json, tsconfig.renderer.json, and tsconfig.json"
+  - cmd: "npm run lint"
+    expect: "exit 0 (0 ESLint errors, 0 warnings)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0 (0 dependency-cruiser violations, 0 cycles)"
+  - cmd: "npm run knip"
+    expect: "exit 0 (0 unused exports, files, or dependencies)"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication across src/)"
+  - cmd: "npm test"
+    expect: "exit 0 (all 10 test suites pass, including fs-archive.test.ts and backup-service.test.ts)"
+  - cmd: "npm run build"
+    expect: "exit 0 (clean Vite main/preload/renderer builds)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=57 errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-404b.yaml --working-tree"
+    expect: "exit 0 (only backup-service.ts and .gitkeep deletion touched, diff <= 250, 0 directive escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0 (0 ADR errors)"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+
+escalate_if:
+  - "Any locked test in test/services/backup-service.test.ts contradicts ADR-0005, ADR-0008, ADR-0009, or CONTRACTS.md"
+  - "backup-service.ts exceeds 250 lines or triggers an unavoidable depcruise/ESLint/knip conflict"
+
+notes: >
+  Implementation notes:
+  1. Delete placeholder `src/main/services/.gitkeep`.
+  2. Export ONLY the exact plain types and functions tested by the locked suite (zero classes,
+     interfaces, or factories per ARCHITECTURE.md §5 / W12; zero unused exports for knip):
+     - Types: `ExportBackupResult`, `ImportBackupResult`, `ClearDataResult`.
+     - Functions: `exportBackup`, `importBackup`, `clearData`.
+  3. Strict `src/main/services/**` rules:
+     - ZERO `try/catch`, ZERO `.catch()`, ZERO `JSON.parse`, ZERO `eslint-disable`/`@ts-expect-error`,
+       ZERO `better-sqlite3` or `node:fs` imports. Compose `Result`s explicitly (`if (!res.ok) return res;`)
+       and run multi-table SQLite writes inside `db.runTransaction('backup_import', ...)`.
+  4. Key behavioral invariants verified by `test/services/backup-service.test.ts`:
+     - Secret keys `const SECRET_KEYS = new Set(['aiKey', 'sketchEngineKey'])`:
+       * `exportBackup`: omit `SECRET_KEYS` from `data.settings`; read every deduplicated `daily_word`
+         `imageFilename` via `readLocalImage` (fail loudly if missing on disk); encode each card's
+         384-d `Float32Array` embedding to 1,536-byte base64 (`Buffer.from(e.buffer, e.byteOffset, e.byteLength).toString('base64')`);
+         write archive via `writeBackupArchive` and return `{ archivePath, cardCount, imageCount }`.
+       * `importBackup`: read & verify archive first via `readBackupArchive` (before touching DB or
+         `imagesDir`); convert every `BackupCardRow` into a validated `NormalizedCardDraft` via
+         `validateCreateCardInput` + `Buffer.from(embeddingBase64, 'base64')` before starting the DB
+         transaction; inside `db.runTransaction('backup_import', async (trx) => ...)`:
+         1) wipe `cards_fts`, `review_logs`, `card_tags`, `cards`, `taxonomy_fields`, and delete
+            non-secret `settings` keys (preserving existing local `aiKey` & `sketchEngineKey`);
+         2) insert `taxonomyFields` (preserving `sortOrder`), `cards` (preserving exact `id`, all
+            counters, all SRS fields including `state` & `lapses`, timestamps, `embedding_blob`),
+            `cardTags`, `reviewLogs` (preserving exact `id`, `rating`, `is_correct`, `is_first_try`,
+            `reviewed_at`, `previous_state_json`), and non-secret `settings`;
+         3) call `syncCardsFts(trx, cardIds)`;
+         4) call `replaceLocalImages(imagesDir, payload.images)` inside the transaction callback so
+            any disk error automatically rolls back SQLite!
+     - `clearData`: reject `input.confirm !== true` with `VALIDATION_ERROR`, else call `clearAllCards(db)`
+       and `clearLocalImages(imagesDir)` (preserving `settings`) and return `ok({ cleared: true })`.
+  5. Keep `backup-service.ts` <= 250 lines, every function <= 60 lines, complexity <= 12, max-depth <= 3,
+     0% jscpd duplication, Prettier-formatted, and leave uncommitted in working tree for verifier inspection.
