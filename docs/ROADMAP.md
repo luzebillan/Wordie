@@ -78,7 +78,7 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-403b | Implement `src/main/boundary/db/repos/{taxonomy,review-logs,settings}-repo.ts` (atomic taxonomy migrations + FTS5 sync, 4-rating review logs/undo, JSON settings) | build | Neon | Neon (subagent) | S-403a | done |
 | S-404t | Write and lock tests for local image asset validation/storage and self-contained `.wordie-backup.zip` pack/unpack (`DW-2`, `DATA-1`, `ADR-0005`, `ADR-0009`) | test-author | Neon | Neon (subagent) | S-403b | done |
 | S-404a | Implement `src/main/boundary/fs-archive/{images,backup-archive}.ts` (magic-byte image validation/storage + zero-dep PKZIP SHA-256 backup pack/unpack) | build | Neon | Neon (subagent) | S-404t | done |
-| S-404b | Implement `src/main/services/backup-service.ts` (atomic `exportBackup`, `importBackup`, and confirmed `clearData` preserving SRS/images and redacting secrets) | build | Neon | Neon (subagent) | S-404a | ready |
+| S-404b | Implement `src/main/services/backup-service.ts` (atomic `exportBackup`, `importBackup`, and confirmed `clearData` preserving SRS/images and redacting secrets) | build | Neon | Neon (subagent) | S-404a | done |
 | S-405t | Write and lock tests for deterministic v2→v3 archive import (`MIG-1..3`, `ADR-0009`, `V2ImportReport` invariants on synthetic & archived data) | test-author | Neon | Neon (subagent) | S-404b | todo |
 | S-405 | Implement `src/main/services/migration-service.ts` and verify against a read-only temp copy of archived `wordie.sqlite` (`1,064` imported, `#11`/`#725` skipped, `#413` normalized, `#867` untagged, `187` cleared image refs; Stryker ≥ 70%) | build | Neon | Neon (subagent) | S-405t | todo |
 | G4 | Phase gate 4 | audit | Claude Opus | owner | S-405 | todo |

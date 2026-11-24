@@ -2,10 +2,10 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-24 (`S-404a` done; `S-404b` ready)
-- **Phase:** 4 — Data layer (in progress; `9/12` steps done)
-- **Last completed step:** `S-404a` (`feat(S-404a)` `78a6fcc`: implemented `src/main/boundary/fs-archive/{images,backup-archive}.ts`, `399` lines using zero-dep Node 22 `node:zlib` PKZIP + SHA-256 manifest + magic-byte validation; `63/63` locked tests pass, `0` TS/lint/depcruise/jscpd/format/manifest/scope/card-text issues; approved Run 1 by isolated `Neon` verifier).
-- **Ready steps:** `S-404b` (`docs/steps/S-404b.yaml`; `kind: build`, `implementer: Neon`, `verifier: Neon (subagent)`).
+- **Last updated:** 2026-11-24 (`S-404b` done; Phase 4 paused before `S-405t`)
+- **Phase:** 4 — Data layer (in progress; `10/12` steps done)
+- **Last completed step:** `S-404b` (`feat(S-404b)` `b163e13`: implemented `src/main/services/backup-service.ts`, `244` lines, zero `try/catch`/`node:fs` in services; `80/80` tests across `10` suites pass, `0` TS/lint/depcruise/knip/jscpd/format/manifest/scope/ADR/card-text issues; approved Run 1 by isolated `Neon` verifier).
+- **Ready steps:** `S-405t` (brief to be written next; `kind: test-author`, `implementer: Neon`, `verifier: Neon (subagent)`).
 - **Guardrail enforcement:** Full Phase 3 local + GitHub Actions CI governance suite active, empirically proven against `../Wordie-legacy` and hardened in `S-304a` (`d282a93`), with monotonic test-file locking active (`57` locked files, including `7` locked test files).
 - **G4 Opus Audit Pin List (Neon-verified `governance` steps):** `S-304a` (`d282a93`; note: `catchCall` matches arrow functions only, not `function() {}`), `S-308b` (`d9bf834`).
 - **Phase 4/5/6 watch notes:** (1) `better-sqlite3` and `onnxruntime-node` load cleanly in Node (verified `2026-11-23`); verify Electron-packaged native ABI in `S-703`.
