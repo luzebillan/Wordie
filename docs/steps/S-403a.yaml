@@ -1,0 +1,88 @@
+id: S-403a
+title: "Implement cards SQLite repository with atomic tags, FTS5 CJK/diacritic sync, and embedding BLOBs"
+phase: 4
+kind: build
+implementer: neon
+verifier: neon           # Isolated invoke_subagent
+depends_on: [S-403t]
+uses_holdout: false
+
+goal: >
+  Implement src/main/boundary/db/repos/cards-repo.ts per ADR-0008, ADR-0009, CONTRACTS.md, and
+  SPEC.md (BANK-1..3, LIB-2..5, NEW-3..4, SRCH-2, DATA-1) so every locked contract test in
+  test/boundary/cards-repo.test.ts passes with zero lint, typecheck, depcruise, jscpd, or
+  format violations. (Split from S-403 alongside S-403b to keep every step strictly <= 400 lines.)
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - docs/CONTRACTS.md
+  - docs/ARCHITECTURE.md
+  - docs/adr/0008-error-model-and-result-types.md
+  - docs/adr/0009-schema-and-migration-mapping.md
+  - src/shared/contracts/cards.ts
+  - src/shared/contracts/errors.ts
+  - src/shared/contracts/result.ts
+  - src/domain/cards/index.ts
+  - src/text/lang/zh.ts
+  - src/main/boundary/db/schema.ts
+  - src/main/boundary/db/migrations.ts
+  - src/main/boundary/db/connection.ts
+  - src/main/boundary/db/mappers.ts
+  - test/boundary/cards-repo.test.ts
+
+reuse:
+  - "test/boundary/cards-repo.test.ts: SHA-256 locked contract suite"
+  - "src/main/boundary/db/{schema,migrations,connection,mappers}.ts: DbHandle, DbTransaction, toDbError, serializeCardPayload, mapCardRowToEntity"
+  - "src/domain/cards/index.ts: createNewCardDefaults, CardCounter, NewCardDefaults, NormalizedCardDraft"
+  - "src/text/lang/zh.ts: zhLanguagePack.ftsTokens"
+  - "kysely: sql helper for FTS5 MATCH / bm25 / RANDOM()"
+
+allowed_paths:
+  - "src/main/boundary/db/repos/cards-repo.ts"
+
+diff_budget: 350
+
+out_of_scope:
+  - "Modifying test/boundary/cards-repo.test.ts or any locked file (W6, W14)"
+  - "Implementing taxonomy-repo.ts, review-logs-repo.ts, or settings-repo.ts (S-403b)"
+  - "Modifying src/main/boundary/db/{schema,migrations,connection,mappers}.ts"
+  - "Creating repository interfaces, classes, or factories (ARCHITECTURE.md §5 / W12)"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-403a.yaml"
+
+acceptance:
+  - cmd: "npx tsc -p tsconfig.main.json --noEmit"
+    expect: "exit 0 (main process + cards-repo.ts strict typecheck passes; full tsconfig.json verified in S-403b once remaining 3 repos exist)"
+  - cmd: "npx eslint src/main/boundary/db/repos/cards-repo.ts test/boundary/cards-repo.test.ts"
+    expect: "exit 0 (0 ESLint errors, 0 warnings)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0 (0 dependency-cruiser violations, 0 cycles)"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication across src/)"
+  - cmd: "npx vitest run test/boundary/cards-repo.test.ts test/boundary/db.test.ts test/domain/cards.test.ts test/text/lang.test.ts"
+    expect: "exit 0 (all locked cards-repo, db, cards domain, and lang tests pass)"
+  - cmd: "npm run build"
+    expect: "exit 0 (clean Vite main/preload/renderer builds)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=55 errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-403a.yaml --working-tree"
+    expect: "exit 0 (only cards-repo.ts touched, diff <= 350, 0 directive escapes)"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+
+escalate_if:
+  - "Any locked test in test/boundary/cards-repo.test.ts contradicts ADR-0008, ADR-0009, or CONTRACTS.md"
+  - "cards-repo.ts exceeds 300 lines (max-lines) or 350 diff_budget"
+
+notes: >
+  Export ONLY the exact plain functions and types tested by test/boundary/cards-repo.test.ts:
+  `CardFilter`, `InsertCardParams`, `UpdateCardParams`, `FtsSearchParams`, `CardEmbeddingRow`,
+  `buildCardFtsText`, `syncCardsFts`, `insertCard`, `getCardById`, `listCards`, `updateCard`,
+  `deleteCards`, `resetCardsProgress`, `incrementCardCounter`, `getRandomCards`, `searchCardsFts`,
+  `listCardEmbeddings`, `clearAllCards`.
+  Full repo `npm run typecheck`, `npm run lint`, `npm run knip`, and `npm test` (including
+  `test/boundary/taxonomy-review-settings-repo.test.ts`) complete in S-403b.

@@ -2,10 +2,10 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-24 (`S-403t` done; `S-403` ready)
-- **Phase:** 4 — Data layer (in progress; `5/10` steps done)
+- **Last updated:** 2026-11-24 (`S-403t` done; `S-403` split into `S-403a` + `S-403b` to keep every step strictly `<= 400` lines)
+- **Phase:** 4 — Data layer (in progress; `5/11` steps done)
 - **Last completed step:** `S-403t` (`test(S-403t)` `2e22896`: authored and SHA-256 locked `test/boundary/cards-repo.test.ts` + `test/boundary/taxonomy-review-settings-repo.test.ts`, `394` lines across all 4 repository contracts; approved Run 2 by isolated `Neon` verifier after Run 1 caught 3 W6 assertion-strength defects).
-- **Ready steps:** `S-403` (`docs/steps/S-403.yaml`; `kind: build`, `implementer: Neon`, `verifier: Neon (subagent)`).
+- **Ready steps:** `S-403a` (`docs/steps/S-403a.yaml`; `kind: build`, `implementer: Neon`, `verifier: Neon (subagent)`), followed by `S-403b`.
 - **Guardrail enforcement:** Full Phase 3 local + GitHub Actions CI governance suite active, empirically proven against `../Wordie-legacy` and hardened in `S-304a` (`d282a93`), with monotonic test-file locking active (`55` locked files, including `5` locked test files).
 - **G4 Opus Audit Pin List (Neon-verified `governance` steps):** `S-304a` (`d282a93`; note: `catchCall` matches arrow functions only, not `function() {}`), `S-308b` (`d9bf834`).
 - **Phase 4/5/6 watch notes:** (1) `better-sqlite3` and `onnxruntime-node` load cleanly in Node (verified `2026-11-23`); verify Electron-packaged native ABI in `S-703`.
