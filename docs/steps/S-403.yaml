@@ -1,0 +1,143 @@
+id: S-403
+title: "Implement card, taxonomy, review-log, and settings SQLite repositories with atomic FTS5 sync"
+phase: 4
+kind: build
+implementer: neon
+verifier: neon           # Isolated invoke_subagent
+depends_on: [S-403t]
+uses_holdout: false
+
+goal: >
+  Implement src/main/boundary/db/repos/{cards,taxonomy,review-logs,settings}-repo.ts per
+  ADR-0008, ADR-0009, ADR-0010, CONTRACTS.md, and SPEC.md (BANK-1..3, GLOS-2, LIB-2..5,
+  REV-1..3, SET-1..6, SRCH-2, DATA-1) so every locked contract test in
+  test/boundary/cards-repo.test.ts and test/boundary/taxonomy-review-settings-repo.test.ts
+  passes with zero lint, typecheck, dependency-cruiser, knip, jscpd, or format violations.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - docs/CONTRACTS.md
+  - docs/ARCHITECTURE.md
+  - docs/adr/0008-error-model-and-result-types.md
+  - docs/adr/0009-schema-and-migration-mapping.md
+  - docs/adr/0010-revision-anki-sm2-and-cloze-prefetch.md
+  - src/shared/contracts/cards.ts
+  - src/shared/contracts/errors.ts
+  - src/shared/contracts/result.ts
+  - src/shared/contracts/ipc.ts
+  - src/domain/cards/index.ts
+  - src/text/lang/zh.ts
+  - src/main/boundary/db/schema.ts
+  - src/main/boundary/db/migrations.ts
+  - src/main/boundary/db/connection.ts
+  - src/main/boundary/db/mappers.ts
+  - test/boundary/cards-repo.test.ts
+  - test/boundary/taxonomy-review-settings-repo.test.ts
+  - eslint.config.mjs
+  - .dependency-cruiser.cjs
+  - knip.json
+
+reuse:
+  - "test/boundary/cards-repo.test.ts & test/boundary/taxonomy-review-settings-repo.test.ts: SHA-256 locked contract suites"
+  - "src/main/boundary/db/{schema,migrations,connection,mappers}.ts: DbHandle, DbTransaction, toDbError, serializeCardPayload, mapCardRowToEntity, serializePreviousState, mapReviewLogRow, PreviousSrsState, ReviewLogRecord"
+  - "src/domain/cards/index.ts: createNewCardDefaults, CardCounter, NewCardDefaults, NormalizedCardDraft"
+  - "src/text/lang/zh.ts: zhLanguagePack.ftsTokens (CJK unigrams + folded Latin alphanumeric tokens)"
+  - "kysely: sql helper for FTS5 MATCH / bm25 / RANDOM()"
+
+allowed_paths:
+  - "src/main/boundary/db/repos/cards-repo.ts"
+  - "src/main/boundary/db/repos/taxonomy-repo.ts"
+  - "src/main/boundary/db/repos/review-logs-repo.ts"
+  - "src/main/boundary/db/repos/settings-repo.ts"
+
+diff_budget: 400
+
+out_of_scope:
+  - "Modifying test/boundary/cards-repo.test.ts, test/boundary/taxonomy-review-settings-repo.test.ts, test/boundary/db.test.ts, or any locked file (W6, W14)"
+  - "Modifying src/main/boundary/db/{schema,migrations,connection,mappers}.ts"
+  - "Creating repository interfaces, classes, or factories (ARCHITECTURE.md §5 / W12)"
+  - "Adding new npm dependencies or modifying package.json, knip.json, or eslint.config.mjs"
+  - "Importing src/main/services/**, src/preload/**, src/renderer/**, or electron"
+  - "Using console.*, defensive || [] / || '' / || {}, empty/silent catch blocks, any, language-sniffing regexes, or eslint-disable/@ts-expect-error"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-403.yaml"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across tsconfig.main.json, tsconfig.preload.json, tsconfig.renderer.json, and tsconfig.json"
+  - cmd: "npm run lint"
+    expect: "exit 0 (0 ESLint errors, 0 warnings)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0 (0 dependency-cruiser violations, 0 cycles)"
+  - cmd: "npm run knip"
+    expect: "exit 0 (0 unused exports, files, or dependencies)"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication across src/)"
+  - cmd: "npm test"
+    expect: "exit 0 (all locked tests in cards-repo.test.ts, taxonomy-review-settings-repo.test.ts, db.test.ts, and all prior suites pass)"
+  - cmd: "npm run build"
+    expect: "exit 0 (clean Vite main/preload/renderer builds)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=55 errors=0; all 5 locked test files verified intact)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-403.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, total diff <= 400, 0 directive escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0 (0 ADR errors)"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+
+escalate_if:
+  - "Any locked test in test/boundary/cards-repo.test.ts or test/boundary/taxonomy-review-settings-repo.test.ts contradicts ADR-0008, ADR-0009, ADR-0010, or CONTRACTS.md"
+  - "Implementation cannot fit within diff_budget (400 lines total across all 4 files) without violating ESLint/depcruise/knip/jscpd"
+
+notes: >
+  Implementation notes:
+  1. Export ONLY the exact plain functions and types tested by the locked contract suites (zero
+     interfaces, classes, or factories per ARCHITECTURE.md §5 / W12; zero unused exports for knip):
+     - `cards-repo.ts`: `CardFilter`, `InsertCardParams`, `UpdateCardParams`, `FtsSearchParams`,
+       `CardEmbeddingRow`, `buildCardFtsText`, `syncCardsFts`, `insertCard`, `getCardById`,
+       `listCards`, `updateCard`, `deleteCards`, `resetCardsProgress`, `incrementCardCounter`,
+       `getRandomCards`, `searchCardsFts`, `listCardEmbeddings`, `clearAllCards`.
+     - `taxonomy-repo.ts`: `TaxonomyCountItem`, `TaxonomySortItem`, `OrphanedTagItem`,
+       `TagMigrationMapping`, `listTaxonomyCounts`, `upsertTaxonomyField`, `deleteTaxonomyField`,
+       `reorderTaxonomyFields`, `migrateGlossaryDomain`, `migrateGlossaryField`,
+       `getOrphanedGlossaryTags`, `batchMigrateGlossaryTags`.
+     - `review-logs-repo.ts`: `RecordReviewParams`, `RecordReviewResult`, `ImportReviewLogParams`,
+       `recordReview`, `undoReview`, `listReviewLogs`, `importReviewLog`.
+     - `settings-repo.ts`: `getSetting`, `getAllSettings`, `setSettings`, `deleteSetting`.
+  2. Dependency direction (zero circular imports):
+     - `cards-repo.ts` imports `../connection`, `../mappers`, `../migrations` (`toDbError`),
+       `../schema`, `../../../../domain/cards`, `../../../../text/lang/zh`, `../../../../shared/contracts/*`.
+     - `taxonomy-repo.ts` imports `syncCardsFts` from `./cards-repo` (never the reverse).
+     - `review-logs-repo.ts` imports `../connection`, `../mappers`, `../migrations` (`toDbError`),
+       and may reuse a read helper from `./cards-repo` (or read `card_tags` directly inside the
+       transaction) with zero cycles.
+     - `settings-repo.ts` imports only `../connection`, `../migrations` (`toDbError`),
+       `../../../../shared/contracts/result`.
+  3. Key behavioral requirements verified by locked tests:
+     - `buildCardFtsText`: collect `expression`, `meaning`, plus `nuance`/`examples` (`useful_expression`)
+       or `termCn`/`defCn`/`tags` (`glossary`), tokenize with `zhLanguagePack.ftsTokens(...)`, join with `' '`.
+     - `searchCardsFts`: if `query.trim().length === 0`, delegate to `listCards`; if `tokens.length === 0`
+       for non-empty punctuation query, return `ok([])`; else quote each token `"${t}"` joined by `' '`
+       and join `cards_fts` with `cards_fts MATCH ?`, ordering by `bm25(cards_fts) ASC, cards.id ASC`.
+     - `listCards`: order by `next_review_date ASC, id ASC` when `dueBeforeIso !== undefined`, else `id ASC`;
+       batch-hydrate `card_tags` ordered by `domain ASC, field ASC` (no N+1).
+     - `listCardEmbeddings`: safely copy each 1,536-byte `Buffer` into an aligned 384-element `Float32Array`
+       (`new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))`).
+     - `taxonomy-repo.ts`: share a single internal `remapTagInTx` helper across `migrateGlossaryDomain`,
+       `migrateGlossaryField`, and `batchMigrateGlossaryTags` to stay at ~0% jscpd duplication and well
+       within the 400-line total budget; always call `syncCardsFts` inside the same transaction for every
+       affected card ID.
+     - `recordReview`: derive `is_correct = rating === 'forgot' ? 0 : 1` (`ADR-0010`), capture pre-review
+       `PreviousSrsState` atomically before updating `cards`, and return `NOT_FOUND` (`entity: 'card'`)
+       when missing.
+     - `settings-repo.ts`: `src/main/boundary/db/**` is allowlisted for `try/catch` and `JSON.parse`
+       (never silent fallbacks — wrap parse/DB errors with `toDbError('get_setting' | 'get_all_settings', ...)`).
+  4. Keep EVERY file <= 300 lines, EVERY function <= 60 lines, complexity <= 12, max-depth <= 3,
+     total diff across all 4 files <= 400 lines, and Prettier-formatted.
+  5. Leave changes uncommitted in the working tree so the isolated verifier can run `--working-tree`
+     and every acceptance command directly.

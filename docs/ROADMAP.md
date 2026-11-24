@@ -73,8 +73,8 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-401 | Implement `src/domain/cards/**` (structural validation, C3 `${expression} — ${meaning}` builder, counter rules; Stryker ≥ 70%) | build | Neon | Neon (subagent) | S-401t | done |
 | S-402t | Write and lock contract tests for SQLite connection, migration `001_init.sql`, Kysely schema, and `zod` row mappers (`ADR-0009`) | test-author | Neon | Neon (subagent) | S-401 | done |
 | S-402 | Implement `src/main/boundary/db/{connection,migrations,schema,mappers}.ts` (`PRAGMA user_version = 1`, `WAL`, `foreign_keys = ON`, `cards_fts`) | build | Neon | Neon (subagent) | S-402t | done |
-| S-403t | Write and lock tests for card, taxonomy, review-log, and settings repositories + FTS5 CJK/diacritic sync (`BANK`, `GLOS-2`, `SET-6`, `SRCH-2`) | test-author | Neon | Neon (subagent) | S-402 | ready |
-| S-403 | Implement `src/main/boundary/db/repos/{cards,taxonomy,review-logs,settings}-repo.ts` (atomic card+tags+FTS5+BLOB transactions) | build | Neon | Neon (subagent) | S-403t | todo |
+| S-403t | Write and lock tests for card, taxonomy, review-log, and settings repositories + FTS5 CJK/diacritic sync (`BANK`, `GLOS-2`, `SET-6`, `SRCH-2`) | test-author | Neon | Neon (subagent) | S-402 | done |
+| S-403 | Implement `src/main/boundary/db/repos/{cards,taxonomy,review-logs,settings}-repo.ts` (atomic card+tags+FTS5+BLOB transactions) | build | Neon | Neon (subagent) | S-403t | ready |
 | S-404t | Write and lock tests for local image asset validation/storage and self-contained `.wordie-backup.zip` pack/unpack (`DW-2`, `DATA-1`, `ADR-0005`, `ADR-0009`) | test-author | Neon | Neon (subagent) | S-403 | todo |
 | S-404 | Implement `src/main/boundary/fs-archive/**` and `src/main/services/backup-service.ts` (hash-verified `manifest.json` + `data.json` + `images/*`) | build | Neon | Neon (subagent) | S-404t | todo |
 | S-405t | Write and lock tests for deterministic v2→v3 archive import (`MIG-1..3`, `ADR-0009`, `V2ImportReport` invariants on synthetic & archived data) | test-author | Neon | Neon (subagent) | S-404 | todo |
