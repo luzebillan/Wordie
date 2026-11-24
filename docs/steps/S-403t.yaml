@@ -1,0 +1,186 @@
+id: S-403t
+title: "Write and lock tests for card, taxonomy, review-log, and settings repositories + FTS5 CJK/diacritic sync"
+phase: 4
+kind: test-author
+implementer: neon
+verifier: neon           # Isolated invoke_subagent; orchestrator locks both test files after approval
+depends_on: [S-402]
+uses_holdout: false
+
+goal: >
+  Author high-signal contract tests in test/boundary/cards-repo.test.ts and
+  test/boundary/taxonomy-review-settings-repo.test.ts covering the four SQLite repositories
+  (src/main/boundary/db/repos/{cards,taxonomy,review-logs,settings}-repo.ts per ADR-0008,
+  ADR-0009, ADR-0010, SPEC.md BANK-1..3, GLOS-2, LIB-2..5, REV-1..3, SET-1..6, SRCH-2, DATA-1):
+  atomic card + card_tags + cards_fts + 1536-byte embedding BLOB writes across all four card kinds,
+  CJK unigram and Latin diacritic FTS5 synchronization on create/update/delete/taxonomy-migration,
+  filtering/reset/counter/random/embedding reads, full taxonomy CRUD/reordering/domain+field
+  renaming/merging/batch-migration/orphan checks, atomic 4-rating review logging with undo state
+  restoration, and JSON settings persistence with corrupt-row error reporting.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - docs/CONTRACTS.md
+  - docs/ARCHITECTURE.md
+  - docs/adr/0008-error-model-and-result-types.md
+  - docs/adr/0009-schema-and-migration-mapping.md
+  - docs/adr/0010-revision-anki-sm2-and-cloze-prefetch.md
+  - src/shared/contracts/cards.ts
+  - src/shared/contracts/errors.ts
+  - src/shared/contracts/result.ts
+  - src/shared/contracts/ipc.ts
+  - src/domain/cards/index.ts
+  - src/text/lang/zh.ts
+  - src/main/boundary/db/schema.ts
+  - src/main/boundary/db/connection.ts
+  - src/main/boundary/db/mappers.ts
+  - test/boundary/db.test.ts
+  - eslint.config.mjs
+
+reuse:
+  - "vitest: describe, it, expect, afterEach (real :memory: SQLite via openDatabase — zero mocks)"
+  - "src/main/boundary/db/connection.ts: openDatabase, DbHandle, DbTransaction"
+  - "src/main/boundary/db/mappers.ts: PreviousSrsState, ReviewLogRecord"
+  - "src/domain/cards/index.ts: validateCreateCardInput, createNewCardDefaults, CardCounter, NewCardDefaults, NormalizedCardDraft"
+  - "src/shared/contracts/{cards,errors,result,ipc}.ts: CardEntity, CardKind, SrsState, TaxonomyTag, ReviewRating, Result, ok"
+
+allowed_paths:
+  - "test/boundary/cards-repo.test.ts"
+  - "test/boundary/taxonomy-review-settings-repo.test.ts"
+
+diff_budget: 400
+
+out_of_scope:
+  - "Implementing src/main/boundary/db/repos/** (S-403)"
+  - "Modifying src/main/boundary/db/{schema,migrations,connection,mappers}.ts or test/boundary/db.test.ts"
+  - "Editing governance/locked-manifest.json (orchestrator locks test files after verification)"
+  - "Using vi.mock, globalThis.fetch, JSON.parse, language-sniffing regexes, eslint-disable, @ts-ignore, @ts-expect-error, .skip, or .only"
+  - "Quoting any real vocabulary cards from wordie.sqlite"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, docs/steps/S-403t.yaml, or any file outside allowed_paths"
+
+acceptance:
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-403t.yaml --working-tree"
+    expect: "exit 0 (only both test files added, total diff <= 400, 0 directive escapes)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=53 errors=0)"
+  - cmd: "npx prettier --check test/boundary/cards-repo.test.ts test/boundary/taxonomy-review-settings-repo.test.ts"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B -c \"import subprocess; r=subprocess.run('npx vitest run test/boundary/cards-repo.test.ts test/boundary/taxonomy-review-settings-repo.test.ts',shell=True,capture_output=True,text=True); assert r.returncode!=0, 'Expected TDD red failure before S-403 implementation'; out=r.stdout+r.stderr; assert 'src/main/boundary/db/repos' in out or 'Cannot find module' in out or 'Failed to load url' in out, out[-500:]; print('OK: TDD red failure verified (missing S-403 implementation)')\""
+    expect: "OK: TDD red failure verified (missing S-403 implementation)"
+  - cmd: "node --input-type=module -e \"import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { ESLint } from 'eslint'; import ts from 'typescript'; import v3Config from './eslint.config.mjs'; const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'wordie_s403t_')); try { for (const d of ['src/shared/contracts','src/shared/logger','src/domain/cards','src/main/boundary/db/repos','test/boundary']) fs.mkdirSync(path.join(tmp,d),{recursive:true}); for (const f of ['cards.ts','errors.ts','result.ts','settings.ts','prompts.ts','ipc.ts']) fs.copyFileSync(path.join('src/shared/contracts',f),path.join(tmp,'src/shared/contracts',f)); fs.copyFileSync('src/shared/logger/index.ts',path.join(tmp,'src/shared/logger/index.ts')); fs.copyFileSync('src/domain/cards/index.ts',path.join(tmp,'src/domain/cards/index.ts')); for (const f of ['schema.ts','migrations.ts','connection.ts','mappers.ts']) fs.copyFileSync(path.join('src/main/boundary/db',f),path.join(tmp,'src/main/boundary/db',f)); fs.writeFileSync(path.join(tmp,'src/main/boundary/db/repos/cards-repo.d.ts'),\\\"import type { CardCounter, NewCardDefaults, NormalizedCardDraft } from '../../../../domain/cards';\\nimport type { CardEntity, CardKind, SrsState, TaxonomyTag } from '../../../../shared/contracts/cards';\\nimport type { Result } from '../../../../shared/contracts/result';\\nimport type { DbHandle, DbTransaction } from '../connection';\\nexport type CardFilter = Readonly<{ kind?: CardKind; state?: SrsState; tag?: TaxonomyTag; ids?: readonly number[]; dueBeforeIso?: string; limit?: number }>;\\nexport type InsertCardParams = Readonly<{ draft: NormalizedCardDraft; embeddingBlob: Buffer; nowIso: string; id?: number; initial?: NewCardDefaults }>;\\nexport type UpdateCardParams = Readonly<{ id: number; draft: NormalizedCardDraft; embeddingBlob: Buffer; nowIso: string }>;\\nexport type FtsSearchParams = Readonly<{ query: string; kind?: CardKind; state?: SrsState; dueBeforeIso?: string; tag?: TaxonomyTag; limit?: number }>;\\nexport type CardEmbeddingRow = Readonly<{ id: number; kind: CardKind; expression: string; meaning: string; embedding: Float32Array }>;\\nexport declare function buildCardFtsText(card: NormalizedCardDraft | CardEntity): string;\\nexport declare function syncCardsFts(trx: DbTransaction, cardIds: readonly number[]): Promise<Result<void>>;\\nexport declare function insertCard(db: DbHandle, params: InsertCardParams): Promise<Result<CardEntity>>;\\nexport declare function getCardById(db: DbHandle, id: number): Promise<Result<CardEntity>>;\\nexport declare function listCards(db: DbHandle, filter?: CardFilter): Promise<Result<readonly CardEntity[]>>;\\nexport declare function updateCard(db: DbHandle, params: UpdateCardParams): Promise<Result<CardEntity>>;\\nexport declare function deleteCards(db: DbHandle, ids: readonly number[]): Promise<Result<Readonly<{ deletedCount: number }>>>;\\nexport declare function resetCardsProgress(db: DbHandle, ids: readonly number[], nowIso: string): Promise<Result<Readonly<{ resetCount: number }>>>;\\nexport declare function incrementCardCounter(db: DbHandle, id: number, counter: CardCounter, nowIso: string): Promise<Result<CardEntity>>;\\nexport declare function getRandomCards(db: DbHandle, limit: number, kind?: CardKind): Promise<Result<readonly CardEntity[]>>;\\nexport declare function searchCardsFts(db: DbHandle, params: FtsSearchParams): Promise<Result<readonly CardEntity[]>>;\\nexport declare function listCardEmbeddings(db: DbHandle): Promise<Result<readonly CardEmbeddingRow[]>>;\\nexport declare function clearAllCards(db: DbHandle): Promise<Result<void>>;\\n\\\"); fs.writeFileSync(path.join(tmp,'src/main/boundary/db/repos/taxonomy-repo.d.ts'),\\\"import type { TaxonomyTag } from '../../../../shared/contracts/cards';\\nimport type { Result } from '../../../../shared/contracts/result';\\nimport type { DbHandle } from '../connection';\\nexport type TaxonomyCountItem = Readonly<{ domain: string; field: string; sortOrder: number; cardCount: number }>;\\nexport type TaxonomySortItem = Readonly<{ domain: string; field: string; sortOrder: number }>;\\nexport type OrphanedTagItem = Readonly<TaxonomyTag & { cardCount: number }>;\\nexport type TagMigrationMapping = Readonly<{ from: TaxonomyTag; to: TaxonomyTag | null }>;\\nexport declare function listTaxonomyCounts(db: DbHandle): Promise<Result<readonly TaxonomyCountItem[]>>;\\nexport declare function upsertTaxonomyField(db: DbHandle, input: Readonly<{ domain: string; field: string; sortOrder?: number }>): Promise<Result<TaxonomyTag>>;\\nexport declare function deleteTaxonomyField(db: DbHandle, input: Readonly<{ domain: string; field?: string }>): Promise<Result<Readonly<{ deletedCount: number }>>>;\\nexport declare function reorderTaxonomyFields(db: DbHandle, items: readonly TaxonomySortItem[]): Promise<Result<Readonly<{ updatedCount: number }>>>;\\nexport declare function migrateGlossaryDomain(db: DbHandle, input: Readonly<{ fromDomain: string; toDomain: string }>): Promise<Result<Readonly<{ updatedCards: number }>>>;\\nexport declare function migrateGlossaryField(db: DbHandle, input: Readonly<{ domain: string; fromField: string; toField: string; targetDomain?: string }>): Promise<Result<Readonly<{ updatedCards: number }>>>;\\nexport declare function getOrphanedGlossaryTags(db: DbHandle): Promise<Result<readonly OrphanedTagItem[]>>;\\nexport declare function batchMigrateGlossaryTags(db: DbHandle, mappings: readonly TagMigrationMapping[]): Promise<Result<Readonly<{ updatedCards: number }>>>;\\n\\\"); fs.writeFileSync(path.join(tmp,'src/main/boundary/db/repos/review-logs-repo.d.ts'),\\\"import type { CardEntity } from '../../../../shared/contracts/cards';\\nimport type { ReviewRating } from '../../../../shared/contracts/ipc';\\nimport type { Result } from '../../../../shared/contracts/result';\\nimport type { DbHandle } from '../connection';\\nimport type { PreviousSrsState, ReviewLogRecord } from '../mappers';\\nexport type RecordReviewParams = Readonly<{ cardId: number; rating: ReviewRating; isFirstTry: boolean; reviewedAt: string; nextSrs: PreviousSrsState }>;\\nexport type RecordReviewResult = Readonly<{ card: CardEntity; reviewLog: ReviewLogRecord }>;\\nexport type ImportReviewLogParams = Readonly<{ cardId: number; rating: ReviewRating; isCorrect: boolean; isFirstTry: boolean; reviewedAt: string; previousState: PreviousSrsState }>;\\nexport declare function recordReview(db: DbHandle, params: RecordReviewParams): Promise<Result<RecordReviewResult>>;\\nexport declare function undoReview(db: DbHandle, reviewLogId: number, nowIso: string): Promise<Result<CardEntity>>;\\nexport declare function listReviewLogs(db: DbHandle, filter?: Readonly<{ cardId?: number; sinceIso?: string }>): Promise<Result<readonly ReviewLogRecord[]>>;\\nexport declare function importReviewLog(db: DbHandle, params: ImportReviewLogParams): Promise<Result<ReviewLogRecord>>;\\n\\\"); fs.writeFileSync(path.join(tmp,'src/main/boundary/db/repos/settings-repo.d.ts'),\\\"import type { Result } from '../../../../shared/contracts/result';\\nimport type { DbHandle } from '../connection';\\nexport declare function getSetting(db: DbHandle, key: string): Promise<Result<unknown>>;\\nexport declare function getAllSettings(db: DbHandle): Promise<Result<Readonly<Record<string, unknown>>>>;\\nexport declare function setSettings(db: DbHandle, entries: Readonly<Record<string, unknown>>): Promise<Result<void>>;\\nexport declare function deleteSetting(db: DbHandle, key: string): Promise<Result<boolean>>;\\n\\\"); const testFiles=['test/boundary/cards-repo.test.ts','test/boundary/taxonomy-review-settings-repo.test.ts']; for (const f of testFiles) fs.copyFileSync(f,path.join(tmp,f)); const base=JSON.parse(fs.readFileSync('tsconfig.base.json','utf8')); fs.writeFileSync(path.join(tmp,'tsconfig.json'),JSON.stringify({compilerOptions:{...base.compilerOptions,lib:['ES2023'],types:['node'],typeRoots:[path.resolve('node_modules/@types')],paths:{vitest:[path.resolve('node_modules/vitest')],zod:[path.resolve('node_modules/zod')],kysely:[path.resolve('node_modules/kysely')],'better-sqlite3':[path.resolve('node_modules/@types/better-sqlite3')]}},include:['src/shared/contracts/*.ts','src/shared/logger/*.ts','src/domain/cards/*.ts','src/main/boundary/db/*.ts','src/main/boundary/db/repos/*.d.ts','test/boundary/*.test.ts']},null,2)); const parsed=ts.readConfigFile(path.join(tmp,'tsconfig.json'),ts.sys.readFile); const cfg=ts.parseJsonConfigFileContent(parsed.config,ts.sys,tmp); const prog=ts.createProgram(cfg.fileNames,cfg.options); const diags=ts.getPreEmitDiagnostics(prog).filter(d=>d.file&&testFiles.some(tf=>d.file.fileName.replace(/\\\\/g,'/').endsWith(tf))); if(diags.length>0){throw new Error('TS errors: '+diags.map(d=>path.basename(d.file.fileName)+':'+ts.flattenDiagnosticMessageText(d.messageText,' ')).join('; '));} const adapted=v3Config.map(c=>c.languageOptions?.parserOptions?{...c,languageOptions:{...c.languageOptions,parserOptions:{...c.languageOptions.parserOptions,projectService:false,project:path.join(tmp,'tsconfig.json'),tsconfigRootDir:tmp}}}:c); const eslint=new ESLint({cwd:tmp,overrideConfigFile:true,overrideConfig:adapted}); const res=await eslint.lintFiles(testFiles.map(f=>path.join(tmp,f))); const msgs=res.flatMap(r=>r.messages.map(m=>path.basename(r.filePath)+':'+m.line+':'+m.ruleId+':'+m.message)); if(msgs.length>0){throw new Error('ESLint errors: '+msgs.join('; '));} console.log('OK: S-403t repo test files pass strict tsc and v3 ESLint against repo contracts (0 errors, 0 warnings)'); } finally { fs.rmSync(tmp,{recursive:true,force:true}); }\""
+    expect: "OK: S-403t repo test files pass strict tsc and v3 ESLint against repo contracts (0 errors, 0 warnings)"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0, hits=0"
+
+escalate_if:
+  - "Any repository contract contradicts ADR-0008, ADR-0009, ADR-0010, CONTRACTS.md, or ARCHITECTURE.md"
+  - "Required test coverage cannot fit cleanly within 400 total lines (<= 300 per file, <= 60 per function)"
+
+notes: >
+  Exact module contracts under test (plain exported functions per ARCHITECTURE.md §5 / W12 — zero
+  repository interfaces or factories):
+  1. `src/main/boundary/db/repos/cards-repo.ts`:
+     - Types: `CardFilter`, `InsertCardParams`, `UpdateCardParams`, `FtsSearchParams`, `CardEmbeddingRow`
+     - Functions: `buildCardFtsText`, `syncCardsFts`, `insertCard`, `getCardById`, `listCards`,
+       `updateCard`, `deleteCards`, `resetCardsProgress`, `incrementCardCounter`, `getRandomCards`,
+       `searchCardsFts`, `listCardEmbeddings`, `clearAllCards`.
+  2. `src/main/boundary/db/repos/taxonomy-repo.ts`:
+     - Types: `TaxonomyCountItem`, `TaxonomySortItem`, `OrphanedTagItem`, `TagMigrationMapping`
+     - Functions: `listTaxonomyCounts`, `upsertTaxonomyField`, `deleteTaxonomyField`,
+       `reorderTaxonomyFields`, `migrateGlossaryDomain`, `migrateGlossaryField`,
+       `getOrphanedGlossaryTags`, `batchMigrateGlossaryTags`.
+  3. `src/main/boundary/db/repos/review-logs-repo.ts`:
+     - Types: `RecordReviewParams`, `RecordReviewResult`, `ImportReviewLogParams`
+     - Functions: `recordReview`, `undoReview`, `listReviewLogs`, `importReviewLog`.
+  4. `src/main/boundary/db/repos/settings-repo.ts`:
+     - Functions: `getSetting`, `getAllSettings`, `setSettings`, `deleteSetting`.
+
+  IMPORTANT for `knip` (0 unused exports): Import and use EVERY exported type and function listed
+  above across `test/boundary/cards-repo.test.ts` and
+  `test/boundary/taxonomy-review-settings-repo.test.ts`.
+
+  Behavioral specifications to assert thoroughly:
+  A. `test/boundary/cards-repo.test.ts` (<= 200 lines):
+     1. **Atomic create, read & explicit-id/initial-state insert (`insertCard`, `getCardById`, `listCardEmbeddings`):**
+        - Inserts all 4 card kinds (`useful_expression` with nuance/examples, `daily_word`, `glossary`
+          with tags auto-ensured in `taxonomy_fields`, `ready_version`); `getCardById` returns exact
+          `CardEntity` with tags hydrated (`toStrictEqual`); missing ID returns `NOT_FOUND` (`entity: 'card'`).
+        - Explicit `id` + custom `initial: NewCardDefaults` (preserving SRS fields & timestamps for
+          backup/v2 import per ADR-0009 §4–5) round-trips faithfully.
+        - `insertCard` with invalid `embeddingBlob` (`Buffer.alloc(100)`) fails with `DB_ERROR`
+          (`action: 'insert_card'`, `sqliteCode` matching `/^SQLITE_CONSTRAINT/`) and rolls back
+          atomically (zero leftover `cards`, `taxonomy_fields`, `card_tags`, or `cards_fts` rows).
+        - `listCardEmbeddings` returns `Float32Array` of length 384 preserving exact float values
+          (e.g., `Float32Array` filled with recognizable non-zero values converted to 1,536-byte `Buffer`).
+     2. **Filtering, update, counters, reset, random, delete & clear (`listCards`, `updateCard`,
+        `incrementCardCounter`, `resetCardsProgress`, `getRandomCards`, `deleteCards`, `clearAllCards`):**
+        - `listCards` filters by `kind`, `state`, `tag`, `ids` (including `ids: []` -> `[]`),
+          `dueBeforeIso` (ordered `next_review_date ASC, id ASC`), and `limit`.
+        - `updateCard` updates fields/tags/FTS5/embedding atomically while preserving SRS fields and
+          counters; missing ID returns `NOT_FOUND`.
+        - `incrementCardCounter` increments `encounterCount`, `useCount`, `manualReviewCount` by 1
+          and updates `updatedAt`; missing ID returns `NOT_FOUND`.
+        - `resetCardsProgress` resets `state=0, repetitions=0, intervalDays=0, easeFactor=2.5,
+          lapses=0, nextReviewDate=nowIso` while preserving counters and card content.
+        - `getRandomCards` respects `limit` (including `limit <= 0` -> `[]`) and optional `kind`.
+        - `deleteCards` removes both `cards` and `cards_fts` rows (`deletedCount` accurate) and
+          cascades `card_tags`/`review_logs`.
+        - `clearAllCards` wipes `cards`, `card_tags`, `review_logs`, and `cards_fts` without wiping `settings`.
+     3. **FTS5 CJK unigram & Latin diacritic sync (`buildCardFtsText`, `syncCardsFts`, `searchCardsFts`):**
+        - `buildCardFtsText` pre-segments CJK ideographs into space-separated unigrams and folds Latin
+          diacritics across `expression`, `meaning`, `nuance`, `examples`, `termCn`, `defCn`, and `tags`.
+        - `searchCardsFts` finds cards by folded Latin diacritics (`'cafe'` matches `'café'`), CJK
+          unigram/substring (`'智'` or `'人工智能'` matches `'人工智能'`), and tag domain/field text.
+        - After `updateCard` changes expression/tags or `deleteCards` removes a card, old terms stop
+          matching and new terms match immediately.
+        - Structured-only `searchCardsFts` (`query: ''` with `kind`/`dueBeforeIso`/`tag`) filters
+          cleanly; punctuation-only `query: '!!!'` returns `ok([])` without throwing FTS5 syntax error.
+        - `syncCardsFts` called inside `db.runTransaction` rebuilds a manually cleared `cards_fts` row.
+
+  B. `test/boundary/taxonomy-review-settings-repo.test.ts` (<= 200 lines):
+     1. **Taxonomy CRUD, counts, reorder, migrations & FTS5 sync (`taxonomy-repo.ts`):**
+        - `upsertTaxonomyField` inserts/updates `(domain, field, sortOrder)`, preserves existing
+          `sortOrder` when omitted, and rejects blank domain/field with `VALIDATION_ERROR`.
+        - `listTaxonomyCounts` returns exact `cardCount` per `(domain, field)` ordered by
+          `sortOrder ASC, domain ASC, field ASC` (including 0-card fields).
+        - `reorderTaxonomyFields` atomically updates `sortOrder` and returns `updatedCount`.
+        - `migrateGlossaryDomain` moves/merges fields and `card_tags` without PK collision even when
+          a card already holds the target tag, deletes old domain, and updates `cards_fts` so search
+          matches the new domain and no longer matches the old domain.
+        - `migrateGlossaryField` renames/merges a field (including cross-domain `targetDomain`) and
+          syncs `cards_fts`.
+        - `deleteTaxonomyField` deletes either a single `(domain, field)` or entire `domain` (when
+          `field` omitted), cascades `card_tags`, and syncs `cards_fts`.
+        - `batchMigrateGlossaryTags` atomically remaps `{ from, to }` and removes `{ from, to: null }`,
+          returning distinct `updatedCards` count and syncing `cards_fts`.
+        - `getOrphanedGlossaryTags` returns `[]` under valid FK state, and accurately reports orphan
+          `(domain, field, cardCount)` if an unreferenced `card_tags` row exists (`PRAGMA foreign_keys = OFF` setup).
+     2. **Review logs & atomic undo (`review-logs-repo.ts`):**
+        - `recordReview` atomically updates card SRS state and inserts `review_logs` capturing exact
+          pre-review `previousState`: derives `isCorrect: false` for `'forgot'` and `isCorrect: true`
+          for `'hard' | 'good' | 'easy'` (`ADR-0010`), records `isFirstTry` faithfully, and returns
+          `NOT_FOUND` (`entity: 'card'`) for unknown card ID.
+        - `recordReview` rolls back card and log atomically on SQLite CHECK violation (`easeFactor: 1.0`).
+        - `undoReview` restores exact `previousState` on `cards`, deletes the log row, returns
+          restored `CardEntity` (with tags hydrated), and returns `NOT_FOUND` (`entity: 'review_log'`)
+          if called again on the deleted ID.
+        - `listReviewLogs` filters by `cardId` and `sinceIso`, ordered newest first (`reviewed_at DESC, id DESC`).
+        - `importReviewLog` inserts a historical log without mutating the card's current SRS state.
+     3. **Settings repository (`settings-repo.ts`):**
+        - `getSetting` returns `ok(undefined)` for missing key; `setSettings` atomically upserts
+          booleans, numbers, strings, and nested objects (overwriting existing keys); `getAllSettings`
+          returns all parsed entries; `deleteSetting` returns `true` when deleted and `false` when absent.
+        - Raw corrupt JSON inserted directly into `settings` causes `getSetting` (`action: 'get_setting'`)
+          and `getAllSettings` (`action: 'get_all_settings'`) to return `err({ code: 'DB_ERROR', ... })`
+          (zero silent fallback).
+
+  ESLint & style constraints:
+  - Keep EVERY `describe(...)` and `it(...)` callback <= 60 lines (`max-lines-per-function: 60`),
+    each file <= 200 lines (strictly <= 300), and combined diff <= 400 lines (`diff_budget: 400`).
+  - Close every `DbHandle` in `afterEach`.
+  - Zero `JSON.parse`, zero `vi.mock`, zero language regexes, zero `eslint-disable`/`@ts-expect-error`,
+    zero real card text from `wordie.sqlite`.
+  - Leave changes uncommitted in the working tree for isolated verifier inspection.
