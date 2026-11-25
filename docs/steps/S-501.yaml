@@ -1,0 +1,127 @@
+id: S-501
+title: "Commit and hash-lock default prompt templates (prompts/*.txt for all 9 PromptId entries per CONTRACTS.md §3.2)"
+phase: 5
+kind: governance
+implementer: neon
+verifier: neon
+depends_on: [G4]
+uses_holdout: false
+
+goal: >
+  Create and SHA-256 hash-lock all 9 built-in default prompt templates under `prompts/*.txt`
+  matching every `PromptId`, `PromptInputMap` placeholder, and `PROMPT_RESPONSE_SCHEMAS` zod JSON
+  contract in `docs/CONTRACTS.md` §3.2 and `src/shared/contracts/prompts.ts`, then refresh
+  `governance/locked-manifest.json` (`checked=70 errors=0`).
+
+read_first:
+  - AGENTS.md
+  - docs/process/GUARDRAILS.md
+  - docs/CONTRACTS.md
+  - docs/SPEC.md
+  - docs/adr/0002-rewrite-two-pass.md
+  - docs/adr/0007-retrieval-and-embedding-strategy.md
+  - docs/adr/0010-revision-anki-sm2-and-cloze-prefetch.md
+  - src/shared/contracts/prompts.ts
+  - src/shared/contracts/settings.ts
+  - spike/prompts/q4-syn.txt
+  - spike/prompts/pass-b.txt
+
+reuse:
+  - "src/shared/contracts/prompts.ts: exact PromptInputMap keys and PROMPT_RESPONSE_SCHEMAS JSON keys/enums"
+  - "spike/prompts/q4-syn.txt & spike/prompts/pass-b.txt: Phase 1 measured Rewrite prompt structure (adapt for v3 Pass A corrections+intents and Pass B precision-first without bank-specific examples)"
+  - "scripts/check_locked_manifest.py: LOCKED_GLOBS already includes prompts/**; --update refreshes hashes"
+
+allowed_paths:
+  - "prompts/generate-expression.txt"
+  - "prompts/generate-daily-word.txt"
+  - "prompts/generate-glossary.txt"
+  - "prompts/generate-ready-version.txt"
+  - "prompts/generate-revision-cloze.txt"
+  - "prompts/practice-pure-listener.txt"
+  - "prompts/practice-ai-version.txt"
+  - "prompts/rewrite-pass-a.txt"
+  - "prompts/rewrite-pass-b.txt"
+  - "governance/locked-manifest.json"
+
+diff_budget: 300
+
+out_of_scope:
+  - "Modifying any TypeScript contract in src/shared/contracts/**, any ADR, SPEC.md, or CONTRACTS.md"
+  - "Implementing src/main/boundary/llm-gateway/** (belongs to S-502t / S-502)"
+  - "Including any verbatim card expressions or glosses from the archived v2 wordie.sqlite"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-501.yaml"
+
+acceptance:
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (locked-manifest: checked=70 errors=0, covering all 9 prompts/*.txt)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-501.yaml --working-tree"
+    expect: "exit 0 (only 9 prompts/*.txt + governance/locked-manifest.json touched, non-generated diff <= 300)"
+  - cmd: "python -c \"import pathlib, re; req = {'generate-expression': {'expression', 'context'}, 'generate-daily-word': {'promptZh', 'context'}, 'generate-glossary': {'term', 'context', 'existingDomains'}, 'generate-ready-version': {'text'}, 'generate-revision-cloze': {'expression', 'meaning'}, 'practice-pure-listener': {'draft'}, 'practice-ai-version': {'draft'}, 'rewrite-pass-a': {'draft'}, 'rewrite-pass-b': {'correctedDraft', 'candidates'}}; files = sorted(p.stem for p in pathlib.Path('prompts').glob('*.txt')); assert files == sorted(req), f'files mismatch: {files}'; [(_ for _ in ()).throw(AssertionError(f'{k}: got {found} != {v}')) for k, v in req.items() for found in [set(re.findall(r'\\{\\{([a-zA-Z0-9_]+)\\}\\}', pathlib.Path(f'prompts/{k}.txt').read_text(encoding='utf-8')))] if found != v]; print(f'OK: all {len(req)} prompts verified with exact placeholders')\""
+    expect: "exit 0 (OK: all 9 prompts verified with exact placeholders)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0 (0 ADR errors)"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+
+escalate_if:
+  - "Any PromptId response schema or input payload in src/shared/contracts/prompts.ts contradicts SPEC.md or ADR-0007/ADR-0010"
+  - "Total lines across the 9 prompts/*.txt files exceed diff_budget (300)"
+
+notes: >
+  Exact template requirements (keep each template crisp, ~15-30 lines, total <= 260 lines):
+  1. Placeholder convention: use mustache double-brace `{{key}}` matching the EXACT keys of
+     `PromptInputMap[promptId]` in `src/shared/contracts/prompts.ts` (no extra or renamed placeholders).
+     Every template must end with an explicit raw-JSON-only instruction (no markdown fences/backticks)
+     listing the EXACT camelCase JSON keys, types, and enum values from `PROMPT_RESPONSE_SCHEMAS[promptId]`.
+  2. Per-prompt requirements:
+     - `prompts/generate-expression.txt` (`NEW-2`): inputs `{{expression}}`, `{{context}}`.
+       JSON: `{"definition":"...","nuance":"...","examples":["..."],"style":"General|Formal|Informal|Academic|Spoken|Written"}`.
+       Concise English definition (do not circularly define using the expression itself), optional brief
+       register/usage nuance, 1-3 natural example sentences (schema allows 1-4), and one exact style enum.
+     - `prompts/generate-daily-word.txt` (`DW-1`): inputs `{{promptZh}}`, `{{context}}`.
+       JSON: `{"candidates":[{"expression":"...","nuance":"..."}]}` (2-3 authentic, distinct English
+       counterparts for the Chinese concept; schema allows 1-4).
+     - `prompts/generate-glossary.txt` (`GLOS-1`): inputs `{{term}}`, `{{context}}`, `{{existingDomains}}`.
+       JSON: `{"termCn":"...","termEn":"...","defCn":"...","defEn":"...","suggestedTags":[{"domain":"...","field":"..."}]}` (>= 1 tag).
+       Prefer matching domains from `{{existingDomains}}` when appropriate; concise single-line bilingual
+       definitions; no external search tools.
+     - `prompts/generate-ready-version.txt` (`RV-2`): inputs `{{text}}`.
+       JSON: `{"sourceZh":"...","translationsEn":["..."],"syntacticCategory":"Noun Phrase|Verb Phrase|Adjective Phrase|Sentence"}` (1-3 idiomatic English translations).
+     - `prompts/generate-revision-cloze.txt` (`REV-5`, `ADR-0010`): inputs `{{expression}}`, `{{meaning}}`.
+       JSON: `{"sentenceWithBlank":"... ___ ...","answer":"...","hintZh":"..."}`.
+       LLM-only cloze (no corpus snippet). `sentenceWithBlank` MUST contain literal `___` (three underscores)
+       blanking the target expression in a natural 1-2 sentence context that strongly cues it as the unique
+       logical answer; `answer` is the exact form filling `___`; `hintZh` is a concise Chinese cue.
+     - `prompts/practice-pure-listener.txt` (`PRAC-2`): input `{{draft}}`.
+       JSON: `{"comprehensionSummary":"...","clarityIssues":[{"span":"...","note":"..."}],"toneFeedback":"..."}`.
+       Strict Pure Listener rule: focus ONLY on message comprehension, logic, clarity gaps, and natural
+       tone; NEVER correct grammar or substitute card-bank vocabulary. Return `clarityIssues: []` if clear.
+     - `prompts/practice-ai-version.txt` (`PRAC-3`): input `{{draft}}`.
+       JSON: `{"rewrittenText":"...","keyImprovements":[{"original":"...","improved":"...","reason":"..."}]}`.
+       Concise, idiomatic native-speaker rewrite preserving exact meaning and speaker perspective, plus
+       structured key improvements (`[]` if already native-level).
+     - `prompts/rewrite-pass-a.txt` (`RW-10..12`, `ADR-0002`, `ADR-0007`): input `{{draft}}`.
+       JSON: `{"corrections":[{"span":"...","replacement":"...","explanation":"..."}],"intents":[{"span":"...","plainMeaning":"...","synonyms":["..."]}]}`.
+       Two tasks in one call:
+       (a) `corrections`: fix ONLY clear errors (spelling, grammar, agreement, missing/duplicated words,
+           broken punctuation/fragments). NEVER rephrase for style or swap vocabulary. Each `span` is an
+           exact non-overlapping substring of `{{draft}}`; return `[]` if error-free.
+       (b) `intents`: extract 6-14 replaceable meaning-bearing spans (1-12 words each) from the
+           **corrected** draft (exact substrings of the post-correction text per `ADR-0007` §2), each
+           with a concise one-sentence `plainMeaning` and 3-6 natural contextual `synonyms` (schema 1-6).
+     - `prompts/rewrite-pass-b.txt` (`RW-20..25`, `ADR-0002`, `ADR-0007`): inputs `{{correctedDraft}}`, `{{candidates}}`.
+       JSON: `{"edits":[{"span":"...","replacement":"...","cardId":1,"explanation":"..."}]}`.
+       Strict precision-first active vocabulary polisher (`RW-21..23`):
+       - Return `{"edits":[]}` whenever NO candidate card is a true, natural, meaning-preserving match.
+       - NEVER force a card due to shared literal surface words or loose topical association (collision trap);
+         do NOT embed real bank idioms/card text as examples in the prompt.
+       - Every edit must have `span` as an exact substring of `{{correctedDraft}}` (1-12 words, non-overlapping),
+         `cardId` matching an integer `id` from `{{candidates}}`, `replacement` naturally inflecting the
+         card's expression without sharing content words with `span` (`RW-22`), and preserving exact
+         meaning/register in context.
+       - Include genuine, high-confidence semantic matches (do not omit clear meaning-preserving idiomatic
+         fits out of excessive caution; `ADR-0007` Consequences).
+  3. Run `python -B scripts/check_locked_manifest.py --update` and `npx prettier --write governance/locked-manifest.json`.
+  4. Do NOT commit; leave changes in the working tree for isolated verifier inspection.
