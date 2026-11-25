@@ -2,12 +2,12 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-25 (`S-407` committed `5c1c2d8` after isolated Neon verification and pinned to `G5` Opus audit; owner approved `G4 = go`, unlocking Phase 5 `S-501`)
+- **Last updated:** 2026-11-25 (`S-407` committed `5c1c2d8`, `G4 = go` recorded `b98cde4`, and `S-501` committed `ece5bc7` after isolated Neon verification; both `S-407` and `S-501` pinned to `G5` Opus audit)
 - **Phase:** 5 — Core services (LLM gateway, ONNX embedder, search, SRS, and card/taxonomy/settings services)
-- **Last completed step:** `G4` (`docs/gates/G4.md`, owner `go` on `2026-11-25`, following `S-406` `08c1240` closing `D1`/`N1` and `S-407` `5c1c2d8` landing 4-pillar Gate Audit Protocol `scripts/check_gate.py`, `AGENTS.md` §1, `WORKFLOW.md` §8, `locked-manifest.json` `checked=61 errors=0`, approved by isolated `Neon` verifier).
-- **Ready steps:** `S-501` (`governance`: commit and hash-lock default prompt templates `prompts/*.txt` for all 9 `PromptId` entries per `CONTRACTS.md` §3.2; brief at `docs/steps/S-501.yaml`).
-- **Guardrail enforcement:** Full Phase 3 local + GitHub Actions CI governance suite + Phase 4 locked single-command gate runner (`scripts/check_gate.py`) active, with monotonic test-file locking (`61` locked files, including `10` locked test files).
-- **G5 Opus Audit Pin List (Neon-verified `governance` steps):** `S-407` (`5c1c2d8`, 4-pillar Gate Audit Protocol: `scripts/check_gate.py`, `AGENTS.md` §1, `WORKFLOW.md` §8, `governance/locked-manifest.json`).
+- **Last completed step:** `S-501` (`chore(S-501)`: committed and SHA-256 hash-locked all 9 built-in default prompt templates under `prompts/*.txt` matching `CONTRACTS.md` §3.2 & `PromptInputMap`/`PROMPT_RESPONSE_SCHEMAS`, `118` lines, `0` archived card-text leaks, `locked-manifest: checked=70 errors=0`, approved Run 1 by isolated `Neon` verifier).
+- **Ready steps:** `S-502t` (`test-author`: write and lock contract/parser tests for `callStructured`; `S-503t` and `S-505t` dependencies are also satisfied — briefs next).
+- **Guardrail enforcement:** Full Phase 3 local + GitHub Actions CI governance suite + Phase 4 locked single-command gate runner (`scripts/check_gate.py`) active, with monotonic test-file locking (`70` locked files, including `10` locked test files and `9` locked `prompts/*.txt` templates).
+- **G5 Opus Audit Pin List (Neon-verified `governance` steps):** `S-407` (`5c1c2d8`, 4-pillar Gate Audit Protocol: `scripts/check_gate.py`, `AGENTS.md` §1, `WORKFLOW.md` §8, `governance/locked-manifest.json`), `S-501` (`ece5bc7`, 9 hash-locked default prompt templates `prompts/*.txt` + `governance/locked-manifest.json`).
 - **Phase 5/6/7 watch notes:** (1) `better-sqlite3` and `onnxruntime-node` load cleanly in Node (verified `2026-11-23`); verify Electron-packaged native ABI in `S-703`. (2) Boundary `catchBans` (`eslint.config.mjs:221-240`) allows `.catch(function() {})` and `catch { return undefined; | return; }` inside `allowlist.boundaries` (`0` hits in Phase 4; check `W2` manually on Phase 5–6 boundaries). (3) Keep Phase 5 services strictly on `boundary/db/repos/*` (`G4` `N2`).
 
 ## Key facts (don't re-derive)
