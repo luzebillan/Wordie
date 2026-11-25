@@ -2,10 +2,10 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-25 (`S-405a` done; `S-405b` ready)
-- **Phase:** 4 — Data layer (in progress; `12/13` steps done)
-- **Last completed step:** `S-405a` (`feat(S-405a)` `b2f0703`: implemented `src/main/boundary/fs-archive/v2-loader.ts`, `239` lines with isolated temp-copy readonly SQLite + WAL/SHM handling; `69/69` locked tests + read-only smoke test on archived `1,066`-card `wordie.sqlite` pass, `0` TS/lint/depcruise/jscpd/format/manifest/scope/card-text issues; approved Run 1 by isolated `Neon` verifier).
-- **Ready steps:** `S-405b` (`docs/steps/S-405b.yaml`; `kind: build`, `implementer: Neon`, `verifier: Neon (subagent)`, Stryker `>= 70%`), then `G4` (`Claude Opus 5.5` Phase Gate).
+- **Last updated:** 2026-11-25 (`S-405b` done; all `13/13` Phase 4 implementation/test steps done — ready for `G4` Audit Dossier + `Claude Opus 5.5` Phase Gate audit)
+- **Phase:** 4 — Data layer (`13/13` build/test steps done; `G4` Phase Gate audit pending)
+- **Last completed step:** `S-405b` (`feat(S-405b)` `2277c5f`: implemented `src/main/services/migration-service.ts`, `296` lines, zero `try/catch`/language regexes/hardcoded IDs; `87/87` tests across `12` suites including archived `1,066`-card `wordie.sqlite` pass, Stryker `87.11%` on `migration-service.ts` / `92.17%` overall, `0` TS/lint/depcruise/knip/jscpd/format/manifest/scope/ADR/card-text issues; approved Run 1 by isolated `Neon` verifier).
+- **Ready steps:** `G4` (Orchestrator `Neon` pre-packages `docs/gates/G4.md` Audit Dossier per `WORKFLOW.md` §8.1, then mandatory **fresh conversation + model switch to `Claude Opus 5.5`** for `G4` audit & mandatory inspection of pinned `governance` steps `S-304a` and `S-308b`).
 - **Guardrail enforcement:** Full Phase 3 local + GitHub Actions CI governance suite active, empirically proven against `../Wordie-legacy` and hardened in `S-304a` (`d282a93`), with monotonic test-file locking active (`59` locked files, including `9` locked test files).
 - **G4 Opus Audit Pin List (Neon-verified `governance` steps):** `S-304a` (`d282a93`; note: `catchCall` matches arrow functions only, not `function() {}`), `S-308b` (`d9bf834`).
 - **Phase 4/5/6 watch notes:** (1) `better-sqlite3` and `onnxruntime-node` load cleanly in Node (verified `2026-11-23`); verify Electron-packaged native ABI in `S-703`.
