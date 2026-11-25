@@ -7,6 +7,7 @@ import { isValidImageFilename } from '../../../domain/cards';
 import { err, ok, type Result } from '../../../shared/contracts/result';
 import { createLogger } from '../../../shared/logger';
 import type { PreviousSrsState } from '../db/mappers';
+import { readLocalImage, type ImageAsset } from './images';
 
 const log = createLogger('boundary/fs-archive/v2-loader');
 const [ne, pos, nn] = [z.string().min(1), z.number().int().positive(), z.number().int().min(0)];
@@ -236,4 +237,19 @@ export const loadV2Archive = async (
     if (db !== undefined && db.open) db.close();
     if (tmpDir !== undefined) await rm(tmpDir, { recursive: true, force: true });
   }
+};
+
+export const loadV2ImageAssets = async (
+  sqlitePath: string,
+  filenames: readonly string[],
+): Promise<Result<readonly ImageAsset[]>> => {
+  const imagesDir = join(dirname(sqlitePath), 'images');
+  const unique = [...new Set(filenames)].sort();
+  const assets: ImageAsset[] = [];
+  for (const filename of unique) {
+    const img = await readLocalImage(imagesDir, filename);
+    if (!img.ok) return img;
+    assets.push(img.value);
+  }
+  return ok(assets);
 };

@@ -6,13 +6,15 @@ import { enLanguagePack } from '../../text/lang/en';
 import { zhLanguagePack } from '../../text/lang/zh';
 import type { DbHandle, DbTransaction } from '../boundary/db/connection';
 import { serializeCardPayload, serializePreviousState } from '../boundary/db/mappers';
-import { syncCardsFts } from '../boundary/db/repos/cards-repo';
+import { listCards, syncCardsFts } from '../boundary/db/repos/cards-repo';
+import { replaceLocalImages, type ImageAsset } from '../boundary/fs-archive/images';
 import * as V2 from '../boundary/fs-archive/v2-loader';
 
 export type EmbedBatchFn = (texts: readonly string[]) => Promise<Result<readonly Float32Array[]>>;
 export type MigrateV2Options = Readonly<{
   sqlitePath: string;
   configJsonPath?: string;
+  imagesDir?: string;
   embedBatch: EmbedBatchFn;
 }>;
 
@@ -31,17 +33,14 @@ type ReportAcc = {
 const MODEL_ID = 'Xenova/paraphrase-multilingual-MiniLM-L12-v2';
 const EMBEDDING_DIM = 384;
 const SQLITE_DT_RE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
-const DROPPED = new Set(
-  'semantic_model_version aiKey sketchEngineKey easyThreshold goodThreshold srsReward srsPenalty'.split(
-    ' ',
-  ),
-);
+const DROPPED_KEYS =
+  'semantic_model_version aiKey sketchEngineKey easyThreshold goodThreshold srsReward srsPenalty';
+const DROPPED = new Set(DROPPED_KEYS.split(' '));
 const BOOL_KEYS = new Set(['skipSplashScreen', 'autoDownloadUpdates']);
 const NUM_KEYS = new Set(['semanticMatchDistance', 'rewriteDivider', 'practiceUsageCount']);
 
 export const normalizeV2Timestamp = (raw: string): string =>
   SQLITE_DT_RE.test(raw) ? `${raw.replace(' ', 'T')}.000Z` : raw;
-
 const coerceSetting = (key: string, val: unknown): unknown => {
   if (BOOL_KEYS.has(key)) {
     if (val === true || val === 'true') return true;
@@ -51,7 +50,6 @@ const coerceSetting = (key: string, val: unknown): unknown => {
   const n = Number(val);
   return Number.isFinite(n) ? n : undefined;
 };
-
 export const mergeV2Settings = (
   sqliteSettings: Readonly<Record<string, string>>,
   configSettings: Obj,
@@ -68,14 +66,12 @@ export const mergeV2Settings = (
   }
   return out;
 };
-
 // Detect Han vs Latin via LanguagePack tokenizers to satisfy W4 without language regexes.
 const hasHan = (t: string): boolean =>
   zhLanguagePack.ftsTokens(t).length > enLanguagePack.ftsTokens(t).length;
 const hasLatin = (t: string): boolean => enLanguagePack.ftsTokens(t).length > 0;
 const isReversedDailyWord = (front: string, back: string): boolean =>
   !hasHan(front) && hasLatin(front) && hasHan(back) && !hasLatin(back);
-
 const groupCardTags = (rows: readonly V2.V2CardTagRow[]): TagMap => {
   const map = new Map<number, TaxonomyTag[]>();
   const seen = new Set<string>();
@@ -89,7 +85,6 @@ const groupCardTags = (rows: readonly V2.V2CardTagRow[]): TagMap => {
   }
   return map;
 };
-
 const buildDailyWordInput = (
   row: V2.V2CardRow,
   existingImages: ReadonlySet<string>,
@@ -116,7 +111,6 @@ const buildDailyWordInput = (
     ...(imageFilename !== undefined ? { imageFilename } : {}),
   };
 };
-
 const toRawCardInput = (
   row: V2.V2CardRow,
   tagsByCard: TagMap,
@@ -141,15 +135,10 @@ const toRawCardInput = (
   }
   return { kind: row.type };
 };
-
-const embErr = (cause: string): Result<never> =>
-  err({
-    code: 'EMBEDDER_ERROR',
-    modelId: MODEL_ID,
-    cause,
-    message: `Invalid embeddings: ${cause}`,
-  });
-
+const embErr = (cause: string): Result<never> => {
+  const message = `Invalid embeddings: ${cause}`;
+  return err({ code: 'EMBEDDER_ERROR', modelId: MODEL_ID, cause, message });
+};
 const embedCards = async (
   prepared: readonly PreparedCard[],
   embedBatch: EmbedBatchFn,
@@ -161,14 +150,26 @@ const embedCards = async (
   const items: EmbeddedCard[] = [];
   for (let i = 0; i < prepared.length; i += 1) {
     const [item, v] = [prepared[i], vecs[i]];
-    if (item === undefined || v === undefined || v.length !== EMBEDDING_DIM) {
+    if (item === undefined || v === undefined || v.length !== EMBEDDING_DIM)
       return embErr('dimension_mismatch');
-    }
     items.push({ ...item, blob: Buffer.from(v.buffer, v.byteOffset, v.byteLength) });
   }
   return ok(items);
 };
-
+const ensureEmptyLibrary = async (db: DbHandle): Res<void> => {
+  const existing = await listCards(db, { limit: 1 });
+  if (!existing.ok) return existing;
+  if (existing.value.length === 0) return ok(undefined);
+  const message = 'Target library must be empty before v2 migration';
+  return err({ code: 'VALIDATION_ERROR', message, issues: [{ path: 'cards', message }] });
+};
+const loadMigrationImages = (items: readonly PreparedCard[], opts: MigrateV2Options) => {
+  if (opts.imagesDir === undefined) return Promise.resolve(ok<readonly ImageAsset[]>([]));
+  const names: string[] = [];
+  for (const { draft: d } of items)
+    if (d.kind === 'daily_word' && d.imageFilename !== undefined) names.push(d.imageFilename);
+  return V2.loadV2ImageAssets(opts.sqlitePath, names);
+};
 const buildDbCardRow = ({ row, draft, blob }: EmbeddedCard) => ({
   id: row.id,
   kind: draft.kind,
@@ -192,7 +193,6 @@ const buildDbCardRow = ({ row, draft, blob }: EmbeddedCard) => ({
   updated_at: normalizeV2Timestamp(row.updatedAt),
   embedding_blob: blob,
 });
-
 const collectTaxonomy = (items: readonly EmbeddedCard[]) => {
   const tags: Array<{ card_id: number; domain: string; field: string }> = [];
   const fields: Array<{ domain: string; field: string; sort_order: number }> = [];
@@ -202,15 +202,13 @@ const collectTaxonomy = (items: readonly EmbeddedCard[]) => {
     for (const { domain, field } of draft.tags) {
       tags.push({ card_id: row.id, domain, field });
       const key = `${domain}\0${field}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        fields.push({ domain, field, sort_order: 0 });
-      }
+      if (seen.has(key)) continue;
+      seen.add(key);
+      fields.push({ domain, field, sort_order: 0 });
     }
   }
   return { tags, fields };
 };
-
 const writeMigration = async (
   trx: DbTransaction,
   items: readonly EmbeddedCard[],
@@ -224,10 +222,8 @@ const writeMigration = async (
   }
   for (const item of items) await trx.insertInto('cards').values(buildDbCardRow(item)).execute();
   for (const tag of tags) await trx.insertInto('card_tags').values(tag).execute();
-  const synced = await syncCardsFts(
-    trx,
-    items.map((p) => p.row.id),
-  );
+  const ids = items.map((p) => p.row.id);
+  const synced = await syncCardsFts(trx, ids);
   if (!synced.ok) return synced;
   for (const r of logs) {
     const row = {
@@ -248,11 +244,12 @@ const writeMigration = async (
   }
   return ok(tags.length);
 };
-
 export const importV2Archive = async (
   db: DbHandle,
   opts: MigrateV2Options,
 ): Res<V2ImportReport> => {
+  const empty = await ensureEmptyLibrary(db);
+  if (!empty.ok) return empty;
   const loaded = await V2.loadV2Archive(opts.sqlitePath, opts.configJsonPath);
   if (!loaded.ok) return loaded;
   const snap = loaded.value;
@@ -271,19 +268,25 @@ export const importV2Archive = async (
     if (!valid.ok) return valid;
     prepared.push({ row, draft: valid.value });
   }
+  const images = await loadMigrationImages(prepared, opts);
+  if (!images.ok) return images;
   const embedded = await embedCards(prepared, opts.embedBatch);
   if (!embedded.ok) return embedded;
   const importedIds = new Set(prepared.map((p) => p.row.id));
-  const keptLogs: V2.V2ReviewLogRow[] = [];
-  const skippedReviewLogIds: number[] = [];
-  for (const l of snap.reviewLogs) {
+  const [keptLogs, skippedReviewLogIds]: [V2.V2ReviewLogRow[], number[]] = [[], []];
+  for (const l of snap.reviewLogs)
     if (importedIds.has(l.cardId)) keptLogs.push(l);
     else skippedReviewLogIds.push(l.id);
-  }
   const settings = mergeV2Settings(snap.sqliteSettings, snap.configSettings);
-  const written = await db.runTransaction('v2_migrate', (trx) =>
-    writeMigration(trx, embedded.value, keptLogs, settings),
-  );
+  const written = await db.runTransaction('v2_migrate', async (trx) => {
+    const tagCount = await writeMigration(trx, embedded.value, keptLogs, settings);
+    if (!tagCount.ok) return tagCount;
+    if (opts.imagesDir !== undefined && images.value.length > 0) {
+      const copied = await replaceLocalImages(opts.imagesDir, images.value);
+      if (!copied.ok) return copied;
+    }
+    return tagCount;
+  });
   if (!written.ok) return written;
   return ok({
     sourceCardCount: snap.cards.length,

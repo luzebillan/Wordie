@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises';
-import { extname, join } from 'node:path';
+import { mkdir, readdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises';
+import { extname, join, resolve } from 'node:path';
 import { isValidImageFilename } from '../../../domain/cards';
 import { err, ok, type Result } from '../../../shared/contracts/result';
 import { createLogger } from '../../../shared/logger';
@@ -85,7 +85,8 @@ export const readLocalImage = async (dir: string, name: string): Promise<Result<
   const valid = checkBytes(bytes, extname(name));
   return valid.ok ? ok({ filename: name, bytes, sha256: sha256Hex(bytes) }) : valid;
 };
-export const replaceLocalImages = async (dir: string, assets: readonly ImgIn[]): VoidRes => {
+const errMsg = (e: unknown): string => (e instanceof Error ? e.message : 'Filesystem error');
+const validateAssets = (assets: readonly ImgIn[]): Result<void> => {
   const keep = new Set<string>();
   for (const { filename, bytes } of assets) {
     if (!isValidImageFilename(filename) || keep.has(filename))
@@ -94,14 +95,84 @@ export const replaceLocalImages = async (dir: string, assets: readonly ImgIn[]):
     if (!valid.ok) return valid;
     keep.add(filename);
   }
+  return ok(undefined);
+};
+const listExistingImages = async (dir: string): Promise<Result<readonly string[]>> => {
   try {
     await mkdir(dir, { recursive: true });
-    for (const a of assets) await writeFile(join(dir, a.filename), a.bytes);
-    for (const n of await readdir(dir))
-      if (n.startsWith('img_') && !keep.has(n)) await unlink(join(dir, n));
-    return ok(undefined);
+    const existing: string[] = [];
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      if (!entry.name.startsWith('img_')) continue;
+      if (!entry.isFile()) {
+        const msg = 'Non-file img_* entry blocks replacement';
+        return fsErr('write', join(dir, entry.name), new Error(msg));
+      }
+      existing.push(entry.name);
+    }
+    return ok(existing);
   } catch (e: unknown) {
     return fsErr('write', dir, e);
+  }
+};
+const rollbackSwap = async (
+  dir: string,
+  bakDir: string,
+  movedIn: readonly string[],
+  movedOut: readonly string[],
+): Promise<void> => {
+  for (const name of movedIn) {
+    const target = join(dir, name);
+    try {
+      await unlink(target);
+    } catch (e: unknown) {
+      log.warn('Rollback unlink failed', { path: target, message: errMsg(e) });
+    }
+  }
+  for (const name of movedOut) {
+    const target = join(dir, name);
+    try {
+      await rename(join(bakDir, name), target);
+    } catch (e: unknown) {
+      log.warn('Rollback restore failed', { path: target, message: errMsg(e) });
+    }
+  }
+};
+const cleanupTempDirs = async (dirs: readonly string[]): Promise<void> => {
+  for (const d of dirs) {
+    try {
+      await rm(d, { recursive: true, force: true });
+    } catch (e: unknown) {
+      log.warn('Temp directory cleanup failed', { path: d, message: errMsg(e) });
+    }
+  }
+};
+export const replaceLocalImages = async (dir: string, assets: readonly ImgIn[]): VoidRes => {
+  const valid = validateAssets(assets);
+  if (!valid.ok) return valid;
+  const existing = await listExistingImages(dir);
+  if (!existing.ok) return existing;
+  const hex = randomBytes(6).toString('hex');
+  const base = resolve(dir);
+  const [stageDir, bakDir] = [`${base}.stage-${hex}`, `${base}.bak-${hex}`];
+  const [movedOut, movedIn]: [string[], string[]] = [[], []];
+  try {
+    await mkdir(stageDir, { recursive: true });
+    await mkdir(bakDir, { recursive: true });
+    for (const a of assets) await writeFile(join(stageDir, a.filename), a.bytes);
+    for (const name of existing.value) {
+      await rename(join(dir, name), join(bakDir, name));
+      movedOut.push(name);
+    }
+    for (const a of assets) {
+      await rename(join(stageDir, a.filename), join(dir, a.filename));
+      movedIn.push(a.filename);
+    }
+    return ok(undefined);
+  } catch (e: unknown) {
+    await rollbackSwap(dir, bakDir, movedIn, movedOut);
+    return fsErr('write', dir, e);
+  } finally {
+    await cleanupTempDirs([stageDir, bakDir]);
   }
 };
 export const clearLocalImages = async (dir: string): Promise<Result<void>> => {
