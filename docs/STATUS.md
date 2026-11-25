@@ -2,13 +2,13 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-25 (`G4` Phase Gate audit completed in `docs/gates/G4.md` by `Claude Opus 5.5` + owner-approved `Gemini 4 Carbon` continuation; awaiting owner `go` / `no-go` in §6)
-- **Phase:** 4 — Data layer (`13/13` build/test steps done; `G4` in `verify` awaiting owner sign-off to unlock Phase 5 `S-501` & `S-503t`)
-- **Last completed step:** `G4` audit (`docs(G4)`: `2/2` pinned governance steps `S-304a`/`S-308b` + `3/3` sampled steps `S-401t`/`S-403a`/`S-404t` + high-complexity backup/migration modules passed independent CI, `92.17%` Stryker, legacy guardrail proof, and adversarial probes; `0` Phase-5-blocking defects; tracked `D1` `replaceLocalImages` staging swap and `N1` `import-v2-archive` image copy / empty-DB check for pre-`S-603` / `S-701`).
-- **Ready steps:** `G4` owner decision (`go` / `no-go` in `docs/gates/G4.md` §6; once `go`, `S-501` and `S-503t` unlock).
+- **Last updated:** 2026-11-25 (Owner approved 4-pillar Gate Audit Protocol (`S-407`, Opus-verified) and fixing `G4` findings `D1` + `N1` (`S-406t`/`S-406`) prior to `G4 = go`)
+- **Phase:** 4 — Data layer (`G4` hardening `S-406t`..`S-407` in progress before final `Claude Opus 5.5` sign-off on `S-407` + `G4`)
+- **Last completed step:** `G4` initial audit (`docs(G4)` `35d2919`: `2/2` pinned governance + `3/3` sampled + high-complexity modules audited; owner directed fixing `D1` + `N1` via `S-406t`/`S-406` and codifying the 4-pillar Gate Audit Protocol in `S-407` with Opus verification).
+- **Ready steps:** `S-406t` (`test-author`: failing regression tests for `D1` atomic `replaceLocalImages` rollback + `N1` `importV2Archive` `imagesDir` copy & empty-DB guard).
 - **Guardrail enforcement:** Full Phase 3 local + GitHub Actions CI governance suite active, empirically proven against `../Wordie-legacy` and hardened in `S-304a` (`d282a93`), with monotonic test-file locking active (`59` locked files, including `9` locked test files).
-- **G5 Opus Audit Pin List (Neon-verified `governance` steps):** None currently (`S-304a` and `S-308b` cleared in `G4`).
-- **Phase 5/6/7 watch notes:** (1) `better-sqlite3` and `onnxruntime-node` load cleanly in Node (verified `2026-11-23`); verify Electron-packaged native ABI in `S-703`. (2) Boundary `catchBans` (`eslint.config.mjs:221-240`) allows `.catch(function() {})` and `catch { return undefined; | return; }` inside `allowlist.boundaries` (`0` hits in Phase 4; check `W2` manually on Phase 5–6 boundaries). (3) Before/in `S-603` / `S-701`, stage `replaceLocalImages` via sibling temp-dir swap (`G4` `D1`), copy any present `existingImages` + require empty target DB in `import-v2-archive` (`G4` `N1`), and keep Phase 5 services strictly on `boundary/db/repos/*` (`G4` `N2`).
+- **G5 Opus Audit Pin List (Neon-verified `governance` steps):** None currently (`S-304a` and `S-308b` cleared in `G4`; `S-407` will be directly verified by `Claude Opus 5.5`).
+- **Phase 5/6/7 watch notes:** (1) `better-sqlite3` and `onnxruntime-node` load cleanly in Node (verified `2026-11-23`); verify Electron-packaged native ABI in `S-703`. (2) Boundary `catchBans` (`eslint.config.mjs:221-240`) allows `.catch(function() {})` and `catch { return undefined; | return; }` inside `allowlist.boundaries` (`0` hits in Phase 4; check `W2` manually on Phase 5–6 boundaries). (3) Keep Phase 5 services strictly on `boundary/db/repos/*` (`G4` `N2`).
 
 ## Key facts (don't re-derive)
 - Branch `v3` = rewrite. `legacy/v2` + tag `v2.3.0` = frozen v2, checked out at `../Wordie-legacy`.

@@ -82,7 +82,10 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-405t | Write and lock tests for deterministic v2→v3 archive import (`MIG-1..3`, `ADR-0009`, `V2ImportReport` invariants on synthetic & archived data) | test-author | Neon | Neon (subagent) | S-404b | done |
 | S-405a | Implement `src/main/boundary/fs-archive/v2-loader.ts` (read-only temp-copy v2 SQLite + `config.json` + `images/` loader) | build | Neon | Neon (subagent) | S-405t | done |
 | S-405b | Implement `src/main/services/migration-service.ts` and verify against a read-only copy of archived `wordie.sqlite` (`1,064` imported, `#11`/`#725` skipped, `#413` normalized, `#867` untagged, `187` cleared image refs; Stryker ≥ 70%) | build | Neon | Neon (subagent) | S-405a | done |
-| G4 | Phase gate 4 | audit | Claude Opus (Carbon finalization, owner-authorized) | owner | S-405b | verify |
+| S-406t | Write and lock regression tests for `G4` findings `D1` (atomic `replaceLocalImages` rollback) & `N1` (`importV2Archive` `imagesDir` copy + empty-library guard) | test-author | Neon | Neon (subagent) | S-405b | ready |
+| S-406 | Fix `G4` findings `D1` (`replaceLocalImages` staging/backup rollback) & `N1` (`importV2Archive` verified image copy + empty-DB guard; Stryker ≥ 70%) | build | Neon | Neon (subagent) | S-406t | todo |
+| S-407 | Implement 4-pillar Gate Audit Protocol (`scripts/check_gate.py`, `AGENTS.md` §1 audit fast-start, `WORKFLOW.md` §8, `locked-manifest.json`) for `G5`–`G7` | governance | Neon | Claude Opus | S-406 | todo |
+| G4 | Phase gate 4 | audit | Claude Opus (Carbon finalization, owner-authorized) | owner | S-407 | verify |
 
 ## Phase 5: Core services (goal: LLM gateway, ONNX embedder, search, SRS, and card/taxonomy/settings services)
 
