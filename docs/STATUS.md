@@ -2,10 +2,10 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-25 (`S-405t` done; `S-405a` ready)
-- **Phase:** 4 — Data layer (in progress; `11/13` steps done)
-- **Last completed step:** `S-405t` (`test(S-405t)` `6709ac8`: authored and SHA-256 locked `test/boundary/v2-loader.test.ts` + `test/services/migration-service.test.ts`, `377` lines covering `MIG-1..3`, `ADR-0005`, `ADR-0009` §5, and `ADR-0010` on synthetic & guarded archived data with `0` real card text hits; approved Run 1 by isolated `Neon` verifier).
-- **Ready steps:** `S-405a` (`docs/steps/S-405a.yaml`; `kind: build`, `implementer: Neon`, `verifier: Neon (subagent)`), followed by `S-405b` (with Stryker `>= 70%`).
+- **Last updated:** 2026-11-25 (`S-405a` done; `S-405b` ready)
+- **Phase:** 4 — Data layer (in progress; `12/13` steps done)
+- **Last completed step:** `S-405a` (`feat(S-405a)` `b2f0703`: implemented `src/main/boundary/fs-archive/v2-loader.ts`, `239` lines with isolated temp-copy readonly SQLite + WAL/SHM handling; `69/69` locked tests + read-only smoke test on archived `1,066`-card `wordie.sqlite` pass, `0` TS/lint/depcruise/jscpd/format/manifest/scope/card-text issues; approved Run 1 by isolated `Neon` verifier).
+- **Ready steps:** `S-405b` (`docs/steps/S-405b.yaml`; `kind: build`, `implementer: Neon`, `verifier: Neon (subagent)`, Stryker `>= 70%`), then `G4` (`Claude Opus 5.5` Phase Gate).
 - **Guardrail enforcement:** Full Phase 3 local + GitHub Actions CI governance suite active, empirically proven against `../Wordie-legacy` and hardened in `S-304a` (`d282a93`), with monotonic test-file locking active (`59` locked files, including `9` locked test files).
 - **G4 Opus Audit Pin List (Neon-verified `governance` steps):** `S-304a` (`d282a93`; note: `catchCall` matches arrow functions only, not `function() {}`), `S-308b` (`d9bf834`).
 - **Phase 4/5/6 watch notes:** (1) `better-sqlite3` and `onnxruntime-node` load cleanly in Node (verified `2026-11-23`); verify Electron-packaged native ABI in `S-703`.
