@@ -1,0 +1,125 @@
+id: S-407
+title: "Implement 4-pillar Gate Audit Protocol (scripts/check_gate.py, AGENTS.md §1, WORKFLOW.md §8, locked-manifest.json) for G5-G7"
+phase: 4
+kind: governance
+implementer: neon
+verifier: opus
+depends_on: [S-406]
+uses_holdout: false
+
+goal: >
+  Codify the owner-approved 4-pillar Phase Gate Audit Protocol for G5-G7 so Claude Opus 5.5 completes
+  each Phase Gate within a single 5h quota window (<= 6-7 turns, <= 120 KB peak context) with zero
+  loss of cross-model independence or adversarial bug-finding power:
+  (1) Add SHA-256 locked single-command machine runner `scripts/check_gate.py` (<= 150 lines) printing
+  a <= 45-line raw machine scorecard + risk map;
+  (2) Add `kind: audit` fast-start exemption to `AGENTS.md` §1;
+  (3) Update `docs/process/WORKFLOW.md` §8 with atomic G<n>.yaml+G<n>.md pre-packaging, locked
+  `scripts/check_gate.py`, the 6-turn Opus audit playbook, and the pre-planned two-pass valve for
+  large gates (G6);
+  (4) Update `governance/locked-manifest.json` (`checked=61 errors=0`) and verify `scripts/check_gate.py`
+  live on HEAD.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - scripts/check_locked_manifest.py
+  - scripts/check_scope.py
+  - scripts/check_adr_citations.py
+
+reuse:
+  - "scripts/check_locked_manifest.py: LOCKED_GLOBS already includes scripts/check_*.py; --update refreshes hashes"
+  - "scripts/check_scope.py: invoked by scripts/check_gate.py for --base/--head and --escapes-root ."
+  - "scripts/check_adr_citations.py & spike/check_no_card_text.py: invoked by scripts/check_gate.py"
+  - "reports/mutation/mutation.json & reports/jscpd/jscpd-report.json: parsed for compact summary lines"
+
+allowed_paths:
+  - "scripts/check_gate.py"
+  - "AGENTS.md"
+  - "docs/process/WORKFLOW.md"
+  - "governance/locked-manifest.json"
+
+diff_budget: 260
+
+out_of_scope:
+  - "Modifying any product source code (src/**), test file (test/**), ADR, SPEC, or ESLint/TS/CI configs"
+  - "Changing LOCKED_GLOBS (scripts/check_gate.py is already covered by scripts/check_*.py)"
+  - "Relaxing any threshold or guardrail rule (W14)"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, docs/gates/G4.md, or docs/steps/S-407.yaml"
+
+acceptance:
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=61 errors=0, including scripts/check_gate.py, updated AGENTS.md, and updated WORKFLOW.md)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-407.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, non-generated diff <= 260, 0 directive escapes)"
+  - cmd: "python -B scripts/check_gate.py --base 1aaca71 --head HEAD --seed 20261125 --steps S-401t,S-401,S-402t,S-402,S-403t,S-403a,S-403b,S-404t,S-404a,S-404b,S-405t,S-405a,S-405b --expected-sample S-401t,S-403a,S-404t --skip-mutation"
+    expect: "exit 0, compact stdout <= 45 lines showing PASS for every check, verified sample, and base..head risk map"
+  - cmd: "python -B scripts/check_gate.py --base 1aaca71 --head HEAD --seed 20261125 --steps S-401t,S-401,S-402t,S-402,S-403t,S-403a,S-403b,S-404t,S-404a,S-404b,S-405t,S-405a,S-405b --expected-sample S-401t,S-403a,S-404t"
+    expect: "exit 0, compact stdout <= 45 lines including real Stryker mutation scores per file"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+
+escalate_if:
+  - "scripts/check_gate.py exceeds 150 lines or its green-path stdout exceeds 45 lines"
+  - "Any check_gate.py subprocess call fails on Windows due to encoding or .cmd executable resolution"
+
+notes: >
+  Exact implementation requirements:
+  1. `scripts/check_gate.py` (<= 150 lines, stdlib-only Python 3.11+, `sys.dont_write_bytecode = True`):
+     - CLI args:
+       * `--base` (required, git ref)
+       * `--head` (default `HEAD`)
+       * `--seed` (int, optional; when set requires `--steps` and `--expected-sample`)
+       * `--steps` (comma-separated step IDs)
+       * `--expected-sample` (comma-separated expected sample IDs; asserts `random.Random(seed).sample(steps, len(expected)) == expected`)
+       * `--legacy` (default `../Wordie-legacy`)
+       * `--force-legacy` (action=`store_true`)
+       * `--skip-mutation` (action=`store_true`)
+       * `--holdout-cmd` (optional shell command string for G6/G7 aggregate holdout verification)
+     - Resolve `npm`/`node` cross-platform via `shutil.which("npm.cmd") or shutil.which("npm")` (Windows-safe)
+       and decode subprocess output with `encoding="utf-8", errors="replace"`.
+     - Run checks in order and record `(name, status, summary)` + keep last 25 lines of combined output ONLY on failure:
+       1) `typecheck` (`npm run typecheck`)
+       2) `lint` (`npm run lint`)
+       3) `depcruise` (`npm run depcruise`)
+       4) `knip` (`npm run knip`)
+       5) `jscpd` (`npm run jscpd` -> parse `reports/jscpd/jscpd-report.json` for `%` & clone count)
+       6) `vitest` (`npm test` -> extract `Test Files` & `Tests` counts)
+       7) `build` (`npm run build`)
+       8) `format` (`npm run format:check`)
+       9) `locked-manifest` (`python -B scripts/check_locked_manifest.py`)
+       10) `scope` (`python -B scripts/check_scope.py --base <base> --head <head>` + `--escapes-root .`)
+       11) `adr-citations` (`python -B scripts/check_adr_citations.py`)
+       12) `no-card-text` (`python -B spike/check_no_card_text.py` if local archive exists, else `SKIP`)
+       13) `mutation` (`npm run mutation` unless `--skip-mutation` -> parse `reports/mutation/mutation.json` for overall % and per-file `score% (killed/total, surv=N, nocov=M)`)
+       14) `legacy-guardrails` (run `node docs/process/evidence/verify_legacy_guardrails.mjs <legacy>` ONLY if `--force-legacy` or if `git diff --name-only <base>..<head>` touched `eslint.config.*` or `scripts/check_*.py`; else `SKIP (unchanged)`)
+       15) `holdout` (only if `--holdout-cmd` provided)
+     - Print deterministic sample check line (`PASS`/`FAIL`).
+     - Print a compact `RISK MAP (base..head)` (<= 8 lines): commit count, changed `src/` & `test/` file counts,
+       non-manifest locked files touched in `base..head` (if any), `src/` files > 250 lines, and counts of
+       `catch`/`try {`/`JSON.parse`/`as ` in `src/main/boundary/` vs non-boundary `src/`.
+     - Print `GATE_CHECKS: PASS` (exit 0) or `GATE_CHECKS: FAIL (failed=...)` (exit 1) + last 25 lines of any failed check.
+     - Verify green stdout is strictly <= 45 lines!
+  2. `AGENTS.md` §1:
+     - Add one crisp bullet/note exempting `kind: audit` Phase Gate steps (`G5`–`G7`) from re-reading
+       `WORKFLOW.md`, `GUARDRAILS.md`, `STATUS.md`, `ROADMAP.md`, and `PHASE_GATE_TEMPLATE.md` on Turn 1:
+       `docs/steps/G<n>.yaml` + `docs/gates/G<n>.md` are self-contained (read other docs only if a concrete
+       finding disputes a rule).
+  3. `docs/process/WORKFLOW.md` §8:
+     - Update §8 with the 4-pillar Gate Audit Protocol:
+       (a) Atomic pre-packaging: Orchestrator MUST commit BOTH `docs/steps/G<n>.yaml` and `docs/gates/G<n>.md`
+           together before marking `G<n>` `ready` (never leave `G<n>.yaml` missing).
+       (b) Single-command locked machine verification via `scripts/check_gate.py` (Turn 1, <= 45 lines raw output).
+       (c) Fixed 6-turn Opus audit playbook (Turn 1: `G<n>.yaml`+`G<n>.md`+`check_gate.py`; Turn 2: single parallel
+           `read_file` batch of pinned `governance` diffs + 3 sampled steps + `<= 2` high-risk spotlight modules,
+           no truncated `run_command` dumps; Turn 3 optional targeted follow-up; Turn 4 optional single consolidated
+           self-cleaning probe script; Turns 5-6 edit ONLY `docs/gates/G<n>.md`, verify scope/citations/format,
+           commit `docs(G<n>): ...`; Auditor never modifies `ROADMAP.md`, `STATUS.md`, or `G<n>.yaml`).
+       (d) Pre-planned two-pass valve for giant gates (e.g., `G6` if Turn-2 source batch > ~120 KB): split into
+           two independent fresh Opus sessions (`G<n>a` + `G<n>b`, each starting at 0 KB context and <= 6 turns)
+           rather than switching models mid-session; `no-go` fix re-checks run in a fresh <= 3-turn Opus session.
+  4. Run `python -B scripts/check_locked_manifest.py --update` and `npx prettier --write AGENTS.md docs/process/WORKFLOW.md governance/locked-manifest.json`.
+  5. Leave all 4 files uncommitted in the working tree for `Claude Opus 5.5` fresh-conversation verification!
