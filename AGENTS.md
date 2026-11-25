@@ -9,6 +9,8 @@ The legacy v2 code lives read-only at `../Wordie-legacy` (branch `legacy/v2`). I
 2. Identify your step ID and read its brief in `docs/steps/S-xxx.yaml`. **No brief → no work.** Ask for one.
 3. Read every document the brief lists under `read_first`. Do not rely on memory of earlier conversations.
 
+- **`kind: audit` fast-start (`G5`–`G7`):** Phase Gate auditors are exempt from re-reading `WORKFLOW.md`, `GUARDRAILS.md`, `STATUS.md`, `ROADMAP.md`, and `PHASE_GATE_TEMPLATE.md` on Turn 1; `docs/steps/G<n>.yaml` and `docs/gates/G<n>.md` are self-contained (read other docs only if a concrete finding disputes a rule).
+
 ## 2. Hard rules (violations fail the step)
 
 - **Stay in scope.** Modify only paths in the brief's `allowed_paths`. Respect its `diff_budget`.

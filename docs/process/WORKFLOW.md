@@ -93,12 +93,20 @@ Escalate (never improvise) when any trigger in `AGENTS.md` §3 fires. The orches
 3. Fix it at that layer. If the layer is a contract or decision record, escalate to a governance step.
 4. Patching a symptom (a new special case, a fallback, an extra prompt rule) without a root-cause note is rejected by the verifier.
 
-## 8. Phase gates
+## 8. Phase gates (4-pillar Gate Audit Protocol)
 
-At the end of each phase:
-1. **Pre-package Audit Dossier (Orchestrator / `Neon`):** run all mechanical checks (CI, `check_locked_manifest.py`, `check_adr_citations.py`, Stryker, `knip`, `jscpd`, `git log --stat`), fill the Traffic Lights table in [`PHASE_GATE_TEMPLATE.md`](PHASE_GATE_TEMPLATE.md) as `docs/gates/G<n>.md`, and compile a compact **Audit Dossier** listing: (a) every `governance` step in the phase verified by `Neon` (mandatory `Opus` inspection), (b) 2–3 sampled `build`/`test-author` diffs, and (c) raw machine outputs.
-2. **`Claude Opus 5.5` audit step (dedicated fresh conversation, never substituted by `Neon`):** reads the Audit Dossier + targeted files/diffs, reruns targeted spot-checks, completes `§4 Audit findings` in `docs/gates/G<n>.md`, and finishes within a single 5h quota window.
-3. **Human decision:** reads the one-page gate report, does the 2–3 hands-on checks, and answers `go` / `no-go` plus any queued questions.
+At the end of each phase (`G5`–`G7`), run the 4-pillar protocol so `Claude Opus 5.5` finishes within a single 5h quota window (≤ 6–7 turns, ≤ 120 KB peak context) with full cross-model independence:
+
+1. **Atomic pre-packaging (Orchestrator / `Neon`):** Run `python -B scripts/check_gate.py` on `<base>..HEAD` with the deterministic sample seed, fill [`PHASE_GATE_TEMPLATE.md`](PHASE_GATE_TEMPLATE.md) as `docs/gates/G<n>.md` (Traffic Lights + Audit Dossier listing every Neon-verified `governance` step, 3 sampled steps, and `<= 2` high-risk spotlight modules), and commit **both** `docs/steps/G<n>.yaml` and `docs/gates/G<n>.md` together in one atomic orchestrator commit before marking `G<n>` `ready` (never leave `docs/steps/G<n>.yaml` missing).
+2. **Single-command locked machine verification (`scripts/check_gate.py`):** On Turn 1, the auditor runs the SHA-256 locked `scripts/check_gate.py` command from `docs/steps/G<n>.yaml` once to independently verify CI, locked manifest, scope, citations, Stryker per-file scores, deterministic sample, and the `base..head` risk map in `<= 45` lines of raw stdout.
+3. **Fixed 6-turn `Claude Opus 5.5` audit playbook (dedicated fresh conversation, never substituted by `Neon`; exempt from Turn-1 rule-doc rereads per `AGENTS.md` §1):**
+   - **Turn 1:** Read `docs/steps/G<n>.yaml` and `docs/gates/G<n>.md` in parallel with `scripts/check_gate.py`.
+   - **Turn 2:** Issue one parallel `read_file` batch covering pinned Neon-verified `governance` diffs, the 3 sampled steps, and `<= 2` high-risk spotlight modules (no truncated `run_command` file dumps).
+   - **Turn 3 _(optional)_:** Targeted follow-up `read_file` on specific suspicious lines or cross-referenced contracts/ADRs.
+   - **Turn 4 _(optional)_:** At most one consolidated, self-cleaning adversarial probe script (leaving `git status --porcelain` clean).
+   - **Turns 5–6:** Edit **only** `docs/gates/G<n>.md` (§1 Audit row + §4 Audit findings + §5 Questions), run `check_scope.py`, `check_adr_citations.py`, and `format:check`, and commit `docs(G<n>): ...`. The auditor never modifies `docs/ROADMAP.md`, `docs/STATUS.md`, or `docs/steps/G<n>.yaml`.
+4. **Pre-planned two-pass valve & `no-go` re-check:** For large gates where the Turn-2 source batch would exceed ~120 KB (e.g., `G6`), the Orchestrator pre-splits the gate into two independent fresh Opus sessions (`G<n>a` + `G<n>b`, each starting at 0 KB context and ≤ 6 turns) rather than switching models mid-session. Any post-`no-go` fix re-check runs in a fresh ≤ 3-turn Opus session.
+5. **Human decision:** Reads the one-page gate report (`docs/gates/G<n>.md`), runs the 2–3 hands-on checks, and answers `go` / `no-go` plus any queued questions.
 
 ## 9. Kick-off prompts (what the human pastes)
 
