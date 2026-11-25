@@ -84,8 +84,8 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-405b | Implement `src/main/services/migration-service.ts` and verify against a read-only copy of archived `wordie.sqlite` (`1,064` imported, `#11`/`#725` skipped, `#413` normalized, `#867` untagged, `187` cleared image refs; Stryker ≥ 70%) | build | Neon | Neon (subagent) | S-405a | done |
 | S-406t | Write and lock regression tests for `G4` findings `D1` (atomic `replaceLocalImages` rollback) & `N1` (`importV2Archive` `imagesDir` copy + empty-library guard) | test-author | Neon | Neon (subagent) | S-405b | done |
 | S-406 | Fix `G4` findings `D1` (`replaceLocalImages` staging/backup rollback) & `N1` (`importV2Archive` verified image copy + empty-DB guard; Stryker ≥ 70%) | build | Neon | Neon (subagent) | S-406t | done |
-| S-407 | Implement 4-pillar Gate Audit Protocol (`scripts/check_gate.py`, `AGENTS.md` §1 audit fast-start, `WORKFLOW.md` §8, `locked-manifest.json`) for `G5`–`G7` | governance | Neon | Claude Opus | S-406 | ready |
-| G4 | Phase gate 4 | audit | Claude Opus (Carbon finalization, owner-authorized) | owner | S-407 | verify |
+| S-407 | Implement 4-pillar Gate Audit Protocol (`scripts/check_gate.py`, `AGENTS.md` §1 audit fast-start, `WORKFLOW.md` §8, `locked-manifest.json`) for `G5`–`G7` | governance | Neon | Opus (or Neon → G5) | S-406 | done |
+| G4 | Phase gate 4 | audit | Claude Opus (Carbon finalization, owner-authorized) | owner | S-407 | done |
 
 ## Phase 5: Core services (goal: LLM gateway, ONNX embedder, search, SRS, and card/taxonomy/settings services)
 
