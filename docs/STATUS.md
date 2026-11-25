@@ -4,9 +4,9 @@ _Updated by the orchestrator after every verified step. Keep this under one scre
 
 - **Last updated:** 2026-11-25 (Owner approved 4-pillar Gate Audit Protocol (`S-407`, Opus-verified) and fixing `G4` findings `D1` + `N1` (`S-406t`/`S-406`) prior to `G4 = go`)
 - **Phase:** 4 — Data layer (`G4` hardening `S-406t`..`S-407` in progress before final `Claude Opus 5.5` sign-off on `S-407` + `G4`)
-- **Last completed step:** `G4` initial audit (`docs(G4)` `35d2919`: `2/2` pinned governance + `3/3` sampled + high-complexity modules audited; owner directed fixing `D1` + `N1` via `S-406t`/`S-406` and codifying the 4-pillar Gate Audit Protocol in `S-407` with Opus verification).
-- **Ready steps:** `S-406t` (`test-author`: failing regression tests for `D1` atomic `replaceLocalImages` rollback + `N1` `importV2Archive` `imagesDir` copy & empty-DB guard).
-- **Guardrail enforcement:** Full Phase 3 local + GitHub Actions CI governance suite active, empirically proven against `../Wordie-legacy` and hardened in `S-304a` (`d282a93`), with monotonic test-file locking active (`59` locked files, including `9` locked test files).
+- **Last completed step:** `S-406t` (`test(S-406t)`: authored and SHA-256 locked `test/services/backup-migration-hardening.test.ts`, `226` lines, reproducing `G4` findings `D1` & `N1`, approved Run 1 by isolated `Neon` verifier).
+- **Ready steps:** `S-406` (`build`: fix `G4` findings `D1` atomic `replaceLocalImages` rollback and `N1` `importV2Archive` verified image copy + empty-library guard).
+- **Guardrail enforcement:** Full Phase 3 local + GitHub Actions CI governance suite active, empirically proven against `../Wordie-legacy` and hardened in `S-304a` (`d282a93`), with monotonic test-file locking active (`60` locked files, including `10` locked test files).
 - **G5 Opus Audit Pin List (Neon-verified `governance` steps):** None currently (`S-304a` and `S-308b` cleared in `G4`; `S-407` will be directly verified by `Claude Opus 5.5`).
 - **Phase 5/6/7 watch notes:** (1) `better-sqlite3` and `onnxruntime-node` load cleanly in Node (verified `2026-11-23`); verify Electron-packaged native ABI in `S-703`. (2) Boundary `catchBans` (`eslint.config.mjs:221-240`) allows `.catch(function() {})` and `catch { return undefined; | return; }` inside `allowlist.boundaries` (`0` hits in Phase 4; check `W2` manually on Phase 5–6 boundaries). (3) Keep Phase 5 services strictly on `boundary/db/repos/*` (`G4` `N2`).
 

@@ -1,0 +1,128 @@
+id: S-406
+title: "Fix G4 findings D1 (atomic replaceLocalImages rollback) and N1 (importV2Archive verified image copy + empty-library guard)"
+phase: 4
+kind: build
+implementer: neon
+verifier: neon           # Isolated invoke_subagent
+depends_on: [S-406t]
+uses_holdout: false
+
+goal: >
+  Fix G4 findings D1 and N1 at their root causes per WORKFLOW.md §7 (Bug protocol):
+  (1) D1: Make replaceLocalImages in src/main/boundary/fs-archive/images.ts atomic via sibling
+  staging/backup directory swap so any mid-operation disk/collision error rolls back cleanly,
+  restoring all prior img_* files, preserving non-img_* files, and cleaning up temporary sibling
+  directories (fixing backup-service.ts importBackup cross-boundary rollback).
+  (2) N1: Extend MigrateV2Options in src/main/services/migration-service.ts with optional
+  `imagesDir?: string`, add a clean empty-library guard rejecting non-empty target DBs with
+  VALIDATION_ERROR before calling embedBatch, and when `imagesDir` is provided validate and copy
+  referenced v2 images atomically via boundary/fs-archive (zero node:fs / try/catch in services/).
+  All 13 test suites (including locked test/services/backup-migration-hardening.test.ts and all
+  previously locked Phase 4 tests) and Stryker >= 70% must pass with zero lint/typecheck/scope issues.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/gates/G4.md
+  - src/main/boundary/fs-archive/images.ts
+  - src/main/boundary/fs-archive/v2-loader.ts
+  - src/main/services/backup-service.ts
+  - src/main/services/migration-service.ts
+  - src/main/boundary/db/repos/cards-repo.ts
+  - test/services/backup-migration-hardening.test.ts
+  - test/boundary/fs-archive.test.ts
+  - test/services/backup-service.test.ts
+  - test/services/migration-service.test.ts
+
+reuse:
+  - "test/services/backup-migration-hardening.test.ts: SHA-256 locked regression suite for D1 & N1"
+  - "src/main/boundary/fs-archive/images.ts: readLocalImage, replaceLocalImages, ImageAsset, checkBytes"
+  - "src/main/boundary/db/repos/cards-repo.ts: listCards (for safe Result-based empty-library check)"
+
+allowed_paths:
+  - "src/main/boundary/fs-archive/images.ts"
+  - "src/main/boundary/fs-archive/v2-loader.ts"
+  - "src/main/services/migration-service.ts"
+
+diff_budget: 260
+
+out_of_scope:
+  - "Modifying any test file or locked file (W6, W14)"
+  - "Modifying src/main/services/backup-service.ts unless strictly unnecessary (atomic replaceLocalImages solves D1 at the boundary)"
+  - "Using try/catch, .catch(), node:fs, JSON.parse, language regexes, eslint-disable, or @ts-expect-error in src/main/services/**"
+  - "Adding new dependencies or abstractions (W11, W12)"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-406.yaml"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across all 4 tsconfigs"
+  - cmd: "npm run lint"
+    expect: "exit 0 (0 ESLint errors, 0 warnings; every file <= 300 lines, every fn <= 60 lines)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0 (0 dependency-cruiser violations, 0 cycles)"
+  - cmd: "npm run knip"
+    expect: "exit 0 (0 unused exports, files, or dependencies)"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication across src/)"
+  - cmd: "npm test"
+    expect: "exit 0 (all 13 test suites pass, including backup-migration-hardening.test.ts and archived 1,066-card migration test)"
+  - cmd: "npm run mutation"
+    expect: "exit 0 (Stryker overall & migration-service.ts >= 70%)"
+  - cmd: "npm run build"
+    expect: "exit 0 (clean Vite main/preload/renderer builds)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=60 errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-406.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, diff <= 260, 0 directive escapes)"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+
+escalate_if:
+  - "Any locked test in test/services/backup-migration-hardening.test.ts contradicts locked Phase 4 suites or ADR-0005/ADR-0008/ADR-0009"
+  - "migration-service.ts cannot stay <= 300 lines without exceeding diff_budget"
+
+notes: >
+  Root-cause fix requirements (include a root-cause note in your report per WORKFLOW.md §7.2):
+  1. **D1 (`src/main/boundary/fs-archive/images.ts` — `replaceLocalImages`):**
+     - Root cause: in-place `writeFile` + `unlink` mutated `dir` without a staging/backup swap, so any
+       mid-loop failure left prior `img_*` files deleted after SQLite rollback.
+     - Fix: Validate all incoming `assets` first. Ensure `dir` exists. Read `readdir(dir, { withFileTypes: true })`
+       and identify all entries with `entry.name.startsWith('img_')`. If any `img_*` entry is NOT a regular
+       file (`!entry.isFile()`, e.g. a directory blocking replacement/cleanup), fail immediately with
+       `fsErr('write', join(dir, entry.name), ...)` BEFORE mutating `dir` (or roll back cleanly).
+     - Stage incoming files into a unique sibling temp dir (`${dir}.stage-${hex}`) and move existing
+       regular `img_*` files into a unique sibling backup dir (`${dir}.bak-${hex}`), leaving non-`img_*`
+       files untouched in `dir`. Then move staged files from stage dir into `dir`.
+     - If ANY step throws: best-effort remove any staged files already moved into `dir`, move all files
+       from backup dir back into `dir`, clean up both temp dirs (`rm(..., { recursive: true, force: true })`),
+       and return `fsErr('write', dir, e)` (never swallow errors — W2). On success, remove both temp dirs
+       in `finally` so zero `*.stage-*` / `*.bak-*` dirs remain in `dirname(dir)`.
+     - Watch ESLint `catchBans` (W2) in `images.ts`: cleanup helper catches must not be empty or silently
+       return `[]`/`{}`/`""`/`null`; log rollback cleanup failures via `log.warn(...)` while returning
+       the primary `fsErr`.
+  2. **N1a & N1b (`src/main/boundary/fs-archive/v2-loader.ts` + `src/main/services/migration-service.ts`):**
+     - Root cause: `MigrateV2Options` lacked `imagesDir?: string` (so present v2 images were never copied
+       into v3 storage, breaking subsequent `exportBackup`), and `importV2Archive` lacked an empty-library
+       guard (allowing non-overlapping IDs to mix v2 & v3 cards).
+     - In `v2-loader.ts`: export a small helper `loadV2ImageAssets(sqlitePath: string, filenames: readonly string[]): Promise<Result<readonly ImageAsset[]>>`
+       that reuses `readLocalImage(join(dirname(sqlitePath), 'images'), filename)` for each unique
+       filename (strictly validating magic bytes + extension and returning `VALIDATION_ERROR`/`FS_ARCHIVE_ERROR`
+       on corrupt or unreadable files).
+     - In `migration-service.ts` (keep strictly <= 300 lines, zero `try/catch`, zero `node:fs`):
+       * Add `imagesDir?: string` to `MigrateV2Options`.
+       * Check empty target library via `listCards(db, { limit: 1 })`: if `!existing.ok` return `existing`;
+         if `existing.value.length > 0` return `err({ code: 'VALIDATION_ERROR', message: 'Target library must be empty before v2 migration', issues: [{ path: 'cards', message: 'Target library is not empty' }] })`
+         BEFORE calling `loadV2Archive` / `embedBatch` (note: locked `migration-service.test.ts` runs all
+         error tests on an empty-cards DB, so empty DB still proceeds to `loadV2Archive` -> `FS_ARCHIVE_ERROR`
+         and `embedBatch` -> `EMBEDDER_ERROR`).
+       * After preparing cards and BEFORE `embedBatch` (or before `runTransaction`), if `opts.imagesDir !== undefined`,
+         collect the distinct `imageFilename` values kept on prepared `daily_word` cards and call
+         `V2.loadV2ImageAssets(opts.sqlitePath, keptImageNames)` — failing fast on corrupt magic bytes
+         before mutating DB or `imagesDir`.
+       * Inside `db.runTransaction('v2_migrate', ...)`, after DB writes + `syncCardsFts` succeed, if
+         `opts.imagesDir !== undefined && imageAssets.length > 0`, call `replaceLocalImages(opts.imagesDir, imageAssets)`
+         and return it if `!copied.ok` (rolling back SQLite cleanly).
+  3. Leave all edits uncommitted in the working tree for isolated verifier inspection.
