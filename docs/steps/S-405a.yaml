@@ -1,0 +1,102 @@
+id: S-405a
+title: "Implement read-only v2 SQLite, config.json, and images/ boundary loader"
+phase: 4
+kind: build
+implementer: neon
+verifier: neon           # Isolated invoke_subagent
+depends_on: [S-405t]
+uses_holdout: false
+
+goal: >
+  Implement src/main/boundary/fs-archive/v2-loader.ts per MIG-1..3, ADR-0005, ADR-0008, and
+  ADR-0009 §5 to read v2 wordie.sqlite via an isolated temp copy (never writing to the source
+  archive), optional config.json, and sibling images/ directory so every locked test in
+  test/boundary/v2-loader.test.ts passes with zero lint, typecheck, depcruise, jscpd, or
+  format violations.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - docs/ARCHITECTURE.md
+  - docs/DATA_INVENTORY.md
+  - docs/adr/0005-archive-policy-and-prompt-overrides.md
+  - docs/adr/0008-error-model-and-result-types.md
+  - docs/adr/0009-schema-and-migration-mapping.md
+  - src/shared/contracts/errors.ts
+  - src/shared/contracts/result.ts
+  - src/shared/logger/index.ts
+  - src/domain/cards/index.ts
+  - src/main/boundary/db/mappers.ts
+  - test/boundary/v2-loader.test.ts
+
+reuse:
+  - "test/boundary/v2-loader.test.ts: SHA-256 locked contract suite"
+  - "better-sqlite3: readonly SQLite connection against temporary file copy"
+  - "zod: strict boundary validation of v2 rows and config.json"
+  - "src/domain/cards/index.ts: isValidImageFilename"
+  - "src/shared/logger/index.ts: createLogger"
+  - "src/main/boundary/db/mappers.ts: PreviousSrsState"
+
+allowed_paths:
+  - "src/main/boundary/fs-archive/v2-loader.ts"
+
+diff_budget: 250
+
+out_of_scope:
+  - "Modifying test/boundary/v2-loader.test.ts, test/services/migration-service.test.ts, or any locked file (W6, W14)"
+  - "Implementing src/main/services/migration-service.ts (S-405b)"
+  - "Writing to or modifying the source sqlitePath or its parent directory (ADR-0005)"
+  - "Creating interfaces, classes, or factories (ARCHITECTURE.md §5 / W12)"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-405a.yaml"
+
+acceptance:
+  - cmd: "npx tsc -p tsconfig.main.json --noEmit"
+    expect: "exit 0 (main process + v2-loader.ts strict typecheck passes; full tsconfig.json verified in S-405b)"
+  - cmd: "npx eslint src/main/boundary/fs-archive/v2-loader.ts test/boundary/v2-loader.test.ts"
+    expect: "exit 0 (0 ESLint errors, 0 warnings)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0 (0 dependency-cruiser violations, 0 cycles)"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication across src/)"
+  - cmd: "npx vitest run test/boundary/v2-loader.test.ts test/boundary/fs-archive.test.ts test/services/backup-service.test.ts test/boundary/cards-repo.test.ts test/boundary/taxonomy-review-settings-repo.test.ts test/boundary/db.test.ts test/domain/cards.test.ts test/text/lang.test.ts"
+    expect: "exit 0 (all locked v2-loader, fs-archive, backup-service, repo, db, cards domain, and lang tests pass)"
+  - cmd: "npm run build"
+    expect: "exit 0 (clean Vite main/preload/renderer builds)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=59 errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-405a.yaml --working-tree"
+    expect: "exit 0 (only v2-loader.ts touched, diff <= 250, 0 directive escapes)"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+
+escalate_if:
+  - "Any locked test in test/boundary/v2-loader.test.ts contradicts ADR-0005, ADR-0008, ADR-0009 §5, or DATA_INVENTORY.md"
+  - "v2-loader.ts exceeds 250 lines or triggers an unavoidable depcruise/ESLint/jscpd conflict"
+
+notes: >
+  Implementation notes:
+  1. Export ONLY the exact plain types and function tested by the locked suite (zero classes,
+     interfaces, or factories per ARCHITECTURE.md §5 / W12; zero unused exports for knip):
+     - Types: `V2CardRow`, `V2CardTagRow`, `V2ReviewLogRow`, `V2ArchiveSnapshot`.
+     - Function: `loadV2Archive(sqlitePath: string, configJsonPath?: string): Promise<Result<V2ArchiveSnapshot>>`.
+  2. Key behavioral details verified by `test/boundary/v2-loader.test.ts`:
+     - Copy `sqlitePath` to a fresh temp dir under `os.tmpdir()`, open `new Database(tmpFile, { readonly: true, fileMustExist: true })`,
+       and ALWAYS close `db` and `rm(tmpDir, { recursive: true, force: true })` in `finally` so the source file is never touched or locked.
+     - Query `cards` (`ORDER BY id ASC`), `card_tags` (`ORDER BY id ASC`, only rows where `field IS NOT NULL`),
+       `review_logs` (`ORDER BY id ASC`), and `settings` (`ORDER BY key ASC`) and parse with strict `zod` schemas.
+     - Parse each `review_logs.previousState` JSON string (boundary `JSON.parse` allowlisted in `fs-archive/**`)
+       accepting v2 `"interval"` (or `"intervalDays"`) and ignoring extra v2 keys like `"encounterCount"`,
+       returning strict `PreviousSrsState` (`state`, `repetitions`, `intervalDays`, `easeFactor`, `lapses`, `nextReviewDate`).
+       Note: SQLite `isCorrect` / `isFirstTry` may be `0 | 1` integers or booleans; coerce cleanly to `boolean`.
+     - When `configJsonPath` is provided, read & parse JSON object (`z.record(z.string(), z.unknown())`);
+       if missing or invalid JSON / non-object, return `err({ code: 'FS_ARCHIVE_ERROR', action: 'v2_migrate', path: configJsonPath, message })`.
+     - Read sibling `path.join(path.dirname(sqlitePath), 'images')`: if directory exists, add filenames
+       matching `isValidImageFilename` to `existingImages`; if `ENOENT`, return empty `Set`.
+     - Wrap all I/O, SQLite, JSON, and schema failures with `createLogger('boundary/fs-archive/v2-loader')`
+       and return `err({ code: 'FS_ARCHIVE_ERROR', action: 'v2_migrate', path, message })` (zero silent fallbacks).
+  3. Keep `v2-loader.ts` <= 250 lines, every function <= 60 lines, complexity <= 12, max-depth <= 3,
+     0% jscpd duplication, Prettier-formatted, and leave uncommitted in working tree for verifier inspection.
