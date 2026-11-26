@@ -106,13 +106,13 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-507 | Targeted workflow convergence (`diff_budget` 800/1200 + ceiling guard, selective `t`-locking + orchestrator lock check, batched briefs, Stryker scope lock) | governance | Neon | Opus (or Neon → G5) | S-504b | done |
 | G5 | Phase gate 5 | audit | Claude Opus (Carbon, owner-authorized) | owner | S-504b, S-505, S-506, S-507 | done |
 | S-508t | Write and lock regression tests for `G5` findings `D1` (`undoReview` `isFirstTry` rollback) and `D2` (`resumePaused` circuit-breaker cache eviction) | test-author | Neon | Neon (subagent) | G5 | done |
-| S-508 | Fix `G5` findings `D1` (`revision-service.ts` per-log `reviewedInSession` rollback) and `D2` (`revision-prefetch.ts` circuit-breaker error eviction on `resumePaused`) | build | Neon | Neon (subagent) | S-508t | ready |
+| S-508 | Fix `G5` findings `D1` (`revision-service.ts` per-log `reviewedInSession` rollback) and `D2` (`revision-prefetch.ts` circuit-breaker error eviction on `resumePaused`) | build | Neon | Neon (subagent) | S-508t | done |
 
 ## Phase 6: Features (goal: Rewrite pipeline verified on visible + hidden test sets, IPC wiring, and full React UI)
 
 | ID | Title | Kind | Implementer | Verifier | Depends | Status |
 |---|---|---|---|---|---|---|
-| S-601t | Write and lock unit tests for pure Rewrite domain: Pass A correction applier, two-channel candidate set union (`P2` dense top-20 $\cup$ synonym-lemma match ≤ 30), `Q3` window chunker, and `RW-21a..c`/`RW-22` validator (`RW-10..23`, `ADR-0007`) | test-author | Neon | Neon (subagent) | G5, S-508 | todo |
+| S-601t | Write and lock unit tests for pure Rewrite domain: Pass A correction applier, two-channel candidate set union (`P2` dense top-20 $\cup$ synonym-lemma match ≤ 30), `Q3` window chunker, and `RW-21a..c`/`RW-22` validator (`RW-10..23`, `ADR-0007`) | test-author | Neon | Neon (subagent) | G5, S-508 | ready |
 | S-601 | Implement pure `src/domain/rewrite/**` (correction applier, `rankP2UnionSynonyms`, `rankDenseQ3`, `validatePassBEdits`; Stryker ≥ 70%) | build | Neon | Neon (subagent) | S-601t | todo |
 | S-602t | Write and lock behavior tests (recorded LLM fixtures) for `rewrite-service` (`practice-rewrite`, `practice-pure-listener`, `practice-ai-version`, `Q3` degraded fallback `RW-24`) | test-author | Neon | Neon (subagent) | S-601 | todo |
 | S-602 | Implement `src/main/services/rewrite-service.ts` and verify on `eval/rewrite-visible.json` + hidden holdout (`uses_holdout: true`; `CompositeScore >= 75.0`, `Precision >= 0.80`, `VocabRecall >= 0.50`, `TrapViolationRate == 0`) | build | Neon | Neon (subagent) | S-602t | todo |

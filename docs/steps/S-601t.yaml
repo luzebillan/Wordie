@@ -1,0 +1,141 @@
+id: S-601t
+title: "Write and lock unit tests for pure Rewrite domain: Pass A correction applier, two-channel candidate set union (P2 dense top-20 U synonym-lemma <= 30), Q3 window chunker, and RW-21a..c/RW-22 validator"
+phase: 6
+kind: test-author
+implementer: neon
+verifier: neon # Isolated invoke_subagent; orchestrator locks test file after approval
+depends_on: [G5, S-508]
+uses_holdout: false
+
+goal: >
+  Author high-signal, mutation-resistant pure unit tests in `test/domain/rewrite.test.ts`
+  (targeting `src/domain/rewrite/**`, Stryker >= 70%) covering every `ADR-0002`, `ADR-0007`, and
+  `SPEC.md` `RW-10..23` rule: `applyCorrections` (span matching, overlap skipping, no-op filtering,
+  exact `correctedDraft` assembly, and `validIntents` exact-substring filtering), `hasLemmaOverlap`,
+  `rankP2UnionSynonyms` (any-overlap `RW-22` exclusion, Channel 1 `P2` dense top-20 max cosine,
+  Channel 2 synonym-lemma set union ordered by dense score capped at `K_max = 30`, deterministic
+  ID tie-breaking, and empty/mismatched guards), `buildQ3Chunks` (sentences + 4/6/8/10-word stride-2
+  sliding windows with exact `start`/`end` offsets), `rankDenseQ3` (`RW-22`-filtered top-20), and
+  `validatePassBEdits` (every diagnostic counter `rw21aSpanMissing`, `overlappingSpan`, `rw21bNoOp`,
+  `rw21cCardMismatch`, `rw22AlreadyUsed`, multi-occurrence non-overlapping span matching, and
+  `RW-E1` `(China) hand` regression).
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - docs/ARCHITECTURE.md
+  - docs/CONTRACTS.md
+  - docs/adr/0002-rewrite-two-pass-edit-lists.md
+  - docs/adr/0007-retrieval-and-embedding-strategy.md
+  - src/shared/contracts/cards.ts
+  - src/shared/contracts/ipc.ts
+  - src/shared/contracts/prompts.ts
+  - src/text/lang/types.ts
+  - src/text/lang/en.ts
+  - src/domain/search/index.ts
+  - test/harness/rewrite-eval-runner.ts
+  - eslint.config.mjs
+
+reuse:
+  - "vitest: describe, it, expect"
+  - "src/text/lang/en.ts: enLanguagePack"
+  - "src/shared/contracts/ipc.ts: CorrectionEdit, PracticeRewriteResponse, VocabularyEdit"
+  - "src/shared/contracts/prompts.ts: PromptOutputMap"
+  - "src/shared/contracts/cards.ts: CardKind"
+
+allowed_paths:
+  - "test/domain/rewrite.test.ts"
+
+diff_budget: 295
+
+out_of_scope:
+  - "Implementing src/domain/rewrite/** (belongs to S-601)"
+  - "Editing governance/locked-manifest.json (orchestrator locks test file after approval)"
+  - "Using vi.mock, globalThis.fetch, JSON.parse, language-sniffing regexes, eslint-disable, @ts-ignore, @ts-expect-error, .skip, or .only"
+  - "Quoting archived v2 card text from wordie.sqlite"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-601t.yaml"
+
+acceptance:
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-601t.yaml --working-tree"
+    expect: "exit 0 (only test/domain/rewrite.test.ts added, diff <= 295, 0 directive escapes)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=81 errors=0)"
+  - cmd: "npx prettier --check test/domain/rewrite.test.ts"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B -c \"import subprocess; r=subprocess.run('npx vitest run test/domain/rewrite.test.ts',shell=True,capture_output=True,text=True); assert r.returncode!=0, 'Expected TDD red failure before S-601'; out=r.stdout+r.stderr; assert 'rewrite' in out or 'Cannot find module' in out or 'Failed to load url' in out, out[-500:]; print('OK: TDD red failure verified (missing S-601 implementation)')\""
+    expect: "OK: TDD red failure verified (missing S-601 implementation)"
+  - cmd: "node --input-type=module -e \"import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { ESLint } from 'eslint'; import ts from 'typescript'; import v3Config from './eslint.config.mjs'; const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'wordie_s601t_')); try { for (const d of ['src/shared/contracts','src/text/lang','src/domain/rewrite','test/domain']) fs.mkdirSync(path.join(tmp,d),{recursive:true}); const cp=(s)=>fs.copyFileSync(s,path.join(tmp,s)); for (const f of ['cards.ts','errors.ts','result.ts','settings.ts','prompts.ts','ipc.ts']) cp('src/shared/contracts/'+f); for (const f of ['types.ts','en.ts','zh.ts']) cp('src/text/lang/'+f); fs.writeFileSync(path.join(tmp,'src/domain/rewrite/index.d.ts'),\\\"import type { CardKind } from '../../shared/contracts/cards';\\nimport type { CorrectionEdit, PracticeRewriteResponse, VocabularyEdit } from '../../shared/contracts/ipc';\\nimport type { PromptOutputMap } from '../../shared/contracts/prompts';\\nimport type { LanguagePack } from '../../text/lang/types';\\nexport declare const REWRITE_DENSE_TOP_K = 20;\\nexport declare const REWRITE_MAX_CANDIDATES = 30;\\nexport declare const Q3_WINDOW_SIZES: readonly [4, 6, 8, 10];\\nexport declare const Q3_WINDOW_STRIDE = 2;\\nexport type RawCorrection = PromptOutputMap['rewrite-pass-a']['corrections'][number];\\nexport type RawIntent = PromptOutputMap['rewrite-pass-a']['intents'][number];\\nexport type RawPolishEdit = PromptOutputMap['rewrite-pass-b']['edits'][number];\\nexport type ApplyCorrectionsResult = Readonly<{ correctedDraft: string; corrections: readonly CorrectionEdit[]; validIntents: readonly RawIntent[] }>;\\nexport type RewriteCardCandidate = Readonly<{ id: number; kind: CardKind; expression: string; meaning: string; embedding: Float32Array }>;\\nexport type RetrievedCandidate = Readonly<{ id: number; kind: CardKind; expression: string; meaning: string }>;\\nexport type Q3Chunk = Readonly<{ text: string; start: number; end: number }>;\\nexport type RejectedDiagnostics = PracticeRewriteResponse['diagnostics']['rejectedByValidator'];\\nexport type ValidatePassBResult = Readonly<{ vocabularyEdits: readonly VocabularyEdit[]; rejectedByValidator: RejectedDiagnostics }>;\\nexport declare function hasLemmaOverlap(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean;\\nexport declare function applyCorrections(draft: string, rawCorrections: readonly RawCorrection[], rawIntents?: readonly RawIntent[]): ApplyCorrectionsResult;\\nexport declare function rankP2UnionSynonyms(cards: readonly RewriteCardCandidate[], intents: readonly RawIntent[], intentVectors: readonly Float32Array[], pack?: LanguagePack): readonly RetrievedCandidate[];\\nexport declare function buildQ3Chunks(correctedDraft: string, pack?: LanguagePack): readonly Q3Chunk[];\\nexport declare function rankDenseQ3(cards: readonly RewriteCardCandidate[], chunks: readonly Q3Chunk[], chunkVectors: readonly Float32Array[], pack?: LanguagePack): readonly RetrievedCandidate[];\\nexport declare function validatePassBEdits(correctedDraft: string, rawEdits: readonly RawPolishEdit[], candidates: readonly RetrievedCandidate[], pack?: LanguagePack): ValidatePassBResult;\\n\\\"); cp('test/domain/rewrite.test.ts'); const base=JSON.parse(fs.readFileSync('tsconfig.base.json','utf8')); fs.writeFileSync(path.join(tmp,'tsconfig.json'),JSON.stringify({compilerOptions:{...base.compilerOptions,lib:['ES2023'],types:['node'],typeRoots:[path.resolve('node_modules/@types')],paths:{vitest:[path.resolve('node_modules/vitest')],zod:[path.resolve('node_modules/zod')]}},include:['src/**/*.ts','test/**/*.ts']},null,2)); const parsed=ts.readConfigFile(path.join(tmp,'tsconfig.json'),ts.sys.readFile); const cfg=ts.parseJsonConfigFileContent(parsed.config,ts.sys,tmp); const prog=ts.createProgram(cfg.fileNames,cfg.options); const diags=ts.getPreEmitDiagnostics(prog).filter(d=>d.file&&d.file.fileName.replace(/\\\\/g,'/').endsWith('test/domain/rewrite.test.ts')); if(diags.length>0){throw new Error('TS errors: '+diags.map(d=>path.basename(d.file.fileName)+':'+ts.flattenDiagnosticMessageText(d.messageText,' ')).join('; '));} const adapted=v3Config.map(c=>c.languageOptions?.parserOptions?{...c,languageOptions:{...c.languageOptions,parserOptions:{...c.languageOptions.parserOptions,projectService:false,project:path.join(tmp,'tsconfig.json'),tsconfigRootDir:tmp}}}:c); const eslint=new ESLint({cwd:tmp,overrideConfigFile:true,overrideConfig:adapted}); const res=await eslint.lintFiles([path.join(tmp,'test/domain/rewrite.test.ts')]); const msgs=res.flatMap(r=>r.messages.map(m=>path.basename(r.filePath)+':'+m.line+':'+m.ruleId+':'+m.message)); if(msgs.length>0){throw new Error('ESLint errors: '+msgs.join('; '));} console.log('OK: S-601t test file passes strict tsc and v3 ESLint against domain/rewrite contracts (0 errors)'); } finally { fs.rmSync(tmp,{recursive:true,force:true}); }\""
+    expect: "OK: S-601t test file passes strict tsc and v3 ESLint against domain/rewrite contracts (0 errors)"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0, hits=0"
+
+escalate_if:
+  - "Any rewrite domain contract contradicts SPEC.md RW-10..23, CONTRACTS.md §3.2/§4.3, ADR-0002, or ADR-0007"
+  - "Required mutation-killing coverage cannot fit cleanly within 295 lines (ESLint max-lines: 300, max-lines-per-function: 60)"
+
+notes: >
+  Keep `test/domain/rewrite.test.ts` <= 290 lines (ESLint max-lines: 300), every function/callback
+  <= 60 lines, complexity <= 12, nesting depth <= 3. Import and reference EVERY exported constant,
+  type, and function declared in the `.d.ts` contract above so `knip` reports 0 unused exports in `S-601`.
+
+  Use strictly synthetic English drafts & synthetic cards (NEVER real card text from `wordie.sqlite`).
+  Design strong mutation-killing assertions (target Stryker >= 90% on `src/domain/rewrite/**`):
+
+  1. **Constants & `hasLemmaOverlap`:**
+     - Assert `REWRITE_DENSE_TOP_K === 20`, `REWRITE_MAX_CANDIDATES === 30`, `Q3_WINDOW_SIZES` equals
+       `[4, 6, 8, 10]`, and `Q3_WINDOW_STRIDE === 2`.
+     - Assert `hasLemmaOverlap` returns `true` for shared element, `false` for disjoint or empty sets.
+
+  2. **`applyCorrections(draft, rawCorrections, rawIntents)` (`RW-10..12`, `ADR-0007` §2):**
+     - Applies multiple non-overlapping corrections out of document order, sorts returned `corrections`
+       by `start` ascending with `kind: 'correction'` and exact `start`/`end` matching `draft.slice(start, end) === span`,
+       and produces exact `correctedDraft`.
+     - Handles repeated occurrences cleanly: two identical `span` corrections target the 1st and 2nd
+       non-overlapping occurrences; a 3rd correction overlapping an already-taken range is dropped.
+     - Drops missing spans, blank spans/replacements, and no-op corrections (`span === replacement`).
+     - Filters `rawIntents`: keeps intents whose `span` is an exact non-blank substring of `correctedDraft`
+       (including spans created BY applying corrections!) and drops intents whose `span` is absent from
+       `correctedDraft` or whitespace-only; defaults cleanly when `rawIntents` is omitted.
+
+  3. **`rankP2UnionSynonyms(cards, intents, intentVectors, pack)` (`ADR-0007` §3):**
+     - Empty `cards`, empty `intents`, or mismatched `intentVectors.length !== intents.length` return `[]`.
+     - Any-overlap `RW-22` exclusion: a card whose expression shares a content lemma with an intent's
+       `span` (including inflections like `neglected` vs `neglect` or `China` vs `(China) hand`) is
+       ineligible for THAT intent; if ineligible for ALL intents it is excluded completely even with
+       cosine `1.0`; if eligible for a 2nd intent it is scored ONLY on the eligible intent(s).
+     - Channel 1 dense top-20: with 25 eligible cards, selects top 20 by max cosine across eligible
+       intents (verifying tie-break by `id` ascending and stripped `embedding` field).
+     - Channel 2 synonym-lemma union capped at 30: with 35 eligible cards where cards ranked #21..#35
+       include 12 cards sharing a content lemma with `intent.synonyms` (inflected match via
+       `enLanguagePack.contentLemmas`), Channel 1 takes top 20 and Channel 2 appends the top 10
+       synonym-matched cards ordered by their Channel 1 dense score (total length === 30), while
+       rejecting any synonym-matching card that fails `RW-22` on that intent!
+
+  4. **`buildQ3Chunks` & `rankDenseQ3` (`ADR-0007` §4, `spike/lib/core.mjs:60-77`):**
+     - `buildQ3Chunks('   ')` returns `[]`.
+     - On a 10-word two-sentence draft (including an `Mr.` abbreviation or multi-sentence boundary),
+       verifies sentence spans PLUS stride-2 windows of widths 4, 6, 8, and 10 (exact count and exact
+       `trimmed.slice(c.start, c.end) === c.text` for every chunk).
+     - `rankDenseQ3`: handles empty/mismatched inputs (`[]`), excludes cards failing `RW-22` on all
+       chunks, scores by max cosine across `RW-22`-eligible chunks, caps at `20`, tie-breaks by `id` asc.
+
+  5. **`validatePassBEdits(correctedDraft, rawEdits, candidates, pack)` (`RW-21a..c`, `RW-22`, `RW-E1`):**
+     - Valid inflected replacement (e.g., card `brush off` -> `brushing off` replacing `ignoring`) is
+       accepted with `kind: 'vocabulary'`, exact `start`/`end` (`correctedDraft.slice(start, end) === span`),
+       and all 5 diagnostic counters `0`.
+     - Duplicate span in `correctedDraft` (same phrase appearing twice): two edits for that span match
+       the 1st and 2nd non-overlapping occurrences; a 3rd edit increments `overlappingSpan`.
+     - Explicitly asserts EVERY diagnostic counter individually:
+       * `rw21aSpanMissing`: span absent from `correctedDraft` or blank.
+       * `overlappingSpan`: partial/full overlap with an already-accepted edit (while a rejected
+         edit does NOT block a subsequent valid edit on the same span!).
+       * `rw21bNoOp`: case/whitespace-insensitive no-op (`"Hello"` -> `" hello "`) or blank replacement.
+       * `rw21cCardMismatch`: `cardId` absent from retrieved `candidates`, OR `replacement` shares zero
+         content lemmas with `card.expression`.
+       * `rw22AlreadyUsed`: `RW-E1` regression — bank card `(China) hand` on draft span `"China"`
+         (or `"in China"`) is rejected via `rw22AlreadyUsed`, while `(China) hand` on `"an expert on regional policy"`
+         with replacement `"a seasoned China hand"` is accepted!
+
+  Leave `test/domain/rewrite.test.ts` uncommitted in the working tree for isolated verifier inspection.
