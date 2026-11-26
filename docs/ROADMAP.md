@@ -96,7 +96,7 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-502 | Implement `src/main/boundary/llm-gateway/**` (`callStructured<T>(promptId, input, schema)`) | build | Neon | Neon (subagent) | S-502t | done |
 | S-503t | Write and lock contract tests for local ONNX embedder boundary (`M1` `q8`, `384`-d `Float32Array` $\leftrightarrow$ `1,536`-byte `BLOB`, degraded fallback) | test-author | Neon | Neon (subagent) | G4 | done |
 | S-503 | Implement `src/main/boundary/embedder/**` (`Xenova/paraphrase-multilingual-MiniLM-L12-v2`, mean pool, L2 norm per `ADR-0007`) | build | Neon | Neon (subagent) | S-503t | done |
-| S-504t | Write and lock unit/service tests for search query parser (`is:due`, `tag:`, `type:`), cosine top-$K$ ranker, and `search-service` (`SRCH-1..3`, `NEW-3`, `LIB-4`) | test-author | Neon | Neon (subagent) | S-503 | todo |
+| S-504t | Write and lock unit/service tests for search query parser (`is:due`, `tag:`, `type:`), cosine top-$K$ ranker, and `search-service` (`SRCH-1..3`, `NEW-3`, `LIB-4`) | test-author | Neon | Neon (subagent) | S-503 | ready |
 | S-504a | Implement pure `src/domain/search/**` (filter token parser + cosine similarity ranker; Stryker ≥ 70%) | build | Neon | Neon (subagent) | S-504t | todo |
 | S-504b | Implement `src/main/services/search-service.ts` (combining FTS5, structured filters, and in-memory `M1/C3` vector similarity) | build | Neon | Neon (subagent) | S-504a | todo |
 | S-505t | Write and lock unit/service tests for standard Anki SM-2 4-button scheduling, session requeue, undo, and bounded cloze prefetch (`REV-1..6`, `LIB-3`, `ADR-0010`) | test-author | Neon | Neon (subagent) | S-403b | todo |

@@ -1,0 +1,99 @@
+id: S-504a
+title: "Implement pure src/domain/search/** (filter token parser + cosine similarity ranker; Stryker >= 70%)"
+phase: 5
+kind: build
+implementer: neon
+verifier: neon
+depends_on: [S-504t]
+uses_holdout: false
+
+goal: >
+  Implement pure search domain logic in `src/domain/search/index.ts` (structured search query
+  parser for `is:due`, SRS stage tokens, `type:<kind>`, and `tag:<field>` / `tag:<domain>/<field>`,
+  tag filter matcher, cosine similarity, `semanticMatchDistance` threshold conversion, and top-K
+  cosine ranker) so every locked unit test in `test/domain/search.test.ts` passes with zero
+  lint/architecture/knip/duplication issues and Stryker mutation score >= 70%.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - docs/ARCHITECTURE.md
+  - docs/CONTRACTS.md
+  - docs/adr/0007-retrieval-and-embedding-strategy.md
+  - src/shared/contracts/cards.ts
+  - test/domain/search.test.ts
+  - stryker.config.mjs
+  - eslint.config.mjs
+  - .dependency-cruiser.cjs
+  - knip.json
+
+reuse:
+  - "test/domain/search.test.ts: SHA-256 locked unit tests specifying exact contract and edge cases"
+  - "src/shared/contracts/cards.ts: CardEntity, CardKind, SrsState"
+
+allowed_paths:
+  - "src/domain/search/index.ts"
+  - "src/domain/search/.gitkeep"
+
+diff_budget: 180
+
+out_of_scope:
+  - "Modifying test/domain/search.test.ts, test/services/search-service.test.ts, or any locked file"
+  - "Implementing src/main/services/search-service.ts (S-504b)"
+  - "Adding new npm dependencies or modifying package.json, knip.json, stryker.config.mjs, or eslint.config.mjs"
+  - "Importing node:*, electron, better-sqlite3, or src/{main,preload,renderer}/** inside src/domain/search/**"
+  - "Using try/catch, console.*, JSON.parse, defensive || [] / || '' / || {}, any, language-sniffing regexes, or eslint-disable/@ts-expect-error"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, docs/steps/S-504a.yaml, or any file outside allowed_paths"
+
+acceptance:
+  - cmd: "npx tsc -p tsconfig.main.json --noEmit"
+    expect: "exit 0 (0 TS errors in tsconfig.main.json)"
+  - cmd: "npx tsc -p tsconfig.preload.json --noEmit"
+    expect: "exit 0 (0 TS errors in tsconfig.preload.json)"
+  - cmd: "npx tsc -p tsconfig.renderer.json --noEmit"
+    expect: "exit 0 (0 TS errors in tsconfig.renderer.json)"
+  - cmd: "npx vitest run test/domain/search.test.ts"
+    expect: "exit 0 (all locked tests in test/domain/search.test.ts pass)"
+  - cmd: "npx eslint src/domain/search/index.ts test/domain/search.test.ts"
+    expect: "exit 0 (0 errors, 0 warnings)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0 (0 depcruise violations)"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication)"
+  - cmd: "npm run build"
+    expect: "exit 0 (clean production Vite builds)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "npx stryker run --mutate src/domain/search/index.ts --testFiles test/domain/search.test.ts"
+    expect: "exit 0 (Stryker mutation score >= 70% on src/domain/search/index.ts)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=74 errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-504a.yaml --working-tree"
+    expect: "exit 0 (only src/domain/search/index.ts added and src/domain/search/.gitkeep removed, diff <= 180, 0 directive escapes)"
+
+escalate_if:
+  - "Any locked test in test/domain/search.test.ts contradicts SPEC.md, CONTRACTS.md, or ADR-0007"
+  - "Stryker mutation score on src/domain/search/index.ts cannot reach >= 70% without altering locked tests"
+  - "Implementation exceeds diff_budget (180)"
+
+notes: >
+  Exact implementation guidance (`src/domain/search/index.ts`, plain exported functions per
+  ARCHITECTURE.md §5 / W12; single file <= 180 lines, every function <= 60 lines, complexity <= 12,
+  nesting depth <= 3):
+  1. Remove placeholder `src/domain/search/.gitkeep`.
+  2. Export the exact 10 symbols imported by `test/domain/search.test.ts`:
+     - Types: `TagFilterToken`, `ParsedSearchQuery`, `VectorCandidate`, `RankedVectorMatch`, `RankCosineOptions`
+     - Functions: `parseSearchQuery`, `matchesTagFilters`, `cosineSimilarity`, `distanceToMinCosine`, `rankByCosine`
+     - Do NOT export unused symbols (prevents `knip` failures in `S-504b`).
+  3. Zero language-sniffing regexes (avoid `[a-zA-Z]` or `/[a-z]/i` completely; use plain string
+     character scanning / `toLowerCase()` / `indexOf()` / `slice()`).
+  4. Obey `exactOptionalPropertyTypes`: omit `kind`, `state`, and `domain` keys when absent rather
+     than emitting `undefined`.
+  5. Note on `npm run typecheck`: `test/services/search-service.test.ts` is already locked in `S-504t`
+     and imports `src/main/services/search-service` (built in `S-504b`). Verify `tsconfig.main.json`,
+     `tsconfig.preload.json`, `tsconfig.renderer.json`, and `test/domain/search.test.ts` compile
+     cleanly; full `npm run typecheck` + `npm run knip` + `npm test` + `npm run mutation` run in `S-504b`
+     once `search-service.ts` exists.
+  6. Leave changes uncommitted in the working tree for isolated verifier inspection.

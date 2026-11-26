@@ -1,0 +1,123 @@
+id: S-504b
+title: "Implement src/main/services/search-service.ts (combining FTS5, structured filters, and in-memory M1/C3 vector similarity)"
+phase: 5
+kind: build
+implementer: neon
+verifier: neon
+depends_on: [S-504a]
+uses_holdout: false
+
+goal: >
+  Implement `src/main/services/search-service.ts` providing `searchCards`, `findSimilarCards`, and
+  `getRandomCards` strictly via `src/domain/search`, `src/main/boundary/db/repos/{cards,settings}-repo`,
+  and `src/main/boundary/embedder` (with declared `embedder_unavailable` FTS5 degraded fallback per
+  `ADR-0008` §4.2) so every locked test in `test/services/search-service.test.ts` and the entire
+  v3 CI + Stryker suite pass cleanly.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - docs/ARCHITECTURE.md
+  - docs/CONTRACTS.md
+  - docs/adr/0007-retrieval-and-embedding-strategy.md
+  - docs/adr/0008-error-model-and-result-types.md
+  - src/domain/search/index.ts
+  - src/main/boundary/db/repos/cards-repo.ts
+  - src/main/boundary/db/repos/settings-repo.ts
+  - src/main/boundary/embedder/index.ts
+  - src/shared/contracts/cards.ts
+  - src/shared/contracts/result.ts
+  - src/shared/contracts/errors.ts
+  - test/services/search-service.test.ts
+  - eslint.config.mjs
+
+reuse:
+  - "src/domain/search/index.ts: parseSearchQuery, matchesTagFilters, distanceToMinCosine, rankByCosine"
+  - "src/main/boundary/db/repos/cards-repo.ts: CardFilter, listCards, searchCardsFts, listCardEmbeddings, getRandomCards"
+  - "src/main/boundary/db/repos/settings-repo.ts: getSetting"
+  - "src/main/boundary/embedder/index.ts: embedTextOrDegrade, EmbedderOptions"
+  - "src/shared/contracts/result.ts: ok, err, Result, DegradedReason"
+
+allowed_paths:
+  - "src/main/services/search-service.ts"
+
+diff_budget: 180
+
+out_of_scope:
+  - "Modifying test/services/search-service.test.ts, test/domain/search.test.ts, or any locked file"
+  - "Modifying src/domain/search/index.ts or src/main/boundary/**"
+  - "Accessing db.kysely or db.sqlite directly (must stay strictly on boundary/db/repos/* per G4 N2)"
+  - "Using try/catch, .catch(), console.*, JSON.parse, defensive || [] / || '' / || {}, any, language-sniffing regexes, or eslint-disable/@ts-expect-error"
+  - "Adding new npm dependencies"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, docs/steps/S-504b.yaml, or any file outside allowed_paths"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 (0 TS errors across main, preload, renderer, and root)"
+  - cmd: "npm run lint"
+    expect: "exit 0 (0 ESLint errors/warnings)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0 (0 depcruise violations)"
+  - cmd: "npm run knip"
+    expect: "exit 0 (0 knip unused exports/files)"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (17/17 test suites green, including test/domain/search.test.ts and test/services/search-service.test.ts)"
+  - cmd: "npm run mutation"
+    expect: "exit 0 (Stryker mutation score >= 70% overall and across src/domain/search/index.ts)"
+  - cmd: "npm run build"
+    expect: "exit 0 (production Electron + Vite build succeeds)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=74 errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-504b.yaml --working-tree"
+    expect: "exit 0 (only src/main/services/search-service.ts added, diff <= 180, 0 directive escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0 (0 ADR errors)"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (0 card-text hits)"
+
+escalate_if:
+  - "Any locked test in test/services/search-service.test.ts contradicts SPEC.md, CONTRACTS.md, ADR-0007, or ADR-0008"
+  - "Implementation exceeds diff_budget (180) or file max-lines (300)"
+
+notes: >
+  Exact implementation guidance (`src/main/services/search-service.ts`, plain exported functions per
+  ARCHITECTURE.md §5 / W12; single file <= 160 lines, every function <= 60 lines, complexity <= 12,
+  nesting depth <= 3, zero try/catch):
+  1. Export the exact 11 symbols imported by `test/services/search-service.test.ts`:
+     - Constants: `DEFAULT_SIMILAR_LIMIT = 10`, `DEFAULT_SEMANTIC_MATCH_DISTANCE = 1.4`
+     - Types: `SearchCardsInput`, `FindSimilarCardsInput`, `SimilarCardMatch`, `GetRandomCardsInput`,
+       `EmbedQueryFn`, `SearchServiceOptions`
+     - Functions: `searchCards`, `findSimilarCards`, `getRandomCards`
+  2. Strict boundary delegation (`G4 N2`): never access `db.kysely` or `db.sqlite` directly; call
+     only `cards-repo` (`listCards`, `searchCardsFts`, `listCardEmbeddings`, `getRandomCards`) and
+     `settings-repo` (`getSetting`).
+  3. Validation:
+     - Positive integer checks (`Number.isInteger(n) && n >= 1`) for `limit` (when defined / required)
+       and `excludeId` (when defined) return `err({ code: 'VALIDATION_ERROR', issues, message })`.
+  4. `searchCards`:
+     - Parse query via `parseSearchQuery(input.query)`.
+     - If `parsed.text.length === 0 && !parsed.isDue && parsed.kind === undefined && parsed.state === undefined && parsed.tags.length === 0`,
+       return `ok([])`.
+     - Build `CardFilter` (pass `limit` to SQL only when `parsed.tags.length === 0` so post-filtering
+       by `matchesTagFilters` never truncates matching tagged cards before filtering).
+     - Use `searchCardsFts` when `parsed.text.length > 0`, else `listCards`.
+     - Filter with `matchesTagFilters` and apply `limit` slice when `parsed.tags.length > 0`.
+  5. `findSimilarCards`:
+     - Blank trimmed `input.text` returns `ok([])`.
+     - Read `semanticMatchDistance` via `getSetting(db, 'semanticMatchDistance')`; validate numeric
+       range `[0.1, 2.0]` (fallback to `DEFAULT_SEMANTIC_MATCH_DISTANCE = 1.4` when unset or out of range).
+     - Embed via `options?.embedQuery ?? ((t) => embedTextOrDegrade(t, options?.embedder))`.
+     - If embedded vector is `null` (`ADR-0008` §4.2): query `searchCardsFts(db, { query: trimmed })`,
+       filter out `excludeId`, slice to `limit`, map to `{ card, similarity: 0 }`, and return
+       `ok(matches, degraded)` where `degraded` preserves `embedRes.degraded` (defaulting to
+       `['embedder_unavailable']`).
+     - Otherwise: call `listCardEmbeddings(db)`, rank with `rankByCosine`, hydrate via
+       `listCards(db, { ids })`, preserve ranked similarity order, and return `ok(matches)`.
+  6. `getRandomCards`: validate positive integer `input.limit` and delegate to `cards-repo.getRandomCards`.
+  7. Leave changes uncommitted in the working tree for isolated verifier inspection.
