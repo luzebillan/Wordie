@@ -2,11 +2,11 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-11-26 (`S-502t` `fdbcd65` locked + `S-502` `3e973d7` implemented and verified; `14/14` suites / `104/104` tests green)
+- **Last updated:** 2026-11-26 (`S-503t` committed `c8771cd` and SHA-256 locked after isolated Neon verification; `S-503` brief ready)
 - **Phase:** 5 — Core services (LLM gateway, ONNX embedder, search, SRS, and card/taxonomy/settings services)
-- **Last completed step:** `S-502` (`feat(S-502)`: implemented `src/main/boundary/llm-gateway/{prompts,index}.ts` (`345` lines, `ALL_PROMPT_IDS`, `loadDefaultPrompt`, `loadAllDefaultPrompts`, `resolvePromptTemplate`, `renderPromptTemplate`, `callStructured`, `validateAiApi`); `14/14` suites / `104/104` tests green, `0` lint/depcruise/knip/jscpd issues, all 4 boundary `catch` blocks verified `W2`-compliant without API key leakage; approved Run 1 by isolated `Neon` verifier).
-- **Ready steps:** `S-503t` (`test-author`: write and lock contract tests for local ONNX embedder boundary in `test/boundary/embedder.test.ts`; brief at `docs/steps/S-503t.yaml`).
-- **Guardrail enforcement:** Full Phase 3 local + GitHub Actions CI governance suite + Phase 4 locked single-command gate runner (`scripts/check_gate.py`) active, with monotonic test-file locking (`71` locked files, including `11` locked test files and `9` locked `prompts/*.txt` templates).
+- **Last completed step:** `S-503t` (`test(S-503t)`: wrote and hash-locked `test/boundary/embedder.test.ts` (`250` lines, zero mocks, covering `384`-d `Float32Array` <-> `1,536`-byte `BLOB` serialization, unaligned offset & non-finite rejection, `VALIDATION_ERROR`, offline `EMBEDDER_ERROR`, declared `embedder_unavailable` degradation, and real offline `M1` `q8` ONNX inference; approved Run 1 by isolated `Neon` verifier)).
+- **Ready steps:** `S-503` (`build`: implement `src/main/boundary/embedder/index.ts` against locked `test/boundary/embedder.test.ts`; brief at `docs/steps/S-503.yaml`).
+- **Guardrail enforcement:** Full Phase 3 local + GitHub Actions CI governance suite + Phase 4 locked single-command gate runner (`scripts/check_gate.py`) active, with monotonic test-file locking (`72` locked files, including `12` locked test files and `9` locked `prompts/*.txt` templates).
 - **G5 Opus Audit Pin List (Neon-verified `governance` steps):** `S-407` (`5c1c2d8`, 4-pillar Gate Audit Protocol: `scripts/check_gate.py`, `AGENTS.md` §1, `WORKFLOW.md` §8, `governance/locked-manifest.json`), `S-501` (`ece5bc7`, 9 hash-locked default prompt templates `prompts/*.txt` + `governance/locked-manifest.json`).
 - **Phase 5/6/7 watch notes:** (1) `better-sqlite3` and `onnxruntime-node` load cleanly in Node (verified `2026-11-23`); verify Electron-packaged native ABI in `S-703`. (2) Boundary `catchBans` (`eslint.config.mjs:221-240`) allows `.catch(function() {})` and `catch { return undefined; | return; }` inside `allowlist.boundaries` (`0` hits in Phase 4; check `W2` manually on Phase 5–6 boundaries). (3) Keep Phase 5 services strictly on `boundary/db/repos/*` (`G4` `N2`).
 

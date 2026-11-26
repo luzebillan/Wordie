@@ -26,6 +26,7 @@
   "lockedTestFiles": [
     "test/boundary/cards-repo.test.ts",
     "test/boundary/db.test.ts",
+    "test/boundary/embedder.test.ts",
     "test/boundary/fs-archive.test.ts",
     "test/boundary/llm-gateway.test.ts",
     "test/boundary/taxonomy-review-settings-repo.test.ts",
@@ -93,6 +94,7 @@
     "stryker.config.mjs": "384e09a8bfade83928bb99f338c332a1cf9cc1d7893f093b303e3c9bc24e399d",
     "test/boundary/cards-repo.test.ts": "0da7022420d28d34e9430e627c97a96a43d5b92c76c08ee080aeb1ac248172d2",
     "test/boundary/db.test.ts": "6a4efa91f154bedb208577571f25bb08b6537fe905740995478fc58729921e5d",
+    "test/boundary/embedder.test.ts": "a42116efaf3d1d476238894584da8bc4eebbaad362c12544522a89ff84427d14",
     "test/boundary/fs-archive.test.ts": "b73eec8eb1b3f1001e90441ec8ee72d3ba83ff9b34a108c8977f5c62ab6f523d",
     "test/boundary/llm-gateway.test.ts": "505e129f0f3001ce5b915c1e68bbdd89431240c3947d74fcdf0fbf5fb171d04c",
     "test/boundary/taxonomy-review-settings-repo.test.ts": "37c1726717585fbe7f2d89651a1447955660a59bb0de54d535ddc83139498965",
