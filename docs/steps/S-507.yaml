@@ -13,15 +13,18 @@ goal: >
   isolated subagent verification, visible/hidden eval sets, and Opus Phase Gates G5–G7):
   (1) Raise diff budgets in `governance/thresholds.json`, `docs/process/WORKFLOW.md`, and
   `docs/process/GUARDRAILS.md` from 400 to 800 default (`diffBudgetDefault: 800`) and 1200 for
-  Phase 6 UI pages (`diffBudgetUi: 1200`), machine-enforced as brief ceilings in
-  `scripts/check_scope.py`, while keeping `fileLinesMax: 300`, `uiComponentLinesMax: 250`,
-  `functionLinesMax: 60`, `cyclomaticComplexityMax: 12`, and `nestingDepthMax: 3` unchanged, with
-  an explicit written rationale per GUARDRAILS.md §8;
+  Phase 6 UI pages (`diffBudgetUi: 1200`), machine-enforced as strict brief ceilings in
+  `scripts/check_scope.py` (granting 1200 only to `kind: build` briefs whose `allowed_paths` are
+  exclusively non-boundary `src/renderer/**` UI paths plus `test/**`, rejecting `src/renderer/**`
+  boundary overlap and mixed main+renderer briefs), while keeping `fileLinesMax: 300`,
+  `uiComponentLinesMax: 250`, `functionLinesMax: 60`, `cyclomaticComplexityMax: 12`, and
+  `nestingDepthMax: 3` unchanged, with an explicit written rationale per GUARDRAILS.md §8;
   (2) Scope mandatory pre-implementation `test-author` + SHA-256 locked test steps (`S-xxxt`) to
   all high-risk algorithmic, data-integrity, boundary, and contract steps (remaining: `S-505t`,
   `S-506t`, `S-601t`, `S-602t`, `S-603t`), while allowing Phase 6 UI page steps (`S-604`–`S-608`)
   to author tests alongside implementation in one step under full isolated verifier review AND
-  requiring the Orchestrator to lock all newly added test files via `--lock-test` at closeout;
+  machine-enforcing in `scripts/check_scope.py` that Orchestrator commits leave zero unlocked test
+  files (`test/**/*.test.{ts,tsx}` / `*.spec.{ts,tsx}`) outside `test/harness/**`;
   (3) Standardize Orchestrator brief batching (pre-write 3–4 dependency-ready briefs in a single
   `chore(orchestrator)` commit and combine done/lock/ready closeouts) to cut bookkeeping commits;
   (4) Explicitly lock Stryker mutation testing scope in `WORKFLOW.md` to match `stryker.config.mjs`
@@ -65,8 +68,10 @@ acceptance:
     expect: "exit 0 (checked=74 errors=0, updated hashes for thresholds.json, check_scope.py, WORKFLOW.md, GUARDRAILS.md)"
   - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-507.yaml --working-tree"
     expect: "exit 0 (only allowed_paths touched, non-generated diff <= 200, brief budget within ceiling, 0 directive escapes)"
-  - cmd: "python -B -c \"import pathlib, subprocess, tempfile; d=tempfile.TemporaryDirectory(); td=pathlib.Path(d.name); cases=[('nonui_over.yaml','build',801,['src/main/services/**']),('ipc_over.yaml','build',900,['src/renderer/boundary/ipc-client/**']),('ui_over.yaml','build',1201,['src/renderer/pages/**']),('zero_budget.yaml','build',0,['src/main/services/**'])]; [(td/n).write_text(f'id: S-999\\nkind: {k}\\ndiff_budget: {b}\\nallowed_paths:\\n' + ''.join(f'  - {p}\\n' for p in ps), encoding='utf-8') for n,k,b,ps in cases]; checks=[(n, subprocess.run(['python','-B','scripts/check_scope.py','--brief',str(td/n),'--working-tree'],capture_output=True,text=True)) for n,_,_,_ in cases]; bad=[n for n,r in checks if r.returncode==0 or 'ceiling' not in (r.stderr+r.stdout).lower()]; assert not bad, f'Missed ceiling check: {bad}'; ok_ui=td/'ui_ok.yaml'; ok_ui.write_text('id: S-998\\nkind: build\\ndiff_budget: 1200\\nallowed_paths:\\n  - src/renderer/pages/**\\n',encoding='utf-8'); r_ui=subprocess.run(['python','-B','scripts/check_scope.py','--brief',str(ok_ui),'--working-tree'],capture_output=True,text=True); assert 'ceiling' not in (r_ui.stderr+r_ui.stdout).lower(), f'False ceiling error on UI 1200: {r_ui.stderr}'; d.cleanup(); print('OK: all 5 budget ceiling probes passed')\""
-    expect: "exit 0 (OK: all 5 budget ceiling probes passed)"
+  - cmd: "python -B scripts/check_scope.py --base 1aaca71 --head HEAD"
+    expect: "exit 0 (all Phase 4-5 commits pass updated ceiling + orchestrator test-lock guards)"
+  - cmd: "python -B -c \"import json, pathlib, subprocess, tempfile; from scripts.check_scope import check_orchestrator_test_locks; d=tempfile.TemporaryDirectory(); td=pathlib.Path(d.name); cases=[('nonui_over.yaml','build',801,['src/main/services/**']),('ipc_over.yaml','build',900,['src/renderer/boundary/ipc-client/**']),('broad_renderer_over.yaml','build',900,['src/renderer/**']),('mixed_over.yaml','build',900,['src/main/services/**','src/renderer/pages/**']),('nonbuild_ui_over.yaml','governance',900,['src/renderer/pages/**']),('ui_over.yaml','build',1201,['src/renderer/pages/**']),('zero_budget.yaml','build',0,['src/main/services/**'])]; [(td/n).write_text(f'id: S-999\\nkind: {k}\\ndiff_budget: {b}\\nallowed_paths:\\n' + ''.join(f'  - {p}\\n' for p in ps), encoding='utf-8') for n,k,b,ps in cases]; checks=[(n, subprocess.run(['python','-B','scripts/check_scope.py','--brief',str(td/n),'--working-tree'],capture_output=True,text=True)) for n,_,_,_ in cases]; bad=[n for n,r in checks if r.returncode==0 or 'ceiling' not in (r.stderr+r.stdout).lower()]; assert not bad, f'Missed ceiling check: {bad}'; ok_ui=td/'ui_ok.yaml'; ok_ui.write_text('id: S-998\\nkind: build\\ndiff_budget: 1200\\nallowed_paths:\\n  - src/renderer/pages/**\\n  - test/renderer/**\\n',encoding='utf-8'); r_ui=subprocess.run(['python','-B','scripts/check_scope.py','--brief',str(ok_ui),'--working-tree'],capture_output=True,text=True); assert 'ceiling' not in (r_ui.stderr+r_ui.stdout).lower(), f'False ceiling error on UI 1200: {r_ui.stderr}'; m=json.loads(pathlib.Path('governance/locked-manifest.json').read_text(encoding='utf-8')); assert check_orchestrator_test_locks(['test/domain/cards.test.ts','test/harness/eval-loader.test.ts'], m)==[]; errs=check_orchestrator_test_locks(['test/domain/cards.test.ts','test/renderer/app-shell.test.tsx'], m); assert errs and 'app-shell.test.tsx' in errs[0], f'Missed unlocked test: {errs}'; d.cleanup(); print('OK: all 8 ceiling probes + orchestrator test-lock probes passed')\""
+    expect: "exit 0 (OK: all 8 ceiling probes + orchestrator test-lock probes passed)"
   - cmd: "python -B scripts/check_adr_citations.py"
     expect: "exit 0"
   - cmd: "npm run format:check"
@@ -85,10 +90,22 @@ notes: >
   2. `scripts/check_scope.py`:
      - Enforce brief `diff_budget` ceiling inside `check_changes()` using `governance/thresholds.json`:
        * For `kind == "orchestrator"`, cap is `diffBudgetDefault` (already wired in `_brief_for_scope`).
-       * For step briefs, treat a brief as UI only when at least one `allowed_paths` pattern targets
-         non-boundary renderer code (`pat.startswith("src/renderer/") and not pat.startswith("src/renderer/boundary/")`).
+       * Define `_is_ui_pat(pat: str) -> bool`:
+         `pat.startswith("src/renderer/") and not pat.startswith("src/renderer/boundary/") and not match_glob("src/renderer/boundary/index.ts", pat)`
+         (explicitly rejects broad `src/renderer/**` or `src/renderer/*/**` patterns that overlap `src/renderer/boundary/**`).
+       * Treat a brief as UI ONLY when `kind == "build"`, `any(_is_ui_pat(p) for p in allowed)`, and
+         `all(_is_ui_pat(p) or p.startswith("test/") for p in allowed)` (so mixed main/service + UI briefs
+         cannot piggyback on the 1200 UI ceiling).
        * Set `ceiling = diffBudgetUi if is_ui else diffBudgetDefault`.
        * Append an error containing the word `ceiling` when `budget <= 0 or budget > ceiling`.
+     - Export `check_orchestrator_test_locks(tracked_tests: list[str], manifest: dict[str, Any]) -> list[str]`:
+       * Verify every path in `tracked_tests` ending with `.test.ts`, `.test.tsx`, `.spec.ts`, or `.spec.tsx`
+         outside `test/harness/**` is present in `manifest.get("lockedTestFiles", [])`; return an error listing
+         any unlocked test file(s).
+       * Invoke it for `kind == "orchestrator"` in `_check_commit_range()` (using
+         `_git("ls-tree", "-r", "--name-only", c, "test").splitlines()` and `_load_manifest_at(c)`) AND in
+         `--working-tree` mode (using `_git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "test")`
+         and current `MANIFEST_PATH`).
      - Keep all existing checks (allowed_paths, locked files, monotonic test lock, Conventional Commits, W14 escapes) untouched.
   3. `docs/process/WORKFLOW.md`:
      - §1 Implementer eligibility: update Neon full-tier `diff_budget` to `<= 800` (`<= 1200` for
