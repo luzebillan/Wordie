@@ -1,0 +1,102 @@
+id: S-507
+title: "Targeted workflow convergence (diff_budget 800/1200, selective t-locking, batched briefs, Stryker scope lock)"
+phase: 5
+kind: governance
+implementer: neon
+verifier: opus
+depends_on: [S-504b]
+uses_holdout: false
+
+goal: >
+  Apply four owner-approved surgical workflow optimizations for Phases 5–7 while preserving 100% of
+  existing technical guardrails (strict TS, ESLint/Depcruise/Knip/JSCPD, locked-file manifest,
+  isolated subagent verification, visible/hidden eval sets, and Opus Phase Gates G5–G7):
+  (1) Raise diff budgets in `governance/thresholds.json`, `docs/process/WORKFLOW.md`, and
+  `docs/process/GUARDRAILS.md` from 400 to 800 default (`diffBudgetDefault: 800`) and 1200 for
+  Phase 6 UI pages (`diffBudgetUi: 1200`), keeping `fileLinesMax: 300`, `uiComponentLinesMax: 250`,
+  `functionLinesMax: 60`, `cyclomaticComplexityMax: 12`, and `nestingDepthMax: 3` unchanged, with
+  an explicit written rationale per GUARDRAILS.md §8;
+  (2) Scope mandatory separate `test-author` + SHA-256 locked test steps (`S-xxxt`) to high-risk
+  algorithmic, data-integrity, and contract-boundary steps (`S-505t`, `S-601t`, `S-602t`, `S-603t`),
+  allowing routine CRUD/glue/UI steps (`S-506`, `S-604`–`S-608`) to author tests alongside
+  implementation in one step under full isolated verifier review;
+  (3) Standardize Orchestrator brief batching (pre-write 3–4 dependency-ready briefs in a single
+  `chore(orchestrator)` commit and combine done/lock/ready closeouts) to cut bookkeeping commits;
+  (4) Explicitly lock Stryker mutation testing scope in `WORKFLOW.md` to existing `stryker.config.mjs`
+  core modules (`src/domain/srs/**`, `src/domain/rewrite/**`, `src/main/services/rewrite-service.ts`,
+  `src/main/services/migration-service.ts`) with targeted `--mutate` during step runs.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - governance/thresholds.json
+  - scripts/check_scope.py
+  - scripts/check_locked_manifest.py
+  - stryker.config.mjs
+
+reuse:
+  - "scripts/check_scope.py: already reads per-brief diff_budget directly and uses thresholds.json diffBudgetDefault for orchestrator scope (no script changes needed)"
+  - "scripts/check_locked_manifest.py: --update refreshes SHA-256 hashes for modified locked files"
+  - "stryker.config.mjs: already scopes mutation targets to core domain/rewrite/migration modules (keep unchanged)"
+
+allowed_paths:
+  - "governance/thresholds.json"
+  - "docs/process/WORKFLOW.md"
+  - "docs/process/GUARDRAILS.md"
+  - "governance/locked-manifest.json"
+
+diff_budget: 200
+
+out_of_scope:
+  - "Modifying any product source code (src/**), test file (test/**), ADR, SPEC, or ESLint/TS/Stryker/CI configs"
+  - "Modifying scripts/check_scope.py, scripts/check_locked_manifest.py, or scripts/check_gate.py"
+  - "Relaxing fileLinesMax, uiComponentLinesMax, functionLinesMax, cyclomaticComplexityMax, nestingDepthMax, directiveEscapes*, duplicationPercentMax, mutationScoreMin, or knipUnusedMax"
+  - "Relaxing isolated verification, owner-waived ban, or Opus Phase Gate (G5–G7) requirements"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-507.yaml (orchestrator-owned)"
+
+acceptance:
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=74 errors=0, updated hashes for thresholds.json, WORKFLOW.md, GUARDRAILS.md)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-507.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, non-generated diff <= 200, 0 directive escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+
+escalate_if:
+  - "Any threshold other than diffBudgetDefault / diffBudgetUi appears to need changing"
+  - "check_scope.py or check_gate.py fails to parse the updated governance/thresholds.json"
+
+notes: >
+  Exact edits:
+  1. `governance/thresholds.json`:
+     - Change `"diffBudgetDefault": 400` -> `800`.
+     - Add `"diffBudgetUi": 1200` (right after `diffBudgetDefault`).
+     - Leave all other 12 threshold keys strictly unchanged.
+  2. `docs/process/WORKFLOW.md`:
+     - §1 Implementer eligibility: update Neon full-tier `diff_budget` to `<= 800` (`<= 1200` for
+       Phase 6 UI pages `S-604`–`S-608`); keep routine tier `<= 200`.
+     - §2 Step lifecycle:
+       * Clarify that separate `test-author` + SHA-256 test-locking steps (`S-xxxt`) apply to
+         high-risk algorithmic, data-integrity, and contract-boundary steps (remaining: `S-505t`,
+         `S-601t`, `S-602t`, `S-603t`); routine CRUD/glue/UI build steps (`S-506`, `S-604`–`S-608`)
+         write implementation and tests in a single step verified by an isolated verifier subagent.
+       * Add Orchestrator batching rule: write briefs for 3–4 dependency-ready steps in one
+         `chore(orchestrator)` commit and combine step closeout (`done` + test lock + next `ready`)
+         into a single commit.
+       * Add Stryker scope rule: mutation testing remains strictly scoped to `stryker.config.mjs`
+         core modules (`src/domain/**`, `src/text/lang/**`, `rewrite-service.ts`,
+         `migration-service.ts`), using targeted `--mutate` per step.
+  3. `docs/process/GUARDRAILS.md`:
+     - Update W9 (§2), §5 model assignment table, and §8 threshold table to reflect
+       `diffBudgetDefault <= 800` (`<= 1200` UI pages, `<= 200` routine), with a concise written
+       rationale in §8 (`S-507`: prevent artificial `a`/`b`/`c` step splits and orchestrator
+       overhead while keeping `fileLinesMax <= 300` and `uiComponentLinesMax <= 250` intact).
+  4. Run `python -B scripts/check_locked_manifest.py --update` and
+     `npx prettier --write governance/thresholds.json docs/process/WORKFLOW.md docs/process/GUARDRAILS.md governance/locked-manifest.json`.
+  5. Post-approval Orchestrator follow-up (outside S-507 implementer scope): once S-507 is
+     verified, Orchestrator updates `docs/ROADMAP.md` to merge `S-505a` + `S-505b` -> `S-505`
+     (`diff_budget: 800`), merge `S-506t` + `S-506` -> `S-506` (`diff_budget: 800`), update `G5`
+     depends, and pin `S-507` to the `G5` Opus Audit Pin List if verified by `Neon`.

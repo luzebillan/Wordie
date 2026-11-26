@@ -104,7 +104,8 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-505b | Implement `src/main/services/revision-service.ts` (due queue, atomic review + `review_logs`, session undo, Option 1+ bounded lookahead LLM cloze prefetch cache & circuit-breaker `REV-5`, `ADR-0010`) | build | Neon | Neon (subagent) | S-505a, S-502 | todo |
 | S-506t | Write and lock tests for `card-service`, `taxonomy-service`, `settings-service`, `boundary/http-sketch`, and `boundary/updater` (`NEW-2`, `DW-1..2`, `GLOS-1..2`, `RV-1..2`, `SET-1..6`, `APP-4`) | test-author | Neon | Neon (subagent) | S-502, S-503 | todo |
 | S-506 | Implement `src/main/services/{card,taxonomy,settings}-service.ts`, `src/main/boundary/http-sketch/**`, and `src/main/boundary/updater/**` | build | Neon | Neon (subagent) | S-506t | todo |
-| G5 | Phase gate 5 | audit | Claude Opus | owner | S-504b, S-505b, S-506 | todo |
+| S-507 | Targeted workflow convergence (`diff_budget` 800/1200, selective `t`-locking, batched orchestrator briefs, Stryker scope lock) | governance | Neon | Opus (or Neon → G5) | S-504b | ready |
+| G5 | Phase gate 5 | audit | Claude Opus | owner | S-504b, S-505b, S-506, S-507 | todo |
 
 ## Phase 6: Features (goal: Rewrite pipeline verified on visible + hidden test sets, IPC wiring, and full React UI)
 
