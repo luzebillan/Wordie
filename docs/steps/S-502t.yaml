@@ -1,0 +1,143 @@
+id: S-502t
+title: "Write and lock contract/parser tests for callStructured (1-retry schema repair, custom prompt override SET-4, typed DomainError mapping ADR-0008)"
+phase: 5
+kind: test-author
+implementer: neon
+verifier: neon # Isolated invoke_subagent; orchestrator locks test file after approval
+depends_on: [S-501]
+uses_holdout: false
+
+goal: >
+  Author high-signal boundary contract and parser tests in `test/boundary/llm-gateway.test.ts`
+  covering prompt template loading/override/rendering (`prompts.ts`, `SET-4`), `callStructured`
+  (config validation `LLM_UNCONFIGURED`, OpenAI-compatible HTTP wire format with `temperature: 0`
+  and `response_format: { type: 'json_object' }`, attempt-1 success, single-retry schema repair
+  passing `zodError.message` on JSON parse or zod failure, attempt-2 failure emitting
+  `LLM_SCHEMA_INVALID` with `attempts: 2` and `isCustomPrompt`, HTTP 4xx/5xx and timeout/network
+  errors emitting `LLM_UNREACHABLE`), `validateAiApi` (`SET-2`), and compatibility with
+  `test/harness/record-replay.ts` — using a real local ephemeral `node:http` server on
+  `127.0.0.1:0` (zero fetch mocks, zero `vi.mock`, zero `JSON.parse`).
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - docs/CONTRACTS.md
+  - docs/ARCHITECTURE.md
+  - docs/adr/0005-archive-policy-and-prompt-overrides.md
+  - docs/adr/0008-error-model-and-result-types.md
+  - src/shared/contracts/errors.ts
+  - src/shared/contracts/prompts.ts
+  - src/shared/contracts/result.ts
+  - src/shared/contracts/settings.ts
+  - test/harness/record-replay.ts
+  - eslint.config.mjs
+
+reuse:
+  - "vitest: describe, it, expect, afterEach"
+  - "node:http: ephemeral createServer bound to 127.0.0.1:0 for real loopback HTTP transport (zero fetch mocks)"
+  - "src/shared/contracts/prompts.ts: PROMPT_RESPONSE_SCHEMAS, CallStructuredSuccess"
+  - "src/shared/contracts/settings.ts: PromptId"
+  - "test/harness/record-replay.ts: withRecordReplay (verify offline replay against recorded llm-gateway traffic)"
+
+allowed_paths:
+  - "test/boundary/llm-gateway.test.ts"
+
+diff_budget: 290
+
+out_of_scope:
+  - "Implementing src/main/boundary/llm-gateway/** (belongs to S-502)"
+  - "Adding new npm dependencies"
+  - "Editing governance/locked-manifest.json (orchestrator locks test file after verification)"
+  - "Using globalThis.fetch assignment/spy/stub, vi.mock, JSON.parse, language-sniffing regexes (/[a-zA-Z]/), eslint-disable, @ts-ignore, @ts-expect-error, .skip, or .only"
+  - "Hitting live external LLM endpoints or quoting archived v2 card text"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, docs/steps/S-502t.yaml, or any file outside allowed_paths"
+
+acceptance:
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-502t.yaml --working-tree"
+    expect: "exit 0 (only test/boundary/llm-gateway.test.ts added, diff <= 290, 0 directive escapes)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=70 errors=0)"
+  - cmd: "npx prettier --check test/boundary/llm-gateway.test.ts"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B -c \"import subprocess; r=subprocess.run('npx vitest run test/boundary/llm-gateway.test.ts',shell=True,capture_output=True,text=True); assert r.returncode!=0, 'Expected TDD red failure before S-502'; out=r.stdout+r.stderr; assert 'llm-gateway' in out or 'Cannot find module' in out or 'Failed to load url' in out, out[-500:]; print('OK: TDD red failure verified (missing S-502 implementation)')\""
+    expect: "OK: TDD red failure verified (missing S-502 implementation)"
+  - cmd: "node --input-type=module -e \"import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { ESLint } from 'eslint'; import ts from 'typescript'; import v3Config from './eslint.config.mjs'; const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'wordie_s502t_')); try { for (const d of ['src/shared/contracts','src/main/boundary/llm-gateway','test/boundary','test/harness']) fs.mkdirSync(path.join(tmp,d),{recursive:true}); const cp=(s)=>fs.copyFileSync(s,path.join(tmp,s)); for (const f of ['cards.ts','errors.ts','result.ts','settings.ts','prompts.ts','ipc.ts']) cp('src/shared/contracts/'+f); cp('test/harness/record-replay.ts'); fs.writeFileSync(path.join(tmp,'src/main/boundary/llm-gateway/prompts.d.ts'),\\\"import type { Result } from '../../../shared/contracts/result';\\nimport type { PromptId } from '../../../shared/contracts/settings';\\nexport type ResolvedPrompt = Readonly<{ template: string; isCustomPrompt: boolean }>;\\nexport declare const ALL_PROMPT_IDS: readonly PromptId[];\\nexport declare function loadDefaultPrompt(promptId: PromptId, promptsDir?: string): Promise<Result<string>>;\\nexport declare function loadAllDefaultPrompts(promptsDir?: string): Promise<Result<Record<PromptId, string>>>;\\nexport declare function resolvePromptTemplate(promptId: PromptId, customPrompts: Partial<Record<PromptId, string>>, promptsDir?: string): Promise<Result<ResolvedPrompt>>;\\nexport declare function renderPromptTemplate(template: string, input: Readonly<Record<string, unknown>>): string;\\n\\\"); fs.writeFileSync(path.join(tmp,'src/main/boundary/llm-gateway/index.d.ts'),\\\"import type { z } from 'zod';\\nimport type { CallStructuredSuccess } from '../../../shared/contracts/prompts';\\nimport type { Result } from '../../../shared/contracts/result';\\nimport type { PromptId } from '../../../shared/contracts/settings';\\nexport type LlmGatewayConfig = Readonly<{ aiUrl: string; aiKey: string; aiModel: string; customPrompts?: Partial<Record<PromptId, string>>; promptsDir?: string; timeoutMs?: number }>;\\nexport type ValidateAiApiInput = Readonly<{ url: string; apiKey: string; model: string; timeoutMs?: number }>;\\nexport type ValidateAiApiResult = Readonly<{ model: string; latencyMs: number }>;\\nexport declare function callStructured<T>(promptId: PromptId, input: Readonly<Record<string, unknown>>, schema: z.ZodType<T>, config: LlmGatewayConfig): Promise<Result<CallStructuredSuccess<T>>>;\\nexport declare function validateAiApi(input: ValidateAiApiInput): Promise<Result<ValidateAiApiResult>>;\\n\\\"); cp('test/boundary/llm-gateway.test.ts'); const base=JSON.parse(fs.readFileSync('tsconfig.base.json','utf8')); fs.writeFileSync(path.join(tmp,'tsconfig.json'),JSON.stringify({compilerOptions:{...base.compilerOptions,lib:['ES2023'],types:['node'],typeRoots:[path.resolve('node_modules/@types')],paths:{vitest:[path.resolve('node_modules/vitest')],zod:[path.resolve('node_modules/zod')]}},include:['src/**/*.ts','test/**/*.ts']},null,2)); const parsed=ts.readConfigFile(path.join(tmp,'tsconfig.json'),ts.sys.readFile); const cfg=ts.parseJsonConfigFileContent(parsed.config,ts.sys,tmp); const prog=ts.createProgram(cfg.fileNames,cfg.options); const diags=ts.getPreEmitDiagnostics(prog).filter(d=>d.file&&d.file.fileName.replace(/\\\\/g,'/').endsWith('test/boundary/llm-gateway.test.ts')); if(diags.length>0){throw new Error('TS errors: '+diags.map(d=>path.basename(d.file.fileName)+':'+ts.flattenDiagnosticMessageText(d.messageText,' ')).join('; '));} const adapted=v3Config.map(c=>c.languageOptions?.parserOptions?{...c,languageOptions:{...c.languageOptions,parserOptions:{...c.languageOptions.parserOptions,projectService:false,project:path.join(tmp,'tsconfig.json'),tsconfigRootDir:tmp}}}:c); const eslint=new ESLint({cwd:tmp,overrideConfigFile:true,overrideConfig:adapted}); const res=await eslint.lintFiles([path.join(tmp,'test/boundary/llm-gateway.test.ts')]); const msgs=res.flatMap(r=>r.messages.map(m=>path.basename(r.filePath)+':'+m.line+':'+m.ruleId+':'+m.message)); if(msgs.length>0){throw new Error('ESLint errors: '+msgs.join('; '));} console.log('OK: S-502t test file passes strict tsc and v3 ESLint against llm-gateway contracts (0 errors, 0 warnings)'); } finally { fs.rmSync(tmp,{recursive:true,force:true}); }\""
+    expect: "OK: S-502t test file passes strict tsc and v3 ESLint against llm-gateway contracts (0 errors, 0 warnings)"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0, hits=0"
+
+escalate_if:
+  - "Any llm-gateway contract contradicts CONTRACTS.md §3.1-3.2, §4.4, ADR-0005, or ADR-0008"
+  - "Required test coverage cannot fit cleanly within 290 lines (file max 300, function max 60)"
+
+notes: >
+  Exact module contracts under test (plain exported functions per ARCHITECTURE.md §5 / W12 — zero
+  classes, interfaces, or factories; zero new npm dependencies):
+  1. `src/main/boundary/llm-gateway/prompts.ts`:
+     - Types: `ResolvedPrompt`
+     - Exports: `ALL_PROMPT_IDS`, `loadDefaultPrompt`, `loadAllDefaultPrompts`,
+       `resolvePromptTemplate`, `renderPromptTemplate`.
+  2. `src/main/boundary/llm-gateway/index.ts`:
+     - Types: `LlmGatewayConfig`, `ValidateAiApiInput`, `ValidateAiApiResult`
+     - Exports: `callStructured`, `validateAiApi`.
+
+  IMPORTANT for `knip` (0 unused exports): Import and reference EVERY exported type and function
+  listed above (4 types + 7 value exports = 11 symbols) in `test/boundary/llm-gateway.test.ts`.
+
+  NOTE on `JSON.parse` ban in `test/boundary/llm-gateway.test.ts`:
+  - `eslint.config.mjs:370` bans `JSON.parse` in `test/**`. To inspect captured request bodies on
+    the local `node:http` server without `JSON.parse`, assert directly against the captured raw JSON
+    string (`toContain('"temperature":0')`, `toContain('"type":"json_object"')`, `toContain(...)`) or
+    check HTTP method, URL path (`/chat/completions`), `authorization` header (`Bearer ...`), and
+    `content-type` header (`application/json`).
+
+  Behavioral specifications to assert thoroughly (`<= 280` lines total, every `describe`/`it` `<= 60` lines):
+  1. **Prompt registry, override & single-pass interpolation (`prompts.ts`, `SET-4`):**
+     - `ALL_PROMPT_IDS` has length `9`, `loadAllDefaultPrompts()` loads all 9 built-in `prompts/*.txt`
+       files non-empty, and `loadDefaultPrompt('rewrite-pass-a')` returns `ok(text)` containing `{{draft}}`.
+     - `loadDefaultPrompt` against a missing `promptsDir` returns `err({ code: 'FS_ARCHIVE_ERROR', action: 'read' })`.
+     - `resolvePromptTemplate` uses default template (`isCustomPrompt: false`) when `customPrompts` is
+       empty or whitespace-only (`'   '`), and uses override (`isCustomPrompt: true`) when non-empty.
+     - `renderPromptTemplate` interpolates strings, string arrays (comma-joined), object arrays
+       (JSON-serialized), omits/empties missing optional keys (`{{context}}` -> `''`), and performs
+       single-pass replacement so a value containing `{{other}}` is NOT re-interpolated.
+  2. **Config validation (`LLM_UNCONFIGURED`, `ADR-0008`):**
+     - Missing/whitespace `aiUrl`, invalid non-http(s) `aiUrl`, missing/whitespace `aiKey`, and
+       missing/whitespace `aiModel` each return `err({ code: 'LLM_UNCONFIGURED', missing: 'aiUrl' | 'aiKey' | 'aiModel' })`
+       without sending any HTTP request.
+  3. **Attempt-1 happy path & wire contract (`callStructured`, `CONTRACTS.md` §3.1):**
+     - Sends `POST /v1/chat/completions` (handles trailing slash on `aiUrl` cleanly without double `//`),
+       sets `Authorization: Bearer <aiKey>` and `Content-Type: application/json`, includes `model`,
+       `temperature: 0`, `response_format: { type: 'json_object' }`, and the rendered default prompt.
+     - Returns `ok({ data, attempts: 1, tokensUsed, isCustomPrompt: false })` validated against a
+       real `PROMPT_RESPONSE_SCHEMAS` entry (e.g., `generate-revision-cloze`).
+  4. **Single-retry schema repair (`ADR-0002`, `CONTRACTS.md` §3.1, `W3`):**
+     - When attempt 1 returns non-JSON (e.g. markdown-fenced JSON `\`\`\`json...\`\`\`` — verifying
+       strict `W3` no-regex-stripping) or JSON failing zod (e.g. `sentenceWithBlank` missing `___`),
+       `callStructured` sends a 2nd request containing the assistant's invalid reply and a user
+       repair turn with the error message, and when attempt 2 returns valid JSON, resolves to
+       `ok({ data, attempts: 2, tokensUsed: t1 + t2, isCustomPrompt: false })` (exact 2 HTTP calls).
+     - When BOTH attempt 1 and attempt 2 fail validation (including with a `customPrompts` override),
+       returns `err({ code: 'LLM_SCHEMA_INVALID', promptId, attempts: 2, validationError, isCustomPrompt: true })`
+       with non-empty `validationError` and exact 2 HTTP calls (never a 3rd retry, never empty success).
+  5. **Transport, HTTP error & timeout mapping (`LLM_UNREACHABLE`, `ADR-0008`, `RW-24`):**
+     - HTTP `401`, `429`, `500` return `err({ code: 'LLM_UNREACHABLE', statusCode: 401 | 429 | 500, endpoint })`
+       immediately on attempt 1 (no schema-repair retry on HTTP error).
+     - HTTP `200` with malformed OpenAI envelope (non-JSON body or missing `choices[0].message.content`)
+       returns `err({ code: 'LLM_UNREACHABLE', statusCode: 200, endpoint })`.
+     - Request exceeding `timeoutMs` (e.g. server stalls 400ms vs `timeoutMs: 80`) or closed port
+       returns `err({ code: 'LLM_UNREACHABLE', endpoint })` with `statusCode === undefined`.
+  6. **`validateAiApi` (`SET-2`, `CONTRACTS.md` §4.4) & `withRecordReplay` integration:**
+     - `validateAiApi` returns `LLM_UNCONFIGURED` for blank fields, `ok({ model, latencyMs })`
+       (`latencyMs >= 0`) on HTTP 200 valid OpenAI reply, and `LLM_UNREACHABLE` (`statusCode: 403`) on failure.
+     - Record 1 real `callStructured` call against the local `node:http` server via `withRecordReplay({ mode: 'record' })`,
+       shut down the server, then replay the exact same `callStructured` call via `withRecordReplay({ mode: 'replay' })`
+       and verify identical `ok(...)` result offline.
+
+  ESLint & style constraints:
+  - Keep the file <= 290 lines (`max-lines: 300`), every function/callback <= 60 lines, complexity <= 12,
+    nesting depth <= 3.
+  - Close every ephemeral `http.Server` and clean up temp dirs in `afterEach`.
+  - Leave `test/boundary/llm-gateway.test.ts` uncommitted in the working tree for isolated verifier inspection.
