@@ -1,0 +1,251 @@
+import { z } from 'zod';
+import type { CallStructuredSuccess } from '../../../shared/contracts/prompts';
+import { err, ok, type Result } from '../../../shared/contracts/result';
+import type { PromptId } from '../../../shared/contracts/settings';
+import { createLogger } from '../../../shared/logger/index';
+import { renderPromptTemplate, resolvePromptTemplate } from './prompts';
+
+const logger = createLogger('llm-gateway');
+const DEFAULT_TIMEOUT_MS = 60_000;
+const TRAILING_SLASHES = /\/+$/;
+
+const openAiEnvelopeSchema = z.object({
+  choices: z.array(z.object({ message: z.object({ content: z.string() }) })).min(1),
+  usage: z.object({ total_tokens: z.number().int().nonnegative().optional() }).optional(),
+});
+
+type ChatMessage = Readonly<{ role: 'user' | 'assistant'; content: string }>;
+type ValidatedConfig = Readonly<{ endpoint: string; apiKey: string; model: string }>;
+type CompletionReply = Readonly<{ content: string; tokensUsed: number }>;
+type CompletionRequest = ValidatedConfig &
+  Readonly<{ messages: readonly ChatMessage[]; timeoutMs: number; maxTokens?: number }>;
+
+export type LlmGatewayConfig = Readonly<{
+  aiUrl: string;
+  aiKey: string;
+  aiModel: string;
+  customPrompts?: Partial<Record<PromptId, string>>;
+  promptsDir?: string;
+  timeoutMs?: number;
+}>;
+export type ValidateAiApiInput = Readonly<{
+  url: string;
+  apiKey: string;
+  model: string;
+  timeoutMs?: number;
+}>;
+export type ValidateAiApiResult = Readonly<{ model: string; latencyMs: number }>;
+
+const errDetail = (cause: unknown): string =>
+  cause instanceof Error ? cause.message : String(cause);
+const unconfigured = (missing: 'aiUrl' | 'aiKey' | 'aiModel', message: string) =>
+  err({ code: 'LLM_UNCONFIGURED', missing, message } as const);
+const unreachable = (endpoint: string, message: string, statusCode?: number) =>
+  err(
+    statusCode !== undefined
+      ? ({ code: 'LLM_UNREACHABLE', statusCode, endpoint, message } as const)
+      : ({ code: 'LLM_UNREACHABLE', endpoint, message } as const),
+  );
+
+function isValidHttpUrl(rawUrl: string): boolean {
+  if (rawUrl.length === 0 || !URL.canParse(rawUrl)) return false;
+  const { protocol } = new URL(rawUrl);
+  return protocol === 'http:' || protocol === 'https:';
+}
+
+function validateConfig(aiUrl: string, aiKey: string, aiModel: string): Result<ValidatedConfig> {
+  const url = aiUrl.trim();
+  if (!isValidHttpUrl(url)) return unconfigured('aiUrl', 'LLM API URL must be http or https');
+  const apiKey = aiKey.trim();
+  if (apiKey.length === 0) return unconfigured('aiKey', 'LLM API key is required');
+  const model = aiModel.trim();
+  if (model.length === 0) return unconfigured('aiModel', 'LLM model name is required');
+  return ok({ endpoint: `${url.replace(TRAILING_SLASHES, '')}/chat/completions`, apiKey, model });
+}
+
+function buildRequestBody(req: CompletionRequest): string {
+  const base = { model: req.model, temperature: 0, response_format: { type: 'json_object' } };
+  return JSON.stringify(
+    req.maxTokens !== undefined
+      ? { ...base, max_tokens: req.maxTokens, messages: req.messages }
+      : { ...base, messages: req.messages },
+  );
+}
+
+function parseOpenAiEnvelope(
+  rawText: string,
+  endpoint: string,
+  statusCode: number,
+): Result<CompletionReply> {
+  let rawJson: unknown;
+  try {
+    rawJson = JSON.parse(rawText);
+  } catch (cause) {
+    const detail = errDetail(cause);
+    logger.warn('LLM endpoint returned non-JSON HTTP body', { endpoint, statusCode, detail });
+    return unreachable(
+      endpoint,
+      `LLM non-JSON body (HTTP ${String(statusCode)}): ${detail}`,
+      statusCode,
+    );
+  }
+  const parsed = openAiEnvelopeSchema.safeParse(rawJson);
+  const firstChoice = parsed.success ? parsed.data.choices[0] : undefined;
+  if (!parsed.success || firstChoice === undefined) {
+    logger.warn('LLM endpoint returned malformed OpenAI envelope', { endpoint, statusCode });
+    return unreachable(
+      endpoint,
+      `Malformed OpenAI envelope (HTTP ${String(statusCode)})`,
+      statusCode,
+    );
+  }
+  return ok({
+    content: firstChoice.message.content,
+    tokensUsed: parsed.data.usage?.total_tokens ?? 0,
+  });
+}
+
+async function sendChatCompletion(req: CompletionRequest): Promise<Result<CompletionReply>> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort();
+  }, req.timeoutMs);
+  let response: Response;
+  let rawText: string;
+  try {
+    response = await globalThis.fetch(req.endpoint, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${req.apiKey}`, 'Content-Type': 'application/json' },
+      body: buildRequestBody(req),
+      signal: controller.signal,
+    });
+    rawText = await response.text();
+  } catch (cause) {
+    const detail = errDetail(cause);
+    logger.error('LLM HTTP request failed', { endpoint: req.endpoint, detail });
+    return unreachable(req.endpoint, `LLM request failed: ${detail}`);
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!response.ok) {
+    logger.warn('LLM endpoint returned non-2xx HTTP status', {
+      endpoint: req.endpoint,
+      statusCode: response.status,
+    });
+    return unreachable(req.endpoint, `LLM HTTP ${String(response.status)}`, response.status);
+  }
+  return parseOpenAiEnvelope(rawText, req.endpoint, response.status);
+}
+
+function parseStructuredContent<T>(
+  content: string,
+  schema: z.ZodType<T>,
+  promptId: PromptId,
+  attempt: 1 | 2,
+): Result<T> {
+  let parsed: unknown;
+  try {
+    // Strict W3 parsing: never strip fences; let invalid JSON trigger the single repair turn.
+    parsed = JSON.parse(content);
+  } catch (cause) {
+    const msg = `Invalid JSON: ${errDetail(cause)}`;
+    logger.warn('LLM output was not valid JSON', { promptId, attempt, msg });
+    return err({ code: 'VALIDATION_ERROR', issues: [{ path: '', message: msg }], message: msg });
+  }
+  const validated = schema.safeParse(parsed);
+  if (!validated.success) {
+    const issues = validated.error.issues.map((i) => ({
+      path: i.path.join('.'),
+      message: i.message,
+    }));
+    const summary = issues
+      .map((i) => `${i.path.length > 0 ? `${i.path}: ` : ''}${i.message}`)
+      .join('; ');
+    const message = summary.length > 0 ? summary : validated.error.message;
+    logger.warn('LLM output failed response schema validation', { promptId, attempt, message });
+    return err({ code: 'VALIDATION_ERROR', issues, message });
+  }
+  return ok(validated.data);
+}
+
+const buildRepairPrompt = (validationError: string): string =>
+  `Your previous response failed JSON/schema validation: ${validationError}. Reply with raw valid JSON only, with no markdown fences, matching the required schema.`;
+
+export async function callStructured<T>(
+  promptId: PromptId,
+  input: Readonly<Record<string, unknown>>,
+  schema: z.ZodType<T>,
+  config: LlmGatewayConfig,
+): Promise<Result<CallStructuredSuccess<T>>> {
+  const cfg = validateConfig(config.aiUrl, config.aiKey, config.aiModel);
+  if (!cfg.ok) return cfg;
+  const resolved = await resolvePromptTemplate(
+    promptId,
+    config.customPrompts ?? {},
+    config.promptsDir,
+  );
+  if (!resolved.ok) return resolved;
+
+  const { isCustomPrompt, template } = resolved.value;
+  const timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const userTurn: ChatMessage = { role: 'user', content: renderPromptTemplate(template, input) };
+  const first = await sendChatCompletion({ ...cfg.value, messages: [userTurn], timeoutMs });
+  if (!first.ok) return first;
+
+  const parsed1 = parseStructuredContent(first.value.content, schema, promptId, 1);
+  if (parsed1.ok) {
+    return ok({
+      data: parsed1.value,
+      attempts: 1,
+      tokensUsed: first.value.tokensUsed,
+      isCustomPrompt,
+    });
+  }
+
+  const messages: readonly ChatMessage[] = [
+    userTurn,
+    { role: 'assistant', content: first.value.content },
+    { role: 'user', content: buildRepairPrompt(parsed1.error.message) },
+  ];
+  const second = await sendChatCompletion({ ...cfg.value, messages, timeoutMs });
+  if (!second.ok) return second;
+
+  const parsed2 = parseStructuredContent(second.value.content, schema, promptId, 2);
+  if (parsed2.ok) {
+    const tokensUsed = first.value.tokensUsed + second.value.tokensUsed;
+    return ok({ data: parsed2.value, attempts: 2, tokensUsed, isCustomPrompt });
+  }
+  const validationError = parsed2.error.message;
+  logger.warn('LLM schema validation exhausted after repair', {
+    promptId,
+    isCustomPrompt,
+    validationError,
+  });
+  return err({
+    code: 'LLM_SCHEMA_INVALID',
+    promptId,
+    attempts: 2,
+    validationError,
+    isCustomPrompt,
+    message: `LLM output for ${promptId} failed schema validation after 2 attempts: ${validationError}`,
+  });
+}
+
+export async function validateAiApi(
+  input: ValidateAiApiInput,
+): Promise<Result<ValidateAiApiResult>> {
+  const cfg = validateConfig(input.url, input.apiKey, input.model);
+  if (!cfg.ok) return cfg;
+  const startedAt = performance.now();
+  const reply = await sendChatCompletion({
+    ...cfg.value,
+    messages: [{ role: 'user', content: 'Reply with {"ok":true}.' }],
+    timeoutMs: input.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    maxTokens: 16,
+  });
+  if (!reply.ok) return reply;
+  return ok({
+    model: cfg.value.model,
+    latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
+  });
+}
