@@ -1,0 +1,117 @@
+import { z } from 'zod';
+import { err, ok, type Result } from '../../../shared/contracts/result';
+import { createLogger } from '../../../shared/logger/index';
+import { saveImageBytes } from '../fs-archive/images';
+
+export type ValidateSketchEngineInput = Readonly<{
+  url: string;
+  apiKey: string;
+  timeoutMs?: number;
+}>;
+export type ValidateSketchEngineResult = Readonly<{ validUntil: string }>;
+export type DownloadRemoteImageInput = Readonly<{
+  url: string;
+  timeoutMs?: number;
+  timestampMs?: number;
+}>;
+
+type Svc = 'sketch_engine' | 'image_download';
+type Res<T> = Promise<Result<T>>;
+type UrlCfg = Readonly<{ url: string; timeoutMs: number }>;
+
+const log = createLogger('boundary/http-sketch');
+const DEFAULT_TIMEOUT_MS = 15_000;
+const MAX_BYTES = 10 * 1024 * 1024;
+const TRAILING_SLASHES = /\/+$/;
+const userInfoSch = z.object({ valid_until: z.string().trim().min(1) });
+const detailOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const valErr = (path: string, message: string): Result<never> =>
+  err({ code: 'VALIDATION_ERROR', issues: [{ path, message }], message });
+const apiErr = (service: Svc, message: string, statusCode?: number): Result<never> =>
+  err(
+    statusCode !== undefined
+      ? ({ code: 'EXTERNAL_API_ERROR', service, statusCode, message } as const)
+      : ({ code: 'EXTERNAL_API_ERROR', service, message } as const),
+  );
+function parseUrl(rawUrl: string, timeoutMs?: number): Result<UrlCfg> {
+  const url = rawUrl.trim();
+  if (url.length === 0 || !URL.canParse(url)) return valErr('url', 'Invalid http/https URL');
+  const { protocol } = new URL(url);
+  if (protocol !== 'http:' && protocol !== 'https:') return valErr('url', 'Unsupported protocol');
+  const ms = timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  return Number.isFinite(ms) && ms > 0 ? ok({ url, timeoutMs: ms }) : valErr('timeoutMs', 'Bad ms');
+}
+async function readBoundedBytes(res: Response): Res<Buffer> {
+  const len = res.headers.get('content-length');
+  if (len !== null && Number(len) > MAX_BYTES) return valErr('bytes', 'Image exceeds 10 MiB');
+  if (res.body === null) return valErr('bytes', 'Empty image response body');
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BYTES) {
+      await reader.cancel();
+      return valErr('bytes', 'Image exceeds 10 MiB');
+    }
+    chunks.push(value);
+  }
+  return ok(Buffer.concat(chunks, total));
+}
+async function fetchTimed<T>(
+  service: Svc,
+  cfg: UrlCfg,
+  init: Omit<RequestInit, 'signal'>,
+  read: (res: Response) => Res<T>,
+): Res<T> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => {
+    ctrl.abort();
+  }, cfg.timeoutMs);
+  let statusCode: number | undefined;
+  try {
+    const res = await globalThis.fetch(cfg.url, { ...init, signal: ctrl.signal });
+    statusCode = res.status;
+    if (!res.ok) {
+      log.warn('External HTTP non-2xx', { service, url: cfg.url, statusCode });
+      return apiErr(service, `HTTP ${String(statusCode)} from ${service}`, statusCode);
+    }
+    return await read(res);
+  } catch (e: unknown) {
+    const detail = detailOf(e);
+    log.error('External HTTP failed', { service, url: cfg.url, statusCode, detail });
+    return apiErr(service, `${service} failed: ${detail}`, statusCode);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+export async function validateSketchEngine(
+  input: ValidateSketchEngineInput,
+): Res<ValidateSketchEngineResult> {
+  const base = parseUrl(input.url, input.timeoutMs);
+  if (!base.ok) return base;
+  const apiKey = input.apiKey.trim();
+  if (apiKey.length === 0) return valErr('apiKey', 'Sketch Engine API key is required');
+  const url = `${base.value.url.replace(TRAILING_SLASHES, '')}/user_info`;
+  const headers = { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' };
+  const cfg = { url, timeoutMs: base.value.timeoutMs };
+  return fetchTimed('sketch_engine', cfg, { method: 'GET', headers }, async (res) => {
+    const parsed = userInfoSch.safeParse(await res.json());
+    if (!parsed.success) {
+      log.warn('Sketch Engine response missing valid_until', { statusCode: res.status });
+      return apiErr('sketch_engine', 'Sketch Engine response missing valid_until', res.status);
+    }
+    return ok({ validUntil: parsed.data.valid_until });
+  });
+}
+export async function downloadRemoteImage(
+  imagesDir: string,
+  input: DownloadRemoteImageInput,
+): Res<Readonly<{ imageFilename: string }>> {
+  const base = parseUrl(input.url, input.timeoutMs);
+  if (!base.ok) return base;
+  const bytes = await fetchTimed('image_download', base.value, { method: 'GET' }, readBoundedBytes);
+  return bytes.ok ? saveImageBytes(imagesDir, bytes.value, undefined, input.timestampMs) : bytes;
+}
