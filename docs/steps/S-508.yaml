@@ -1,0 +1,92 @@
+id: S-508
+title: "Fix G5 findings D1 (revision-service undoReview isFirstTry rollback) and D2 (revision-prefetch resumePaused circuit-breaker cache eviction)"
+phase: 5
+kind: build
+implementer: neon
+verifier: neon # Isolated invoke_subagent
+depends_on: [S-508t]
+uses_holdout: false
+
+goal: >
+  Fix G5 findings D1 and D2 at their root causes per WORKFLOW.md §7 (Bug protocol):
+  (1) D1 (`src/main/services/revision-service.ts`): replace append-only `reviewedInSession: Set<number>`
+  with per-card active in-session review log ID tracking (`Map<number, Set<number>>`) so `undoReview`
+  cleanly rolls back first-try status when all in-session reviews for a card are undone while
+  preserving `isFirstTry: false` when an earlier in-session review remains.
+  (2) D2 (`src/main/services/revision-prefetch.ts`): inside `syncPrefetchQueue` when
+  `resumePaused && circuitPaused`, evict cache entries where
+  `entry.status === 'failed' && isCircuitBreakerError(entry.error)` before re-enqueuing targets,
+  so cards failed by the circuit-breaker trip recover on resume while isolated per-card failures
+  (e.g. persistent 503 or LLM_SCHEMA_INVALID) remain terminal for background prefetch.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/gates/G5.md
+  - docs/adr/0010-revision-anki-sm2-and-cloze-prefetch.md
+  - src/main/services/revision-service.ts
+  - src/main/services/revision-prefetch.ts
+  - test/services/revision-hardening.test.ts
+  - test/services/revision-service.test.ts
+
+reuse:
+  - "test/services/revision-hardening.test.ts: SHA-256 locked regression suite for D1 & D2"
+  - "src/main/services/revision-prefetch.ts: isCircuitBreakerError"
+
+allowed_paths:
+  - "src/main/services/revision-service.ts"
+  - "src/main/services/revision-prefetch.ts"
+
+diff_budget: 120
+
+out_of_scope:
+  - "Modifying any test file, locked file, boundary module, or src/shared/contracts/**"
+  - "Accessing db.kysely or db.sqlite directly (G4 N2)"
+  - "Using try/catch, .catch(), console.*, JSON.parse, defensive || [] / || '' / || {}, any, or eslint-disable/@ts-expect-error"
+  - "Adding new dependencies or abstractions (W11, W12)"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-508.yaml"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across all 4 tsconfigs"
+  - cmd: "npm run lint"
+    expect: "exit 0 (0 ESLint errors/warnings; files <= 300 lines, fns <= 60 lines)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0 (0 dependency-cruiser violations)"
+  - cmd: "npm run knip"
+    expect: "exit 0 (0 unused exports/files/dependencies)"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (24/24 test suites pass, including locked revision-hardening.test.ts and revision-service.test.ts)"
+  - cmd: "npm run build"
+    expect: "exit 0 (clean Electron + Vite build)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=81 errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-508.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, diff <= 120, 0 directive escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+
+escalate_if:
+  - "Any locked test in test/services/revision-hardening.test.ts conflicts with test/services/revision-service.test.ts or ADR-0010"
+  - "Either modified file exceeds 300 lines or total diff exceeds 120"
+
+notes: >
+  Include a concise root-cause note in your completion report per WORKFLOW.md §7.2:
+  1. **D1 (`src/main/services/revision-service.ts`, currently 184 lines):**
+     - Replace `const reviewedInSession = new Set<number>();` with
+       `const sessionLogsByCard = new Map<number, Set<number>>();`.
+     - Helper `isFirstTryInSession(cardId: number): boolean` returns `(sessionLogsByCard.get(cardId)?.size ?? 0) === 0`.
+     - On successful `recordReview`, add `recRes.value.reviewLog.id` to `sessionLogsByCard` under `card.id`.
+     - In `undoReview`, await `undoReviewRepo(db, input.reviewLogId, nowIso)`; when `res.ok`, delete `input.reviewLogId` from `sessionLogsByCard.get(res.value.id)` and delete the map key when its set becomes empty.
+     - Clear `sessionLogsByCard` inside `resetRevisionState()`.
+  2. **D2 (`src/main/services/revision-prefetch.ts`, currently 272 lines — keep strictly <= 300 lines):**
+     - Inside `syncPrefetchQueue` (`if (resumePaused && circuitPaused)`), loop over `cache.entries()` and `cache.delete(cardId)` whenever `entry.status === 'failed' && isCircuitBreakerError(entry.error)` before clearing `circuitPaused = false`, `pauseError = undefined`, emitting `circuit-resumed`, and running `enqueueEligibleTargets`.
+     - Do NOT delete `'ready'`, `'pending'`, or non-circuit-breaker `'failed'` entries (such as HTTP `503` or `LLM_SCHEMA_INVALID`).
+  3. Leave edits uncommitted in the working tree for isolated verifier inspection.
