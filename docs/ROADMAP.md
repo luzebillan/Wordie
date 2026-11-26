@@ -104,7 +104,7 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-506t | Write and lock tests for `card-service`, `taxonomy-service`, `settings-service`, `boundary/http-sketch`, and `boundary/updater` (`NEW-2`, `DW-1..2`, `GLOS-1..2`, `RV-1..2`, `SET-1..6`, `APP-4`) | test-author | Neon | Neon (subagent) | S-502, S-503 | done |
 | S-506 | Implement `src/main/services/{card,taxonomy,settings}-service.ts`, `src/main/boundary/http-sketch/**`, and `src/main/boundary/updater/**` | build | Neon | Neon (subagent) | S-506t | done |
 | S-507 | Targeted workflow convergence (`diff_budget` 800/1200 + ceiling guard, selective `t`-locking + orchestrator lock check, batched briefs, Stryker scope lock) | governance | Neon | Opus (or Neon → G5) | S-504b | done |
-| G5 | Phase gate 5 | audit | Claude Opus | owner | S-504b, S-505, S-506, S-507 | todo |
+| G5 | Phase gate 5 | audit | Claude Opus | owner | S-504b, S-505, S-506, S-507 | ready |
 
 ## Phase 6: Features (goal: Rewrite pipeline verified on visible + hidden test sets, IPC wiring, and full React UI)
 
