@@ -20,7 +20,7 @@ This process assumes **workers can be wrong or misleading** and that **the human
 
 ### Implementer eligibility
 - **Neon (routine tier, `diff_budget` ≤ 200):** when the contract and locked tests already exist and the step touches no prompt, schema, migration, retrieval, or UI logic (`Hydrogen` permitted as optional manual backup).
-- **Neon (full tier, `diff_budget` ≤ 400):** complex `build`, `test-author`, `research`, `ops`, and `governance` implementation steps. Any `governance` step verified by `Neon` (instead of `Claude Opus 5.5`) is automatically pinned to the mandatory `Claude Opus 5.5` inspection list for the next Phase Gate `G<n>`.
+- **Neon (full tier, `diff_budget` ≤ 800; ≤ 1200 for Phase 6 UI pages `S-604`–`S-608`):** complex `build`, `test-author`, `research`, `ops`, and `governance` implementation steps. `scripts/check_scope.py` machine-enforces these brief ceilings strictly (granting `1200` only to `kind: build` briefs whose `allowed_paths` are exclusively non-boundary `src/renderer/**` UI paths plus `test/**`, rejecting `src/renderer/boundary/**` overlap and mixed main+renderer briefs). Any `governance` step verified by `Neon` (instead of `Claude Opus 5.5`) is automatically pinned to the mandatory `Claude Opus 5.5` inspection list for the next Phase Gate `G<n>`.
 - **Claude Opus 5.5:** all `kind: audit` Phase Gates (`G3`–`G7`, non-negotiable) and 3rd-rejection escalations.
 
 ## 2. Step lifecycle
@@ -30,7 +30,7 @@ flowchart TD
     A["Orchestrator picks next ready step<br/>(all deps done)"] --> B{"Brief exists?"}
     B -- no --> C["Orchestrator writes brief from template/ADRs"]
     C --> D
-    B -- yes --> D{"Code step?"}
+    B -- yes --> D{"Pre-locked test step?"}
     D -- yes --> E["Test-author subagent (isolated)<br/>writes failing tests, then locks them"]
     D -- no --> F
     E --> F["Implementer subagent executes brief"]
@@ -38,12 +38,15 @@ flowchart TD
     G -- red --> F
     G -- green --> H["Verifier subagent (isolated, zero edits)<br/>reruns acceptance + checklist"]
     H -- reject --> F
-    H -- approve --> I["Orchestrator: ledger → done,<br/>STATUS.md updated, commit"]
+    H -- approve --> I["Orchestrator: lock new tests (--lock-test),<br/>ledger → done, STATUS.md updated, commit"]
     F -- "ESCALATION / 3rd reject" --> J["Claude Opus 5.5 audit/governance<br/>or human question"]
 ```
 
 - An implementer gets **at most 3 reject cycles**. After the 3rd rejection the step is escalated to `Claude Opus 5.5`, because the brief or contract is probably wrong.
 - Each step = one isolated subagent execution + isolated verification = one commit (or small series), with message `type(S-xxx): summary`.
+- **Selective pre-locked test steps (`S-xxxt`):** separate pre-implementation `test-author` + SHA-256 test-locking steps are mandatory for all high-risk algorithmic, data-integrity, boundary, and contract steps (remaining: `S-505t`, `S-506t`, `S-601t`, `S-602t`, `S-603t`). Phase 6 UI page steps (`S-604`–`S-608`) author implementation and tests in a single step verified by an isolated verifier subagent, and the Orchestrator **must** lock all newly added test files via `scripts/check_locked_manifest.py --lock-test` during the closeout commit (machine-enforced by `scripts/check_scope.py`, which fails any `chore(orchestrator)` commit leaving unlocked `test/**/*.{test,spec}.{ts,tsx}` files outside `test/harness/**`).
+- **Orchestrator batching:** pre-write briefs for 3–4 dependency-ready steps in a single `chore(orchestrator)` commit, and combine step closeout (`done` + `--lock-test` + next `ready`) into one commit.
+- **Stryker mutation scope:** locked to `stryker.config.mjs` verbatim (`src/domain/**/*.ts`, `src/text/lang/**/*.ts`, `src/main/services/rewrite-service.ts`, `src/main/services/migration-service.ts`). Targeted `--mutate` is permitted only for per-step local acceptance; CI and `scripts/check_gate.py` always run full `npm run mutation`.
 
 ## 3. Reports (evidence format)
 

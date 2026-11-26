@@ -17,6 +17,19 @@ ORCHESTRATOR_PATHS = ["docs/ROADMAP.md", "docs/STATUS.md", "docs/steps/*.yaml", 
 COMMIT_RE = re.compile(r"^(feat|fix|chore|docs|refactor|test|ci|build|perf)\((S-\d{3}[a-z]?|G\d+|orchestrator)\): .{1,85}$")
 ESCAPE_RE = re.compile(r"\beslint-disable\b|@(?:ts-ignore|ts-expect-error|ts-nocheck)\b")
 SHA256_RE = re.compile(r"\A[0-9a-f]{64}\Z")
+TEST_SUFFIXES = (".test.ts", ".test.tsx", ".spec.ts", ".spec.tsx")
+
+def _is_ui_pat(pat: str) -> bool:
+    norm = pat.replace("\\", "/")
+    return norm.startswith("src/renderer/") and not norm.startswith("src/renderer/boundary/") and not match_glob("src/renderer/boundary/index.ts", norm)
+
+def check_orchestrator_test_locks(tracked_tests: list[str], manifest: dict[str, Any]) -> list[str]:
+    locked = {p.replace("\\", "/") for p in manifest.get("lockedTestFiles", [])}
+    unlocked = sorted(
+        norm for raw in tracked_tests
+        if (norm := raw.replace("\\", "/")) and norm.endswith(TEST_SUFFIXES) and not match_glob(norm, "test/harness/**") and norm not in locked
+    )
+    return [f"unlocked test file(s) present after orchestrator commit: {unlocked}"] if unlocked else []
 
 def _clean_scalar(raw: str) -> str:
     quote: str | None = None
@@ -148,6 +161,11 @@ def check_changes(
     locked_globs = list(dict.fromkeys(LOCKED_GLOBS + list(manifest.get("lockedGlobs", []))))
     locked_tests = {p.replace("\\", "/") for p in manifest.get("lockedTestFiles", [])}
     allowed, budget, kind, errors = list(brief["allowed_paths"]), int(brief["diff_budget"]), str(brief["kind"]), []
+    th = json.loads(THRESHOLDS_PATH.read_text(encoding="utf-8"))
+    is_ui = kind == "build" and any(_is_ui_pat(p) for p in allowed) and all(_is_ui_pat(p) or p.replace("\\", "/").startswith("test/") for p in allowed)
+    ceiling = int(th["diffBudgetUi"]) if is_ui else int(th["diffBudgetDefault"])
+    if budget <= 0 or budget > ceiling:
+        errors.append(f"{label}: diff_budget {budget} violates ceiling (1..{ceiling})")
     for rel in sorted(counts):
         if not any(match_glob(rel, pat) for pat in allowed):
             errors.append(f"{label}: path outside allowed_paths: {rel}")
@@ -191,6 +209,13 @@ def _brief_for_scope(scope: str) -> dict[str, Any]:
         raise FileNotFoundError(f"Step brief not found: {path}")
     return parse_brief(path)
 
+def _check_orchestrator_ref(ref: str, label: str) -> list[str]:
+    manifest = _load_manifest_at(ref)
+    if manifest is None:
+        return [f"{label}: cannot load manifest at {ref} for test-lock check"]
+    tracked = [p for p in _git("ls-tree", "-r", "--name-only", "-z", ref, "test").split("\0") if p]
+    return [f"{label}: {e}" for e in check_orchestrator_test_locks(tracked, manifest)]
+
 def _check_commit_range(base: str, head: str, brief_path: pathlib.Path | None) -> list[str]:
     errors: list[str] = []
     for c in [x for x in _git("rev-list", "--no-merges", "--reverse", f"{base}..{head}").splitlines() if x]:
@@ -208,12 +233,16 @@ def _check_commit_range(base: str, head: str, brief_path: pathlib.Path | None) -
                 base_m = _load_manifest_at(f"{c}~1")
                 pair = _load_manifest_pair(f"{c}~1", c) if brief["kind"] == "orchestrator" and MANIFEST_REL in counts else None
                 errors.extend(check_changes(brief, counts, statuses, f"{c[:7]}({scope})", pair, base_m))
+                if brief["kind"] == "orchestrator":
+                    errors.extend(_check_orchestrator_ref(c, f"{c[:7]}({scope})"))
     if brief_path:
         brief = parse_brief(brief_path)
         counts, statuses = _collect_diff(f"{base}..{head}")
         base_m = _load_manifest_at(base)
         pair = _load_manifest_pair(base, head) if brief["kind"] == "orchestrator" and MANIFEST_REL in counts else None
         errors.extend(check_changes(brief, counts, statuses, f"{base[:7]}..{head[:7]}", pair, base_m))
+        if brief["kind"] == "orchestrator":
+            errors.extend(_check_orchestrator_ref(head, f"{base[:7]}..{head[:7]}"))
     return errors
 
 def main() -> int:
@@ -238,6 +267,10 @@ def main() -> int:
         base_m = _load_manifest_at("HEAD")
         pair = _load_manifest_pair("HEAD", None) if brief["kind"] == "orchestrator" and MANIFEST_REL in counts else None
         errors = check_changes(brief, counts, statuses, f"working-tree({args.brief.name})", pair, base_m)
+        if brief["kind"] == "orchestrator":
+            cur_m = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+            tracked = [p for p in _git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "test").split("\0") if p and (REPO_ROOT / p).is_file()]
+            errors.extend(f"working-tree({args.brief.name}): {e}" for e in check_orchestrator_test_locks(tracked, cur_m))
     elif args.base and args.head:
         errors = _check_commit_range(args.base, args.head, args.brief)
     else:
