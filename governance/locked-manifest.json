@@ -32,9 +32,11 @@
     "test/boundary/taxonomy-review-settings-repo.test.ts",
     "test/boundary/v2-loader.test.ts",
     "test/domain/cards.test.ts",
+    "test/domain/search.test.ts",
     "test/services/backup-migration-hardening.test.ts",
     "test/services/backup-service.test.ts",
     "test/services/migration-service.test.ts",
+    "test/services/search-service.test.ts",
     "test/text/lang.test.ts"
   ],
   "files": {
@@ -100,9 +102,11 @@
     "test/boundary/taxonomy-review-settings-repo.test.ts": "37c1726717585fbe7f2d89651a1447955660a59bb0de54d535ddc83139498965",
     "test/boundary/v2-loader.test.ts": "161afa791dad0ef84c7108061fae68cd004776857cce78c626fd9c84a5881f04",
     "test/domain/cards.test.ts": "206a289dfd3a7befe3f5da48cf02cedf989f7cf96de4eb3eb77e865a8092b35f",
+    "test/domain/search.test.ts": "261557d55cf010779ea21f3ca249476d812d0beb492deec17a405e1d67e7672e",
     "test/services/backup-migration-hardening.test.ts": "2c29d5bafc3f5ddfd5e46a76b09bcdc63a626a03fb84c303bb7f92d370dc49e0",
     "test/services/backup-service.test.ts": "8f3060c8e2662229437bc454d91da92d3bd8d4233469880a8809d46b29757cb8",
     "test/services/migration-service.test.ts": "16f0eafe9b46d4e2d11821712c789ce00337d7e4f9dc85b1221a51b7d87912da",
+    "test/services/search-service.test.ts": "445c01e3e747764565fa3ddd5718762812575848eb959f1bcdcd8223efb7401b",
     "test/text/lang.test.ts": "217ae518e711c9d2d674e1085733e2315d5e5ad3cc1e12a1eb3dcac28f9e8ce8",
     "tsconfig.base.json": "a89e552cdf56276903e2f4c23bb9e0899ddbc4bb128327784eac681fee541a9f",
     "tsconfig.json": "20bdf0205e66151b2a3c72bcff96e7c7b5049e332feb0c23103bdd623e28d948",
