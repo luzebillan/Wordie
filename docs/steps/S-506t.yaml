@@ -1,0 +1,120 @@
+id: S-506t
+title: "Write and lock tests for card-service, taxonomy-service, settings-service, boundary/http-sketch, and boundary/updater (NEW-2, DW-1..2, GLOS-1..2, RV-1..2, SET-1..6, APP-4)"
+phase: 5
+kind: test-author
+implementer: neon
+verifier: neon
+depends_on: [S-502, S-503]
+uses_holdout: false
+
+goal: >
+  Author SHA-256 lockable unit/contract/integration tests across 4 test files covering the
+  remaining Phase 5 boundaries and services: `test/boundary/http-sketch.test.ts` (Sketch Engine
+  credential validation + remote image download via localhost HTTP), `test/boundary/updater.test.ts`
+  (updater action state machine, download cancellation, push events, typed `UPDATER_ERROR`),
+  `test/services/settings-taxonomy-service.test.ts` (15 `AppSettings` defaults/validation/merge,
+  24 `ShortcutId` defaults, 9 default prompts, rejected removed v2 SRS keys, and taxonomy CRUD/migration
+  delegation), and `test/services/card-service.test.ts` (atomic card create/update + C3 embedding,
+  no silent embedder fallback on save, batch delete/reset, counters, image upload/download, and all
+  4 AI card-generation helpers over localhost HTTP).
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - docs/ARCHITECTURE.md
+  - docs/CONTRACTS.md
+  - docs/adr/0005-archive-policy-and-prompt-overrides.md
+  - docs/adr/0008-error-model-and-result-types.md
+  - docs/adr/0010-revision-anki-sm2-and-cloze-prefetch.md
+  - src/shared/contracts/cards.ts
+  - src/shared/contracts/settings.ts
+  - src/shared/contracts/prompts.ts
+  - src/shared/contracts/ipc.ts
+  - src/shared/contracts/errors.ts
+  - src/shared/contracts/result.ts
+  - src/main/boundary/db/repos/cards-repo.ts
+  - src/main/boundary/db/repos/taxonomy-repo.ts
+  - src/main/boundary/db/repos/settings-repo.ts
+  - src/main/boundary/fs-archive/images.ts
+  - src/main/boundary/llm-gateway/index.ts
+  - src/main/boundary/embedder/index.ts
+  - governance/boundary-allowlist.json
+  - eslint.config.mjs
+
+reuse:
+  - "vitest: describe, it, expect, afterEach"
+  - "node:http: createServer (real localhost HTTP server for Sketch Engine, image download, and AI generation tests)"
+  - "src/main/boundary/db/connection: openDatabase, DbHandle"
+  - "src/main/boundary/embedder: EMBEDDING_DIMS, resetEmbedderCache"
+  - "src/main/boundary/fs-archive/images: readLocalImage"
+
+allowed_paths:
+  - "test/boundary/http-sketch.test.ts"
+  - "test/boundary/updater.test.ts"
+  - "test/services/settings-taxonomy-service.test.ts"
+  - "test/services/card-service.test.ts"
+
+diff_budget: 800
+
+out_of_scope:
+  - "Implementing any file under src/** (S-506)"
+  - "Editing governance/locked-manifest.json (orchestrator locks tests after approval)"
+  - "Using vi.mock, globalThis.fetch, JSON.parse, language-sniffing regexes, eslint-disable, @ts-ignore, @ts-expect-error, .skip, or .only"
+  - "Making external network calls (use ephemeral localhost node:http servers only)"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-506t.yaml"
+
+acceptance:
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-506t.yaml --working-tree"
+    expect: "exit 0 (only the 4 allowed test files added, diff <= 800, 0 escapes)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (0 manifest errors)"
+  - cmd: "npx prettier --check test/boundary/http-sketch.test.ts test/boundary/updater.test.ts test/services/settings-taxonomy-service.test.ts test/services/card-service.test.ts"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B -c \"import subprocess; files=['test/boundary/http-sketch.test.ts','test/boundary/updater.test.ts','test/services/settings-taxonomy-service.test.ts','test/services/card-service.test.ts']; bad=[f for f in files if subprocess.run(f'npx vitest run {f}',shell=True,capture_output=True).returncode==0]; assert not bad, f'Expected TDD red failures: {bad}'; print('OK: all 4 S-506t test suites fail red before S-506')\""
+    expect: "OK: all 4 S-506t test suites fail red before S-506"
+  - cmd: "node --input-type=module -e \"import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { ESLint } from 'eslint'; import ts from 'typescript'; import v3Config from './eslint.config.mjs'; const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'wordie_s506t_')); try { for (const d of ['src/shared/contracts','src/shared/logger','src/text/lang','src/domain/cards','src/main/boundary/db/repos','src/main/boundary/fs-archive','src/main/boundary/embedder','src/main/boundary/llm-gateway','src/main/boundary/http-sketch','src/main/boundary/updater','src/main/services','test/boundary','test/services']) fs.mkdirSync(path.join(tmp,d),{recursive:true}); const cp=(s)=>fs.copyFileSync(s,path.join(tmp,s)); for (const f of ['cards.ts','errors.ts','result.ts','settings.ts','prompts.ts','ipc.ts']) cp('src/shared/contracts/'+f); cp('src/shared/logger/index.ts'); for (const f of ['types.ts','en.ts','zh.ts']) cp('src/text/lang/'+f); cp('src/domain/cards/index.ts'); for (const f of ['connection.ts','migrations.ts','schema.ts','mappers.ts']) cp('src/main/boundary/db/'+f); for (const f of ['cards-repo.ts','taxonomy-repo.ts','settings-repo.ts']) cp('src/main/boundary/db/repos/'+f); cp('src/main/boundary/fs-archive/images.ts'); cp('src/main/boundary/embedder/index.ts'); for (const f of ['index.ts','prompts.ts']) cp('src/main/boundary/llm-gateway/'+f); fs.writeFileSync(path.join(tmp,'src/main/boundary/http-sketch/index.d.ts'),\\\"import type { Result } from '../../../shared/contracts/result';\\nexport type ValidateSketchEngineInput = Readonly<{ url: string; apiKey: string; timeoutMs?: number }>;\\nexport type ValidateSketchEngineResult = Readonly<{ validUntil: string }>;\\nexport type DownloadRemoteImageInput = Readonly<{ url: string; timeoutMs?: number; timestampMs?: number }>;\\nexport declare function validateSketchEngine(input: ValidateSketchEngineInput): Promise<Result<ValidateSketchEngineResult>>;\\nexport declare function downloadRemoteImage(imagesDir: string, input: DownloadRemoteImageInput): Promise<Result<Readonly<{ imageFilename: string }>>>;\\n\\\"); fs.writeFileSync(path.join(tmp,'src/main/boundary/updater/index.d.ts'),\\\"import type { UpdaterEvent } from '../../../shared/contracts/ipc';\\nimport type { Result } from '../../../shared/contracts/result';\\nexport type UpdaterAction = 'get-version' | 'check' | 'start-download' | 'cancel-download' | 'quit-and-install';\\nexport type UpdaterControlResult = Readonly<{ version: string; updateAvailable?: boolean }>;\\nexport type UpdaterCancellationToken = Readonly<{ cancel: () => void }>;\\nexport type UpdaterDriver = Readonly<{ currentVersion: string; autoDownload: boolean; checkForUpdates: () => Promise<Readonly<{ updateAvailable: boolean; version?: string }>>; downloadUpdate: (token: UpdaterCancellationToken) => Promise<void>; quitAndInstall: () => void; onEvent?: (listener: (event: UpdaterEvent) => void) => () => void }>;\\nexport type UpdaterOptions = Readonly<{ driver?: UpdaterDriver; onEvent?: (event: UpdaterEvent) => void }>;\\nexport declare function handleUpdaterControl(input: Readonly<{ action: UpdaterAction }>, options?: UpdaterOptions): Promise<Result<UpdaterControlResult>>;\\nexport declare function resetUpdaterState(): void;\\n\\\"); fs.writeFileSync(path.join(tmp,'src/main/services/settings-service.d.ts'),\\\"import type { AppSettings, PromptId, ShortcutId } from '../../shared/contracts/settings';\\nimport type { Result } from '../../shared/contracts/result';\\nimport type { DbHandle } from '../boundary/db/connection';\\nimport type { LlmGatewayConfig, ValidateAiApiInput, ValidateAiApiResult } from '../boundary/llm-gateway';\\nimport type { ValidateSketchEngineInput, ValidateSketchEngineResult } from '../boundary/http-sketch';\\nexport type GetSettingsResult = Readonly<{ settings: AppSettings; defaultPrompts: Record<PromptId, string>; defaultShortcuts: Record<ShortcutId, string> }>;\\nexport type SettingsServiceOptions = Readonly<{ promptsDir?: string; timeoutMs?: number }>;\\nexport declare const DEFAULT_SHORTCUTS: Readonly<Record<ShortcutId, string>>;\\nexport declare const DEFAULT_SETTINGS: AppSettings;\\nexport declare function getSettings(db: DbHandle, options?: SettingsServiceOptions): Promise<Result<GetSettingsResult>>;\\nexport declare function saveSettings(db: DbHandle, patch: unknown): Promise<Result<AppSettings>>;\\nexport declare function buildLlmGatewayConfig(db: DbHandle, options?: SettingsServiceOptions): Promise<Result<LlmGatewayConfig>>;\\nexport declare function validateSettingsAiApi(input: ValidateAiApiInput): Promise<Result<ValidateAiApiResult>>;\\nexport declare function validateSettingsSketchEngine(input: ValidateSketchEngineInput): Promise<Result<ValidateSketchEngineResult>>;\\n\\\"); fs.writeFileSync(path.join(tmp,'src/main/services/taxonomy-service.d.ts'),\\\"import type { TaxonomyTag } from '../../shared/contracts/cards';\\nimport type { Result } from '../../shared/contracts/result';\\nimport type { DbHandle } from '../boundary/db/connection';\\nimport type { OrphanedTagItem, TagMigrationMapping, TaxonomyCountItem, TaxonomySortItem } from '../boundary/db/repos/taxonomy-repo';\\nexport declare function getTaxonomyCounts(db: DbHandle): Promise<Result<readonly TaxonomyCountItem[]>>;\\nexport declare function upsertTaxonomyField(db: DbHandle, input: Readonly<TaxonomyTag & { sortOrder?: number }>): Promise<Result<TaxonomyTag>>;\\nexport declare function deleteTaxonomyField(db: DbHandle, input: Readonly<{ domain: string; field?: string }>): Promise<Result<Readonly<{ deletedCount: number }>>>;\\nexport declare function reorderTaxonomyFields(db: DbHandle, input: Readonly<{ items: readonly TaxonomySortItem[] }>): Promise<Result<Readonly<{ updatedCount: number }>>>;\\nexport declare function migrateGlossaryDomain(db: DbHandle, input: Readonly<{ fromDomain: string; toDomain: string }>): Promise<Result<Readonly<{ updatedCards: number }>>>;\\nexport declare function migrateGlossaryField(db: DbHandle, input: Readonly<{ domain: string; fromField: string; toField: string; targetDomain?: string }>): Promise<Result<Readonly<{ updatedCards: number }>>>;\\nexport declare function getOrphanedGlossaryTags(db: DbHandle): Promise<Result<readonly OrphanedTagItem[]>>;\\nexport declare function batchMigrateGlossaryTags(db: DbHandle, input: Readonly<{ mappings: readonly TagMigrationMapping[] }>): Promise<Result<Readonly<{ updatedCards: number }>>>;\\n\\\"); fs.writeFileSync(path.join(tmp,'src/main/services/card-service.d.ts'),\\\"import type { CardEntity, CardKind, SrsState, TaxonomyTag } from '../../shared/contracts/cards';\\nimport type { PromptOutputMap } from '../../shared/contracts/prompts';\\nimport type { Result } from '../../shared/contracts/result';\\nimport type { CardCounter } from '../../domain/cards';\\nimport type { DbHandle } from '../boundary/db/connection';\\nimport type { EmbedderOptions } from '../boundary/embedder';\\nexport type GetCardsInput = Readonly<{ kind?: CardKind; state?: SrsState; tag?: TaxonomyTag }>;\\nexport type EmbedTextFn = (text: string) => Promise<Result<Float32Array>>;\\nexport type CardServiceOptions = Readonly<{ nowIso?: string; timestampMs?: number; embedder?: EmbedderOptions; embedText?: EmbedTextFn; promptsDir?: string; timeoutMs?: number }>;\\nexport declare function getCards(db: DbHandle, input?: GetCardsInput): Promise<Result<readonly CardEntity[]>>;\\nexport declare function getCard(db: DbHandle, input: Readonly<{ id: number }>): Promise<Result<CardEntity>>;\\nexport declare function createCard(db: DbHandle, input: unknown, options?: CardServiceOptions): Promise<Result<CardEntity>>;\\nexport declare function updateCard(db: DbHandle, input: Readonly<{ id: number; patch: unknown }>, options?: CardServiceOptions): Promise<Result<CardEntity>>;\\nexport declare function deleteCards(db: DbHandle, input: Readonly<{ ids: readonly number[] }>): Promise<Result<Readonly<{ deletedCount: number }>>>;\\nexport declare function resetCardsProgress(db: DbHandle, input: Readonly<{ ids: readonly number[] }>, options?: CardServiceOptions): Promise<Result<Readonly<{ resetCount: number }>>>;\\nexport declare function incrementCardCounter(db: DbHandle, input: Readonly<{ id: number; counter: CardCounter }>, options?: CardServiceOptions): Promise<Result<CardEntity>>;\\nexport declare function uploadLocalImage(imagesDir: string, input: Readonly<{ sourcePath: string }>, options?: CardServiceOptions): Promise<Result<Readonly<{ imageFilename: string }>>>;\\nexport declare function downloadCardImage(imagesDir: string, input: Readonly<{ url: string }>, options?: CardServiceOptions): Promise<Result<Readonly<{ imageFilename: string }>>>;\\nexport declare function generateExpression(db: DbHandle, input: Readonly<{ expression: string; context?: string }>, options?: CardServiceOptions): Promise<Result<PromptOutputMap['generate-expression']>>;\\nexport declare function generateDailyWord(db: DbHandle, input: Readonly<{ promptZh: string; context?: string }>, options?: CardServiceOptions): Promise<Result<PromptOutputMap['generate-daily-word']>>;\\nexport declare function generateGlossary(db: DbHandle, input: Readonly<{ term: string; context?: string }>, options?: CardServiceOptions): Promise<Result<PromptOutputMap['generate-glossary']>>;\\nexport declare function generateReadyVersion(db: DbHandle, input: Readonly<{ text: string }>, options?: CardServiceOptions): Promise<Result<PromptOutputMap['generate-ready-version']>>;\\n\\\"); for (const f of ['test/boundary/http-sketch.test.ts','test/boundary/updater.test.ts','test/services/settings-taxonomy-service.test.ts','test/services/card-service.test.ts']) cp(f); const base=JSON.parse(fs.readFileSync('tsconfig.base.json','utf8')); fs.writeFileSync(path.join(tmp,'tsconfig.json'),JSON.stringify({compilerOptions:{...base.compilerOptions,lib:['ES2023'],types:['node'],typeRoots:[path.resolve('node_modules/@types')],paths:{vitest:[path.resolve('node_modules/vitest')],zod:[path.resolve('node_modules/zod')],kysely:[path.resolve('node_modules/kysely')],'better-sqlite3':[path.resolve('node_modules/better-sqlite3')],'@huggingface/transformers':[path.resolve('node_modules/@huggingface/transformers')]}},include:['src/**/*.ts','test/**/*.ts']},null,2)); const parsed=ts.readConfigFile(path.join(tmp,'tsconfig.json'),ts.sys.readFile); const cfg=ts.parseJsonConfigFileContent(parsed.config,ts.sys,tmp); const prog=ts.createProgram(cfg.fileNames,cfg.options); const diags=ts.getPreEmitDiagnostics(prog).filter(d=>d.file&&d.file.fileName.replace(/\\\\/g,'/').includes('/test/')); if(diags.length>0){throw new Error('TS errors: '+diags.map(d=>path.basename(d.file.fileName)+':'+ts.flattenDiagnosticMessageText(d.messageText,' ')).join('; '));} const adapted=v3Config.map(c=>c.languageOptions?.parserOptions?{...c,languageOptions:{...c.languageOptions,parserOptions:{...c.languageOptions.parserOptions,projectService:false,project:path.join(tmp,'tsconfig.json'),tsconfigRootDir:tmp}}}:c); const eslint=new ESLint({cwd:tmp,overrideConfigFile:true,overrideConfig:adapted}); const res=await eslint.lintFiles(['test/boundary/http-sketch.test.ts','test/boundary/updater.test.ts','test/services/settings-taxonomy-service.test.ts','test/services/card-service.test.ts'].map(f=>path.join(tmp,f))); const msgs=res.flatMap(r=>r.messages.map(m=>path.basename(r.filePath)+':'+m.line+':'+m.ruleId+':'+m.message)); if(msgs.length>0){throw new Error('ESLint errors: '+msgs.join('; '));} console.log('OK: all 4 S-506t test files pass strict tsc and v3 ESLint (0 errors)'); } finally { fs.rmSync(tmp,{recursive:true,force:true}); }\""
+    expect: "OK: all 4 S-506t test files pass strict tsc and v3 ESLint (0 errors)"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0, hits=0"
+
+escalate_if:
+  - "Any contract contradicts SPEC.md, CONTRACTS.md, ADR-0005, ADR-0008, or ADR-0010"
+  - "Any test file exceeds ESLint max-lines (300) or total diff exceeds 800"
+
+notes: >
+  Keep EVERY test file <= 210 lines (total <= 780), every function/callback <= 60 lines, complexity <= 12,
+  nesting depth <= 3. Import and reference ALL exported symbols from the 5 `.d.ts` contracts above so
+  `knip` reports 0 unused exports in `S-506`.
+  1. `test/boundary/http-sketch.test.ts`: localhost HTTP server testing `validateSketchEngine` (valid 200 JSON
+     with `valid_until`, missing/invalid URL or empty `apiKey` -> `VALIDATION_ERROR`, HTTP 401/500/non-JSON
+     -> `EXTERNAL_API_ERROR` with `service: 'sketch_engine'`, timeout -> `EXTERNAL_API_ERROR`) and
+     `downloadRemoteImage` (valid PNG/WebP saved as `img_<13>_<8>.<ext>` readable by `readLocalImage`,
+     non-http URL -> `VALIDATION_ERROR`, HTTP 404 -> `EXTERNAL_API_ERROR` `service: 'image_download'`,
+     corrupt non-image bytes -> `VALIDATION_ERROR`).
+  2. `test/boundary/updater.test.ts`: injected `UpdaterDriver` testing `get-version`, `check` (update
+     available + unavailable + error -> `UPDATER_ERROR` stage `'check'`), `start-download` +
+     `cancel-download` (verifies cancellation token invoked + `download` error -> `UPDATER_ERROR` stage
+     `'download'`), `quit-and-install` (success + error -> `UPDATER_ERROR` stage `'install'`), forwarded
+     `UpdaterEvent` push listener, and `resetUpdaterState()`.
+  3. `test/services/settings-taxonomy-service.test.ts`: in-memory SQLite testing `getSettings` (returns all
+     15 `DEFAULT_SETTINGS`, all 24 `DEFAULT_SHORTCUTS` including `revision.edit === 'Ctrl+E'`, and all 9
+     `defaultPrompts`), `saveSettings` (valid partial update persisted & merged, rejects out-of-range
+     `semanticMatchDistance`/`rewriteDivider`, negative `practiceUsageCount`, unknown keys such as removed
+     `easyThreshold`/`srsReward` with `VALIDATION_ERROR`), `buildLlmGatewayConfig`, `validateSettingsAiApi`
+     & `validateSettingsSketchEngine` (localhost HTTP), plus all 8 `taxonomy-service` functions
+     (`getTaxonomyCounts`, `upsertTaxonomyField`, `deleteTaxonomyField`, `reorderTaxonomyFields`,
+     `migrateGlossaryDomain`, `migrateGlossaryField`, `getOrphanedGlossaryTags`, `batchMigrateGlossaryTags`,
+     including validation errors for invalid `sortOrder` / empty names).
+  4. `test/services/card-service.test.ts`: in-memory SQLite + temp `imagesDir` + localhost HTTP server:
+     - `createCard` / `updateCard` (validates via `domain/cards`, computes C3 embedding via `embedText`,
+       persists atomically, returns `EMBEDDER_ERROR` without silent fallback when embedder fails, `NOT_FOUND`
+       on unknown update ID, `VALIDATION_ERROR` on bad payload).
+     - `getCards`, `getCard`, `deleteCards`, `resetCardsProgress`, `incrementCardCounter` (including validation
+       for empty `ids` or non-positive IDs).
+     - `uploadLocalImage` (real PNG temp file -> `img_...png`) and `downloadCardImage` (localhost HTTP PNG).
+     - `generateExpression`, `generateDailyWord`, `generateGlossary` (verifies `existingDomains` passed into
+       prompt!), and `generateReadyVersion` over localhost HTTP + `LLM_UNCONFIGURED` when `aiKey` is empty.
+  Clean up servers, temp dirs, DB handles, `resetUpdaterState()`, and `resetEmbedderCache()` in `afterEach`.
+  Leave all 4 test files uncommitted in the working tree for isolated verifier inspection.

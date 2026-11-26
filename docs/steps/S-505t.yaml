@@ -1,0 +1,120 @@
+id: S-505t
+title: "Write and lock unit/service tests for standard Anki SM-2 4-button scheduling, session requeue, undo, and bounded cloze prefetch (REV-1..6, LIB-3, ADR-0010)"
+phase: 5
+kind: test-author
+implementer: neon
+verifier: neon
+depends_on: [S-403b]
+uses_holdout: false
+
+goal: >
+  Author high-signal, mutation-resistant unit tests in `test/domain/srs.test.ts` (targeting
+  `src/domain/srs/index.ts`, Stryker >= 70%) and service integration tests in
+  `test/services/revision-service.test.ts` (targeting `src/main/services/revision-service.ts`)
+  covering every `ADR-0010` rule: 4-button Anki SM-2 transitions across states `0..3`, `03:00`
+  local logical-day cutoff, all 5 Anki fuzz bands, reset-to-New, session requeue & shuffle,
+  atomic `reviewCard` + `review_logs` (`isCorrect`, `isFirstTry`), `undoReview`, `getDashboardStats`,
+  and Option 1+ bounded cloze prefetch (`K = 3`, concurrency `<= 2`, shuffle-safe cache, requeue
+  epoch invalidation, 1 transient 5xx/timeout retry, and 401/429/unconfigured circuit-breaker).
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - docs/ARCHITECTURE.md
+  - docs/CONTRACTS.md
+  - docs/adr/0008-error-model-and-result-types.md
+  - docs/adr/0010-revision-anki-sm2-and-cloze-prefetch.md
+  - src/shared/contracts/cards.ts
+  - src/shared/contracts/ipc.ts
+  - src/shared/contracts/prompts.ts
+  - src/shared/contracts/errors.ts
+  - src/shared/contracts/result.ts
+  - src/main/boundary/db/repos/cards-repo.ts
+  - src/main/boundary/db/repos/review-logs-repo.ts
+  - src/main/boundary/db/repos/settings-repo.ts
+  - src/main/boundary/llm-gateway/index.ts
+  - test/boundary/llm-gateway.test.ts
+  - eslint.config.mjs
+
+reuse:
+  - "vitest: describe, it, expect, afterEach"
+  - "node:http: createServer (real localhost HTTP server for llm-gateway cloze prefetch tests; zero fetch mocks)"
+  - "src/domain/cards: createNewCardDefaults, validateCreateCardInput"
+  - "src/main/boundary/db/connection: openDatabase, DbHandle"
+  - "src/main/boundary/db/repos/cards-repo: insertCard"
+  - "src/main/boundary/db/repos/review-logs-repo: listReviewLogs"
+  - "src/main/boundary/db/repos/settings-repo: setSettings"
+
+allowed_paths:
+  - "test/domain/srs.test.ts"
+  - "test/services/revision-service.test.ts"
+
+diff_budget: 650
+
+out_of_scope:
+  - "Implementing src/domain/srs/** or src/main/services/revision-service.ts (S-505)"
+  - "Editing governance/locked-manifest.json (orchestrator locks tests after approval)"
+  - "Using vi.mock, globalThis.fetch, JSON.parse, language-sniffing regexes, eslint-disable, @ts-ignore, @ts-expect-error, .skip, or .only"
+  - "Quoting archived v2 card text or editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-505t.yaml"
+
+acceptance:
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-505t.yaml --working-tree"
+    expect: "exit 0 (only test/domain/srs.test.ts and test/services/revision-service.test.ts added, diff <= 650, 0 escapes)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=74 errors=0)"
+  - cmd: "npx prettier --check test/domain/srs.test.ts test/services/revision-service.test.ts"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B -c \"import subprocess; r1=subprocess.run('npx vitest run test/domain/srs.test.ts',shell=True,capture_output=True,text=True); r2=subprocess.run('npx vitest run test/services/revision-service.test.ts',shell=True,capture_output=True,text=True); assert r1.returncode!=0 and r2.returncode!=0, 'Expected TDD red failures before S-505'; print('OK: TDD red failures verified (missing S-505 implementation)')\""
+    expect: "OK: TDD red failures verified (missing S-505 implementation)"
+  - cmd: "node --input-type=module -e \"import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { ESLint } from 'eslint'; import ts from 'typescript'; import v3Config from './eslint.config.mjs'; const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'wordie_s505t_')); try { for (const d of ['src/shared/contracts','src/shared/logger','src/text/lang','src/domain/cards','src/domain/srs','src/main/boundary/db/repos','src/main/services','test/domain','test/services']) fs.mkdirSync(path.join(tmp,d),{recursive:true}); const cp=(s)=>fs.copyFileSync(s,path.join(tmp,s)); for (const f of ['cards.ts','errors.ts','result.ts','settings.ts','prompts.ts','ipc.ts']) cp('src/shared/contracts/'+f); cp('src/shared/logger/index.ts'); for (const f of ['types.ts','en.ts','zh.ts']) cp('src/text/lang/'+f); cp('src/domain/cards/index.ts'); for (const f of ['connection.ts','migrations.ts','schema.ts','mappers.ts']) cp('src/main/boundary/db/'+f); for (const f of ['cards-repo.ts','review-logs-repo.ts','settings-repo.ts']) cp('src/main/boundary/db/repos/'+f); fs.writeFileSync(path.join(tmp,'src/domain/srs/index.d.ts'),\\\"import type { SrsState } from '../../shared/contracts/cards';\\nimport type { ReviewRating } from '../../shared/contracts/ipc';\\nexport type SrsCardState = Readonly<{ state: SrsState; repetitions: number; intervalDays: number; easeFactor: number; lapses: number; nextReviewDate: string }>;\\nexport type ReviewScheduleResult = Readonly<{ nextSrs: SrsCardState; requeueInSession: boolean }>;\\nexport type RngFn = () => number;\\nexport declare const MIN_EASE_FACTOR = 1.3;\\nexport declare const DEFAULT_EASE_FACTOR = 2.5;\\nexport declare const CLOZE_PREFETCH_LOOKAHEAD = 3;\\nexport declare const CLOZE_PREFETCH_CONCURRENCY = 2;\\nexport declare const REQUEUE_INSERT_OFFSET = 4;\\nexport declare function logicalDayAt3AM(now: Date, intervalDays: number): string;\\nexport declare function applyFuzz(intervalDays: number, rng?: RngFn): number;\\nexport declare function scheduleAnkiSm2(current: SrsCardState, rating: ReviewRating, now: Date, rng?: RngFn): ReviewScheduleResult;\\nexport declare function resetSrsToNew(nowIso: string): SrsCardState;\\nexport declare function requeueCardInQueue(remainingIds: readonly number[], cardId: number, offset?: number): readonly number[];\\nexport declare function shuffleQueueIds(ids: readonly number[], rng?: RngFn): readonly number[];\\nexport declare function selectPrefetchTargets(upcomingCardIds: readonly number[], isEligible: (cardId: number) => boolean, activeCardId?: number, lookahead?: number): readonly number[];\\n\\\"); fs.writeFileSync(path.join(tmp,'src/main/services/revision-service.d.ts'),\\\"import type { CardEntity, CardKind } from '../../shared/contracts/cards';\\nimport type { ReviewRating, RevisionClozeEvent, RevisionPrefetchSnapshot } from '../../shared/contracts/ipc';\\nimport type { PromptOutputMap } from '../../shared/contracts/prompts';\\nimport type { Result } from '../../shared/contracts/result';\\nimport type { DbHandle } from '../boundary/db/connection';\\nimport type { RngFn } from '../../domain/srs';\\nexport type GetDueCardsInput = Readonly<{ limit?: number }>;\\nexport type ReviewCardInput = Readonly<{ id: number; rating: ReviewRating }>;\\nexport type ReviewCardOutput = Readonly<{ card: CardEntity; reviewLogId: number; rating: ReviewRating; requeueInSession: boolean }>;\\nexport type UndoReviewInput = Readonly<{ reviewLogId: number }>;\\nexport type SyncRevisionPrefetchInput = Readonly<{ upcomingCardIds: readonly number[]; activeCardId?: number; resumePaused?: boolean }>;\\nexport type GenerateRevisionClozeInput = Readonly<{ cardId: number; forceRegenerate?: boolean }>;\\nexport type DashboardKindStats = Readonly<{ total: number; due: number; reviewedToday: number }>;\\nexport type DashboardStats = Readonly<{ dueCount: number; reviewedTodayCount: number; totalCards: number; byKind: Record<CardKind, DashboardKindStats> }>;\\nexport type RevisionServiceOptions = Readonly<{ now?: Date; rng?: RngFn; onEvent?: (event: RevisionClozeEvent) => void; clozeTimeoutMs?: number; promptsDir?: string }>;\\nexport declare function getDueCards(db: DbHandle, input?: GetDueCardsInput, options?: RevisionServiceOptions): Promise<Result<readonly CardEntity[]>>;\\nexport declare function reviewCard(db: DbHandle, input: ReviewCardInput, options?: RevisionServiceOptions): Promise<Result<ReviewCardOutput>>;\\nexport declare function undoReview(db: DbHandle, input: UndoReviewInput, options?: RevisionServiceOptions): Promise<Result<CardEntity>>;\\nexport declare function syncRevisionPrefetch(db: DbHandle, input: SyncRevisionPrefetchInput, options?: RevisionServiceOptions): Promise<Result<RevisionPrefetchSnapshot>>;\\nexport declare function generateRevisionCloze(db: DbHandle, input: GenerateRevisionClozeInput, options?: RevisionServiceOptions): Promise<Result<PromptOutputMap['generate-revision-cloze']>>;\\nexport declare function getDashboardStats(db: DbHandle, options?: RevisionServiceOptions): Promise<Result<DashboardStats>>;\\nexport declare function flushRevisionPrefetch(): Promise<void>;\\nexport declare function resetRevisionState(): void;\\n\\\"); cp('test/domain/srs.test.ts'); cp('test/services/revision-service.test.ts'); const base=JSON.parse(fs.readFileSync('tsconfig.base.json','utf8')); fs.writeFileSync(path.join(tmp,'tsconfig.json'),JSON.stringify({compilerOptions:{...base.compilerOptions,lib:['ES2023'],types:['node'],typeRoots:[path.resolve('node_modules/@types')],paths:{vitest:[path.resolve('node_modules/vitest')],zod:[path.resolve('node_modules/zod')],kysely:[path.resolve('node_modules/kysely')],'better-sqlite3':[path.resolve('node_modules/better-sqlite3')]}},include:['src/**/*.ts','test/**/*.ts']},null,2)); const parsed=ts.readConfigFile(path.join(tmp,'tsconfig.json'),ts.sys.readFile); const cfg=ts.parseJsonConfigFileContent(parsed.config,ts.sys,tmp); const prog=ts.createProgram(cfg.fileNames,cfg.options); const diags=ts.getPreEmitDiagnostics(prog).filter(d=>d.file&&d.file.fileName.replace(/\\\\/g,'/').includes('/test/')); if(diags.length>0){throw new Error('TS errors: '+diags.map(d=>path.basename(d.file.fileName)+':'+ts.flattenDiagnosticMessageText(d.messageText,' ')).join('; '));} const adapted=v3Config.map(c=>c.languageOptions?.parserOptions?{...c,languageOptions:{...c.languageOptions,parserOptions:{...c.languageOptions.parserOptions,projectService:false,project:path.join(tmp,'tsconfig.json'),tsconfigRootDir:tmp}}}:c); const eslint=new ESLint({cwd:tmp,overrideConfigFile:true,overrideConfig:adapted}); const res=await eslint.lintFiles([path.join(tmp,'test/domain/srs.test.ts'),path.join(tmp,'test/services/revision-service.test.ts')]); const msgs=res.flatMap(r=>r.messages.map(m=>path.basename(r.filePath)+':'+m.line+':'+m.ruleId+':'+m.message)); if(msgs.length>0){throw new Error('ESLint errors: '+msgs.join('; '));} console.log('OK: S-505t tests pass strict tsc and v3 ESLint (0 errors)'); } finally { fs.rmSync(tmp,{recursive:true,force:true}); }\""
+    expect: "OK: S-505t tests pass strict tsc and v3 ESLint (0 errors)"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0, hits=0"
+
+escalate_if:
+  - "Any SRS or cloze prefetch contract contradicts ADR-0010, SPEC.md REV-1..6, or CONTRACTS.md §4.2-4.3"
+  - "Either test file exceeds ESLint max-lines (300) or total diff exceeds 650"
+
+notes: >
+  Keep BOTH test files <= 290 lines (ESLint max-lines: 300), every function/test callback <= 60 lines,
+  complexity <= 12, nesting depth <= 3. Import and reference ALL exported symbols from the `.d.ts`
+  contracts above so `knip` reports 0 unused exports in `S-505`.
+
+  ### Part A — `test/domain/srs.test.ts` (Stryker >= 70% mutation-killing assertions):
+  1. Constants: `MIN_EASE_FACTOR === 1.3`, `DEFAULT_EASE_FACTOR === 2.5`,
+     `CLOZE_PREFETCH_LOOKAHEAD === 3`, `CLOZE_PREFETCH_CONCURRENCY === 2`, `REQUEUE_INSERT_OFFSET === 4`.
+  2. `logicalDayAt3AM(now, intervalDays)`:
+     - Local time `02:30` (`< 3`) rolls back to previous calendar day before adding `intervalDays` (so `+1` lands on same calendar day at `03:00:00.000` local, `+0` lands on previous calendar day `03:00:00.000`).
+     - Local time `03:00` (`>= 3`) stays on current calendar day (so `+1` lands on next calendar day `03:00:00.000`).
+  3. `applyFuzz(ivl, rng)`:
+     - `ivl = 0, 1` unchanged regardless of `rng`; `ivl = 2` picks `2` (`rng = 0`) vs `3` (`rng = 0.99`).
+     - `ivl = 4` (`< 7`, `±round(0.25*4) = ±1`) spans `[3, 5]`; `ivl = 6` (`±2`) spans `[4, 8]`.
+     - `ivl = 10` (`< 30`, `±max(2, round(1.5)) = ±2`) spans `[8, 12]`; `ivl = 20` (`±3`) spans `[17, 23]`.
+     - `ivl = 40` (`>= 30`, `±max(4, round(2)) = ±4`) spans `[36, 44]`; `ivl = 100` (`±5`) spans `[95, 105]`.
+  4. `scheduleAnkiSm2(current, rating, now, rng)`:
+     - States `0` (New) and `1` (Learning): `forgot` -> `state=1, reps=0, +1m, requeue=true`; `hard` -> `state=1, +5m, requeue=true`; `good` -> `state=2, ivl=1, reps+=1, 3AM(+1), requeue=false`; `easy` -> `state=2, ivl=applyFuzz(4, rng), ease+=0.15, reps+=1, 3AM(+ivl), requeue=false`.
+     - State `3` (Relearning): `forgot` keeps `state=3, reps=0, +1m, requeue=true`; `hard` keeps `state=3, +5m, requeue=true`; `good`/`easy` graduate back to `state=2`.
+     - State `2` (Review): `forgot` -> `state=3, lapses+=1, ease=max(1.3, ease-0.20), ivl=0, reps=0, +10m, requeue=true`; `hard` -> `ease=max(1.3, ease-0.15), ivl=applyFuzz(max(ivl+1, round(ivl*1.2)), rng), reps+=1, requeue=false`; `good` -> `ivl=applyFuzz(max(ivl+1, round(ivl*ease)), rng)`; `easy` -> `ease+=0.15, ivl=applyFuzz(max(ivl+1, round(ivl*ease*1.3)), rng)`. Assert ease floor clamping at `1.3`!
+  5. `resetSrsToNew`, `requeueCardInQueue` (dedup + clamp to end when queue shorter than offset),
+     `shuffleQueueIds` (deterministic with `rng`, does not mutate input), `selectPrefetchTargets`
+     (priority 0 `activeCardId`, deduplication, eligibility filter, cap `K = 3`).
+
+  ### Part B — `test/services/revision-service.test.ts` (real in-memory SQLite + real localhost `node:http` server):
+  1. `getDueCards`: filters `nextReviewDate <= now`, honors `limit`, rejects invalid `limit <= 0` / non-integer (`VALIDATION_ERROR`).
+  2. `reviewCard` + `undoReview` (`REV-2..3`, `ADR-0010` §1.7):
+     - First review (`forgot`) sets `state=1, requeueInSession=true`, writes `review_logs` with `isCorrect=false, isFirstTry=true`.
+     - Second in-session review (`good`) sets `state=2, requeueInSession=false`, writes `review_logs` with `isCorrect=true, isFirstTry=false`.
+     - `undoReview` restores `previousState` and deletes the log; missing IDs return `NOT_FOUND`.
+  3. `getDashboardStats`: counts `totalCards`, `dueCount`, `reviewedTodayCount` (respecting 03:00 logical day cutoff!), and `byKind` breakdown across all 4 card kinds.
+  4. Cloze prefetch (`syncRevisionPrefetch`, `generateRevisionCloze`, `flushRevisionPrefetch`, `resetRevisionState`):
+     - Seed `useful_expression` + non-`useful_expression` cards; point `settings` `aiUrl`/`aiKey`/`aiModel` to a local `node:http` server.
+     - `generateRevisionCloze` rejects non-`useful_expression` card with `VALIDATION_ERROR`, caches `ready` entry (second call without `forceRegenerate` makes 0 new HTTP requests; `forceRegenerate: true` re-fetches).
+     - `syncRevisionPrefetch`: prioritizes `activeCardId` + up to `K=3` uncached `useful_expression` cards (skips other kinds), enforces `maxInFlight <= 2`, emits `entry-updated` events (`pending` -> `ready`), survives reordered/shuffled `upcomingCardIds` with 0 duplicate calls.
+     - Requeue invalidation: calling `reviewCard(forgot)` on a cached `useful_expression` increments `epoch` and invalidates its cache so next `syncRevisionPrefetch` regenerates at `epoch + 1`.
+     - Error isolation & retry: HTTP `500` once -> retries once and succeeds; persistent failure marks card `failed` with typed `DomainError` while next card still succeeds.
+     - Circuit-breaker: HTTP `429` or `LLM_UNCONFIGURED` pauses background prefetch (`circuitPaused: true`, emits `circuit-paused`), blocks subsequent prefetch until `syncRevisionPrefetch({ ..., resumePaused: true })` emits `circuit-resumed` and resumes.
+
+  Clean up DB handles, HTTP servers, and `resetRevisionState()` in `afterEach`.
+  Leave both test files uncommitted in the working tree for isolated verifier inspection.
