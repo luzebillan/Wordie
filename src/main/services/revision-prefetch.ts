@@ -248,6 +248,14 @@ async function enqueueEligibleTargets(
   return ok(undefined);
 }
 
+function evictCircuitBreakerFailures(): void {
+  for (const [cardId, entry] of cache.entries()) {
+    if (entry.status === 'failed' && isCircuitBreakerError(entry.error)) {
+      cache.delete(cardId);
+    }
+  }
+}
+
 export async function syncPrefetchQueue(
   db: DbHandle,
   upcomingCardIds: readonly number[],
@@ -256,6 +264,7 @@ export async function syncPrefetchQueue(
   options?: PrefetchOptions,
 ): Promise<Result<RevisionPrefetchSnapshot>> {
   if (resumePaused && circuitPaused) {
+    evictCircuitBreakerFailures();
     circuitPaused = false;
     pauseError = undefined;
     options?.onEvent?.({ type: 'circuit-resumed' });

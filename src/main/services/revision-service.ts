@@ -54,15 +54,36 @@ export type RevisionServiceOptions = Readonly<{
   onEvent?: (event: RevisionClozeEvent) => void;
 }>;
 
-const reviewedInSession = new Set<number>();
+const sessionLogsByCard = new Map<number, Set<number>>();
 
 const isPositiveInt = (value: number): boolean => Number.isInteger(value) && value >= 1;
 
 const validationError = (path: string, message: string): Result<never> =>
   err({ code: 'VALIDATION_ERROR', issues: [{ path, message }], message });
 
+const isFirstTryInSession = (cardId: number): boolean =>
+  (sessionLogsByCard.get(cardId)?.size ?? 0) === 0;
+
+function trackSessionReview(cardId: number, reviewLogId: number): void {
+  const existing = sessionLogsByCard.get(cardId);
+  if (existing !== undefined) {
+    existing.add(reviewLogId);
+    return;
+  }
+  sessionLogsByCard.set(cardId, new Set([reviewLogId]));
+}
+
+function untrackSessionReview(cardId: number, reviewLogId: number): void {
+  const existing = sessionLogsByCard.get(cardId);
+  if (existing === undefined) return;
+  existing.delete(reviewLogId);
+  if (existing.size === 0) {
+    sessionLogsByCard.delete(cardId);
+  }
+}
+
 export function resetRevisionState(): void {
-  reviewedInSession.clear();
+  sessionLogsByCard.clear();
   resetPrefetchState();
 }
 
@@ -89,7 +110,7 @@ export async function reviewCard(
   const card = cardRes.value;
   const now = options?.now ?? new Date();
   const { nextSrs, requeueInSession } = scheduleAnkiSm2(card, input.rating, now, options?.rng);
-  const isFirstTry = !reviewedInSession.has(card.id);
+  const isFirstTry = isFirstTryInSession(card.id);
   const recRes = await recordReview(db, {
     cardId: card.id,
     rating: input.rating,
@@ -98,7 +119,7 @@ export async function reviewCard(
     nextSrs,
   });
   if (!recRes.ok) return recRes;
-  reviewedInSession.add(card.id);
+  trackSessionReview(card.id, recRes.value.reviewLog.id);
   if (requeueInSession && card.kind === 'useful_expression') {
     invalidateClozeOnRequeue(card.id);
   }
@@ -116,7 +137,11 @@ export async function undoReview(
   options?: RevisionServiceOptions,
 ): Promise<Result<CardEntity>> {
   const nowIso = (options?.now ?? new Date()).toISOString();
-  return undoReviewRepo(db, input.reviewLogId, nowIso);
+  const res = await undoReviewRepo(db, input.reviewLogId, nowIso);
+  if (res.ok) {
+    untrackSessionReview(res.value.id, input.reviewLogId);
+  }
+  return res;
 }
 
 export async function getDashboardStats(
