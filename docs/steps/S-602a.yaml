@@ -1,0 +1,92 @@
+id: S-602a
+title: "Refine locked Rewrite Pass A/B prompt templates (RW-10 grammar recall & RW-23 precision-first) and update locked manifest"
+phase: 6
+kind: governance
+implementer: neon
+verifier: neon # Isolated invoke_subagent; pinned to G6 Claude Opus 5.5 audit per WORKFLOW.md §1
+depends_on: [S-602t]
+uses_holdout: false
+
+goal: >
+  Resolve the S-602 live-eval escalation on the active transitional model (`gpt-6.2-sol-ultrafast-free`)
+  by refining locked `prompts/rewrite-pass-a.txt` and `prompts/rewrite-pass-b.txt` strictly from
+  `SPEC.md` (`RW-10`, `RW-21d`, `RW-23`) and visible-set diagnostics (zero holdout inspection), and
+  regenerating `governance/locked-manifest.json` via `python -B scripts/check_locked_manifest.py --update`.
+  Keep all template placeholders (`{{draft}}`, `{{correctedDraft}}`, `{{candidates}}`) and JSON response
+  field schemas verbatim per `docs/CONTRACTS.md` §3.2 and `src/shared/contracts/prompts.ts`.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - docs/CONTRACTS.md
+  - docs/adr/0002-rewrite-two-pass-edit-lists.md
+  - docs/adr/0006-rewrite-test-set-design.md
+  - docs/adr/0007-retrieval-and-embedding-strategy.md
+  - src/shared/contracts/prompts.ts
+  - prompts/rewrite-pass-a.txt
+  - prompts/rewrite-pass-b.txt
+  - scripts/check_locked_manifest.py
+
+reuse:
+  - "scripts/check_locked_manifest.py --update: regenerate SHA-256 hashes after editing locked prompts"
+  - "src/shared/contracts/prompts.ts: fixed Pass A / Pass B response schemas (must remain unchanged)"
+
+allowed_paths:
+  - "prompts/rewrite-pass-a.txt"
+  - "prompts/rewrite-pass-b.txt"
+  - "governance/locked-manifest.json"
+
+diff_budget: 60
+
+out_of_scope:
+  - "Modifying any TypeScript source, test file, ADR, SPEC, threshold, or non-Rewrite prompt template"
+  - "Reading, inspecting, or quoting C:\\Users\\luzeb\\Documents\\wordie-holdout\\rewrite-hidden.json (WORKFLOW.md §6)"
+  - "Embedding any real vocabulary card text, example drafts, or dataset-specific hints in prompt templates (spike/check_no_card_text.py)"
+  - "Changing placeholders ({{draft}}, {{correctedDraft}}, {{candidates}}) or JSON response field names"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-602a.yaml"
+
+acceptance:
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=83 errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-602a.yaml --working-tree"
+    expect: "exit 0 (only prompts/rewrite-pass-a.txt, prompts/rewrite-pass-b.txt, governance/locked-manifest.json modified; diff <= 60; 0 escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+
+escalate_if:
+  - "Any change appears to require altering src/shared/contracts/prompts.ts schemas or ADR-0006 thresholds"
+  - "The refinement cannot stay within diff_budget (60 lines) or introduces any card-text leakage"
+
+notes: >
+  Strictly general, model-agnostic English writing instructions grounded in SPEC.md RW-10..12,
+  RW-21d, and RW-23 (zero dataset-specific hacks, zero hidden holdout inspection):
+  1. `prompts/rewrite-pass-a.txt`:
+     - Task 1 Rule 1: Instruct the model to inspect every sentence carefully and fix ALL clear,
+       objective errors—explicitly including singular/plural noun number errors (bare singular
+       countable nouns missing a determiner or plural -s, mismatched plural/singular nouns),
+       wrong verb tense/form, spelling/typos, subject-verb agreement, wrong articles/prepositions,
+       missing/duplicated words, broken punctuation, and broken fragments.
+     - Task 1 Rule 2: Preserve strict zero-rephrasing invariant (NEVER rephrase for style/register
+       and NEVER edit already grammatical sentences; return [] only when Draft has zero objective errors).
+     - Task 1 Rule 3: Keep each correction "span" minimal and tightly localized around the erroneous words.
+     - Keep Task 2 ("intents") and the JSON schema footer intact.
+  2. `prompts/rewrite-pass-b.txt`:
+     - Restore pure RW-23 precision-first framing ("Precision matters strictly more than edit count...
+       when in doubt, omit the edit") and remove the over-eager "do not omit it out of excessive caution"
+       clause in Rule 5.
+     - Under Rule 4, explicitly require that replacements preserve exact meaning, facts, and register
+       without narrowing/broadening claims or adding extra connotation, and forbid replacing bare
+       function words or simple prepositions/conjunctions (e.g., "following", "because", "before")
+       with heavy idioms unless the draft span genuinely paraphrases the card's specific meaning.
+     - Keep Rule 5 focused on at most 1 edit per distinct concept (non-overlapping spans) and
+       high-confidence direct paraphrases only.
+  3. Run `python -B scripts/check_locked_manifest.py --update` and verify all 5 acceptance commands.
+  4. Leave changes uncommitted in the working tree for isolated verifier inspection.
+  5. End-to-end before/after visible+hidden test-set verification (`GUARDRAILS.md` W5) runs immediately
+     in the paired `S-602` isolated verifier step once `S-602a` is verified and committed.
