@@ -49,7 +49,7 @@ read_first:
 reuse:
   - "test/boundary/ipc-handlers.test.ts & test/boundary/ipc-client.test.ts: SHA-256 locked IPC contract specifications"
   - "src/main/services/{card,search,revision,rewrite,taxonomy,settings,backup,migration}-service.ts: all main-process services"
-  - "src/main/boundary/updater/index.ts: UpdaterBoundary"
+  - "src/main/boundary/updater/index.ts: UpdaterDriver, createUpdater"
   - "src/shared/contracts/ipc.ts: IpcChannel, IpcChannelMap, WordieApi, push event types"
   - "src/shared/logger/index.ts: createLogger"
 
