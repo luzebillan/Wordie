@@ -1,0 +1,112 @@
+id: S-603
+title: "Implement all 44 IPC handlers, preload bridge, push events, and renderer IPC client (CONTRACTS.md §4)"
+phase: 6
+kind: build
+implementer: neon
+verifier: neon # Isolated invoke_subagent
+depends_on: [S-603t]
+uses_holdout: false
+
+goal: >
+  Implement `src/main/boundary/ipc-handlers/**`, `src/preload/{bridge,index}.ts`, and
+  `src/renderer/boundary/ipc-client/index.ts` satisfying all 44 `IpcChannelMap` invoke channels,
+  3 push events (`window-maximized`, `updater-event`, `revision-cloze-event`), `zod` boundary
+  payload validation, `ADR-0008` `Result<T, DomainError>` error propagation (zero silent
+  fallbacks), strict `dependency-cruiser` layer boundaries, and all locked tests in
+  `test/boundary/ipc-handlers.test.ts` and `test/boundary/ipc-client.test.ts`.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - docs/ARCHITECTURE.md
+  - docs/CONTRACTS.md
+  - docs/adr/0008-error-model-and-result-types.md
+  - docs/adr/0010-revision-sm2-and-cloze-prefetch.md
+  - src/shared/contracts/ipc.ts
+  - src/shared/contracts/errors.ts
+  - src/shared/contracts/result.ts
+  - src/shared/contracts/cards.ts
+  - src/shared/contracts/settings.ts
+  - src/shared/contracts/prompts.ts
+  - src/shared/logger/index.ts
+  - src/preload/index.ts
+  - src/main/boundary/updater/index.ts
+  - src/main/services/card-service.ts
+  - src/main/services/search-service.ts
+  - src/main/services/revision-service.ts
+  - src/main/services/rewrite-service.ts
+  - src/main/services/taxonomy-service.ts
+  - src/main/services/settings-service.ts
+  - src/main/services/backup-service.ts
+  - src/main/services/migration-service.ts
+  - test/boundary/ipc-handlers.test.ts
+  - test/boundary/ipc-client.test.ts
+  - .dependency-cruiser.cjs
+  - eslint.config.mjs
+
+reuse:
+  - "test/boundary/ipc-handlers.test.ts & test/boundary/ipc-client.test.ts: SHA-256 locked IPC contract specifications"
+  - "src/main/services/{card,search,revision,rewrite,taxonomy,settings,backup,migration}-service.ts: all main-process services"
+  - "src/main/boundary/updater/index.ts: UpdaterBoundary"
+  - "src/shared/contracts/ipc.ts: IpcChannel, IpcChannelMap, WordieApi, push event types"
+  - "src/shared/logger/index.ts: createLogger"
+
+allowed_paths:
+  - "src/main/boundary/ipc-handlers/**"
+  - "src/preload/**"
+  - "src/renderer/boundary/ipc-client/**"
+
+diff_budget: 780
+
+out_of_scope:
+  - "Modifying any locked file, contract file, test file, service module, or src/main/index.ts"
+  - "Accessing db.kysely or db.sqlite directly inside ipc-handlers (use services only)"
+  - "Silent catch blocks returning undefined, [], null, '', or {} (G5 watch note #2 — every catch in ipc-handlers/ipc-client must log via logger and return typed err(DomainError))"
+  - "Registering legacy dropped channels (ai-rewrite-practice, open-win, get-card-entity, get-card-entities)"
+  - "Adding new npm dependencies or unnecessary abstractions (W11, W12)"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-603.yaml"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across all 4 tsconfigs"
+  - cmd: "npm run lint"
+    expect: "exit 0 (0 ESLint errors/warnings; every file <= 300 lines, <= 60 lines/fn, complexity <= 12, depth <= 3)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0 (0 dependency-cruiser violations)"
+  - cmd: "npm run knip"
+    expect: "exit 0 (0 unused exports/files/dependencies)"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (28/28 suites green, including locked ipc-handlers.test.ts and ipc-client.test.ts)"
+  - cmd: "npm run build"
+    expect: "exit 0 (clean Electron + Vite main, preload, and renderer builds)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=85 errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-603.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, diff <= 780, 0 escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+
+escalate_if:
+  - "Any locked test in test/boundary/ipc-handlers.test.ts or test/boundary/ipc-client.test.ts contradicts CONTRACTS.md §4, ARCHITECTURE.md §4, or ADR-0008"
+  - "Implementation cannot fit cleanly within 780 lines (each file <= 300 lines)"
+
+notes: >
+  Split `src/main/boundary/ipc-handlers/` into cohesive <= 250-line modules (e.g., `schemas.ts` for
+  zod payload schemas, `dispatch.ts` or domain-grouped handler builders, `index.ts` exporting
+  `IPC_CHANNELS`, `PUSH_CHANNELS`, `registerIpcHandlers` and removing `.gitkeep`).
+  Remove `src/renderer/boundary/ipc-client/.gitkeep` when creating `index.ts`.
+  Every `catch` block inside `ipc-handlers` and `ipc-client` MUST return a typed `err(DomainError)`
+  and log via `createLogger` (zero `.catch(() => {})` or `catch { return undefined; }` per Phase 6
+  watch note #2).
+  In `src/preload/index.ts`, wire `contextBridge.exposeInMainWorld('wordieApi', createWordieApi(ipcRenderer))`
+  so `npm run build` produces a complete preload bundle while `src/preload/bridge.ts` stays pure &
+  unit-testable without live Electron runtime.
+  Leave changes uncommitted in the working tree for isolated verifier inspection.
