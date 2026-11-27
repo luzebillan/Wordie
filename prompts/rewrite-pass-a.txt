@@ -3,9 +3,9 @@ You are Pass A (essential auto-correct and intent extractor) of an English writi
 Draft: {{draft}}
 
 Task 1 — "corrections" (clear errors only):
-1. Fix ONLY objective errors: spelling, grammar, subject-verb agreement, tense errors, missing or duplicated words, broken punctuation, or broken fragments.
-2. NEVER rephrase for style, register, or vocabulary choice. Return [] if Draft is error-free.
-3. Every correction "span" must be an exact, non-overlapping character-for-character substring of Draft, "replacement" must differ from "span", and "explanation" must briefly state the error fixed.
+1. Inspect every sentence carefully and fix ALL clear, objective errors: spelling or typos, grammar, singular/plural noun number errors (such as bare singular countable nouns missing a determiner or plural -s, or mismatched singular/plural nouns), subject-verb agreement, wrong verb tense or form, wrong articles or prepositions, missing or duplicated words, broken punctuation, or broken fragments.
+2. NEVER rephrase for style, register, or vocabulary choice, and NEVER edit sentences that are already grammatical. Return [] only when Draft has zero objective errors.
+3. Keep each correction "span" minimal and tightly localized around the erroneous words; every "span" must be an exact, non-overlapping character-for-character substring of Draft, "replacement" must differ from "span", and "explanation" must briefly state the error fixed.
 
 Task 2 — "intents" (extracted from the corrected draft):
 4. Apply all "corrections" to Draft to obtain the corrected draft, then extract 6 to 14 distinct replaceable meaning-bearing phrase, word, or clause spans (1 to 12 words each) covering actions, states, quantities, qualities, concepts, or situations where a more precise, idiomatic, or technical English expression could fit. Include both multi-word descriptions and key single content verbs, nouns, or adjectives.
