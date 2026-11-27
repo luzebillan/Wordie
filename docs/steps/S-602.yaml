@@ -1,0 +1,118 @@
+id: S-602
+title: "Implement src/main/services/rewrite-service.ts (Stryker >= 70%) and verify on eval/rewrite-visible.json + hidden holdout"
+phase: 6
+kind: build
+implementer: neon
+verifier: neon # Isolated invoke_subagent
+depends_on: [S-602t]
+uses_holdout: true
+
+goal: >
+  Implement `src/main/services/rewrite-service.ts` (`practicePureListener`, `practiceAiVersion`,
+  `practiceRewrite`) strictly via `domain/rewrite`, `boundary/db/repos/cards-repo`,
+  `boundary/embedder`, `boundary/llm-gateway`, and `settings-service` (`buildLlmGatewayConfig`),
+  passing all locked tests in `test/services/rewrite-service.test.ts`, Stryker >= 70% on
+  `src/main/services/rewrite-service.ts`, full v3 CI, AND live Rewrite evaluation on
+  `eval/rewrite-visible.json` + hidden holdout (`C:\Users\luzeb\Documents\wordie-holdout\rewrite-hidden.json`
+  when `WORDIE_LLM_KEY` is provided: `CompositeScore >= 75.0`, `Precision >= 0.80`,
+  `VocabRecall >= 0.50`, `TrapViolationRate == 0`, `HoldoutGap <= 10.0`).
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - docs/ARCHITECTURE.md
+  - docs/CONTRACTS.md
+  - docs/adr/0002-rewrite-two-pass-edit-lists.md
+  - docs/adr/0006-rewrite-test-set-design.md
+  - docs/adr/0007-retrieval-and-embedding-strategy.md
+  - docs/adr/0008-error-model-and-result-types.md
+  - docs/gates/G5.md
+  - src/shared/contracts/ipc.ts
+  - src/shared/contracts/prompts.ts
+  - src/shared/contracts/result.ts
+  - src/domain/rewrite/index.ts
+  - src/main/boundary/db/repos/cards-repo.ts
+  - src/main/boundary/embedder/index.ts
+  - src/main/boundary/llm-gateway/index.ts
+  - src/main/services/settings-service.ts
+  - test/services/rewrite-service.test.ts
+  - test/harness/eval-loader.ts
+  - test/harness/rewrite-eval-runner.ts
+  - stryker.config.mjs
+  - eslint.config.mjs
+
+reuse:
+  - "test/services/rewrite-service.test.ts: SHA-256 locked service & record/replay specification"
+  - "src/domain/rewrite/index.ts: applyCorrections, buildQ3Chunks, rankDenseQ3, rankP2UnionSynonyms, validatePassBEdits"
+  - "src/main/boundary/db/repos/cards-repo.ts: listCardEmbeddings"
+  - "src/main/boundary/embedder/index.ts: embedBatch, EmbedderOptions"
+  - "src/main/boundary/llm-gateway/index.ts: callStructured"
+  - "src/main/services/settings-service.ts: buildLlmGatewayConfig"
+  - "src/shared/contracts/prompts.ts: PROMPT_RESPONSE_SCHEMAS"
+
+allowed_paths:
+  - "src/main/services/rewrite-service.ts"
+
+diff_budget: 260
+
+out_of_scope:
+  - "Modifying any locked file, prompt template, test file, domain module, boundary module, or src/shared/contracts/**"
+  - "Accessing db.kysely or db.sqlite directly (G4 N2 — use listCardEmbeddings and buildLlmGatewayConfig)"
+  - "Using try/catch, .catch(), console.*, JSON.parse, defensive || [] / || '' / || {}, any, language-sniffing regexes, or eslint-disable/@ts-expect-error"
+  - "Adding new npm dependencies or unnecessary abstractions (W11, W12)"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-602.yaml"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across all 4 tsconfigs"
+  - cmd: "npm run lint"
+    expect: "exit 0 (0 ESLint errors/warnings; <= 260 lines, <= 60 lines/fn, complexity <= 12, depth <= 3)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0 (0 dependency-cruiser violations)"
+  - cmd: "npm run knip"
+    expect: "exit 0 (0 unused exports/files/dependencies)"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (26/26 suites green, including locked test/services/rewrite-service.test.ts)"
+  - cmd: "npx stryker run --mutate src/main/services/rewrite-service.ts --testFiles test/services/rewrite-service.test.ts"
+    expect: "exit 0 (Stryker mutation score >= 70% on src/main/services/rewrite-service.ts)"
+  - cmd: "npm run build"
+    expect: "exit 0 (clean Electron + Vite build)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=83 errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-602.yaml --working-tree"
+    expect: "exit 0 (only src/main/services/rewrite-service.ts added, diff <= 260, 0 escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+
+escalate_if:
+  - "WORDIE_LLM_KEY is absent when executing the live visible+hidden holdout eval (escalate to owner for key or live eval confirmation per WORKFLOW.md §6)"
+  - "Live visible or hidden eval misses ADR-0006 gates (CompositeScore < 75.0, Precision < 0.80, VocabRecall < 0.50, TrapViolationRate > 0, or HoldoutGap > 10.0)"
+  - "Any locked test in test/services/rewrite-service.test.ts contradicts ADR-0002, ADR-0007, ADR-0008, or SPEC.md"
+
+notes: >
+  Keep `src/main/services/rewrite-service.ts` <= 220 lines (every function <= 60 lines, complexity <= 12,
+  nesting depth <= 3, zero `try/catch`, zero `db.kysely`/`db.sqlite`):
+  1. Validate trimmed non-empty `input.draft` (`VALIDATION_ERROR` on blank draft) before reading settings or calling LLM.
+  2. Build `LlmGatewayConfig` via `buildLlmGatewayConfig(db, llmOpts(options))`.
+  3. `practiceRewrite`:
+     - Call `callStructured('rewrite-pass-a', { draft }, PROMPT_RESPONSE_SCHEMAS['rewrite-pass-a'], cfg)`.
+     - Apply `applyCorrections(draft, passA.corrections, passA.intents)` -> `{ correctedDraft, corrections, validIntents }`.
+     - Load bank card embeddings via `listCardEmbeddings(db)`. If `cards.length === 0`, short-circuit with
+       `emptyReason: 'no_matching_cards_in_bank'`, `candidateCount: 0`, zero embedder/Pass B calls (`G5` `N1`).
+     - If `validIntents.length > 0`, embed `validIntents.map(i => i.plainMeaning)` and call `rankP2UnionSynonyms`.
+       Else (`validIntents.length === 0`), record `degraded = ['intent_extraction_empty']`, build `Q3` chunks via
+       `buildQ3Chunks(correctedDraft)`, embed chunk texts if non-empty, and call `rankDenseQ3`.
+     - If `candidates.length === 0`, short-circuit before Pass B (`G5` `N1`) with `emptyReason: 'no_matching_cards_in_bank'`
+       and any `degraded` reason preserved.
+     - Otherwise call `callStructured('rewrite-pass-b', { correctedDraft, candidates }, PROMPT_RESPONSE_SCHEMAS['rewrite-pass-b'], cfg)`
+       and validate via `validatePassBEdits(correctedDraft, passB.edits, candidates)`.
+     - Set `emptyReason: 'no_matching_cards_in_bank'` iff `vocabularyEdits.length === 0`; propagate `degraded` iff non-empty.
+  4. Leave `src/main/services/rewrite-service.ts` uncommitted in the working tree for isolated verifier inspection.

@@ -113,8 +113,8 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | ID | Title | Kind | Implementer | Verifier | Depends | Status |
 |---|---|---|---|---|---|---|
 | S-601t | Write and lock unit tests for pure Rewrite domain: Pass A correction applier, two-channel candidate set union (`P2` dense top-20 $\cup$ synonym-lemma match ≤ 30), `Q3` window chunker, and `RW-21a..c`/`RW-22` validator (`RW-10..23`, `ADR-0007`) | test-author | Neon | Neon (subagent) | G5, S-508 | done |
-| S-601 | Implement pure `src/domain/rewrite/**` (correction applier, `rankP2UnionSynonyms`, `rankDenseQ3`, `validatePassBEdits`; Stryker ≥ 70%) | build | Neon | Neon (subagent) | S-601t | ready |
-| S-602t | Write and lock behavior tests (recorded LLM fixtures) for `rewrite-service` (`practice-rewrite`, `practice-pure-listener`, `practice-ai-version`, `Q3` degraded fallback `RW-24`) | test-author | Neon | Neon (subagent) | S-601 | todo |
+| S-601 | Implement pure `src/domain/rewrite/**` (correction applier, `rankP2UnionSynonyms`, `rankDenseQ3`, `validatePassBEdits`; Stryker ≥ 70%) | build | Neon | Neon (subagent) | S-601t | done |
+| S-602t | Write and lock behavior tests (recorded LLM fixtures) for `rewrite-service` (`practice-rewrite`, `practice-pure-listener`, `practice-ai-version`, `Q3` degraded fallback `RW-24`) | test-author | Neon | Neon (subagent) | S-601 | ready |
 | S-602 | Implement `src/main/services/rewrite-service.ts` and verify on `eval/rewrite-visible.json` + hidden holdout (`uses_holdout: true`; `CompositeScore >= 75.0`, `Precision >= 0.80`, `VocabRecall >= 0.50`, `TrapViolationRate == 0`) | build | Neon | Neon (subagent) | S-602t | todo |
 | S-603t | Write and lock contract tests for all 44 IPC `invoke` handlers, preload bridge, push events, and renderer IPC client (`CONTRACTS.md` §4) | test-author | Neon | Neon (subagent) | S-602 | todo |
 | S-603 | Implement `src/main/boundary/ipc-handlers/**`, `src/preload/index.ts`, and `src/renderer/boundary/ipc-client/**` | build | Neon | Neon (subagent) | S-603t | todo |
