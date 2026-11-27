@@ -43,6 +43,7 @@
     "test/services/migration-service.test.ts",
     "test/services/revision-hardening.test.ts",
     "test/services/revision-service.test.ts",
+    "test/services/rewrite-service.test.ts",
     "test/services/search-service.test.ts",
     "test/services/settings-taxonomy-service.test.ts",
     "test/text/lang.test.ts"
@@ -121,6 +122,7 @@
     "test/services/migration-service.test.ts": "16f0eafe9b46d4e2d11821712c789ce00337d7e4f9dc85b1221a51b7d87912da",
     "test/services/revision-hardening.test.ts": "569c2464eda8d793c90e69b1febe83ef9ba007afd2e5cc6780b207110b0708ee",
     "test/services/revision-service.test.ts": "88ae2a3d5529683d3425cf80e9c6827bcbff9f8a5e1ca1cc9af171b8453a8a1e",
+    "test/services/rewrite-service.test.ts": "314fb607d1d12cf0355069b10d1e0832b4ae28c94edb2af4e28f2418281793ae",
     "test/services/search-service.test.ts": "445c01e3e747764565fa3ddd5718762812575848eb959f1bcdcd8223efb7401b",
     "test/services/settings-taxonomy-service.test.ts": "439a8005cd4f8f0bd9797d72d089e453ac13d4a2a39e952d84cacf41c4ee8e2b",
     "test/text/lang.test.ts": "217ae518e711c9d2d674e1085733e2315d5e5ad3cc1e12a1eb3dcac28f9e8ce8",
