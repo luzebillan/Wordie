@@ -1,0 +1,207 @@
+import { join } from 'node:path';
+import type { IpcChannel, IpcChannelMap } from '../../../shared/contracts/ipc';
+import { ok, type Result } from '../../../shared/contracts/result';
+import * as Backup from '../../services/backup-service';
+import * as Card from '../../services/card-service';
+import * as Mig from '../../services/migration-service';
+import * as Rev from '../../services/revision-service';
+import * as Rewrite from '../../services/rewrite-service';
+import * as Search from '../../services/search-service';
+import * as Settings from '../../services/settings-service';
+import * as Tax from '../../services/taxonomy-service';
+import type { DbHandle } from '../db/connection';
+import { handleUpdaterControl, type UpdaterAction, type UpdaterOptions } from '../updater';
+import type { ParsedPayloads as P } from './schemas';
+
+export type WindowControlTarget = Readonly<{
+  minimize: () => void;
+  isMaximized: () => boolean;
+  maximize: () => void;
+  unmaximize: () => void;
+  close: () => void;
+}>;
+
+export type HandlerContext = Readonly<{
+  db: DbHandle;
+  imagesDir: string;
+  defaultBackupDir: string;
+  windowControl: WindowControlTarget;
+  updaterOptions: () => UpdaterOptions;
+  onWindowMaximized: (isMaximized: boolean) => void;
+  embedBatch: Mig.EmbedBatchFn;
+  cardOptions: Card.CardServiceOptions;
+  searchOptions: Search.SearchServiceOptions;
+  revisionOptions: Rev.RevisionServiceOptions;
+  rewriteOptions: Rewrite.RewriteServiceOptions;
+  settingsOptions: Settings.SettingsServiceOptions;
+}>;
+
+export type HandlerMap = {
+  readonly [C in IpcChannel]: (payload: P[C]) => Promise<Result<IpcChannelMap[C]['res']>>;
+};
+
+const opt = <K extends string, V>(k: K, v: V | undefined) =>
+  (v !== undefined ? { [k]: v } : {}) as Partial<Record<K, V>>;
+
+const buildCardHandlers = (c: HandlerContext) => ({
+  'get-cards': (p: P['get-cards']) =>
+    Card.getCards(c.db, {
+      ...opt('kind', p?.kind),
+      ...opt('state', p?.state),
+      ...opt('tag', p?.tag),
+    }),
+  'get-card': (p: P['get-card']) => Card.getCard(c.db, p),
+  'create-card': (p: P['create-card']) => Card.createCard(c.db, p, c.cardOptions),
+  'update-card': (p: P['update-card']) => Card.updateCard(c.db, p, c.cardOptions),
+  'delete-cards': (p: P['delete-cards']) => Card.deleteCards(c.db, p),
+  'reset-cards-progress': (p: P['reset-cards-progress']) => Card.resetCardsProgress(c.db, p),
+  'search-cards': (p: P['search-cards']) =>
+    Search.searchCards(c.db, { query: p.query, ...opt('limit', p.limit) }, c.searchOptions),
+  'find-similar-cards': (p: P['find-similar-cards']) =>
+    Search.findSimilarCards(
+      c.db,
+      { text: p.text, ...opt('limit', p.limit), ...opt('excludeId', p.excludeId) },
+      c.searchOptions,
+    ),
+  'get-random-cards': (p: P['get-random-cards']) =>
+    Search.getRandomCards(c.db, { limit: p.limit, ...opt('kind', p.kind) }),
+  'increment-card-counter': (p: P['increment-card-counter']) => Card.incrementCardCounter(c.db, p),
+  'upload-local-image': (p: P['upload-local-image']) => Card.uploadLocalImage(c.imagesDir, p),
+  'download-image': (p: P['download-image']) =>
+    Card.downloadCardImage(c.imagesDir, p, c.cardOptions),
+});
+
+const buildRevisionAndAiHandlers = (c: HandlerContext) => ({
+  'get-due-cards': (p: P['get-due-cards']) =>
+    Rev.getDueCards(c.db, p?.limit !== undefined ? { limit: p.limit } : undefined),
+  'review-card': (p: P['review-card']) => Rev.reviewCard(c.db, p),
+  'undo-review': (p: P['undo-review']) => Rev.undoReview(c.db, p),
+  'sync-revision-prefetch': (p: P['sync-revision-prefetch']) =>
+    Rev.syncRevisionPrefetch(
+      c.db,
+      {
+        upcomingCardIds: p.upcomingCardIds,
+        ...opt('activeCardId', p.activeCardId),
+        ...opt('resumePaused', p.resumePaused),
+      },
+      c.revisionOptions,
+    ),
+  'get-dashboard-stats': () => Rev.getDashboardStats(c.db),
+  'generate-expression': (p: P['generate-expression']) =>
+    Card.generateExpression(
+      c.db,
+      { expression: p.expression, ...opt('context', p.context) },
+      c.cardOptions,
+    ),
+  'generate-daily-word': (p: P['generate-daily-word']) =>
+    Card.generateDailyWord(
+      c.db,
+      { promptZh: p.promptZh, ...opt('context', p.context) },
+      c.cardOptions,
+    ),
+  'generate-glossary': (p: P['generate-glossary']) =>
+    Card.generateGlossary(c.db, { term: p.term, ...opt('context', p.context) }, c.cardOptions),
+  'generate-ready-version': (p: P['generate-ready-version']) =>
+    Card.generateReadyVersion(c.db, p, c.cardOptions),
+  'generate-revision-cloze': (p: P['generate-revision-cloze']) =>
+    Rev.generateRevisionCloze(
+      c.db,
+      { cardId: p.cardId, ...opt('forceRegenerate', p.forceRegenerate) },
+      c.revisionOptions,
+    ),
+  'practice-pure-listener': (p: P['practice-pure-listener']) =>
+    Rewrite.practicePureListener(c.db, p, c.rewriteOptions),
+  'practice-ai-version': (p: P['practice-ai-version']) =>
+    Rewrite.practiceAiVersion(c.db, p, c.rewriteOptions),
+  'practice-rewrite': (p: P['practice-rewrite']) =>
+    Rewrite.practiceRewrite(c.db, p, c.rewriteOptions),
+});
+
+const buildSettingsAndTaxonomyHandlers = (c: HandlerContext) => ({
+  'get-settings': () => Settings.getSettings(c.db, c.settingsOptions),
+  'save-settings': (p: P['save-settings']) => Settings.saveSettings(c.db, p),
+  'validate-sketch-engine': (p: P['validate-sketch-engine']) =>
+    Settings.validateSettingsSketchEngine(p),
+  'validate-ai-api': (p: P['validate-ai-api']) => Settings.validateSettingsAiApi(p),
+  'get-taxonomy-counts': () => Tax.getTaxonomyCounts(c.db),
+  'upsert-taxonomy-field': (p: P['upsert-taxonomy-field']) =>
+    Tax.upsertTaxonomyField(c.db, {
+      domain: p.domain,
+      field: p.field,
+      ...opt('sortOrder', p.sortOrder),
+    }),
+  'delete-taxonomy-field': (p: P['delete-taxonomy-field']) =>
+    Tax.deleteTaxonomyField(c.db, { domain: p.domain, ...opt('field', p.field) }),
+  'reorder-taxonomy-fields': (p: P['reorder-taxonomy-fields']) =>
+    Tax.reorderTaxonomyFields(c.db, p),
+  'migrate-glossary-domain': (p: P['migrate-glossary-domain']) =>
+    Tax.migrateGlossaryDomain(c.db, p),
+  'migrate-glossary-field': (p: P['migrate-glossary-field']) =>
+    Tax.migrateGlossaryField(c.db, {
+      domain: p.domain,
+      fromField: p.fromField,
+      toField: p.toField,
+      ...opt('targetDomain', p.targetDomain),
+    }),
+  'get-orphaned-glossary-tags': () => Tax.getOrphanedGlossaryTags(c.db),
+  'batch-migrate-glossary-tags': (p: P['batch-migrate-glossary-tags']) =>
+    Tax.batchMigrateGlossaryTags(c.db, p),
+});
+
+function runWindowControl(
+  c: HandlerContext,
+  action: P['window-control']['action'],
+): Result<IpcChannelMap['window-control']['res']> {
+  const w = c.windowControl;
+  if (action === 'minimize') return (w.minimize(), ok({ isMaximized: w.isMaximized() }));
+  if (action === 'close') return (w.close(), ok({ isMaximized: w.isMaximized() }));
+  if (action === 'toggle-maximize') {
+    if (w.isMaximized()) w.unmaximize();
+    else w.maximize();
+    const isMaximized = w.isMaximized();
+    c.onWindowMaximized(isMaximized);
+    return ok({ isMaximized });
+  }
+  return ok({ isMaximized: w.isMaximized() });
+}
+
+async function runUpdaterAction(
+  c: HandlerContext,
+  action: UpdaterAction,
+): Promise<Result<IpcChannelMap['updater-control']['res']>> {
+  const opts = c.updaterOptions();
+  if (action !== 'check') return handleUpdaterControl({ action }, opts);
+  const res = await Settings.getSettings(c.db, c.settingsOptions);
+  if (!res.ok) return res;
+  const autoDownload = res.value.settings.autoDownloadUpdates;
+  return handleUpdaterControl({ action }, { ...opts, autoDownload });
+}
+
+const buildSystemHandlers = (c: HandlerContext) => ({
+  'export-data': (p: P['export-data']) => {
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const path = p?.destinationPath ?? join(c.defaultBackupDir, `${stamp}.wordie-backup.zip`);
+    return Backup.exportBackup(c.db, c.imagesDir, path);
+  },
+  'import-data': (p: P['import-data']) => Backup.importBackup(c.db, c.imagesDir, p.archivePath),
+  'import-v2-archive': (p: P['import-v2-archive']) =>
+    Mig.importV2Archive(c.db, {
+      sqlitePath: p.sqlitePath,
+      ...opt('configJsonPath', p.configJsonPath),
+      imagesDir: c.imagesDir,
+      embedBatch: c.embedBatch,
+    }),
+  'clear-data': (p: P['clear-data']) => Backup.clearData(c.db, c.imagesDir, p),
+  'window-control': (p: P['window-control']) => Promise.resolve(runWindowControl(c, p.action)),
+  'updater-control': (p: P['updater-control']) => runUpdaterAction(c, p.action),
+  ping: () => Promise.resolve(ok('pong' as const)),
+});
+
+export function buildHandlerMap(ctx: HandlerContext): HandlerMap {
+  return {
+    ...buildCardHandlers(ctx),
+    ...buildRevisionAndAiHandlers(ctx),
+    ...buildSettingsAndTaxonomyHandlers(ctx),
+    ...buildSystemHandlers(ctx),
+  };
+}

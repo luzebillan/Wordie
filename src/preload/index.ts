@@ -1,5 +1,4 @@
-import { contextBridge } from 'electron';
+import { contextBridge, ipcRenderer } from 'electron';
+import { createWordieApi } from './bridge';
 
-const wordieApi: Readonly<Record<string, never>> = Object.freeze({});
-
-contextBridge.exposeInMainWorld('wordieApi', wordieApi);
+contextBridge.exposeInMainWorld('wordieApi', createWordieApi(ipcRenderer));
