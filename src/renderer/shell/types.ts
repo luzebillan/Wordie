@@ -1,0 +1,51 @@
+import type { DomainError } from '../../shared/contracts/errors';
+import type { IpcChannelMap } from '../../shared/contracts/ipc';
+import type { DegradedReason, Result } from '../../shared/contracts/result';
+import type { AppSettings } from '../../shared/contracts/settings';
+import type { IpcClient } from '../boundary/ipc-client';
+
+export type DashboardView = 'new-cards' | 'library' | 'search-results' | 'revision' | 'practice';
+export type DashboardStats = IpcChannelMap['get-dashboard-stats']['res'];
+export type ToastKind = 'error' | 'info';
+export type ToastItem = Readonly<{
+  id: number;
+  kind: ToastKind;
+  message: string;
+  code?: DomainError['code'];
+}>;
+
+export type UpdaterBarState =
+  | Readonly<{ status: 'idle' }>
+  | Readonly<{ status: 'available'; version: string }>
+  | Readonly<{ status: 'downloading'; version?: string; percent: number }>
+  | Readonly<{ status: 'downloaded'; version: string }>
+  | Readonly<{ status: 'error'; message: string }>;
+
+export type PageSlotProps = Readonly<{
+  view: DashboardView;
+  client: IpcClient;
+  settings: AppSettings | null;
+  stats: DashboardStats | null;
+  searchQuery: string;
+  onNavigate: (view: DashboardView) => void;
+  onSearchSubmit: (query: string) => void;
+  onReportResult: <T>(result: Result<T>) => void;
+  onNotify: (kind: ToastKind, message: string) => void;
+  onRefreshStats: () => Promise<void>;
+}>;
+
+export type SettingsSlotProps = Readonly<{
+  client: IpcClient;
+  settings: AppSettings;
+  onSettingsSaved: (next: AppSettings) => void;
+  onClose: () => void;
+  onReportResult: <T>(result: Result<T>) => void;
+  onNotify: (kind: ToastKind, message: string) => void;
+}>;
+
+export const DEGRADED_MESSAGES: Readonly<Record<DegradedReason, string>> = {
+  embedder_unavailable:
+    'Degraded mode (embedder_unavailable): Local embedding model is offline; lexical search only.',
+  intent_extraction_empty:
+    'Degraded mode (intent_extraction_empty): Rewrite intent extraction was empty; using window fallback.',
+};

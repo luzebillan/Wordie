@@ -1,0 +1,286 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { App } from '../../src/renderer/App';
+import type { IpcClient } from '../../src/renderer/boundary/ipc-client';
+import { matchesShortcutEvent, parseShortcutChord } from '../../src/renderer/shell/shortcuts';
+import type { DashboardStats } from '../../src/renderer/shell/types';
+import type {
+  IpcChannel,
+  IpcChannelMap,
+  UpdaterEvent,
+  WindowMaximizedEvent,
+} from '../../src/shared/contracts/ipc';
+import { err, ok, type Result } from '../../src/shared/contracts/result';
+import type { AppSettings, PromptId, ShortcutId } from '../../src/shared/contracts/settings';
+
+const SHORTCUTS = {
+  'nav.newCards': 'Ctrl+1',
+  'nav.library': 'Ctrl+2',
+  'nav.revision': 'Ctrl+3',
+  'nav.practice': 'Ctrl+4',
+  'nav.search': 'Ctrl+K',
+  'nav.settings': 'Ctrl+,',
+  'modal.close': 'Escape',
+} as Record<ShortcutId, string>;
+
+const STATS: DashboardStats = {
+  dueCount: 14,
+  reviewedTodayCount: 9,
+  totalCards: 120,
+  byKind: {
+    useful_expression: { total: 40, due: 5, reviewedToday: 3 },
+    daily_word: { total: 30, due: 4, reviewedToday: 2 },
+    glossary: { total: 30, due: 3, reviewedToday: 2 },
+    ready_version: { total: 20, due: 2, reviewedToday: 2 },
+  },
+};
+
+type HarnessOpts = Readonly<{
+  settings?: Partial<AppSettings>;
+  pingResult?: Result<'pong'>;
+  statsResult?: Result<DashboardStats>;
+}>;
+
+const makeSettings = (overrides?: Partial<AppSettings>): AppSettings => ({
+  skipSplashScreen: false,
+  theme: 'dark',
+  themeColor: 'indigo',
+  autoDownloadUpdates: false,
+  sketchEngineUrl: 'https://api.sketchengine.eu/bonito/run.cgi',
+  sketchEngineKey: '',
+  sketchEngineValidUntil: '',
+  aiUrl: 'https://bboluo.com/v1',
+  aiKey: '',
+  aiModel: 'gemini-3.8-flash',
+  semanticMatchDistance: 1.4,
+  rewriteDivider: 20,
+  practiceUsageCount: 0,
+  customPrompts: {},
+  customShortcuts: SHORTCUTS,
+  ...overrides,
+});
+
+function resolveChannel(
+  ch: IpcChannel,
+  payload: unknown,
+  st: { maximized: boolean },
+  settings: AppSettings,
+  opts?: HarnessOpts,
+): Result<unknown> {
+  if (ch === 'ping') return opts?.pingResult ?? ok('pong');
+  if (ch === 'get-settings')
+    return ok({
+      settings,
+      defaultPrompts: {} as Record<PromptId, string>,
+      defaultShortcuts: SHORTCUTS,
+    });
+  if (ch === 'get-dashboard-stats') return opts?.statsResult ?? ok(STATS);
+  if (ch === 'window-control') {
+    if ((payload as IpcChannelMap['window-control']['req']).action === 'toggle-maximize')
+      st.maximized = !st.maximized;
+    return ok({ isMaximized: st.maximized });
+  }
+  if (ch === 'updater-control') return ok({ version: '3.0.0', updateAvailable: false });
+  return err({ code: 'NOT_FOUND', entity: 'card', id: ch, message: `Unhandled ${ch}` });
+}
+
+function createHarness(opts?: HarnessOpts) {
+  const calls: Array<{ channel: IpcChannel; payload: unknown }> = [];
+  const winSubs = new Set<(ev: WindowMaximizedEvent) => void>();
+  const updSubs = new Set<(ev: UpdaterEvent) => void>();
+  const st = { maximized: false };
+  const settings = makeSettings(opts?.settings);
+  const client: IpcClient = {
+    invoke: <C extends IpcChannel>(
+      channel: C,
+      ...args: [undefined] extends [IpcChannelMap[C]['req']]
+        ? []
+        : [payload: IpcChannelMap[C]['req']]
+    ) => {
+      const payload: unknown = args.length > 0 ? args[0] : undefined;
+      calls.push({ channel, payload });
+      return Promise.resolve(
+        resolveChannel(channel, payload, st, settings, opts) as Result<IpcChannelMap[C]['res']>,
+      );
+    },
+    onWindowMaximized: (fn) => (winSubs.add(fn), () => void winSubs.delete(fn)),
+    onUpdaterEvent: (fn) => (updSubs.add(fn), () => void updSubs.delete(fn)),
+    onRevisionClozeEvent: () => () => undefined,
+  };
+  const emit = <T,>(subs: Set<(ev: T) => void>, ev: T) => {
+    act(() => {
+      subs.forEach((fn) => {
+        fn(ev);
+      });
+    });
+  };
+  return {
+    client,
+    calls,
+    emitMaximized: (ev: WindowMaximizedEvent) => {
+      emit(winSubs, ev);
+    },
+    emitUpdater: (ev: UpdaterEvent) => {
+      emit(updSubs, ev);
+    },
+  };
+}
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('APP-2 & APP-5: boot sequence, theme attributes, and SplashScreen', () => {
+  it('boots via IPC, applies theme attributes, displays SplashScreen stats, and continues', async () => {
+    const h = createHarness();
+    render(<App client={h.client} now={() => new Date(2026, 11, 1, 9, 30)} />);
+    expect(await screen.findByText('Good morning')).toBeTruthy();
+    expect(screen.getByTestId('splash-date').textContent).toContain('December 1, 2026');
+    expect(screen.getByTestId('splash-due-count').textContent).toBe('14');
+    expect(screen.getByTestId('splash-reviewed-count').textContent).toBe('9');
+    expect(screen.getByTestId('app-shell').getAttribute('data-theme')).toBe('dark');
+    expect(screen.getByTestId('app-shell').getAttribute('data-theme-color')).toBe('indigo');
+    expect(h.calls.map((c) => c.channel)).toEqual([
+      'ping',
+      'get-settings',
+      'get-dashboard-stats',
+      'window-control',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByRole('navigation', { name: 'Views' })).toBeTruthy();
+  });
+
+  it('skips SplashScreen when configured and shows error toast when ping fails', async () => {
+    const h = createHarness({
+      settings: { skipSplashScreen: true, theme: 'light', themeColor: 'emerald' },
+      pingResult: err({ code: 'DB_ERROR', action: 'ping', message: 'IPC ping failed' }),
+    });
+    render(<App client={h.client} />);
+    expect(await screen.findByRole('navigation', { name: 'Views' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('IPC ping failed');
+  });
+});
+
+describe('APP-1 & APP-4: Titlebar controls and updater notification bar', () => {
+  it('dispatches window-control actions, syncs onWindowMaximized, and checks updates', async () => {
+    const h = createHarness({ settings: { skipSplashScreen: true } });
+    render(<App client={h.client} />);
+    await screen.findByRole('navigation', { name: 'Views' });
+    fireEvent.click(screen.getByRole('button', { name: 'Minimize window' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Maximize window' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Restore window' })).toBeTruthy();
+    });
+    h.emitMaximized({ isMaximized: false });
+    expect(screen.getByRole('button', { name: 'Maximize window' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close window' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
+    await waitFor(() => {
+      expect(h.calls).toContainEqual({ channel: 'window-control', payload: { action: 'close' } });
+      expect(h.calls).toContainEqual({ channel: 'updater-control', payload: { action: 'check' } });
+    });
+  });
+
+  it('handles available, progress cancel, downloaded install, and update-error events', async () => {
+    const h = createHarness({ settings: { skipSplashScreen: true } });
+    render(<App client={h.client} />);
+    await screen.findByRole('navigation', { name: 'Views' });
+    h.emitUpdater({ type: 'update-available', version: '3.1.0' });
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    h.emitUpdater({ type: 'download-progress', version: '3.1.0', percent: 42 });
+    expect(screen.getByTestId('updater-banner').textContent).toContain('42%');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    h.emitUpdater({ type: 'update-downloaded', version: '3.1.0' });
+    fireEvent.click(screen.getByRole('button', { name: 'Restart & Install' }));
+    await waitFor(() => {
+      const actions = h.calls.filter((c) => c.channel === 'updater-control').map((c) => c.payload);
+      expect(actions).toEqual([
+        { action: 'start-download' },
+        { action: 'cancel-download' },
+        { action: 'quit-and-install' },
+      ]);
+    });
+    h.emitUpdater({
+      type: 'update-error',
+      error: { code: 'UPDATER_ERROR', stage: 'download', message: 'Checksum mismatch' },
+    });
+    expect(screen.getByRole('alert').textContent).toContain('Checksum mismatch');
+  });
+});
+
+describe('APP-3 & ADR-0008: routing, slots, and declared degraded banners', () => {
+  it('routes views via Sidebar/search, mounts slots, and renders degraded banners', async () => {
+    const h = createHarness({
+      settings: { skipSplashScreen: true },
+      statsResult: ok(STATS, ['embedder_unavailable']),
+    });
+    render(
+      <App
+        client={h.client}
+        renderPage={(p) => (
+          <div>
+            <span data-testid="page-slot">
+              {p.view}:{p.searchQuery}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                p.onReportResult(ok([], ['intent_extraction_empty']));
+              }}
+            >
+              Trigger Fallback
+            </button>
+          </div>
+        )}
+        renderSettings={(s) => <div data-testid="settings-slot">{s.settings.aiModel}</div>}
+      />,
+    );
+    expect((await screen.findByTestId('page-slot')).textContent).toBe('new-cards:');
+    expect(screen.getByText(/embedder_unavailable/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Trigger Fallback' }));
+    expect(screen.getByText(/intent_extraction_empty/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss embedder_unavailable notice' }));
+    expect(screen.queryByText(/embedder_unavailable/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Practice' }));
+    expect(screen.getByTestId('page-slot').textContent).toBe('practice:');
+    const search = screen.getByRole('searchbox', { name: 'Quick search' });
+    fireEvent.change(search, { target: { value: 'idiom' } });
+    fireEvent.submit(search.closest('form') as HTMLFormElement);
+    expect(screen.getByTestId('page-slot').textContent).toBe('search-results:idiom');
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByTestId('settings-slot').textContent).toBe('gemini-3.8-flash');
+  });
+});
+
+describe('APP-3 & SET-5: global shortcut dispatcher', () => {
+  it('dispatches customShortcuts, skips bare keys in inputs, and allows Ctrl/Alt & Escape', async () => {
+    const h = createHarness({
+      settings: {
+        skipSplashScreen: true,
+        customShortcuts: { ...SHORTCUTS, 'nav.library': 'L', 'nav.revision': 'Alt+9' },
+      },
+    });
+    render(<App client={h.client} />);
+    await screen.findByRole('navigation', { name: 'Views' });
+    const chord = parseShortcutChord('Ctrl+,');
+    expect(chord).toEqual({ ctrl: true, alt: false, shift: false, meta: false, key: ',' });
+    expect(
+      chord !== null &&
+        matchesShortcutEvent(chord, new KeyboardEvent('keydown', { key: ',', ctrlKey: true })),
+    ).toBe(true);
+    const search = screen.getByRole('searchbox', { name: 'Quick search' });
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    expect(document.activeElement).toBe(search);
+    fireEvent.keyDown(search, { key: 'l' });
+    expect(screen.getByRole('main').getAttribute('data-view')).toBe('new-cards');
+    fireEvent.keyDown(search, { key: '9', altKey: true });
+    expect(screen.getByRole('main').getAttribute('data-view')).toBe('revision');
+    fireEvent.keyDown(window, { key: 'l' });
+    expect(screen.getByRole('main').getAttribute('data-view')).toBe('library');
+    fireEvent.keyDown(search, { key: ',', ctrlKey: true });
+    expect(screen.getByRole('dialog', { name: 'Settings' })).toBeTruthy();
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull();
+  });
+});
