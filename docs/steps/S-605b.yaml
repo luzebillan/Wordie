@@ -1,0 +1,109 @@
+id: S-605b
+title: "Implement Practice workspace UI (PracticePage, RewritePanel, CompanionPanels, workspaceRouter; RW-23..25, PRAC-1..4)"
+phase: 6
+kind: build
+implementer: neon
+verifier: neon # Isolated invoke_subagent; orchestrator locks test/renderer/practice-*.test.tsx on closeout
+depends_on: [S-605a]
+uses_holdout: false
+
+goal: >
+  Implement the Wordie v3 Practice workspace UI (`PracticePage`, separate `RewritePanel` and
+  `CompanionPanels`, `usePracticeWorkspace`, `diffSegments`, and `workspaceRouter.tsx` wired in
+  `main.tsx`) reusing `CardPreviewModal` and `NewCardModal` from `S-605a`, plus `happy-dom` tests
+  in `test/renderer/practice-page.test.tsx`.
+
+read_first:
+  - AGENTS.md
+  - docs/process/GUARDRAILS.md
+  - src/shared/contracts/cards.ts
+  - src/shared/contracts/ipc.ts
+  - src/shared/contracts/settings.ts
+  - src/shared/contracts/errors.ts
+  - src/shared/contracts/result.ts
+  - src/renderer/boundary/ipc-client/index.ts
+  - src/renderer/App.tsx
+  - src/renderer/main.tsx
+  - src/renderer/pages/Dashboard.tsx
+  - src/renderer/shell/types.ts
+  - src/renderer/shell/shortcuts.ts
+  - src/renderer/components/CardPreviewModal.tsx
+  - src/renderer/components/NewCardModal.tsx
+
+reuse:
+  - "src/renderer/components/CardPreviewModal.tsx: CardPreviewModal"
+  - "src/renderer/components/NewCardModal.tsx: NewCardModal"
+  - "src/renderer/shell/types.ts: PageSlotProps, DashboardView"
+  - "src/renderer/shell/shortcuts.ts: parseShortcutChord, matchesShortcutEvent"
+  - "src/shared/contracts/ipc.ts: PracticeRewriteResponse, CorrectionEdit, VocabularyEdit"
+
+allowed_paths:
+  - "src/renderer/main.tsx"
+  - "src/renderer/pages/Dashboard.tsx"
+  - "src/renderer/pages/PracticePage.tsx"
+  - "src/renderer/practice/**"
+  - "src/renderer/shell/types.ts"
+  - "src/renderer/shell/workspaceRouter.tsx"
+  - "src/renderer/styles/practice.css"
+  - "test/renderer/practice-*.test.tsx"
+
+diff_budget: 1050
+
+out_of_scope:
+  - "Modifying src/renderer/boundary/**, src/main/**, src/preload/**, src/shared/**, src/domain/**, CardPreviewModal, NewCardModal, or any locked file"
+  - "Changing default <App /> behavior without renderPage in a way that breaks locked test/renderer/app-shell.test.tsx"
+  - "Implementing NewCardsPage, LibraryPage, SearchResultsPage, RevisionPage, or SettingsModal"
+  - "Using vi.mock, eslint-disable, @ts-ignore, @ts-expect-error, .skip, .only, or silent catch blocks"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across all 4 tsconfigs"
+  - cmd: "npm run lint"
+    expect: "exit 0 (0 ESLint errors/warnings; files <= 300 lines, fn <= 60, complexity <= 12, depth <= 3)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0 (0 violations)"
+  - cmd: "npm run knip"
+    expect: "exit 0 (0 unused files/exports/dependencies)"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (all suites green including practice-page.test.tsx and locked card-modals/app-shell tests)"
+  - cmd: "npm run build"
+    expect: "exit 0 (clean Vite renderer + main + preload builds)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-605b.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, diff <= 1050, 0 escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+
+escalate_if:
+  - "Any RW-23..25 or PRAC-1..4 requirement contradicts src/shared/contracts/ipc.ts"
+  - "Practice workspace + tests cannot fit cleanly within 1050 lines"
+
+notes: >
+  Keep every UI component file <= 250 lines and each test file <= 290 lines (split tests across
+  `test/renderer/practice-*.test.tsx` if needed).
+  1. `workspaceRouter.tsx` & `main.tsx`: export `renderWorkspacePage(props: PageSlotProps)` rendering
+     `<PracticePage {...props} />` for `view === 'practice'` and clean placeholders for unbuilt views;
+     wire `<App renderPage={renderWorkspacePage} />` in `main.tsx`. Add optional
+     `onSettingsSaved?: (next: AppSettings) => void` to `PageSlotProps` and pass `shell.setSettings`
+     in `Dashboard.tsx`.
+  2. `PracticePage` & 50-session milestone bar (`PRAC-1`, `PRAC-4`): tab bar across
+     `'rewrite' | 'pure-listener' | 'ai-version'`, shared draft `<textarea>`, 50-session milestone
+     progress bar incrementing `practiceUsageCount` via `save-settings` on successful AI runs, and
+     shortcuts `practice.clear` (`Ctrl+Q`, atomic clear across all 3 tabs) and `card.new` (`Ctrl+N`,
+     opens `NewCardModal` overlay).
+  3. `RewritePanel` (`RW-23..25`): invokes `practice-rewrite`, calls `onReportResult(res)` so
+     degraded flags & errors surface cleanly; distinguishes empty-fit (`vocabularyEdits.length === 0`)
+     from errors (`role="alert"` + custom-prompt hint on `LLM_SCHEMA_INVALID`); renders distinct inline
+     chips for Pass A (`data-edit-kind="correction"`) and Pass B (`data-edit-kind="vocabulary"`);
+     clicking vocabulary chip opens `CardPreviewModal` for `edit.cardId`; Apply updates preview text
+     and calls `increment-card-counter` (`useCount`).
+  4. `CompanionPanels` (`PRAC-2`, `PRAC-3`): `PureListenerPanel` (`comprehensionSummary`,
+     `clarityIssues`, `toneFeedback`) and `AiVersionPanel` (`rewrittenText`, `keyImprovements`).
+  5. Leave changes uncommitted in the working tree for isolated verifier inspection.

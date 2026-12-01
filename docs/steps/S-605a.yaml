@@ -1,0 +1,99 @@
+id: S-605a
+title: "Implement shared card modals UI (CardPreviewModal, NewCardModal, modals.css; RW-25, PRAC-4, LIB-4)"
+phase: 6
+kind: build
+implementer: neon
+verifier: neon # Isolated invoke_subagent; orchestrator locks test/renderer/card-modals*.test.tsx on closeout
+depends_on: [S-604]
+uses_holdout: false
+
+goal: >
+  Implement the reusable Wordie v3 card modals (`CardPreviewModal` for all 4 `CardEntity` kinds with
+  counters, Web Speech pronunciation, and similar cards; `NewCardModal` quick `UsefulExpression`
+  creation with AI fill) wired strictly through `src/renderer/boundary/ipc-client`, plus `happy-dom`
+  tests in `test/renderer/card-modals.test.tsx`.
+
+read_first:
+  - AGENTS.md
+  - docs/process/GUARDRAILS.md
+  - src/shared/contracts/cards.ts
+  - src/shared/contracts/ipc.ts
+  - src/shared/contracts/errors.ts
+  - src/shared/contracts/result.ts
+  - src/renderer/boundary/ipc-client/index.ts
+  - src/renderer/main.tsx
+  - src/renderer/shell/types.ts
+
+reuse:
+  - "src/renderer/boundary/ipc-client/index.ts: IpcClient"
+  - "src/renderer/shell/types.ts: ToastKind"
+  - "src/shared/contracts/cards.ts: CardEntity, RegisterStyle"
+  - "src/shared/contracts/ipc.ts: IpcChannelMap"
+  - "@testing-library/react: render, screen, fireEvent, waitFor, cleanup"
+
+allowed_paths:
+  - "src/renderer/main.tsx"
+  - "src/renderer/components/CardPreviewModal.tsx"
+  - "src/renderer/components/NewCardModal.tsx"
+  - "src/renderer/styles/modals.css"
+  - "test/renderer/card-modals*.test.tsx"
+
+diff_budget: 850
+
+out_of_scope:
+  - "Modifying src/renderer/boundary/**, src/main/**, src/preload/**, src/shared/**, src/domain/**, or any locked file"
+  - "Implementing PracticePage, workspaceRouter, or NewCardsPage (belong to S-605b / S-606a)"
+  - "Using vi.mock, eslint-disable, @ts-ignore, @ts-expect-error, .skip, .only, or silent catch blocks"
+  - "Adding new npm dependencies or editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/*.yaml"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across all 4 tsconfigs"
+  - cmd: "npm run lint"
+    expect: "exit 0 (0 ESLint errors/warnings; files <= 300 lines, fn <= 60, complexity <= 12, depth <= 3)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0 (0 violations)"
+  - cmd: "npm run knip"
+    expect: "exit 0 (0 unused files/exports/dependencies)"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (31/31 suites green including card-modals tests and locked app-shell.test.tsx)"
+  - cmd: "npm run build"
+    expect: "exit 0 (clean Vite renderer + main + preload builds)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=87 errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-605a.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, diff <= 850, 0 escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+
+escalate_if:
+  - "Any RW-25, PRAC-4, or LIB-4 modal requirement contradicts src/shared/contracts/{cards,ipc}.ts"
+  - "Modals + tests cannot fit cleanly within 850 lines (each UI file <= 250 lines)"
+
+notes: >
+  Keep each UI component file <= 250 lines and each test file <= 290 lines (`eslint.config.mjs`
+  `max-lines: 300`, `max-lines-per-function: 60`, `complexity <= 12`, `max-depth <= 3`). Avoid
+  type assertions (`as RegisterStyle`, `as Record<...>`) when type guards or typed maps work cleanly.
+  1. `src/renderer/styles/modals.css`: shared `.modal-backdrop`, `.modal-card`, `.modal-form`,
+     `.tag-badge`, `.modal-alert`, `.row-gap`, `.row-between`, `.col-gap` classes imported in
+     `src/renderer/main.tsx`.
+  2. `CardPreviewModal` (`RW-25`, `LIB-4`, reused by `S-605b` & `S-607a`):
+     - Accepts `client`, `cardId?: number` (fetches via `get-card`) or preloaded `card?: CardEntity`,
+       `onClose`, `onReportResult`.
+     - Renders structured fields for all 4 `CardEntity` kinds (`useful_expression`, `daily_word`,
+       `glossary`, `ready_version`), counters (`encounterCount`, `useCount`, `manualReviewCount`),
+       Web Speech pronunciation button (`speechSynthesis.speak` with graceful unavailability notice),
+       and semantically similar cards via `find-similar-cards` (`excludeId`).
+     - Closes on Close button or `Escape` keydown (do not bail on `event.defaultPrevented`).
+  3. `NewCardModal` (`PRAC-4`, reused by `S-605b`):
+     - Quick overlay dialog to create a `UsefulExpression` card (expression, optional context,
+       optional AI fill via `generate-expression`, register style select, definition, optional nuance,
+       multiline examples) via `create-card`, validating required fields, calling `onReportResult`,
+       `onRefreshStats`, and `onNotify('info', ...)` on save, and closing on Close or `Escape`.
+  4. Leave changes uncommitted in the working tree for isolated verifier inspection.
