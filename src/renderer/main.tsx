@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './styles/app.css';
 import './styles/modals.css';
 import './styles/practice.css';
+import './styles/new-cards.css';
 import { App } from './App';
 import { renderWorkspacePage } from './shell/workspaceRouter';
 

@@ -1,0 +1,284 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { App } from '../../src/renderer/App';
+import type { IpcClient } from '../../src/renderer/boundary/ipc-client';
+import type { DashboardStats } from '../../src/renderer/shell/types';
+import { renderWorkspacePage } from '../../src/renderer/shell/workspaceRouter';
+import type { UsefulExpressionCard } from '../../src/shared/contracts/cards';
+import type { IpcChannel, IpcChannelMap } from '../../src/shared/contracts/ipc';
+import { err, ok, type Result } from '../../src/shared/contracts/result';
+import type { AppSettings, PromptId, ShortcutId } from '../../src/shared/contracts/settings';
+
+const DEFAULT_SHORTCUTS: Record<ShortcutId, string> = {
+  'nav.newCards': 'Ctrl+1',
+  'nav.library': 'Ctrl+2',
+  'nav.revision': 'Ctrl+3',
+  'nav.practice': 'Ctrl+4',
+  'nav.search': 'Ctrl+K',
+  'nav.settings': 'Ctrl+,',
+  'modal.close': 'Escape',
+  'card.submit': 'Ctrl+Enter',
+  'card.clear': 'Ctrl+L',
+  'card.new': 'Ctrl+N',
+  'practice.clear': 'Ctrl+Q',
+  'revision.flip': 'Space',
+  'revision.forget': 'F',
+  'revision.hard': 'H',
+  'revision.easy': 'E',
+  'revision.undo': 'Ctrl+Z',
+  'revision.shuffle': 'Ctrl+Tab',
+  'revision.edit': 'Ctrl+E',
+  'revision.save': 'Ctrl+S',
+  'revision.cancel': 'Escape',
+  'tab.usefulExpressions': 'Alt+1',
+  'tab.dailyWords': 'Alt+2',
+  'tab.glossary': 'Alt+3',
+  'tab.readyVersions': 'Alt+4',
+};
+const DEFAULT_PROMPTS: Record<PromptId, string> = {
+  'generate-expression': '',
+  'generate-daily-word': '',
+  'generate-glossary': '',
+  'generate-ready-version': '',
+  'generate-revision-cloze': '',
+  'practice-pure-listener': '',
+  'practice-ai-version': '',
+  'rewrite-pass-a': '',
+  'rewrite-pass-b': '',
+};
+const SETTINGS: AppSettings = {
+  skipSplashScreen: true,
+  theme: 'light',
+  themeColor: 'monochrome',
+  autoDownloadUpdates: false,
+  sketchEngineUrl: 'https://api.sketchengine.eu/bonito/run.cgi',
+  sketchEngineKey: '',
+  sketchEngineValidUntil: '',
+  aiUrl: 'https://bboluo.com/v1',
+  aiKey: 'k',
+  aiModel: 'gemini-3.8-flash',
+  semanticMatchDistance: 1.4,
+  rewriteDivider: 20,
+  practiceUsageCount: 0,
+  customPrompts: {},
+  customShortcuts: DEFAULT_SHORTCUTS,
+};
+const K = { total: 9, due: 3, reviewedToday: 2 };
+const STATS: DashboardStats = {
+  dueCount: 15,
+  reviewedTodayCount: 10,
+  totalCards: 40,
+  byKind: {
+    useful_expression: { total: 15, due: 5, reviewedToday: 4 },
+    daily_word: { total: 10, due: 4, reviewedToday: 3 },
+    glossary: K,
+    ready_version: K,
+  },
+};
+const RANDOM_CARD: UsefulExpressionCard = {
+  id: 10,
+  languagePair: 'zh-en',
+  expression: 'sample random phrase',
+  meaning: 'Random sample',
+  encounterCount: 2,
+  useCount: 1,
+  manualReviewCount: 3,
+  state: 0,
+  repetitions: 0,
+  intervalDays: 0,
+  easeFactor: 2.5,
+  lapses: 0,
+  nextReviewDate: '2026-12-01T00:00:00.000Z',
+  createdAt: '2026-11-01T00:00:00.000Z',
+  updatedAt: '2026-11-01T00:00:00.000Z',
+  kind: 'useful_expression',
+  definition: 'Random sample',
+  examples: ['Sample.'],
+  style: 'General',
+};
+const SIM: UsefulExpressionCard = {
+  ...RANDOM_CARD,
+  id: 20,
+  expression: 'break new ground',
+  meaning: 'Pioneer',
+  encounterCount: 4,
+  manualReviewCount: 2,
+};
+const STATIC: Partial<Record<IpcChannel, Result<unknown>>> = {
+  ping: ok('pong'),
+  'get-settings': ok({
+    settings: SETTINGS,
+    defaultPrompts: DEFAULT_PROMPTS,
+    defaultShortcuts: DEFAULT_SHORTCUTS,
+  }),
+  'get-dashboard-stats': ok(STATS),
+  'window-control': ok({ isMaximized: false }),
+  'get-random-cards': ok([RANDOM_CARD]),
+  'generate-expression': ok({
+    definition: 'Do something innovative',
+    nuance: 'Positive',
+    examples: ['Ex.'],
+    style: 'Formal' as const,
+  }),
+  'generate-daily-word': ok({
+    candidates: [
+      { expression: 'commute', nuance: 'Daily trip' },
+      { expression: 'daily trek', nuance: 'Informal' },
+    ],
+  }),
+  'upload-local-image': ok({ imageFilename: 'img_1730000000000_deadbeef.png' }),
+  'download-image': ok({ imageFilename: 'img_1730000000001_cafebabe.webp' }),
+  'create-card': ok({ ...RANDOM_CARD, id: 99, expression: 'saved' }),
+};
+
+type Opts = Readonly<{
+  genExpr?: Result<IpcChannelMap['generate-expression']['res']>;
+  degraded?: boolean;
+}>;
+type Call = Readonly<{ channel: IpcChannel; payload: unknown }>;
+
+function createHarness(opts?: Opts) {
+  const calls: Call[] = [];
+  let sim = SIM;
+  const noop = () => () => undefined;
+  const resolve = (ch: IpcChannel, p: unknown): Result<unknown> => {
+    if (ch === 'generate-expression' && opts?.genExpr !== undefined) return opts.genExpr;
+    if (ch === 'find-similar-cards') {
+      const items = [{ card: sim, similarity: 0.84 }];
+      return opts?.degraded === true ? ok(items, ['embedder_unavailable']) : ok(items);
+    }
+    if (ch === 'increment-card-counter') {
+      const { counter } = p as IpcChannelMap['increment-card-counter']['req'];
+      return ok((sim = { ...sim, [counter]: sim[counter] + 1 }));
+    }
+    return STATIC[ch] ?? err({ code: 'NOT_FOUND', entity: 'card', id: ch, message: ch });
+  };
+  const invoke: IpcClient['invoke'] = (ch, ...args) => {
+    calls.push({ channel: ch, payload: args[0] });
+    return Promise.resolve(resolve(ch, args[0]) as Result<IpcChannelMap[typeof ch]['res']>);
+  };
+  return {
+    client: { invoke, onWindowMaximized: noop, onUpdaterEvent: noop, onRevisionClozeEvent: noop },
+    calls,
+  };
+}
+
+const fill = (l: string, v: string) =>
+  fireEvent.change(screen.getByLabelText(l), { target: { value: v } });
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const byId = (id: string) => screen.getByTestId(id);
+const findId = (id: string) => screen.findByTestId(id);
+const altTab = (key: string) => fireEvent.keyDown(window, { key, altKey: true });
+const expectCreated = (calls: readonly Call[], payload: unknown) =>
+  waitFor(() => {
+    expect(calls).toContainEqual({ channel: 'create-card', payload });
+  });
+async function openNewCards(opts?: Opts) {
+  const h = createHarness(opts);
+  render(<App client={h.client} renderPage={renderWorkspacePage} />);
+  await screen.findByText('sample random phrase');
+  return h;
+}
+afterEach(cleanup);
+
+describe('NEW-1 & NEW-2: tabs, shortcuts, and UsefulExpressionsForm', () => {
+  it('shows counts, switches tabs, AI-fills, clears, saves via Ctrl+Enter, and survives LLM error', async () => {
+    const { calls } = await openNewCards();
+    expect(byId('tab-counts-useful_expression').textContent).toBe('Reviewed 4 · Due 5');
+    expect(byId('tab-counts-daily_word').textContent).toBe('Reviewed 3 · Due 4');
+    altTab('3');
+    expect(byId('tab-placeholder-glossary')).toBeTruthy();
+    altTab('4');
+    expect(byId('tab-placeholder-ready_version')).toBeTruthy();
+    altTab('1');
+    const expr = screen.getByLabelText<HTMLInputElement>('Expression');
+    fill('Expression', 'break new ground');
+    fill('Context (optional)', 'research');
+    click('AI Assist');
+    expect(await screen.findByDisplayValue('Do something innovative')).toBeTruthy();
+    expect(screen.getByLabelText<HTMLSelectElement>('Register style').value).toBe('Formal');
+    fireEvent.keyDown(expr, { key: 'l', ctrlKey: true });
+    expect(expr.value).toBe('');
+    fill('Expression', 'cut corners');
+    fill('Definition', 'Skip steps');
+    fill('Examples (one per line)', 'Ex 1.\nEx 2.');
+    fireEvent.keyDown(expr, { key: 'Enter', ctrlKey: true });
+    const usefulCard = {
+      kind: 'useful_expression',
+      expression: 'cut corners',
+      definition: 'Skip steps',
+      style: 'General',
+      examples: ['Ex 1.', 'Ex 2.'],
+    };
+    await expectCreated(calls, usefulCard);
+    expect(expr.value).toBe('');
+    cleanup();
+    const fail = err({
+      code: 'LLM_UNREACHABLE' as const,
+      endpoint: 'https://bboluo.com/v1',
+      statusCode: 503,
+      message: 'Offline',
+    });
+    const h2 = await openNewCards({ genExpr: fail });
+    fill('Expression', 'hand in hand');
+    click('AI Assist');
+    expect((await findId('new-card-form-error')).textContent).toContain('LLM_UNREACHABLE');
+    fill('Definition', 'Linked');
+    fill('Register style', 'Written');
+    click('Save Card');
+    const manualCard = {
+      kind: 'useful_expression',
+      expression: 'hand in hand',
+      definition: 'Linked',
+      style: 'Written',
+    };
+    await expectCreated(h2.calls, manualCard);
+  });
+});
+
+describe('DW-1..2 & NEW-3..4: DailyWordsForm and FuzzyMatchList', () => {
+  it('handles candidates, images, random/similar search, degraded banner, and +1 counters', async () => {
+    const { calls } = await openNewCards({ degraded: true });
+    expect(await screen.findByText('sample random phrase')).toBeTruthy();
+    fill('Expression', 'break new ground');
+    expect(await screen.findByText('break new ground')).toBeTruthy();
+    expect(screen.getByText(/embedder_unavailable/)).toBeTruthy();
+    for (const [label, next] of [
+      ['Encounter', 5],
+      ['Review', 3],
+      ['Use', 2],
+    ] as const) {
+      click(`${label} +1 for break new ground`);
+      expect(await screen.findByText(`${label} ${String(next)} +1`)).toBeTruthy();
+    }
+    const bumped = calls
+      .filter((c) => c.channel === 'increment-card-counter')
+      .map((c) => c.payload);
+    const inc = (counter: string) => ({ id: 20, counter });
+    expect(bumped).toEqual([inc('encounterCount'), inc('manualReviewCount'), inc('useCount')]);
+    altTab('2');
+    fill('Chinese concept prompt', '通勤');
+    click('AI Assist');
+    expect(await screen.findByDisplayValue('commute')).toBeTruthy();
+    expect(screen.getByText('Daily trip')).toBeTruthy();
+    click('Add Candidate');
+    fill('Candidate 3', 'work trip');
+    click('Remove candidate 2');
+    fill('Local image path', 'C:\\photos\\train.png');
+    click('Upload Local Image');
+    expect((await findId('daily-word-image')).textContent).toContain('deadbeef.png');
+    click('Clear Image');
+    expect(screen.queryByTestId('daily-word-image')).toBeNull();
+    fill('Remote image URL', 'https://example.com/train.webp');
+    click('Download Image');
+    expect((await findId('daily-word-image')).textContent).toContain('cafebabe.webp');
+    click('Save Card');
+    const dailyCard = {
+      kind: 'daily_word',
+      promptZh: '通勤',
+      candidates: ['commute', 'work trip'],
+      imageFilename: 'img_1730000000001_cafebabe.webp',
+    };
+    await expectCreated(calls, dailyCard);
+  });
+});
