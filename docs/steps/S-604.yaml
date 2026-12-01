@@ -1,0 +1,127 @@
+id: S-604
+title: "Implement app shell UI: frameless Titlebar, SplashScreen, Dashboard & Sidebar router, global shortcut dispatcher, and toast/degraded-mode banner (APP-1..5, SET-5)"
+phase: 6
+kind: build
+implementer: neon
+verifier: neon # Isolated invoke_subagent; orchestrator locks test/renderer/app-shell.test.tsx on closeout
+depends_on: [S-603a]
+uses_holdout: false
+
+goal: >
+  Implement the Wordie v3 renderer app shell (`App`, `Titlebar`, `SplashScreen`, `Dashboard`,
+  `Sidebar`, `ToastBanner`, global keyboard shortcut dispatcher, and base theme stylesheet) wired
+  strictly through `src/renderer/boundary/ipc-client`, together with comprehensive `happy-dom` +
+  `@testing-library/react` tests in `test/renderer/app-shell.test.tsx` covering `APP-1..5` and
+  `SET-5`.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - docs/ARCHITECTURE.md
+  - docs/CONTRACTS.md
+  - docs/adr/0008-error-model-and-result-types.md
+  - src/shared/contracts/ipc.ts
+  - src/shared/contracts/settings.ts
+  - src/shared/contracts/errors.ts
+  - src/shared/contracts/result.ts
+  - src/renderer/boundary/ipc-client/index.ts
+  - src/renderer/App.tsx
+  - src/renderer/main.tsx
+  - test/renderer/smoke.test.tsx
+  - .dependency-cruiser.cjs
+  - eslint.config.mjs
+
+reuse:
+  - "src/renderer/boundary/ipc-client/index.ts: createIpcClient, IpcClient"
+  - "src/shared/contracts/ipc.ts: DashboardStats, UpdaterEvent, WindowMaximizedEvent"
+  - "src/shared/contracts/settings.ts: AppSettings, ShortcutId"
+  - "src/shared/contracts/errors.ts: DegradedReason, DomainError"
+  - "@testing-library/react: render, screen, fireEvent, waitFor, cleanup"
+
+allowed_paths:
+  - "src/renderer/App.tsx"
+  - "src/renderer/main.tsx"
+  - "src/renderer/styles/**"
+  - "src/renderer/shell/**"
+  - "src/renderer/components/.gitkeep"
+  - "src/renderer/components/Titlebar.tsx"
+  - "src/renderer/components/Sidebar.tsx"
+  - "src/renderer/components/ToastBanner.tsx"
+  - "src/renderer/pages/.gitkeep"
+  - "src/renderer/pages/SplashScreen.tsx"
+  - "src/renderer/pages/Dashboard.tsx"
+  - "test/renderer/app-shell.test.tsx"
+
+diff_budget: 1150
+
+out_of_scope:
+  - "Modifying src/renderer/boundary/**, src/main/**, src/preload/**, src/shared/**, src/domain/**, or any locked file"
+  - "Implementing full Practice, NewCards, Library, SearchResults, Revision, or Settings pages/modals (belong to S-605..S-608; render clean view placeholders/slots in Dashboard)"
+  - "Calling window.wordieApi directly outside src/renderer/boundary/ipc-client or calling fetch/JSON.parse"
+  - "Using vi.mock, eslint-disable, @ts-ignore, @ts-expect-error, .skip, .only, or silent catch blocks"
+  - "Adding new npm dependencies or CSS frameworks"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-604.yaml"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across all 4 tsconfigs"
+  - cmd: "npm run lint"
+    expect: "exit 0 (0 ESLint errors/warnings; every file <= 300 lines, <= 60 lines/fn, complexity <= 12, depth <= 3)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0 (0 dependency-cruiser violations)"
+  - cmd: "npm run knip"
+    expect: "exit 0 (0 unused files/exports/dependencies)"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (30/30 suites green including test/renderer/app-shell.test.tsx under happy-dom and all 28 node suites)"
+  - cmd: "npm run build"
+    expect: "exit 0 (clean Vite renderer + main + preload builds)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=86 errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-604.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, diff <= 1150, 0 escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+
+escalate_if:
+  - "Any APP-1..5 or SET-5 requirement contradicts src/shared/contracts/ipc.ts or src/shared/contracts/settings.ts"
+  - "App shell + tests cannot fit cleanly within 1150 lines (each UI file <= 250 lines)"
+
+notes: >
+  Keep every UI component file <= 250 lines (`ARCHITECTURE.md` §2) and `test/renderer/app-shell.test.tsx`
+  <= 290 lines (`eslint.config.mjs` `max-lines: 300`, `max-lines-per-function: 60`, `complexity <= 12`,
+  `max-depth <= 3`). Remove `src/renderer/components/.gitkeep` and `src/renderer/pages/.gitkeep` when
+  populating those directories.
+
+  Required architecture & behavior:
+  1. Inject `client?: IpcClient` on `<App />` (defaulting to `createIpcClient()` when omitted) so tests
+     pass an in-memory `IpcClient` with zero `vi.mock`.
+  2. Boot sequence (`APP-2`, `APP-5`): invoke `ping` (surface error toast if ping fails), `get-settings`,
+     `get-dashboard-stats`, and `window-control` (`is-maximized`). Apply `data-theme` and `data-theme-color`
+     on the root shell container from `AppSettings`.
+  3. `SplashScreen` (`APP-2`): displays current formatted date greeting, `dueCount`, `reviewedToday`, and
+     a Continue button to enter `Dashboard`; skipped immediately when `settings.skipSplashScreen === true`.
+  4. `Titlebar` (`APP-1`): frameless draggable header with minimize, maximize/restore (synced via
+     `client.onWindowMaximized`), close buttons invoking `window-control`, plus a manual Check Updates
+     button invoking `updater-control` (`check`).
+  5. `Dashboard` & `Sidebar` (`APP-3`): view router across `'new-cards' | 'library' | 'search-results' | 'revision' | 'practice'`
+     plus a Settings toggle (`nav.settings`) and quick-search input focus (`nav.search`), exposing clean
+     optional page-slot props (`renderPage?` / `renderSettings?`) so `S-605`–`S-608` plug in without
+     rewriting shell logic.
+  6. Global shortcut dispatcher (`src/renderer/shell/shortcuts.ts`, `APP-3`, `SET-5`): parses chord strings
+     from `AppSettings.customShortcuts` (e.g., `Ctrl+K`, `Ctrl+,`, `Alt+1`, `Escape`), matches `KeyboardEvent`s
+     deterministically, skips bare single-key chords when focus is in an `<input>`/`<textarea>`/`<select>`
+     (while still allowing modifier chords like `Ctrl+K` / `Ctrl+,` and `Escape`), and dispatches navigation
+     (`nav.newCards`, `nav.library`, `nav.revision`, `nav.practice`, `nav.search`, `nav.settings`, `modal.close`).
+  7. `ToastBanner` (`APP-3`, `APP-4`, `ADR-0008`): renders dismissible error/info toasts, a distinct declared
+     degraded-mode banner whenever any `Result` carries `degraded` (`embedder_unavailable` /
+     `intent_extraction_empty`), and an updater notification bar synced with `client.onUpdaterEvent` supporting
+     download progress, Cancel (`updater-control` `cancel`), and Restart & Install (`install`).
+  8. Leave all changes uncommitted in the working tree for isolated verifier inspection.
