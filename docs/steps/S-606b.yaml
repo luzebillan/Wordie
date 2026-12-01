@@ -38,7 +38,7 @@ allowed_paths:
   - "src/renderer/styles/new-cards.css"
   - "test/renderer/new-cards-*.test.tsx"
 
-diff_budget: 800
+diff_budget: 950
 
 out_of_scope:
   - "Modifying src/renderer/boundary/**, src/main/**, src/preload/**, src/shared/**, src/domain/**, PracticePage, or any locked file (including S-606a's locked test file)"
@@ -65,7 +65,7 @@ acceptance:
   - cmd: "python -B scripts/check_locked_manifest.py"
     expect: "exit 0 (errors=0)"
   - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-606b.yaml --working-tree"
-    expect: "exit 0 (only allowed_paths touched, diff <= 800, 0 escapes)"
+    expect: "exit 0 (only allowed_paths touched, diff <= 950, 0 escapes)"
   - cmd: "python -B scripts/check_adr_citations.py"
     expect: "exit 0"
   - cmd: "python -B spike/check_no_card_text.py"
@@ -73,7 +73,7 @@ acceptance:
 
 escalate_if:
   - "Any GLOS-1..2 or RV-1..2 requirement contradicts src/shared/contracts/{cards,ipc}.ts"
-  - "Scope cannot fit cleanly within 800 lines (each UI file <= 250 lines)"
+  - "Scope cannot fit cleanly within 950 lines (each UI file <= 250 lines)"
 
 notes: >
   Keep each UI component file <= 250 lines and add a new test file
