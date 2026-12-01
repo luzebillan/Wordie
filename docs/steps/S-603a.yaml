@@ -1,0 +1,97 @@
+id: S-603a
+title: "Pre-flight UI test harness: install happy-dom and @testing-library/react scoped to test/renderer/**"
+phase: 6
+kind: governance
+implementer: neon
+verifier: neon # Isolated invoke_subagent; pinned to mandatory G6 Claude Opus 5.5 audit per WORKFLOW.md §1
+depends_on: [S-603]
+uses_holdout: false
+
+goal: >
+  Install pinned `happy-dom` and `@testing-library/react` devDependencies (plus `@testing-library/dom`
+  if required as a peer dependency), configure `vitest.config.ts` so `test/renderer/**/*.test.{ts,tsx}`
+  runs under `happy-dom` while all non-renderer tests remain strictly on native `node`, verify
+  end-to-end with a minimal `test/renderer/smoke.test.tsx` and Stryker runner check, and update
+  `governance/locked-manifest.json`.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/STATUS.md
+  - package.json
+  - vitest.config.ts
+  - stryker.config.mjs
+  - knip.json
+  - tsconfig.json
+  - eslint.config.mjs
+  - governance/locked-manifest.json
+
+reuse:
+  - "vitest.config.ts: existing Vitest 4 configuration (environment: 'node')"
+  - "scripts/check_locked_manifest.py: --write and --lock-test for manifest updates"
+
+allowed_paths:
+  - "package.json"
+  - "package-lock.json"
+  - "vitest.config.ts"
+  - "knip.json"
+  - "test/renderer/smoke.test.tsx"
+  - "governance/locked-manifest.json"
+
+diff_budget: 150
+
+out_of_scope:
+  - "Modifying any src/** files, eslint.config.mjs, stryker.config.mjs, .dependency-cruiser.cjs, tsconfig*.json, prompts/**, or existing locked test files"
+  - "Changing the native 'node' Vitest environment for test/boundary/**, test/domain/**, test/services/**, test/text/**, or test/harness/**"
+  - "Adding runtime dependencies (must be devDependencies only, pinned exact versions without ^ or ~)"
+  - "Installing CSS frameworks, component libraries, or unrelated test libraries"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/S-603a.yaml"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across all 4 tsconfigs"
+  - cmd: "npm run lint"
+    expect: "exit 0 (0 ESLint errors/warnings)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0 (0 dependency-cruiser violations)"
+  - cmd: "npm run knip"
+    expect: "exit 0 (0 unused files/exports/dependencies)"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (29/29 suites green: test/renderer/smoke.test.tsx passes under happy-dom and all 28 existing suites pass under node)"
+  - cmd: "npx stryker run --mutate src/domain/cards/index.ts"
+    expect: "exit 0 (mutation score >= 70%; confirms @stryker-mutator/vitest-runner compatibility with updated vitest.config.ts)"
+  - cmd: "npm run build"
+    expect: "exit 0"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=86 errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-603a.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, non-generated diff <= 150, 0 escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+
+escalate_if:
+  - "happy-dom or @testing-library/react is incompatible with React 19.3.1, Vitest 4.1.12, or @stryker-mutator/vitest-runner 10.1.1"
+  - "Vitest 4 test.projects breaks Stryker mutation testing and requires a stryker.config.mjs change"
+
+notes: >
+  Pin exact devDependency versions in package.json (`npm install --save-dev --save-exact happy-dom @testing-library/react`,
+  adding `@testing-library/dom` only if peer-required by `@testing-library/react`).
+  In Vitest 4 (`vitest@4.1.12`), configure per-directory environments cleanly (e.g., `test.projects` with a
+  `node` project covering `test/**/*.test.{ts,tsx}` excluding `test/renderer/**` and a `renderer` project
+  covering `test/renderer/**/*.test.{ts,tsx}` with `environment: 'happy-dom'`; keep `passWithNoTests: true`
+  and confirm `npx stryker run --mutate src/domain/cards/index.ts` still works cleanly).
+  In `test/renderer/smoke.test.tsx` (<= 40 lines), verify:
+  (1) `typeof window !== 'undefined' && typeof document !== 'undefined'` (confirming `happy-dom` is active for `test/renderer/**`), and
+  (2) `@testing-library/react` `render` + `cleanup` renders a React 19 component and queries its text content cleanly.
+  Only touch `knip.json` if `npm run knip` flags `happy-dom` (or a required peer dep) as an unlisted/unused devDependency.
+  After formatting (`npm run format:check`), refresh `governance/locked-manifest.json` via:
+    `python -B scripts/check_locked_manifest.py --write`
+    `python -B scripts/check_locked_manifest.py --lock-test test/renderer/smoke.test.tsx`
+  Leave all changes uncommitted in the working tree for isolated verifier inspection.
