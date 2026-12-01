@@ -39,6 +39,7 @@
     "test/domain/rewrite.test.ts",
     "test/domain/search.test.ts",
     "test/domain/srs.test.ts",
+    "test/renderer/smoke.test.tsx",
     "test/services/backup-migration-hardening.test.ts",
     "test/services/backup-service.test.ts",
     "test/services/card-service.test.ts",
@@ -82,8 +83,8 @@
     "governance/boundary-allowlist.json": "238c577ad363ee2718ca8be5aabeaec848cf066fb454097414b49fe5c1b7ba24",
     "governance/thresholds.json": "b15d91bc4df6355fe2a06b03777a71d3dab676e54e527f219b2a92105f5914d9",
     "knip.json": "34663afcb054df706a382c48b8d30ced01ca8a4aa828ea13e83e9a1d579e5538",
-    "package-lock.json": "1af4295fd57b6b8e0b7877c856da9cb16e09959c54e0bba8ea5ceb21f7c05e85",
-    "package.json": "519064aa3f29e44dc0e667ccd90710d99f5ff9b6858d6604c0ea2cff17b6ff0e",
+    "package-lock.json": "73b6917e783d453fa2fb580d703a72f8b026553286f62c8cae4043b2ba714779",
+    "package.json": "2be0f153ab6fe33211875e088a439f277fb817d0a0712ecf53ca1f4e857e00d8",
     "prompts/generate-daily-word.txt": "f971225f9b79f26bee7303ec4f543bc04346117f29f37c902f1d7576a77f41e3",
     "prompts/generate-expression.txt": "0778c68f66c1ae4d19807ddcaba389c5ee982b57602dbf3b88b5f3a4ef4df002",
     "prompts/generate-glossary.txt": "849ea7a012a0c5deb22367f3e7260a4841a0eba99e04c3afcc87669d71e0cd16",
@@ -120,6 +121,7 @@
     "test/domain/rewrite.test.ts": "e57e0b06b76a6ac844e48be917bd610402a265ec87fe61ed530ccce7991f019a",
     "test/domain/search.test.ts": "261557d55cf010779ea21f3ca249476d812d0beb492deec17a405e1d67e7672e",
     "test/domain/srs.test.ts": "afe4712bb0010dd991ec2fcc05548a26d7555c258d2851b11625f906691ede8c",
+    "test/renderer/smoke.test.tsx": "9fc8622916078d04182e4957d493ae07c4db0b4de1b9c4ca59814270b736553d",
     "test/services/backup-migration-hardening.test.ts": "2c29d5bafc3f5ddfd5e46a76b09bcdc63a626a03fb84c303bb7f92d370dc49e0",
     "test/services/backup-service.test.ts": "8f3060c8e2662229437bc454d91da92d3bd8d4233469880a8809d46b29757cb8",
     "test/services/card-service.test.ts": "fd105309240607d463028fb7812b7268f467e91d01a6f5c1c4d4c4b01f47b333",
@@ -135,6 +137,6 @@
     "tsconfig.main.json": "d8457c595b88eee4a8d6a28050d6e8670f329fd0dcbf6a724b612b23eb0edaa4",
     "tsconfig.preload.json": "a374942d2a10f2cfebd483a361ff6da963d229d0f1d117bca6ab4d05439230be",
     "tsconfig.renderer.json": "d8fae5eb5c66e9fe554fdd4b1c32826b16c4469ac815fec77c59452217bb1709",
-    "vitest.config.ts": "dd598fc0e97f03d67bab6686ec9327713054147308f3974bfbd1c92eb7ec0d3b"
+    "vitest.config.ts": "52fc30eb6cb69f5eff3ef9f1699d34f7cb4b37d9da858ff2edbddb3ea9b0e291"
   }
 }
