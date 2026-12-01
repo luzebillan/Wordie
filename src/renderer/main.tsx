@@ -2,7 +2,9 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles/app.css';
 import './styles/modals.css';
+import './styles/practice.css';
 import { App } from './App';
+import { renderWorkspacePage } from './shell/workspaceRouter';
 
 const rootElement = document.getElementById('root');
 if (rootElement === null) {
@@ -11,6 +13,6 @@ if (rootElement === null) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <App />
+    <App renderPage={renderWorkspacePage} />
   </StrictMode>,
 );

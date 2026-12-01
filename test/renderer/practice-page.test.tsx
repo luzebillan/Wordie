@@ -1,0 +1,289 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { App } from '../../src/renderer/App';
+import type { IpcClient } from '../../src/renderer/boundary/ipc-client';
+import type { DashboardStats } from '../../src/renderer/shell/types';
+import { renderWorkspacePage } from '../../src/renderer/shell/workspaceRouter';
+import type { UsefulExpressionCard } from '../../src/shared/contracts/cards';
+import type {
+  IpcChannel,
+  IpcChannelMap,
+  PracticeRewriteResponse,
+} from '../../src/shared/contracts/ipc';
+import { err, ok, type Result } from '../../src/shared/contracts/result';
+import type { AppSettings, PromptId, ShortcutId } from '../../src/shared/contracts/settings';
+
+const DEFAULT_SHORTCUTS: Record<ShortcutId, string> = {
+  'nav.newCards': 'Ctrl+1',
+  'nav.library': 'Ctrl+2',
+  'nav.revision': 'Ctrl+3',
+  'nav.practice': 'Ctrl+4',
+  'nav.search': 'Ctrl+K',
+  'nav.settings': 'Ctrl+,',
+  'modal.close': 'Escape',
+  'card.submit': 'Ctrl+Enter',
+  'card.clear': 'Ctrl+L',
+  'card.new': 'Ctrl+N',
+  'practice.clear': 'Ctrl+Q',
+  'revision.flip': 'Space',
+  'revision.forget': 'F',
+  'revision.hard': 'H',
+  'revision.easy': 'E',
+  'revision.undo': 'Ctrl+Z',
+  'revision.shuffle': 'Ctrl+Tab',
+  'revision.edit': 'Ctrl+E',
+  'revision.save': 'Ctrl+S',
+  'revision.cancel': 'Escape',
+  'tab.usefulExpressions': 'Alt+1',
+  'tab.dailyWords': 'Alt+2',
+  'tab.glossary': 'Alt+3',
+  'tab.readyVersions': 'Alt+4',
+};
+const DEFAULT_PROMPTS: Record<PromptId, string> = {
+  'generate-expression': '',
+  'generate-daily-word': '',
+  'generate-glossary': '',
+  'generate-ready-version': '',
+  'generate-revision-cloze': '',
+  'practice-pure-listener': '',
+  'practice-ai-version': '',
+  'rewrite-pass-a': '',
+  'rewrite-pass-b': '',
+};
+const makeSettings = (practiceUsageCount: number): AppSettings => ({
+  skipSplashScreen: true,
+  theme: 'light',
+  themeColor: 'monochrome',
+  autoDownloadUpdates: false,
+  sketchEngineUrl: 'https://api.sketchengine.eu/bonito/run.cgi',
+  sketchEngineKey: '',
+  sketchEngineValidUntil: '',
+  aiUrl: 'https://bboluo.com/v1',
+  aiKey: 'k',
+  aiModel: 'gemini-3.8-flash',
+  semanticMatchDistance: 1.4,
+  rewriteDivider: 20,
+  practiceUsageCount,
+  customPrompts: {},
+  customShortcuts: DEFAULT_SHORTCUTS,
+});
+const ALPHA_CARD: UsefulExpressionCard = {
+  id: 101,
+  languagePair: 'zh-en',
+  expression: 'alpha idiom',
+  meaning: 'synthetic meaning',
+  encounterCount: 4,
+  useCount: 2,
+  manualReviewCount: 1,
+  state: 0,
+  repetitions: 0,
+  intervalDays: 0,
+  easeFactor: 2.5,
+  lapses: 0,
+  nextReviewDate: '2026-12-01T00:00:00.000Z',
+  createdAt: '2026-11-01T00:00:00.000Z',
+  updatedAt: '2026-11-01T00:00:00.000Z',
+  kind: 'useful_expression',
+  definition: 'To start talks smoothly',
+  nuance: 'Friendly',
+  examples: ['Sample usage.'],
+  style: 'Spoken',
+};
+const K = { total: 1, due: 1, reviewedToday: 0 };
+const STATS: DashboardStats = {
+  dueCount: 4,
+  reviewedTodayCount: 2,
+  totalCards: 4,
+  byKind: { useful_expression: K, daily_word: K, glossary: K, ready_version: K },
+};
+const REWRITE_OK: PracticeRewriteResponse = {
+  originalDraft: 'Team meet often to start talks.',
+  correctedDraft: 'Teams meet often to start talks.',
+  corrections: [
+    {
+      kind: 'correction',
+      span: 'Team meet',
+      start: 0,
+      end: 9,
+      replacement: 'Teams meet',
+      explanation: 'Agreement',
+    },
+  ],
+  vocabularyEdits: [
+    {
+      kind: 'vocabulary',
+      span: 'start talks',
+      start: 20,
+      end: 31,
+      replacement: 'use an alpha idiom',
+      cardId: 101,
+      explanation: 'Saved',
+    },
+  ],
+  diagnostics: {
+    candidateCount: 3,
+    rejectedByValidator: {
+      rw21aSpanMissing: 0,
+      rw21bNoOp: 0,
+      rw21cCardMismatch: 0,
+      rw22AlreadyUsed: 0,
+      overlappingSpan: 0,
+    },
+  },
+};
+const SIM_CARD = { ...ALPHA_CARD, id: 103, expression: 'gamma term' };
+const STATIC_HANDLERS: Partial<Record<IpcChannel, Result<unknown>>> = {
+  ping: ok('pong'),
+  'get-dashboard-stats': ok(STATS),
+  'window-control': ok({ isMaximized: false }),
+  'get-card': ok(ALPHA_CARD),
+  'practice-pure-listener': ok({
+    comprehensionSummary: 'Clear intent.',
+    clarityIssues: [{ span: 'often', note: 'Cadence.' }],
+    toneFeedback: 'Direct tone.',
+  }),
+  'practice-ai-version': ok({
+    rewrittenText: 'Teams convene regularly.',
+    keyImprovements: [{ original: 'start talks', improved: 'open talks', reason: 'Register' }],
+  }),
+  'find-similar-cards': ok([{ card: SIM_CARD, similarity: 0.87 }]),
+  'increment-card-counter': ok({ ...ALPHA_CARD, useCount: 3 }),
+  'generate-expression': ok({ definition: 'Generated def', examples: ['Ex.'], style: 'Formal' }),
+  'create-card': ok({ ...ALPHA_CARD, id: 200 }),
+};
+
+type Opts = Readonly<{ usageCount?: number; rewrite?: Result<PracticeRewriteResponse> }>;
+
+function createHarness(opts?: Opts) {
+  const calls: Array<{ channel: IpcChannel; payload: unknown }> = [];
+  let settings = makeSettings(opts?.usageCount ?? 0);
+  const sub = () => () => undefined;
+  const dispatch = (ch: IpcChannel, p: unknown): Result<unknown> => {
+    if (ch === 'get-settings')
+      return ok({ settings, defaultPrompts: DEFAULT_PROMPTS, defaultShortcuts: DEFAULT_SHORTCUTS });
+    if (ch === 'save-settings') {
+      settings = { ...settings, ...(p as Partial<AppSettings>) };
+      return ok(settings);
+    }
+    if (ch === 'practice-rewrite') return opts?.rewrite ?? ok(REWRITE_OK);
+    return STATIC_HANDLERS[ch] ?? err({ code: 'NOT_FOUND', entity: 'card', id: ch, message: ch });
+  };
+  const client: IpcClient = {
+    invoke: <C extends IpcChannel>(
+      channel: C,
+      ...args: [undefined] extends [IpcChannelMap[C]['req']] ? [] : [IpcChannelMap[C]['req']]
+    ) => {
+      calls.push({ channel, payload: args[0] });
+      return Promise.resolve(dispatch(channel, args[0]) as Result<IpcChannelMap[C]['res']>);
+    },
+    onWindowMaximized: sub,
+    onUpdaterEvent: sub,
+    onRevisionClozeEvent: sub,
+  };
+  return { client, calls };
+}
+
+const findId = (id: string) => screen.findByTestId(id);
+const queryId = (id: string) => screen.queryByTestId(id);
+const clickBtn = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const clickTab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+const setDraft = (value: string) =>
+  fireEvent.change(screen.getByRole('textbox', { name: 'Practice draft' }), { target: { value } });
+const runRewrite = (draft: string) => {
+  setDraft(draft);
+  clickBtn('Run Rewrite');
+};
+
+async function openPractice(opts?: Opts) {
+  const h = createHarness(opts);
+  render(<App client={h.client} renderPage={renderWorkspacePage} />);
+  await screen.findByRole('navigation', { name: 'Views' });
+  clickBtn('Practice');
+  await screen.findByRole('textbox', { name: 'Practice draft' });
+  return h;
+}
+
+afterEach(cleanup);
+
+describe('RW-25: Rewrite chips, CardPreviewModal, and Apply useCount', () => {
+  it('renders Pass A/B chips, previews card, closes on Escape, and applies edit', async () => {
+    const h = await openPractice();
+    runRewrite(REWRITE_OK.originalDraft);
+    await findId('rewrite-preview-text');
+    const corr = document.querySelector('[data-edit-kind="correction"]');
+    expect(corr?.textContent).toContain('Teams meet');
+    const chip = screen.getByRole('button', { name: /start talks/ });
+    expect(chip.getAttribute('data-edit-kind')).toBe('vocabulary');
+    fireEvent.click(chip);
+    expect(await screen.findByRole('dialog', { name: 'Card preview' })).toBeTruthy();
+    expect(await screen.findByText(/To start talks smoothly/)).toBeTruthy();
+    expect(await screen.findByText(/gamma term/)).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Card preview' })).toBeNull();
+    clickBtn('Apply');
+    expect(await screen.findByText('Teams meet often to use an alpha idiom.')).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Applied' }).disabled).toBe(true);
+    const inc = { id: 101, counter: 'useCount' };
+    expect(h.calls).toContainEqual({ channel: 'increment-card-counter', payload: inc });
+  });
+});
+
+describe('RW-23 & RW-24: Empty-fit, degraded banner, and explicit errors', () => {
+  it('separates empty-fit + degraded banner from errors without saving usage', async () => {
+    const empty = ok(
+      { ...REWRITE_OK, vocabularyEdits: [], emptyReason: 'no_matching_cards_in_bank' as const },
+      ['intent_extraction_empty'],
+    );
+    await openPractice({ rewrite: empty });
+    runRewrite('Draft A.');
+    expect((await findId('rewrite-empty-fit')).textContent).toContain('No expressions');
+    expect(queryId('rewrite-error')).toBeNull();
+    expect(screen.getByText(/intent_extraction_empty/)).toBeTruthy();
+    cleanup();
+    const fail = err({
+      code: 'LLM_SCHEMA_INVALID' as const,
+      promptId: 'rewrite-pass-b',
+      attempts: 2 as const,
+      validationError: 'bad',
+      isCustomPrompt: true,
+      message: 'Schema invalid',
+    });
+    const h = await openPractice({ usageCount: 3, rewrite: fail });
+    runRewrite('Draft B.');
+    expect((await findId('rewrite-error')).textContent).toMatch(/LLM_SCHEMA_INVALID.*custom/);
+    expect(queryId('rewrite-empty-fit')).toBeNull();
+    expect(h.calls.some((c) => c.channel === 'save-settings')).toBe(false);
+  });
+});
+
+describe('PRAC-1..4 & workspaceRouter: Companion modes, milestone, shortcuts, NewCardModal', () => {
+  it('runs companion modes, 50 milestone, Ctrl+Q clear, Ctrl+N modal, and router', async () => {
+    const h = await openPractice({ usageCount: 49 });
+    const box = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Practice draft' });
+    setDraft('Teams meet often.');
+    clickTab('Pure Listener');
+    clickBtn('Run Pure Listener');
+    expect((await findId('pure-listener-result')).textContent).toContain('Clear intent.');
+    expect(await screen.findByText(/1 milestone reached/)).toBeTruthy();
+    const target = screen.getByTestId('practice-milestone').getAttribute('data-milestone-target');
+    expect(target).toBe('100');
+    clickTab('AI Version');
+    clickBtn('Run AI Version');
+    expect((await findId('ai-version-result')).textContent).toContain('open talks');
+    fireEvent.keyDown(box, { key: 'q', ctrlKey: true });
+    expect([box.value, queryId('ai-version-result')]).toEqual(['', null]);
+    clickTab('Pure Listener');
+    expect(queryId('pure-listener-result')).toBeNull();
+    fireEvent.keyDown(window, { key: 'n', ctrlKey: true });
+    fireEvent.change(screen.getByLabelText('Expression'), { target: { value: 'alpha idiom' } });
+    clickBtn('AI Fill');
+    expect(await screen.findByDisplayValue('Generated def')).toBeTruthy();
+    clickBtn('Save Card');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'New expression card' })).toBeNull();
+    });
+    expect(h.calls.some((c) => c.channel === 'create-card')).toBe(true);
+    clickBtn('Library');
+    expect(screen.getByRole('region', { name: 'Library' }).textContent).toContain('Total cards: 4');
+  });
+});

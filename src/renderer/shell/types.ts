@@ -32,6 +32,7 @@ export type PageSlotProps = Readonly<{
   onReportResult: <T>(result: Result<T>) => void;
   onNotify: (kind: ToastKind, message: string) => void;
   onRefreshStats: () => Promise<void>;
+  onSettingsSaved?: (next: AppSettings) => void;
 }>;
 
 export type SettingsSlotProps = Readonly<{

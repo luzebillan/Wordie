@@ -56,6 +56,7 @@ export function Dashboard(props: DashboardProps): ReactElement {
     onReportResult: shell.reportResult,
     onNotify: shell.notify,
     onRefreshStats: shell.refreshStats,
+    onSettingsSaved: shell.setSettings,
   };
   return (
     <div className="dashboard">
