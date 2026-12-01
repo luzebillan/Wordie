@@ -21,12 +21,14 @@ read_first:
   - src/shared/contracts/result.ts
   - src/renderer/boundary/ipc-client/index.ts
   - src/renderer/pages/NewCardsPage.tsx
+  - src/renderer/new-cards/formHelpers.tsx
   - src/renderer/components/FuzzyMatchList.tsx
   - src/renderer/shell/types.ts
 
 reuse:
   - "src/renderer/boundary/ipc-client/index.ts: IpcClient"
   - "src/renderer/pages/NewCardsPage.tsx: NewCardsPage tab/shortcut wiring"
+  - "src/renderer/new-cards/formHelpers.tsx: NewCardFormProps, useCardFormRunner, CardFormShell, formatError, joinQuery"
   - "src/shared/contracts/cards.ts: CreateCardInput, SyntacticCategory, TaxonomyTag"
   - "src/shared/contracts/ipc.ts: IpcChannelMap"
 
