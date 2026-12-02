@@ -144,12 +144,24 @@ export function useLibraryWorkspace(props: PageSlotProps) {
   const [filter, setFilter] = useState<LibraryFilterState>(INITIAL_LIBRARY_FILTER);
   const [layout, setLayout] = useState<LibraryLayout>('grid');
   const [previewCard, setPreviewCard] = useState<CardEntity | null>(null);
+  const [editingCard, setEditingCard] = useState<CardEntity | null>(null);
   const stageCounts = useMemo(() => computeStageCounts(data.cards, filter), [data.cards, filter]);
   const visibleCards = useMemo(() => filterLibraryCards(data.cards, filter), [data.cards, filter]);
   const selection = useSelection(visibleCards);
   const mutations = useLibraryMutations(props, data.reload, selection, (ids) => {
     setPreviewCard((prev) => (prev !== null && ids.includes(prev.id) ? null : prev));
+    setEditingCard((prev) => (prev !== null && ids.includes(prev.id) ? null : prev));
   });
+  const completeEdit = useCallback(
+    async (updated: CardEntity): Promise<void> => {
+      setEditingCard(null);
+      setPreviewCard((prev) => (prev !== null && prev.id === updated.id ? updated : prev));
+      await data.reload();
+      await props.onRefreshStats();
+      props.onNotify('info', `Updated "${updated.expression}".`);
+    },
+    [data.reload, props.onRefreshStats, props.onNotify],
+  );
   return {
     ...data,
     ...selection,
@@ -162,5 +174,8 @@ export function useLibraryWorkspace(props: PageSlotProps) {
     visibleCards,
     previewCard,
     setPreviewCard,
+    editingCard,
+    setEditingCard,
+    completeEdit,
   };
 }

@@ -8,6 +8,7 @@ type CardHandlers = Readonly<{
   busy: boolean;
   onToggleSelect: (cardId: number) => void;
   onPreview: (card: CardEntity) => void;
+  onEdit: (card: CardEntity) => void;
   onResetCard: (card: CardEntity) => void;
   onRequestDeleteCard: (card: CardEntity) => void;
 }>;
@@ -37,12 +38,13 @@ function CardSelectBox(
 }
 
 function CardActions(p: Omit<CardHandlers, 'onToggleSelect'> & Readonly<{ card: CardEntity }>) {
-  const { card, busy, onPreview, onResetCard, onRequestDeleteCard } = p;
+  const { card, busy, onPreview, onEdit, onResetCard, onRequestDeleteCard } = p;
   const run = (fn: (c: CardEntity) => void) => () => {
     fn(card);
   };
   const buttons: ReadonlyArray<readonly [string, string, boolean, string, () => void]> = [
     ['Preview', `Preview ${card.expression}`, false, '', run(onPreview)],
+    ['Edit', `Edit ${card.expression}`, busy, '', run(onEdit)],
     ['Reset SRS', `Reset SRS for ${card.expression}`, busy, '', run(onResetCard)],
     ['Delete', `Delete ${card.expression}`, busy, 'btn-danger', run(onRequestDeleteCard)],
   ];

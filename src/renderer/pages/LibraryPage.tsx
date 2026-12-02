@@ -3,6 +3,7 @@ import type { CardEntity } from '../../shared/contracts/cards';
 import { CardPreviewModal } from '../components/CardPreviewModal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { AdvancedFilterBar } from '../library/AdvancedFilterBar';
+import { CardEditForm } from '../library/CardEditForm';
 import { LibraryGridView, LibraryTableView } from '../library/LibraryViews';
 import { useLibraryWorkspace } from '../library/useLibraryWorkspace';
 import type { PageSlotProps } from '../shell/types';
@@ -104,6 +105,7 @@ function LibraryContent({ ws }: Readonly<{ ws: Ws }>): ReactElement {
     onToggleSelect: ws.toggleSelect,
     onToggleSelectAll: ws.toggleSelectAll,
     onPreview: ws.setPreviewCard,
+    onEdit: ws.setEditingCard,
     onResetCard: (card: CardEntity) => {
       void ws.resetIds([card.id], false);
     },
@@ -141,6 +143,18 @@ export function LibraryPage(props: PageSlotProps): ReactElement {
             ws.setPreviewCard(null);
           }}
           onReportResult={props.onReportResult}
+        />
+      ) : null}
+      {ws.editingCard !== null ? (
+        <CardEditForm
+          card={ws.editingCard}
+          client={props.client}
+          settings={props.settings}
+          onReportResult={props.onReportResult}
+          onSaved={ws.completeEdit}
+          onClose={() => {
+            ws.setEditingCard(null);
+          }}
         />
       ) : null}
       {del !== null ? (

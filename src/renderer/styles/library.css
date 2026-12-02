@@ -56,3 +56,10 @@ button[aria-pressed='true'] {
   background: var(--accent);
   color: var(--accent-fg);
 }
+.card-edit-dialog {
+  width: min(640px, 100%);
+}
+.card-edit-row input,
+.card-edit-row label {
+  flex: 1 1 auto;
+}
