@@ -1,5 +1,7 @@
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
+import type { CardEntity } from '../../shared/contracts/cards';
 import type { IpcClient } from '../boundary/ipc-client';
+import { CardPreviewModal } from '../components/CardPreviewModal';
 import { Sidebar } from '../components/Sidebar';
 import type { DashboardView, PageSlotProps, SettingsSlotProps } from '../shell/types';
 import type { AppShellState } from '../shell/useAppShell';
@@ -45,6 +47,7 @@ function SettingsPane({ client, shell, renderSettings }: DashboardProps): ReactE
 
 export function Dashboard(props: DashboardProps): ReactElement {
   const { client, shell, renderPage } = props;
+  const [quickPreviewCard, setQuickPreviewCard] = useState<CardEntity | null>(null);
   const pageProps: PageSlotProps = {
     view: shell.activeView,
     client,
@@ -60,7 +63,7 @@ export function Dashboard(props: DashboardProps): ReactElement {
   };
   return (
     <div className="dashboard">
-      <Sidebar shell={shell} />
+      <Sidebar client={client} shell={shell} onPreviewCard={setQuickPreviewCard} />
       <main className="dashboard-main" data-view={shell.activeView}>
         {renderPage !== undefined ? (
           renderPage(pageProps)
@@ -74,6 +77,16 @@ export function Dashboard(props: DashboardProps): ReactElement {
           </section>
         )}
         {shell.settingsOpen ? <SettingsPane {...props} /> : null}
+        {quickPreviewCard !== null ? (
+          <CardPreviewModal
+            client={client}
+            card={quickPreviewCard}
+            onClose={() => {
+              setQuickPreviewCard(null);
+            }}
+            onReportResult={shell.reportResult}
+          />
+        ) : null}
       </main>
     </div>
   );

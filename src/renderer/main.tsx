@@ -5,6 +5,7 @@ import './styles/modals.css';
 import './styles/practice.css';
 import './styles/new-cards.css';
 import './styles/library.css';
+import './styles/search.css';
 import { App } from './App';
 import { renderWorkspacePage } from './shell/workspaceRouter';
 
