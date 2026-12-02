@@ -1,0 +1,136 @@
+id: S-608a
+title: "Implement Revision workspace UI (4-button Anki SM-2, undo/shuffle, Ctrl+E inline edit, Option 1+ cloze prefetch, reversal, single-card drill; REV-1..6)"
+phase: 6
+kind: build
+implementer: neon
+verifier: neon # Isolated invoke_subagent; orchestrator locks test/renderer/revision-page.test.tsx on closeout
+depends_on: [S-607c]
+uses_holdout: false
+
+goal: >
+  Implement the Wordie v3 Revision workspace UI (`RevisionPage` and `src/renderer/revision/**`)
+  wired into `workspaceRouter.tsx` strictly through `src/renderer/boundary/ipc-client`, supporting
+  daily due-card review and single-card drill launch from Library/Search (`REV-1`), 4-button Anki
+  SM-2 grading with keyboard shortcuts (`REV-2`), session undo and queue shuffle (`REV-3`), inline
+  quick-edit (`REV-4`), Option 1+ bounded lookahead LLM cloze prefetch with error recovery and
+  circuit-breaker Resume (`REV-5`), and `zh <-> en` reversal toggle (`REV-6`), plus `happy-dom`
+  tests.
+
+read_first:
+  - AGENTS.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - docs/adr/0010-revision-anki-sm2-and-cloze-prefetch.md
+  - src/shared/contracts/cards.ts
+  - src/shared/contracts/ipc.ts
+  - src/shared/contracts/settings.ts
+  - src/shared/contracts/result.ts
+  - src/domain/srs/index.ts
+  - src/renderer/boundary/ipc-client/index.ts
+  - src/renderer/main.tsx
+  - src/renderer/pages/Dashboard.tsx
+  - src/renderer/shell/types.ts
+  - src/renderer/shell/useAppShell.ts
+  - src/renderer/shell/shortcuts.ts
+  - src/renderer/shell/workspaceRouter.tsx
+  - src/renderer/library/cardEditModel.ts
+  - src/renderer/library/CardEditFields.tsx
+  - src/renderer/library/LibraryViews.tsx
+  - src/renderer/pages/LibraryPage.tsx
+  - src/renderer/pages/SearchResultsPage.tsx
+  - src/renderer/components/TaxonomyTagBadge.tsx
+
+reuse:
+  - "src/domain/srs/index.ts: requeueCardInQueue, shuffleQueueIds"
+  - "src/renderer/library/cardEditModel.ts: createEditDraft, buildUpdateInput, formatEditError, CardEditDraft"
+  - "src/renderer/library/CardEditFields.tsx: CardEditFields"
+  - "src/renderer/shell/shortcuts.ts: parseShortcutChord, matchesShortcutEvent"
+  - "src/renderer/components/TaxonomyTagBadge.tsx: TaxonomyTagBadge, taxonomyTagKey"
+
+allowed_paths:
+  - "src/renderer/main.tsx"
+  - "src/renderer/pages/Dashboard.tsx"
+  - "src/renderer/shell/types.ts"
+  - "src/renderer/shell/useAppShell.ts"
+  - "src/renderer/shell/workspaceRouter.tsx"
+  - "src/renderer/library/LibraryViews.tsx"
+  - "src/renderer/pages/LibraryPage.tsx"
+  - "src/renderer/pages/SearchResultsPage.tsx"
+  - "src/renderer/pages/RevisionPage.tsx"
+  - "src/renderer/revision/**"
+  - "src/renderer/styles/revision.css"
+  - "test/renderer/revision-page.test.tsx"
+
+diff_budget: 1150
+
+out_of_scope:
+  - "Modifying src/renderer/boundary/**, src/main/**, src/preload/**, src/shared/**, src/domain/**, PracticePage, NewCardsPage, App.tsx, Sidebar.tsx, or any locked file (including all existing test/renderer/*.test.tsx)"
+  - "Implementing SettingsModal, GlossaryTaxonomyManager, or Data Backup UI (belong to S-608b..S-608c)"
+  - "Using vi.mock, eslint-disable, @ts-ignore, @ts-expect-error, .skip, .only, or silent catch blocks"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across all 4 tsconfigs"
+  - cmd: "npm run lint"
+    expect: "exit 0 (0 ESLint errors/warnings; files <= 300 lines, fn <= 60, complexity <= 12, depth <= 3)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0 (0 violations)"
+  - cmd: "npm run knip"
+    expect: "exit 0 (0 unused files/exports/dependencies)"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (all suites green including revision-page test and all locked tests)"
+  - cmd: "npm run build"
+    expect: "exit 0 (clean Vite renderer + main + preload builds)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-608a.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, diff <= 1150, 0 escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+
+escalate_if:
+  - "Any REV-1..6 or ADR-0010 requirement contradicts src/shared/contracts/{cards,ipc,settings}.ts or locked renderer tests"
+  - "Revision workspace + single-card drill wiring + tests cannot fit cleanly within 1150 lines"
+
+notes: >
+  Keep every UI file <= 250 lines and test file <= 290 lines. Avoid unsafe `as` casts in `src/`.
+  Keep all new `PageSlotProps` fields optional so every locked test passes untouched.
+  1. `REV-1` session & targeted drill:
+     - Loads due cards via `get-due-cards` (or single card via `get-card` when launched from
+       Library/Search `Drill` button via optional `drillCardId`/`onStartDrill`/`onClearDrill` on
+       `PageSlotProps`), rendering remaining count and progress bar.
+  2. `REV-2` Anki SM-2 4-button grading:
+     - Shows front prompt first; `Space` (`revision.flip`) reveals answer when hidden and submits
+       `'good'` when revealed; `F` (`revision.forget`), `H` (`revision.hard`), `E` (`revision.easy`)
+       submit ratings when revealed via `review-card`, requeueing in-session via
+       `requeueCardInQueue` when `requeueInSession` is true, and refreshing stats.
+  3. `REV-3` Undo & Shuffle:
+     - `Ctrl+Z` (`revision.undo`) calls `undo-review` for the most recent session `reviewLogId`,
+       restoring the card to the front of the queue and resetting flip state.
+     - `Ctrl+Tab` (`revision.shuffle`) randomizes remaining queue via `shuffleQueueIds` and resets
+       flip state.
+  4. `REV-4` Inline quick-edit:
+     - `Ctrl+E` (`revision.edit`) opens inline editor reusing `createEditDraft`, `buildUpdateInput`,
+       `formatEditError`, and `CardEditFields`; `Ctrl+S` (`revision.save`) validates and persists via
+       `update-card`; `Escape` (`revision.cancel`) exits inline edit without leaving Revision.
+     - Ignore bare grading/flip shortcuts while editing or when focus is inside inputs/textareas.
+  5. `REV-5` Option 1+ bounded cloze prefetch (`ADR-0010`):
+     - Calls `sync-revision-prefetch` with `{ upcomingCardIds, activeCardId }` on queue/active card
+       changes and subscribes to `client.onRevisionClozeEvent`.
+     - Displays prefetched cloze sentence (`sentenceWithBlank`, `hint`) for `useful_expression`
+       cards, playing an optional Web Audio chime when ready on the active card (only if
+       `AudioContext` exists; never crash in `happy-dom` and no silent `catch`).
+     - When `circuitPaused` is true, renders a visible banner with explicit **Resume** button
+       (`sync-revision-prefetch` with `resumePaused: true`).
+     - When the active card's cloze entry has `status === 'failed'`, renders explicit **Retry**
+       (`generate-revision-cloze` with `forceRegenerate: true`), **Review without cloze**, and
+       **Skip** controls.
+  6. `REV-6` Reversal toggle:
+     - Toggles `zh -> en` vs `en -> zh` prompt/answer direction for `glossary` and `ready_version`.
+  7. Leave changes uncommitted in the working tree for isolated verifier inspection.

@@ -1,0 +1,100 @@
+id: S-608c
+title: "Implement Settings Taxonomy & Data tabs (GlossaryTaxonomyManager CRUD/reorder/migrate/orphan-remap & Data Backup/Import/v2-Import/Clear; SET-6, DATA-1)"
+phase: 6
+kind: build
+implementer: neon
+verifier: neon # Isolated invoke_subagent; orchestrator locks test/renderer/settings-taxonomy-data.test.tsx on closeout
+depends_on: [S-608b]
+uses_holdout: false
+
+goal: >
+  Implement the `Taxonomy` (`GlossaryTaxonomyManager`, `SET-6`) and `Data` (`DATA-1`) tabs inside
+  `SettingsModal` strictly through `src/renderer/boundary/ipc-client`, reusing `ConfirmDialog` and
+  `TaxonomyTagBadge`, plus `happy-dom` tests covering taxonomy CRUD/reordering/migration/orphan
+  remapping and self-contained backup export/import, v2 archive import reporting, and confirmed clear.
+
+read_first:
+  - AGENTS.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - src/shared/contracts/cards.ts
+  - src/shared/contracts/ipc.ts
+  - src/shared/contracts/settings.ts
+  - src/shared/contracts/result.ts
+  - src/renderer/boundary/ipc-client/index.ts
+  - src/renderer/components/ConfirmDialog.tsx
+  - src/renderer/components/TaxonomyTagBadge.tsx
+  - src/renderer/components/SettingsModal.tsx
+  - src/renderer/shell/types.ts
+
+reuse:
+  - "src/renderer/components/ConfirmDialog.tsx: ConfirmDialog"
+  - "src/renderer/components/TaxonomyTagBadge.tsx: TaxonomyTagBadge, taxonomyTagKey"
+  - "src/shared/contracts/cards.ts: TaxonomyTag"
+  - "src/shared/contracts/settings.ts: V2ImportReport"
+
+allowed_paths:
+  - "src/renderer/components/SettingsModal.tsx"
+  - "src/renderer/settings/**"
+  - "src/renderer/styles/settings.css"
+  - "test/renderer/settings-taxonomy-data.test.tsx"
+
+diff_budget: 1050
+
+out_of_scope:
+  - "Modifying src/renderer/boundary/**, src/main/**, src/preload/**, src/shared/**, src/domain/**, App.tsx, Dashboard.tsx, Sidebar.tsx, workspaceRouter.tsx, ConfirmDialog.tsx, or any locked file (including test/renderer/settings-core.test.tsx)"
+  - "Using vi.mock, eslint-disable, @ts-ignore, @ts-expect-error, .skip, .only, or silent catch blocks"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across all 4 tsconfigs"
+  - cmd: "npm run lint"
+    expect: "exit 0 (0 ESLint errors/warnings; files <= 300 lines, fn <= 60, complexity <= 12, depth <= 3)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0 (0 violations)"
+  - cmd: "npm run knip"
+    expect: "exit 0 (0 unused files/exports/dependencies)"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (all suites green including settings-taxonomy-data test and all locked tests)"
+  - cmd: "npm run build"
+    expect: "exit 0 (clean Vite renderer + main + preload builds)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-608c.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, diff <= 1050, 0 escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+
+escalate_if:
+  - "Any SET-6 or DATA-1 requirement contradicts src/shared/contracts/{cards,ipc,settings}.ts or locked test/renderer/settings-core.test.tsx"
+  - "GlossaryTaxonomyManager + DataTab + tests cannot fit cleanly within 1050 lines"
+
+notes: >
+  Keep every UI file <= 250 lines and test file <= 290 lines. Avoid unsafe `as` casts in `src/`.
+  1. `GlossaryTaxonomyManager` (`SET-6`) wired into `SettingsModal` Taxonomy tab:
+     - Loads `get-taxonomy-counts` and `get-orphaned-glossary-tags` on mount/refresh, forwarding
+       results to `onReportResult`.
+     - Displays domains/fields with per-tag card counts using `TaxonomyTagBadge`.
+     - Supports adding fields (`upsert-taxonomy-field`), moving fields up/down
+       (`reorder-taxonomy-fields`), deleting domains/fields behind `ConfirmDialog`
+       (`delete-taxonomy-field`), migrating a domain (`migrate-glossary-domain`), migrating a field
+       (`migrate-glossary-field`), and batch-remapping or removing orphaned tags
+       (`batch-migrate-glossary-tags`).
+  2. `DataSettingsTab` (`DATA-1`) wired into `SettingsModal` Data tab:
+     - Export self-contained backup (`export-data`, optional destination path input) displaying
+       resulting `archivePath`, `cardCount`, and `imageCount`.
+     - Import backup archive (`import-data`, optional archive path input) displaying restored counts
+       and calling `onRefreshStats?.()`.
+     - Import v2 archive (`import-v2-archive` with `sqlitePath` and optional `configJsonPath`)
+       displaying `V2ImportReport` counts (`sourceCardCount`, `importedCardCount`, `skippedCards`,
+       `clearedImageRefs`, `importedTagCount`, `importedReviewLogCount`) and calling
+       `onRefreshStats?.()`.
+     - Clear all data (`clear-data` with `{ confirm: true }`) strictly behind `ConfirmDialog`,
+       calling `onRefreshStats?.()` and `onNotify('info', ...)`.
+  3. Leave changes uncommitted in the working tree for isolated verifier inspection.
