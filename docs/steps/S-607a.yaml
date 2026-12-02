@@ -1,0 +1,106 @@
+id: S-607a
+title: "Implement Library workspace UI (LibraryPage grid/table, AdvancedFilterBar, ConfirmDialog, CardEditForm, CardPreviewModal wiring; LIB-1..5)"
+phase: 6
+kind: build
+implementer: neon
+verifier: neon # Isolated invoke_subagent; orchestrator locks test/renderer/library-*.test.tsx on closeout
+depends_on: [S-606b]
+uses_holdout: false
+
+goal: >
+  Implement the Wordie v3 Library workspace UI (`LibraryPage` with card grid & dense table toggle,
+  `AdvancedFilterBar`, reusable `ConfirmDialog`, batch/row delete & SRS reset, `CardPreviewModal`
+  preview integration, and inline `CardEditForm` across all 4 card kinds) wired into
+  `workspaceRouter.tsx` strictly through `src/renderer/boundary/ipc-client`, plus `happy-dom` tests
+  covering `LIB-1..5`.
+
+read_first:
+  - AGENTS.md
+  - docs/process/GUARDRAILS.md
+  - src/shared/contracts/cards.ts
+  - src/shared/contracts/ipc.ts
+  - src/shared/contracts/settings.ts
+  - src/shared/contracts/result.ts
+  - src/renderer/boundary/ipc-client/index.ts
+  - src/renderer/main.tsx
+  - src/renderer/shell/types.ts
+  - src/renderer/shell/shortcuts.ts
+  - src/renderer/shell/workspaceRouter.tsx
+  - src/renderer/components/CardPreviewModal.tsx
+  - src/renderer/components/GlossaryTaxonomySelector.tsx
+  - src/renderer/components/TaxonomyTagBadge.tsx
+
+reuse:
+  - "src/renderer/components/CardPreviewModal.tsx: CardPreviewModal"
+  - "src/renderer/components/GlossaryTaxonomySelector.tsx: GlossaryTaxonomySelector"
+  - "src/renderer/components/TaxonomyTagBadge.tsx: TaxonomyTagBadge, taxonomyTagKey"
+  - "src/renderer/shell/shortcuts.ts: parseShortcutChord, matchesShortcutEvent"
+  - "src/shared/contracts/cards.ts: CardEntity, CardKind, SrsState, UpdateCardInput, RegisterStyle, SyntacticCategory, TaxonomyTag"
+
+allowed_paths:
+  - "src/renderer/main.tsx"
+  - "src/renderer/pages/LibraryPage.tsx"
+  - "src/renderer/library/**"
+  - "src/renderer/components/ConfirmDialog.tsx"
+  - "src/renderer/shell/workspaceRouter.tsx"
+  - "src/renderer/styles/library.css"
+  - "test/renderer/library-*.test.tsx"
+
+diff_budget: 1150
+
+out_of_scope:
+  - "Modifying src/renderer/boundary/**, src/main/**, src/preload/**, src/shared/**, src/domain/**, PracticePage, NewCardsPage, App.tsx, or any locked file"
+  - "Implementing SearchResultsPage, Ctrl+K quick-search popup, RevisionPage, or SettingsModal (belong to S-607b..S-608c)"
+  - "Using vi.mock, eslint-disable, @ts-ignore, @ts-expect-error, .skip, .only, or silent catch blocks"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across all 4 tsconfigs"
+  - cmd: "npm run lint"
+    expect: "exit 0 (0 ESLint errors/warnings; files <= 300 lines, fn <= 60, complexity <= 12, depth <= 3)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0 (0 violations)"
+  - cmd: "npm run knip"
+    expect: "exit 0 (0 unused files/exports/dependencies)"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (all suites green including library tests and all locked tests)"
+  - cmd: "npm run build"
+    expect: "exit 0 (clean Vite renderer + main + preload builds)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-607a.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, diff <= 1150, 0 escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+
+escalate_if:
+  - "Any LIB-1..5 requirement contradicts src/shared/contracts/{cards,ipc}.ts"
+  - "Library workspace + ConfirmDialog + CardEditForm + tests cannot fit cleanly within 1150 lines"
+
+notes: >
+  Keep every UI file <= 250 lines and every test file <= 290 lines (split across 1-2 files matching
+  `test/renderer/library-*.test.tsx` if cleaner; do not assert on temporary placeholder testids for
+  unbuilt views). Avoid unsafe `as` casts in `src/`.
+  1. `ConfirmDialog.tsx` (reused by `S-607b` & `S-608c`): accessible `role="alertdialog"` modal with
+     title, description, confirm/cancel buttons, busy state, and `Escape` dismissal.
+  2. `LibraryPage` (`LIB-1..4`) wired in `workspaceRouter.tsx` for `view === 'library'`:
+     - Loads cards via `get-cards` and taxonomy counts via `get-taxonomy-counts`, forwarding all
+       results to `onReportResult`.
+     - Grid / Table layout toggle (`LIB-1`), displaying all 4 card kinds and `TaxonomyTagBadge`s.
+     - `AdvancedFilterBar` (`LIB-2`): filters by `CardKind`, `SrsState` (`New`/`Learning`/`Review`/
+       `Relearning` with live per-stage counts), taxonomy `Domain/Field` filter, and text query.
+     - Multi-select checkboxes + batch toolbar & per-card actions (`LIB-3`): permanent delete via
+       `delete-cards` (always behind `ConfirmDialog`), SRS reset via `reset-cards-progress`,
+       refreshing cards + calling `onRefreshStats()` and `onNotify('info', ...)`.
+     - Clicking Preview opens `CardPreviewModal` (`LIB-4`).
+  3. `CardEditForm` (`LIB-5`): inline/modal type-specific editor for all 4 `CardEntity` kinds
+     (validating BANK-3 invariants, supporting `GlossaryTaxonomySelector` for glossary, register
+     `style`, discrete `candidates`/`translationsEn`, `syntacticCategory`), saving via `update-card`
+     on Save button or `settings.customShortcuts['card.submit']` (`Ctrl+Enter`).
+  4. Leave changes uncommitted in the working tree for isolated verifier inspection.

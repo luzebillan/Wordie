@@ -1,0 +1,104 @@
+id: S-607b
+title: "Implement Search UI (SearchResultsPage, global Ctrl+K quick-search popup, batch actions & preview; SRCH-1..3)"
+phase: 6
+kind: build
+implementer: neon
+verifier: neon # Isolated invoke_subagent; orchestrator locks test/renderer/search-*.test.tsx on closeout
+depends_on: [S-607a]
+uses_holdout: false
+
+goal: >
+  Implement the global `Ctrl+K` quick-search popup (up to 15 instant debounced matches anchored to
+  the sidebar search input) and `SearchResultsPage` (structured operators `is:due`, `tag:`, `type:`
+  + FTS5 via `search-cards`, card preview via `CardPreviewModal`, batch SRS reset and confirmed
+  permanent delete via `ConfirmDialog`), plus `happy-dom` tests covering `SRCH-1..3`.
+
+read_first:
+  - AGENTS.md
+  - docs/process/GUARDRAILS.md
+  - src/shared/contracts/cards.ts
+  - src/shared/contracts/ipc.ts
+  - src/shared/contracts/settings.ts
+  - src/shared/contracts/result.ts
+  - src/renderer/boundary/ipc-client/index.ts
+  - src/renderer/main.tsx
+  - src/renderer/pages/Dashboard.tsx
+  - src/renderer/components/Sidebar.tsx
+  - src/renderer/shell/types.ts
+  - src/renderer/shell/workspaceRouter.tsx
+  - src/renderer/components/CardPreviewModal.tsx
+  - src/renderer/components/ConfirmDialog.tsx
+  - test/renderer/app-shell.test.tsx
+
+reuse:
+  - "src/renderer/components/CardPreviewModal.tsx: CardPreviewModal"
+  - "src/renderer/components/ConfirmDialog.tsx: ConfirmDialog"
+  - "src/renderer/components/TaxonomyTagBadge.tsx: TaxonomyTagBadge"
+  - "src/renderer/shell/types.ts: PageSlotProps"
+
+allowed_paths:
+  - "src/renderer/main.tsx"
+  - "src/renderer/pages/Dashboard.tsx"
+  - "src/renderer/components/Sidebar.tsx"
+  - "src/renderer/components/QuickSearchPopup.tsx"
+  - "src/renderer/pages/SearchResultsPage.tsx"
+  - "src/renderer/shell/workspaceRouter.tsx"
+  - "src/renderer/styles/search.css"
+  - "test/renderer/search-*.test.tsx"
+
+diff_budget: 900
+
+out_of_scope:
+  - "Modifying src/renderer/boundary/**, src/main/**, src/preload/**, src/shared/**, src/domain/**, PracticePage, NewCardsPage, LibraryPage, App.tsx, or any locked file (including test/renderer/app-shell.test.tsx)"
+  - "Breaking locked test/renderer/app-shell.test.tsx when default <App /> runs without renderPage or without search-cards stub"
+  - "Implementing RevisionPage or SettingsModal (belong to S-608a..S-608c)"
+  - "Using vi.mock, eslint-disable, @ts-ignore, @ts-expect-error, .skip, .only, or silent catch blocks"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across all 4 tsconfigs"
+  - cmd: "npm run lint"
+    expect: "exit 0 (0 ESLint errors/warnings; files <= 300 lines, fn <= 60, complexity <= 12, depth <= 3)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0 (0 violations)"
+  - cmd: "npm run knip"
+    expect: "exit 0 (0 unused files/exports/dependencies)"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (all suites green including search tests and all locked tests)"
+  - cmd: "npm run build"
+    expect: "exit 0 (clean Vite renderer + main + preload builds)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-607b.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, diff <= 900, 0 escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+
+escalate_if:
+  - "Any SRCH-1..3 requirement contradicts src/shared/contracts/ipc.ts or locked test/renderer/app-shell.test.tsx"
+  - "Search UI + QuickSearchPopup + tests cannot fit cleanly within 900 lines"
+
+notes: >
+  Keep every UI file <= 250 lines and every test file <= 290 lines. Avoid unsafe `as` casts in `src/`.
+  1. `QuickSearchPopup` (`SRCH-1`) wired into `Sidebar` / `Dashboard`:
+     - Only triggers debounced `search-cards` (`limit: 15`) when the user has typed a non-empty
+       query in the focused sidebar search input (so locked `test/renderer/app-shell.test.tsx` does
+       not fire unexpected `search-cards` calls on initial render or bare `Ctrl+K` focus).
+     - Displays up to 15 matching cards with kind badge & meaning; clicking a result opens
+       `CardPreviewModal`; pressing `Enter` navigates to `search-results`; pressing `Escape` closes
+       the popup.
+  2. `SearchResultsPage` (`SRCH-2`, `SRCH-3`) wired in `workspaceRouter.tsx` for
+     `view === 'search-results'`:
+     - Editable search bar synced with `props.searchQuery` plus quick filter-chip helpers (`is:due`,
+       `type:useful_expression`, `type:daily_word`, `type:glossary`, `type:ready_version`, `tag:`).
+     - Invokes `search-cards`, forwards results to `onReportResult`, renders explicit error alert on
+       failure, supports `CardPreviewModal` preview, multi-select batch SRS reset
+       (`reset-cards-progress`), and batch permanent delete (`delete-cards` guarded by
+       `ConfirmDialog`), calling `onRefreshStats()` and `onNotify('info', ...)`.
+  3. Leave changes uncommitted in the working tree for isolated verifier inspection.
