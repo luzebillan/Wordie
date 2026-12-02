@@ -4,7 +4,7 @@ phase: 6
 kind: build
 implementer: neon
 verifier: neon # Isolated invoke_subagent; orchestrator locks test/renderer/new-cards-*.test.tsx on closeout
-depends_on: [S-606a]
+depends_on: [S-606g]
 uses_holdout: false
 
 goal: >

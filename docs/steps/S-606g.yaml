@@ -1,0 +1,62 @@
+id: S-606g
+title: "Decouple locked new-cards-core.test.tsx from S-606a placeholder testids before S-606b"
+phase: 6
+kind: governance
+implementer: neon
+verifier: opus # Or isolated Neon subagent + mandatory G6 Opus Audit Pin List
+depends_on: [S-606a]
+uses_holdout: false
+
+goal: >
+  Update locked `test/renderer/new-cards-core.test.tsx` so `Alt+3`/`Alt+4` tab-switching assertions
+  check tab `aria-selected="true"` instead of temporary `S-606a` `tab-placeholder-*` `data-testid`s,
+  stub `'get-taxonomy-counts': ok([])` in `STATIC`, and refresh the SHA-256 hash in
+  `governance/locked-manifest.json` so `S-606b` can cleanly replace the placeholders without W7 hacks.
+
+read_first:
+  - AGENTS.md
+  - docs/process/GUARDRAILS.md
+  - test/renderer/new-cards-core.test.tsx
+  - governance/locked-manifest.json
+
+reuse:
+  - "scripts/check_locked_manifest.py: --update refreshes SHA-256 hash for modified locked files"
+
+allowed_paths:
+  - "test/renderer/new-cards-core.test.tsx"
+  - "governance/locked-manifest.json"
+
+diff_budget: 50
+
+out_of_scope:
+  - "Modifying any file under src/**, any other test file, thresholds.json, or scripts/**"
+  - "Weakening or deleting any test assertion in test/renderer/new-cards-core.test.tsx"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/*.yaml"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across all 4 tsconfigs"
+  - cmd: "npm run lint"
+    expect: "exit 0 (0 ESLint errors/warnings)"
+  - cmd: "npm test"
+    expect: "exit 0 (33/33 suites / 211/211 tests green)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=90 errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-606g.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, diff <= 50, 0 escapes)"
+
+escalate_if:
+  - "Any test in test/renderer/new-cards-core.test.tsx fails or check_locked_manifest.py reports unexpected hash changes"
+
+notes: >
+  Exact minimal edits in `test/renderer/new-cards-core.test.tsx`:
+  1. Add `'get-taxonomy-counts': ok([]),` to `STATIC` (so mounting GlossaryForm in `S-606b` on `Alt+3`
+     receives an empty taxonomy list cleanly instead of `NOT_FOUND`).
+  2. Replace `expect(byId('tab-placeholder-glossary')).toBeTruthy();` and
+     `expect(byId('tab-placeholder-ready_version')).toBeTruthy();` with assertions verifying
+     `screen.getByRole('tab', { name: /Glossary/ }).getAttribute('aria-selected')` is `'true'` and
+     `screen.getByRole('tab', { name: /Ready Versions/ }).getAttribute('aria-selected')` is `'true'`.
+  3. Run `python -B scripts/check_locked_manifest.py --update` and `npx prettier --write test/renderer/new-cards-core.test.tsx governance/locked-manifest.json`.
+  4. Leave changes uncommitted in the working tree for isolated verifier inspection.
