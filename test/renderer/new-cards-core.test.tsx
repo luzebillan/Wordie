@@ -112,6 +112,7 @@ const STATIC: Partial<Record<IpcChannel, Result<unknown>>> = {
     defaultShortcuts: DEFAULT_SHORTCUTS,
   }),
   'get-dashboard-stats': ok(STATS),
+  'get-taxonomy-counts': ok([]),
   'window-control': ok({ isMaximized: false }),
   'get-random-cards': ok([RANDOM_CARD]),
   'generate-expression': ok({
@@ -187,9 +188,13 @@ describe('NEW-1 & NEW-2: tabs, shortcuts, and UsefulExpressionsForm', () => {
     expect(byId('tab-counts-useful_expression').textContent).toBe('Reviewed 4 · Due 5');
     expect(byId('tab-counts-daily_word').textContent).toBe('Reviewed 3 · Due 4');
     altTab('3');
-    expect(byId('tab-placeholder-glossary')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /Glossary/ }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
     altTab('4');
-    expect(byId('tab-placeholder-ready_version')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /Ready Versions/ }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
     altTab('1');
     const expr = screen.getByLabelText<HTMLInputElement>('Expression');
     fill('Expression', 'break new ground');
