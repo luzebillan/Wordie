@@ -31,3 +31,14 @@
   border-top: 1px solid var(--border);
   padding-top: 8px;
 }
+.tag-badge-btn {
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.tag-badge-active,
+.tag-badge-btn[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-color: var(--accent);
+}

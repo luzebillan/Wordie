@@ -4,6 +4,8 @@ import type { AppSettings, ShortcutId } from '../../shared/contracts/settings';
 import { FuzzyMatchList } from '../components/FuzzyMatchList';
 import { DailyWordsForm } from '../new-cards/DailyWordsForm';
 import type { NewCardFormProps } from '../new-cards/formHelpers';
+import { GlossaryForm } from '../new-cards/GlossaryForm';
+import { ReadyVersionsForm } from '../new-cards/ReadyVersionsForm';
 import { UsefulExpressionsForm } from '../new-cards/UsefulExpressionsForm';
 import { matchesShortcutEvent, parseShortcutChord } from '../shell/shortcuts';
 import type { DashboardStats, PageSlotProps } from '../shell/types';
@@ -83,6 +85,19 @@ function TabBar(
   );
 }
 
+function renderActiveForm(active: CardKind, formProps: NewCardFormProps): ReactElement {
+  switch (active) {
+    case 'useful_expression':
+      return <UsefulExpressionsForm {...formProps} />;
+    case 'daily_word':
+      return <DailyWordsForm {...formProps} />;
+    case 'glossary':
+      return <GlossaryForm {...formProps} />;
+    case 'ready_version':
+      return <ReadyVersionsForm {...formProps} />;
+  }
+}
+
 export function NewCardsPage(props: PageSlotProps): ReactElement {
   const [active, setActive] = useState<CardKind>('useful_expression');
   const [queryText, setQueryText] = useState('');
@@ -105,23 +120,13 @@ export function NewCardsPage(props: PageSlotProps): ReactElement {
     submitSignal: signals.submit,
     clearSignal: signals.clear,
   };
-  const placeholderLabel = active === 'glossary' ? 'Glossary' : 'Ready Versions';
   return (
     <section className="new-cards-page col-gap" aria-label="New Cards">
       <h1>New Cards</h1>
       <TabBar active={active} stats={props.stats} onSelect={selectTab} />
       <div className="new-cards-layout">
         <div className="new-cards-panel" role="tabpanel">
-          {active === 'useful_expression' ? (
-            <UsefulExpressionsForm {...formProps} />
-          ) : active === 'daily_word' ? (
-            <DailyWordsForm {...formProps} />
-          ) : (
-            <div className="col-gap" data-testid={`tab-placeholder-${active}`}>
-              <h2>{placeholderLabel}</h2>
-              <p>{placeholderLabel} creation form is not yet enabled.</p>
-            </div>
-          )}
+          {renderActiveForm(active, formProps)}
         </div>
         <FuzzyMatchList
           client={props.client}
