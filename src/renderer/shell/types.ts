@@ -33,6 +33,9 @@ export type PageSlotProps = Readonly<{
   onNotify: (kind: ToastKind, message: string) => void;
   onRefreshStats: () => Promise<void>;
   onSettingsSaved?: (next: AppSettings) => void;
+  drillCardId?: number | null;
+  onStartDrill?: (cardId: number) => void;
+  onClearDrill?: () => void;
 }>;
 
 export type SettingsSlotProps = Readonly<{

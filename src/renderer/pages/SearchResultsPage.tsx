@@ -80,10 +80,12 @@ function useSearchBatch(props: PageSlotProps, cards: readonly CardEntity[], relo
   const toggle = (id: number) => () => {
     setSel((p) => new Set(p.has(id) ? [...p].filter((x) => x !== id) : [...p, id]));
   };
-  const open = (card: CardEntity) => () => {
-    setModal({ card });
+  const open = (card: CardEntity, isDrill?: 1) => () => {
+    if (isDrill === 1) props.onStartDrill?.(card.id);
+    else setModal({ card });
   };
-  return { sel, selIds, all, modal, busy, toggle, open, on };
+  const drill = props.onStartDrill !== undefined;
+  return { sel, selIds, all, modal, busy, toggle, open, on, drill };
 }
 type Batch = ReturnType<typeof useSearchBatch>;
 function SearchBar(p: Readonly<{ query: string; onSubmit: (q: string) => void }>): ReactElement {
@@ -134,21 +136,14 @@ function SearchBar(p: Readonly<{ query: string; onSubmit: (q: string) => void }>
     </div>
   );
 }
-function ResultsList(p: Readonly<{ query: string; data: Data; b: Batch }>): ReactElement {
-  const { query, b } = p;
+function ResultsList(p: Readonly<{ query: string; data: Data; b: Batch }>) {
   const { cards, loading, error } = p.data;
-  if (error !== null)
-    return (
-      <div className="modal-alert" role="alert">
-        {error}
-      </div>
-    );
+  if (error !== null) return <p role="alert">{error}</p>;
   if (loading) return <p role="status">Searching cards...</p>;
-  if (query === '' || cards.length === 0) {
-    const empty =
-      query === '' ? 'Type a keyword or operator above to search.' : `No cards matched "${query}".`;
-    return <p data-testid="search-empty">{empty}</p>;
-  }
+  if (p.query === '')
+    return <p data-testid="search-empty">Type a keyword or operator above to search.</p>;
+  if (cards.length === 0)
+    return <p data-testid="search-empty">{`No cards matched "${p.query}".`}</p>;
   return (
     <div className="search-results-list col-gap" data-testid="search-results-list">
       {cards.map((c) => (
@@ -162,14 +157,21 @@ function ResultsList(p: Readonly<{ query: string; data: Data; b: Batch }>): Reac
               <input
                 type="checkbox"
                 aria-label={`Select ${c.expression}`}
-                checked={b.sel.has(c.id)}
-                onChange={b.toggle(c.id)}
+                checked={p.b.sel.has(c.id)}
+                onChange={p.b.toggle(c.id)}
               />
               <span className="tag-badge">{`${lib.CARD_KIND_LABELS[c.kind]} · ${lib.SRS_STATE_LABELS[c.state]}`}</span>
             </label>
-            <button type="button" aria-label={`Preview ${c.expression}`} onClick={b.open(c)}>
-              Preview
-            </button>
+            <span className="row-gap">
+              <button type="button" aria-label={`Preview ${c.expression}`} onClick={p.b.open(c)}>
+                Preview
+              </button>
+              {p.b.drill ? (
+                <button type="button" aria-label={`Drill ${c.expression}`} onClick={p.b.open(c, 1)}>
+                  Drill
+                </button>
+              ) : null}
+            </span>
           </div>
           <h2 className="search-card-title">{c.expression}</h2>
           <p className="search-card-detail">{lib.summarizeCardSecondary(c)}</p>

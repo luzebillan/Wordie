@@ -79,7 +79,10 @@ function BatchToolbar({ ws }: Readonly<{ ws: Ws }>): ReactElement | null {
   );
 }
 
-function LibraryContent({ ws }: Readonly<{ ws: Ws }>): ReactElement {
+function LibraryContent({
+  ws,
+  onStartDrill,
+}: Readonly<{ ws: Ws; onStartDrill?: ((cardId: number) => void) | undefined }>): ReactElement {
   if (ws.loadError !== null) {
     return (
       <div className="modal-alert" role="alert">
@@ -106,6 +109,13 @@ function LibraryContent({ ws }: Readonly<{ ws: Ws }>): ReactElement {
     onToggleSelectAll: ws.toggleSelectAll,
     onPreview: ws.setPreviewCard,
     onEdit: ws.setEditingCard,
+    ...(onStartDrill !== undefined
+      ? {
+          onDrill: (card: CardEntity) => {
+            onStartDrill(card.id);
+          },
+        }
+      : {}),
     onResetCard: (card: CardEntity) => {
       void ws.resetIds([card.id], false);
     },
@@ -134,7 +144,7 @@ export function LibraryPage(props: PageSlotProps): ReactElement {
         onChange={ws.setFilter}
       />
       <BatchToolbar ws={ws} />
-      <LibraryContent ws={ws} />
+      <LibraryContent ws={ws} onStartDrill={props.onStartDrill} />
       {ws.previewCard !== null ? (
         <CardPreviewModal
           client={props.client}

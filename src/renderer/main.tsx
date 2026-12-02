@@ -6,6 +6,7 @@ import './styles/practice.css';
 import './styles/new-cards.css';
 import './styles/library.css';
 import './styles/search.css';
+import './styles/revision.css';
 import { App } from './App';
 import { renderWorkspacePage } from './shell/workspaceRouter';
 

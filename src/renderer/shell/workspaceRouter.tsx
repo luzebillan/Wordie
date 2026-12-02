@@ -2,16 +2,9 @@ import type { ReactElement } from 'react';
 import { LibraryPage } from '../pages/LibraryPage';
 import { NewCardsPage } from '../pages/NewCardsPage';
 import { PracticePage } from '../pages/PracticePage';
+import { RevisionPage } from '../pages/RevisionPage';
 import { SearchResultsPage } from '../pages/SearchResultsPage';
-import type { DashboardView, PageSlotProps } from './types';
-
-const WORKSPACE_TITLES: Readonly<Record<DashboardView, string>> = {
-  'new-cards': 'New Cards',
-  library: 'Library',
-  'search-results': 'Search Results',
-  revision: 'Revision',
-  practice: 'Practice',
-};
+import type { PageSlotProps } from './types';
 
 export function renderWorkspacePage(props: PageSlotProps): ReactElement {
   if (props.view === 'new-cards') {
@@ -26,11 +19,5 @@ export function renderWorkspacePage(props: PageSlotProps): ReactElement {
   if (props.view === 'search-results') {
     return <SearchResultsPage {...props} />;
   }
-  const title = WORKSPACE_TITLES[props.view];
-  return (
-    <section aria-label={title}>
-      <h1>{title}</h1>
-      {props.stats !== null ? <p>Total cards: {props.stats.totalCards}</p> : null}
-    </section>
-  );
+  return <RevisionPage {...props} />;
 }

@@ -60,6 +60,9 @@ export function Dashboard(props: DashboardProps): ReactElement {
     onNotify: shell.notify,
     onRefreshStats: shell.refreshStats,
     onSettingsSaved: shell.setSettings,
+    drillCardId: shell.drillCardId,
+    onStartDrill: shell.startDrill,
+    onClearDrill: shell.clearDrill,
   };
   return (
     <div className="dashboard">

@@ -168,8 +168,25 @@ function useShellIpcActions(
   return { refreshStats, handleWindowAction, handleUpdaterAction };
 }
 
+function useViewNav() {
+  const [activeView, setActiveViewRaw] = useState<DashboardView>('new-cards');
+  const [drillCardId, setDrillCardId] = useState<number | null>(null);
+  const setActiveView = useCallback((view: DashboardView) => {
+    setDrillCardId(null);
+    setActiveViewRaw(view);
+  }, []);
+  const startDrill = useCallback((cardId: number) => {
+    setDrillCardId(cardId);
+    setActiveViewRaw('revision');
+  }, []);
+  const clearDrill = useCallback(() => {
+    setDrillCardId(null);
+  }, []);
+  return { activeView, drillCardId, setActiveView, startDrill, clearDrill };
+}
+
 export function useAppShell(client: IpcClient) {
-  const [activeView, setActiveView] = useState<DashboardView>('new-cards');
+  const nav = useViewNav();
   const [searchQuery, setSearchQuery] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -185,7 +202,7 @@ export function useAppShell(client: IpcClient) {
       if (hit === null) return;
       event.preventDefault();
       const view = SHORTCUT_VIEWS[hit];
-      if (view !== undefined) setActiveView(view);
+      if (view !== undefined) nav.setActiveView(view);
       else if (hit === 'nav.search') searchInputRef.current?.focus();
       else if (hit === 'nav.settings') setSettingsOpen((open) => !open);
       else setSettingsOpen(false);
@@ -194,21 +211,20 @@ export function useAppShell(client: IpcClient) {
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [boot.settings, boot.showSplash]);
+  }, [boot.settings, boot.showSplash, nav.setActiveView]);
 
   return {
     ...boot,
     ...notes,
     ...actions,
-    activeView,
+    ...nav,
     searchQuery,
     settingsOpen,
     searchInputRef,
-    setActiveView,
     setSearchQuery,
     submitSearch: (q: string) => {
       setSearchQuery(q);
-      setActiveView('search-results');
+      nav.setActiveView('search-results');
     },
     dismissSplash: () => {
       boot.setShowSplash(false);
