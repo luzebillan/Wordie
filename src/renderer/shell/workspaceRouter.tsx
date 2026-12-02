@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { LibraryPage } from '../pages/LibraryPage';
 import { NewCardsPage } from '../pages/NewCardsPage';
 import { PracticePage } from '../pages/PracticePage';
 import type { DashboardView, PageSlotProps } from './types';
@@ -14,6 +15,9 @@ const WORKSPACE_TITLES: Readonly<Record<DashboardView, string>> = {
 export function renderWorkspacePage(props: PageSlotProps): ReactElement {
   if (props.view === 'new-cards') {
     return <NewCardsPage {...props} />;
+  }
+  if (props.view === 'library') {
+    return <LibraryPage {...props} />;
   }
   if (props.view === 'practice') {
     return <PracticePage {...props} />;

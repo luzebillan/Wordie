@@ -1,0 +1,273 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { App } from '../../src/renderer/App';
+import type { IpcClient } from '../../src/renderer/boundary/ipc-client';
+import type { DashboardStats } from '../../src/renderer/shell/types';
+import { renderWorkspacePage } from '../../src/renderer/shell/workspaceRouter';
+import type { CardEntity, DailyWordCard } from '../../src/shared/contracts/cards';
+import type { IpcChannel, IpcChannelMap } from '../../src/shared/contracts/ipc';
+import { err, ok, type Result } from '../../src/shared/contracts/result';
+import type { AppSettings, PromptId, ShortcutId } from '../../src/shared/contracts/settings';
+
+const mapEmpty = (csv: string) => Object.fromEntries(csv.split(',').map((k) => [k, '']));
+const SHORTCUTS = {
+  ...(mapEmpty(
+    'nav.newCards,nav.library,nav.revision,nav.practice,nav.search,nav.settings,modal.close,' +
+      'card.submit,card.clear,card.new,practice.clear,revision.flip,revision.forget,revision.hard,' +
+      'revision.easy,revision.undo,revision.shuffle,revision.edit,revision.save,revision.cancel,' +
+      'tab.usefulExpressions,tab.dailyWords,tab.glossary,tab.readyVersions',
+  ) as Record<ShortcutId, string>),
+  'nav.library': 'Ctrl+2',
+  'modal.close': 'Escape',
+};
+const PROMPTS = mapEmpty(
+  'generate-expression,generate-daily-word,generate-glossary,generate-ready-version,' +
+    'generate-revision-cloze,practice-pure-listener,practice-ai-version,rewrite-pass-a,rewrite-pass-b',
+) as Record<PromptId, string>;
+const SETTINGS: AppSettings = {
+  skipSplashScreen: true,
+  theme: 'light',
+  themeColor: 'monochrome',
+  autoDownloadUpdates: false,
+  sketchEngineUrl: 'https://api.sketchengine.eu/bonito/run.cgi',
+  sketchEngineKey: '',
+  sketchEngineValidUntil: '',
+  aiUrl: 'https://bboluo.com/v1',
+  aiKey: 'k',
+  aiModel: 'gemini-3.8-flash',
+  semanticMatchDistance: 1.4,
+  rewriteDivider: 20,
+  practiceUsageCount: 0,
+  customPrompts: {},
+  customShortcuts: SHORTCUTS,
+};
+const BASE = {
+  languagePair: 'zh-en' as const,
+  encounterCount: 2,
+  useCount: 1,
+  manualReviewCount: 0,
+  repetitions: 1,
+  intervalDays: 3,
+  easeFactor: 2.5,
+  lapses: 0,
+  nextReviewDate: '2026-12-05T00:00:00.000Z',
+  createdAt: '2026-11-01T00:00:00.000Z',
+  updatedAt: '2026-11-01T00:00:00.000Z',
+};
+const mk = <T extends object>(id: number, state: 0 | 1 | 2 | 3, extra: T) => ({
+  ...BASE,
+  id,
+  state,
+  ...extra,
+});
+const CARD_DW: DailyWordCard = mk(2, 1, {
+  kind: 'daily_word' as const,
+  expression: 'brisk / crisp',
+  meaning: '清凉',
+  promptZh: '清凉',
+  candidates: ['brisk', 'crisp'] as readonly [string, ...string[]],
+});
+const SEED: readonly CardEntity[] = [
+  mk(1, 0, {
+    kind: 'useful_expression' as const,
+    expression: 'alpha idiom',
+    meaning: 'Open a dialogue',
+    definition: 'Open a dialogue',
+    examples: ['Sample.'],
+    style: 'Spoken' as const,
+  }),
+  CARD_DW,
+  mk(3, 2, {
+    kind: 'glossary' as const,
+    expression: 'liquidity trap',
+    meaning: 'Low rates fail to spur spending',
+    termCn: '流动性陷阱',
+    termEn: 'liquidity trap',
+    defCn: '低利率失效',
+    defEn: 'Low rates fail to spur spending',
+    tags: [{ domain: 'Finance', field: 'Markets' }],
+  }),
+  mk(4, 3, {
+    kind: 'ready_version' as const,
+    expression: 'step by step',
+    meaning: '循序渐进',
+    sourceZh: '循序渐进',
+    translationsEn: ['step by step'] as readonly [string, ...string[]],
+    syntacticCategory: 'Verb Phrase' as const,
+  }),
+];
+const TAX = [{ domain: 'Finance', field: 'Markets', sortOrder: 0, cardCount: 1 }] as const;
+type Call = Readonly<{ channel: IpcChannel; payload: unknown }>;
+type Opts = Readonly<{ failGetCards?: boolean }>;
+
+function buildStats(cards: readonly CardEntity[]): DashboardStats {
+  const c = (k: CardEntity['kind']) => {
+    const t = cards.filter((item) => item.kind === k).length;
+    return { total: t, due: t, reviewedToday: 0 };
+  };
+  const byKind = {
+    useful_expression: c('useful_expression'),
+    daily_word: c('daily_word'),
+    glossary: c('glossary'),
+    ready_version: c('ready_version'),
+  };
+  return { dueCount: cards.length, reviewedTodayCount: 0, totalCards: cards.length, byKind };
+}
+
+function createHarness(opts?: Opts) {
+  let cards: CardEntity[] = [...SEED];
+  const calls: Call[] = [];
+  const noop = () => () => undefined;
+  const staticRes: Partial<Record<IpcChannel, Result<unknown>>> = {
+    ping: ok('pong'),
+    'window-control': ok({ isMaximized: false }),
+    'get-settings': ok({
+      settings: SETTINGS,
+      defaultPrompts: PROMPTS,
+      defaultShortcuts: SHORTCUTS,
+    }),
+    'get-taxonomy-counts': ok(TAX),
+    'find-similar-cards': ok([{ card: CARD_DW, similarity: 0.88 }]),
+  };
+  const dispatch = (ch: IpcChannel, p: unknown): Result<unknown> => {
+    if (ch === 'get-dashboard-stats') return ok(buildStats(cards));
+    if (ch === 'get-cards')
+      return opts?.failGetCards === true
+        ? err({ code: 'DB_ERROR', action: 'get-cards', message: 'Disk offline' })
+        : ok([...cards]);
+    if (ch === 'delete-cards') {
+      const ids = (p as IpcChannelMap['delete-cards']['req']).ids;
+      const before = cards.length;
+      cards = cards.filter((item) => !ids.includes(item.id));
+      return ok({ deletedCount: before - cards.length });
+    }
+    if (ch === 'reset-cards-progress') {
+      const ids = (p as IpcChannelMap['reset-cards-progress']['req']).ids;
+      let resetCount = 0;
+      cards = cards.map((item) => {
+        if (!ids.includes(item.id)) return item;
+        resetCount += 1;
+        return { ...item, state: 0, repetitions: 0, intervalDays: 0, lapses: 0, easeFactor: 2.5 };
+      });
+      return ok({ resetCount });
+    }
+    return staticRes[ch] ?? err({ code: 'NOT_FOUND', entity: 'card', id: ch, message: ch });
+  };
+  const invoke: IpcClient['invoke'] = (channel, ...args) => {
+    calls.push({ channel, payload: args[0] });
+    return Promise.resolve(
+      dispatch(channel, args[0]) as Result<IpcChannelMap[typeof channel]['res']>,
+    );
+  };
+  return {
+    client: { invoke, onWindowMaximized: noop, onUpdaterEvent: noop, onRevisionClozeEvent: noop },
+    calls,
+  };
+}
+
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const hasCard = (id: number) => screen.queryByTestId(`library-card-${String(id)}`) !== null;
+const btnIn = (el: HTMLElement, name: string) =>
+  fireEvent.click(within(el).getByRole('button', { name }));
+const expectStage = (name: string) =>
+  waitFor(() => {
+    expect(screen.getByRole('button', { name })).toBeTruthy();
+  });
+const getAlert = () => screen.getByRole('alertdialog');
+
+async function openLibrary(opts?: Opts) {
+  const h = createHarness(opts);
+  render(<App client={h.client} renderPage={renderWorkspacePage} />);
+  await screen.findByRole('navigation', { name: 'Views' });
+  click('Library');
+  expect(screen.getByRole('region', { name: 'Library' }).textContent).toContain('Total cards: 4');
+  if (opts?.failGetCards !== true) await screen.findByTestId('library-grid');
+  return h;
+}
+
+afterEach(cleanup);
+
+describe('LIB-1, LIB-2 & LIB-4: Grid/Table, filters, and CardPreviewModal', () => {
+  it('toggles Grid/Table across 4 kinds, filters cleanly, and previews via modal', async () => {
+    await openLibrary();
+    const grid = screen.getByTestId('library-grid');
+    for (const t of ['alpha idiom', 'brisk / crisp', 'liquidity trap', 'step by step'])
+      expect(within(grid).getByText(t)).toBeTruthy();
+    expect(within(grid).getByText('Finance / Markets')).toBeTruthy();
+    click('Table');
+    const table = screen.getByTestId('library-table');
+    expect(screen.getByRole('button', { name: 'Table' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(table).getAllByRole('row')).toHaveLength(5);
+    expect(within(table).getByText('Useful Expression')).toBeTruthy();
+    expect(within(table).getByText('Ready Version')).toBeTruthy();
+    click('Grid');
+    click('Preview liquidity trap');
+    const dialog = await screen.findByRole('dialog', { name: 'Card preview' });
+    expect(dialog.textContent).toContain('Low rates fail to spur spending');
+    expect(await within(dialog).findByText(/brisk \/ crisp/)).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Card preview' })).toBeNull();
+    for (const b of ['New (1)', 'Learning (1)', 'Review (1)', 'Relearning (1)'])
+      expect(screen.getByRole('button', { name: b })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Filter by card kind'), {
+      target: { value: 'glossary' },
+    });
+    expect([hasCard(1), hasCard(3)]).toEqual([false, true]);
+    expect(screen.getByRole('button', { name: 'New (0)' })).toBeTruthy();
+    click('Clear Filters');
+    click('Relearning (1)');
+    expect([hasCard(2), hasCard(4)]).toEqual([false, true]);
+    click('Relearning (1)');
+    click('Finance / Markets (1)');
+    expect([hasCard(3), hasCard(4)]).toEqual([true, false]);
+    click('Finance / Markets (1)');
+    const q = screen.getByLabelText('Filter library text');
+    fireEvent.change(q, { target: { value: '清凉' } });
+    expect([hasCard(1), hasCard(2)]).toEqual([false, true]);
+    fireEvent.change(q, { target: { value: 'zzz' } });
+    expect(screen.getByTestId('library-empty').textContent).toContain('match');
+  });
+});
+
+describe('LIB-3 & ConfirmDialog: Row/batch delete, SRS reset, and load errors', () => {
+  it('guards deletes with ConfirmDialog, resets SRS, refreshes stats, and reports errors', async () => {
+    const h = await openLibrary();
+    click('Delete alpha idiom');
+    expect(getAlert()).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(h.calls.some((c) => c.channel === 'delete-cards')).toBe(false);
+    click('Delete alpha idiom');
+    btnIn(getAlert(), 'Delete');
+    await waitFor(() => {
+      expect(hasCard(1)).toBe(false);
+    });
+    expect(h.calls).toContainEqual({ channel: 'delete-cards', payload: { ids: [1] } });
+    expect(screen.getByRole('region', { name: 'Library' }).textContent).toContain('Total cards: 3');
+    click('Reset SRS for liquidity trap');
+    await expectStage('New (1)');
+    expect(h.calls).toContainEqual({ channel: 'reset-cards-progress', payload: { ids: [3] } });
+    fireEvent.click(screen.getByLabelText('Select brisk / crisp'));
+    fireEvent.click(screen.getByLabelText('Select step by step'));
+    const bar = screen.getByRole('toolbar', { name: 'Batch actions' });
+    expect(bar.textContent).toContain('2 selected');
+    btnIn(bar, 'Reset Selected SRS');
+    await expectStage('New (3)');
+    expect(h.calls).toContainEqual({ channel: 'reset-cards-progress', payload: { ids: [2, 4] } });
+    click('Select Visible');
+    click('Delete Selected');
+    expect(getAlert().textContent).toContain('Delete 3 cards?');
+    btnIn(getAlert(), 'Cancel');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    click('Delete Selected');
+    btnIn(getAlert(), 'Delete');
+    await waitFor(() => {
+      expect(screen.getByTestId('library-empty').textContent).toContain('No cards in your library');
+    });
+    expect(h.calls).toContainEqual({ channel: 'delete-cards', payload: { ids: [2, 3, 4] } });
+    cleanup();
+    await openLibrary({ failGetCards: true });
+    const alerts = await screen.findAllByRole('alert');
+    expect(alerts.some((el) => el.textContent.includes('[DB_ERROR] Disk offline'))).toBe(true);
+  });
+});
