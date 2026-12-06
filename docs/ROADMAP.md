@@ -131,10 +131,9 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-607c | Implement Search UI (`SearchResultsPage` wired in `workspaceRouter` + global `Ctrl+K` quick-search popup with filter/semantic results; `SRCH-1..3`) | build | Neon | Neon (subagent) | S-607b | done |
 | S-608a | Implement Revision workspace UI (`RevisionPage` with 4-button Anki SM-2 `Space`/`F`/`H`/`E`, `Ctrl+E` inline-edit, undo/shuffle/reversal, prefetched cloze + Retry/plain-card/Skip & circuit-breaker banner; `REV-1..6`, `ADR-0010`) | build | Neon | Neon (subagent) | S-607c | done |
 | S-608b | Implement Settings modal core UI (`SettingsModal` wired in `Dashboard`: General & Algorithm settings, API validators, Prompts editor with mandatory `SET-4` warning banner, Shortcuts recorder; `SET-1..5`) | build | Neon | Neon (subagent) | S-608a | done |
-| S-608g | Raise `diffBudgetDefault` and `diffBudgetUi` ceilings to `5000` (owner-directed anti-code-golfing revision) and refresh `locked-manifest.json` | governance | Neon | Opus (or Neon → G6) | S-608b | ready |
-| S-608c | Implement Settings Taxonomy tab (`GlossaryTaxonomyManager` CRUD/reorder/migrate/orphan-remap wired into `SettingsModal`; `SET-6`) | build | Neon | Neon (subagent) | S-608g | todo |
-| S-608d | Implement Settings Data tab (`DataSettingsTab` backup export/import, v2 archive import report, confirmed clear via `ConfirmDialog` wired into `SettingsModal`; `DATA-1`) | build | Neon | Neon (subagent) | S-608c | todo |
-| G6 | Phase gate 6 | audit | Claude Opus | owner | S-605b, S-608d | todo |
+| S-608g | Raise `diffBudgetDefault` and `diffBudgetUi` ceilings to `5000` (owner-directed anti-code-golfing revision) and refresh `locked-manifest.json` | governance | Neon | Opus (or Neon → G6) | S-608b | done |
+| S-608c | Implement Settings Taxonomy & Data tabs (`GlossaryTaxonomyManager` CRUD/reorder/migrate/orphan-remap & `DataSettingsTab` Backup/Import/v2-Import/Clear behind `ConfirmDialog` wired into `SettingsModal`; `SET-6`, `DATA-1`) | build | Neon | Neon (subagent) | S-608b, S-608g | ready |
+| G6 | Phase gate 6 | audit | Claude Opus | owner | S-605b, S-608c | todo |
 
 ## Phase 7: Cutover (goal: migration rehearsal, 100% parity verification, packaging, and v3.0.0 release)
 
