@@ -1,0 +1,96 @@
+id: G6
+title: "Run Phase 6 (Features) gate audit (Pass A + Pass B) and finalize docs/gates/G6.md for the owner's go/no-go"
+phase: 6
+kind: audit
+implementer: opus
+verifier: owner
+depends_on: [S-605b, S-608c]
+uses_holdout: false
+
+goal: >
+  Complete the Phase Gate 6 audit in docs/gates/G6.md following the 4-pillar Gate Audit Protocol
+  and pre-planned two-pass valve (docs/process/WORKFLOW.md §8.1–§8.4) across two independent fresh
+  Claude Opus 5.5 sessions (Pass A: Governance, G5 D1/D2 closure, Rewrite pipeline, and IPC
+  boundary; Pass B: Renderer UI workspaces, Revision, Practice, Settings/Data, and final gate
+  synthesis). Both sessions edit ONLY docs/gates/G6.md and commit with scope `docs(G6): ...`
+  (required by scripts/check_scope.py COMMIT_RE `G\d+`), leaving §6 Decision blank for the owner.
+
+read_first:
+  - docs/steps/G6.yaml
+  - docs/gates/G6.md
+
+reuse:
+  - "docs/gates/G6.md §7: pre-packaged commit ranges, diff stats, watch notes, raw check_gate.py scorecard, and two-pass Pass A / Pass B playbooks"
+  - "scripts/check_gate.py: single-command locked machine verification (CI, manifest, scope, citations, Stryker, sample seed, risk map)"
+
+allowed_paths:
+  - "docs/gates/G6.md"
+
+diff_budget: 400
+
+audit_procedure:
+  pass_a_governance_rewrite_ipc: >
+    Dedicated fresh Claude Opus 5.5 session #1 (0 KB start, <= 6 turns, ~103 KB Turn-2 batch):
+    (1) Turn 1: read docs/steps/G6.yaml and docs/gates/G6.md in parallel with running the full
+    locked scripts/check_gate.py acceptance command below (exempt from Turn-1 rule-doc rereads per
+    AGENTS.md §1 kind:audit fast-start).
+    (2) Turn 2: parallel read_file batch covering (a) all 4 Phase 6 pinned Neon-verified governance
+    steps (S-602a prompts/rewrite-pass-{a,b}.txt, S-603a package.json + vitest.config.ts +
+    test/renderer/smoke.test.tsx, S-606g test/renderer/new-cards-core.test.tsx, S-608g
+    governance/thresholds.json + git show 3077475 -- docs/process/) plus carry-over S-507
+    (scripts/check_scope.py), (b) G5 D1/D2 closure S-508 (git show 40ad2f2), (c) sampled core steps
+    S-602 (src/main/services/rewrite-service.ts) + src/domain/rewrite/{index,retrieval}.ts and
+    S-603t (test/boundary/ipc-{handlers,client}.test.ts), and (d) Spotlight #1 S-603 IPC boundary
+    (src/main/boundary/ipc-handlers/{index,handlers,schemas}.ts, src/preload/bridge.ts,
+    src/renderer/boundary/ipc-client/index.ts). Specifically inspect W2 boundary catches and the
+    S-608c watch item (ipc.ts:149 optional archivePath vs schemas.ts:104 required archivePath).
+    (3) Turns 3-4 (optional): targeted follow-up read_file on contracts/ADRs and at most one
+    self-cleaning adversarial probe script (leaving git status --porcelain clean).
+    (4) Turns 5-6: edit ONLY docs/gates/G6.md (§4.A Pinned Governance, §4.B Rewrite Pipeline /
+    S-508 / IPC Boundary, §4.D Independent Machine Re-Verification; leave §1 Audit row marked
+    in-progress for Pass B and §6 blank). Verify with check_scope.py --brief docs/steps/G6.yaml
+    --working-tree, check_adr_citations.py, and npm run format:check, then commit
+    `docs(G6): complete Pass A audit (governance, rewrite, IPC)`.
+  pass_b_renderer_ui_finalize: >
+    Dedicated fresh Claude Opus 5.5 session #2 (0 KB start, <= 6 turns, ~86 KB Turn-2 batch):
+    (1) Turn 1: read docs/steps/G6.yaml and docs/gates/G6.md (including Pass A findings) in
+    parallel with verifying `git diff --name-only HEAD~1..HEAD` touched only docs/gates/G6.md and
+    running the scripts/check_gate.py acceptance command with `--skip-mutation` (full Stryker
+    already verified on identical src/ in Pass A).
+    (2) Turn 2: parallel read_file batch covering (a) sampled UI step S-608a
+    (src/renderer/pages/RevisionPage.tsx, src/renderer/revision/{RevisionViews.tsx,revisionModel.ts,useRevisionSession.ts},
+    test/renderer/revision-page.test.tsx), (b) Spotlight #2 S-605b Practice/Rewrite UI
+    (src/renderer/pages/PracticePage.tsx, src/renderer/practice/{RewritePanel.tsx,CompanionPanels.tsx,diffSegments.ts,usePracticeWorkspace.ts}),
+    and (c) targeted Settings/Data & App Shell spot-check (src/renderer/settings/{DataSettingsTab.tsx,DataSettingsSections.tsx,GlossaryTaxonomyManager.tsx},
+    src/renderer/shell/useAppShell.ts). Check SET-4 warning banner preservation, ConfirmDialog
+    error-retention, unmount cancellation, and zero direct Electron/SQLite/fetch calls from UI.
+    (3) Turns 3-4 (optional): targeted follow-up read_file on other Phase 6 UI files if Turn 2
+    surfaces a cross-cutting pattern, and at most one self-cleaning probe.
+    (4) Turns 5-6: edit ONLY docs/gates/G6.md (§4.C Renderer UI Workspaces, §1 Audit Traffic-Light
+    row, and §5 Blocking Questions synthesizing Pass A + Pass B; leave §6 Decision blank for the
+    owner). Verify with check_scope.py --brief docs/steps/G6.yaml --working-tree,
+    check_adr_citations.py, and npm run format:check, then commit
+    `docs(G6): complete Pass B audit (UI workspaces) and finalize G6.md`.
+
+out_of_scope:
+  - "Fixing code defects directly during G6 (record findings in docs/gates/G6.md §4)"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, docs/steps/G6.yaml, or any locked/source/test/ADR file"
+
+acceptance:
+  - cmd: "python -B scripts/check_gate.py --base 36c10ef --head HEAD --seed 20261207 --steps S-601t,S-601,S-602t,S-602,S-603t,S-603,S-604,S-605a,S-605b,S-606a,S-606b,S-607a,S-607b,S-607c,S-608a,S-608b,S-608c --expected-sample S-603t,S-602,S-608a"
+    expect: "exit 0 on Pass A (GATE_CHECKS: PASS across typecheck, lint 0, depcruise 128/0, knip 0, jscpd 0.31%, vitest 41/41 239/239, build, format, locked-manifest 98/0, scope 36c10ef..HEAD 0/0, adr-citations 10/0, no-card-text 0, full mutation >= 70% [92.12%], sample seed 20261207); Pass B may add --skip-mutation after confirming Pass A only modified docs/gates/G6.md"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/G6.yaml --working-tree"
+    expect: "exit 0 (only docs/gates/G6.md modified, diff <= 400, 0 escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0 (0 ADR citation errors)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "owner reads finalized docs/gates/G6.md and completes §3 hands-on checks"
+    expect: "owner writes go / no-go in §6"
+
+escalate_if:
+  - "Any pinned governance step (S-602a, S-603a, S-606g, S-608g, or carry-over S-507) weakens a guardrail, introduces a silent bypass, breaks happy-dom scoping to test/renderer/**, or diverges from CONTRACTS.md/prompts.ts"
+  - "G5 D1/D2 closure (S-508) leaves an undoReview isFirstTry or resumePaused circuit-breaker cache defect"
+  - "S-603 IPC boundary silently swallows errors (W2), leaks secrets/raw stack traces, omits any of the 44 IpcChannelMap channels or 3 push events, or creates a user-blocking mismatch (e.g., import-data archivePath optional in ipc.ts:149 vs required in schemas.ts:104)"
+  - "Rewrite pipeline (S-601/S-602) violates RW-10..24, skips G5 N1 empty-candidate short-circuit, or drifts from ADR-0006/ADR-0007"
+  - "Any Phase 6 Renderer UI workspace bypasses src/renderer/boundary/ipc-client, omits mandatory SET-4 prompt override banner or ConfirmDialog destructive guards, or drops typed error / degraded-mode reporting"

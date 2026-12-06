@@ -133,7 +133,7 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-608b | Implement Settings modal core UI (`SettingsModal` wired in `Dashboard`: General & Algorithm settings, API validators, Prompts editor with mandatory `SET-4` warning banner, Shortcuts recorder; `SET-1..5`) | build | Neon | Neon (subagent) | S-608a | done |
 | S-608g | Raise `diffBudgetDefault` and `diffBudgetUi` ceilings to `5000` (owner-directed anti-code-golfing revision) and refresh `locked-manifest.json` | governance | Neon | Opus (or Neon → G6) | S-608b | done |
 | S-608c | Implement Settings Taxonomy & Data tabs (`GlossaryTaxonomyManager` CRUD/reorder/migrate/orphan-remap & `DataSettingsTab` Backup/Import/v2-Import/Clear behind `ConfirmDialog` wired into `SettingsModal`; `SET-6`, `DATA-1`) | build | Neon | Neon (subagent) | S-608b, S-608g | done |
-| G6 | Phase gate 6 | audit | Claude Opus | owner | S-605b, S-608c | todo |
+| G6 | Phase gate 6 | audit | Claude Opus | owner | S-605b, S-608c | ready |
 
 ## Phase 7: Cutover (goal: migration rehearsal, 100% parity verification, packaging, and v3.0.0 release)
 
