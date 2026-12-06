@@ -1,0 +1,77 @@
+id: S-608g
+title: "Raise diffBudgetDefault and diffBudgetUi ceilings to 5000 (owner-directed anti-code-golfing revision)"
+phase: 6
+kind: governance
+implementer: neon
+verifier: neon # Isolated invoke_subagent; pinned to G6 Claude Opus 5.5 audit list
+depends_on: [S-608b]
+uses_holdout: false
+
+goal: >
+  Raise `diffBudgetDefault` and `diffBudgetUi` in `governance/thresholds.json` to `5000` per explicit
+  owner directive so cohesive UI and Phase 7 steps never get forced into destructive line-compression
+  or artificial step splits, update the corresponding documentation in `docs/process/WORKFLOW.md` and
+  `docs/process/GUARDRAILS.md` (with written rationale per GUARDRAILS.md §8), and refresh
+  `governance/locked-manifest.json`. Keep all per-file/per-function quality guardrails
+  (`fileLinesMax: 300`, `uiComponentLinesMax: 250`, `functionLinesMax: 60`,
+  `cyclomaticComplexityMax: 12`, `nestingDepthMax: 3`, zero `eslint-disable`, monotonic test locking)
+  strictly unchanged.
+
+read_first:
+  - AGENTS.md
+  - governance/thresholds.json
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - scripts/check_locked_manifest.py
+  - scripts/check_scope.py
+
+reuse:
+  - "scripts/check_locked_manifest.py: run with --update after editing locked files"
+
+allowed_paths:
+  - "governance/thresholds.json"
+  - "docs/process/WORKFLOW.md"
+  - "docs/process/GUARDRAILS.md"
+  - "governance/locked-manifest.json"
+
+diff_budget: 120
+
+out_of_scope:
+  - "Modifying any product source (src/**), test (test/**), scripts/check_*.py, ESLint/TS/Stryker/CI configs, ADR, or SPEC"
+  - "Relaxing fileLinesMax, uiComponentLinesMax, functionLinesMax, cyclomaticComplexityMax, nestingDepthMax, diffBudgetRoutine, directiveEscapes*, duplicationPercentMax, mutationScoreMin, or knipUnusedMax"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/*.yaml (orchestrator-owned)"
+
+acceptance:
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (errors=0 with updated hashes for thresholds.json, WORKFLOW.md, GUARDRAILS.md)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-608g.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, non-generated diff <= 120, 0 escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+
+escalate_if:
+  - "Any threshold other than diffBudgetDefault / diffBudgetUi appears to need changing"
+  - "check_locked_manifest.py or check_scope.py fails unexpectedly"
+
+notes: >
+  Exact edits (keep minimal and surgical — use edit_file, never rewrite entire files):
+  1. `governance/thresholds.json`:
+     - Set `"diffBudgetDefault": 5000` and `"diffBudgetUi": 5000`.
+     - Keep all other 11 keys unchanged.
+  2. `docs/process/WORKFLOW.md`:
+     - §1 Implementer eligibility (around line 23): update Neon full-tier `diff_budget` ceiling to
+       `<= 5000` (both default and Phase 6 UI pages, machine-enforced by `scripts/check_scope.py`).
+  3. `docs/process/GUARDRAILS.md`:
+     - Update W9 (§2, L110), §5 model assignment table (L181), and §8 threshold table (L224) to
+       reflect `<= 5000` for default and UI `diff_budget` (keeping routine `<= 200` and all per-file/
+       per-function limits unchanged).
+     - Append a concise `S-608g` threshold revision rationale in §8 (right under the `S-507` note):
+       owner-directed raise to `5000` to stop total-diff budget compression from degrading code
+       readability or causing unproductive rewrite loops, while preserving `fileLinesMax <= 300`,
+       `uiComponentLinesMax <= 250`, `functionLinesMax <= 60`, `cyclomaticComplexityMax <= 12`,
+       `nestingDepthMax <= 3`, and monotonic test-file locking.
+  4. Run `npx prettier --write governance/thresholds.json docs/process/WORKFLOW.md docs/process/GUARDRAILS.md`,
+     then run `python -B scripts/check_locked_manifest.py --update`, then run all 4 acceptance commands.
+  5. Leave changes uncommitted in the working tree for isolated verifier inspection.
