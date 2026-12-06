@@ -107,7 +107,7 @@ I've labeled each item **Observed** (it's in your codebase) or **Reported** (a c
 **What it looks like:** "while I'm here" refactors, reformatting, renaming, deleting comments, touching files outside the task.
 **Countermeasures:**
 - [M] **Scope guard:** every step has a machine-readable brief (`docs/steps/S-xxx.yaml`) with `allowed_paths`. CI fails if the diff touches anything else.
-- [M] Change budget per step: ≤ 800 changed lines by default (≤ 1200 for non-boundary Phase 6 UI page `build` steps; ≤ 200 for routine contract-locked steps), set in the brief and machine-enforced as strict brief ceilings by `scripts/check_scope.py`.
+- [M] Change budget per step: ≤ 5000 changed lines by default and for non-boundary Phase 6 UI page `build` steps (≤ 200 for routine contract-locked steps), set in the brief and machine-enforced as strict brief ceilings by `scripts/check_scope.py`.
 - [M] Prettier formatting is enforced, so formatting noise can't hide inside diffs.
 
 ### W10. Losing instructions in long conversations and reverting decisions (Reported; matches your whack-a-mole experience)
@@ -178,7 +178,7 @@ The result is a single table, *pattern → caught yes/no*. You can check it with
 
 | | Gemini 4 Neon (High) | Claude Opus 5.5 |
 |---|---|---|
-| May implement | All non-audit steps: routine contract-locked steps (`diff_budget` ≤ 200; `Hydrogen` optional manual backup), `test-author`, complex `build`/migration/retrieval (`diff_budget` ≤ 800), Phase 6 UI pages (`diff_budget` ≤ 1200, strict UI ceiling), and `governance` / `ops` steps under brief constraints | Non-negotiable Phase Gate audits (`G3`–`G7`) and 3rd-rejection / contract escalations |
+| May implement | All non-audit steps: routine contract-locked steps (`diff_budget` ≤ 200; `Hydrogen` optional manual backup), `test-author`, complex `build`/migration/retrieval (`diff_budget` ≤ 5000), Phase 6 UI pages (`diff_budget` ≤ 5000, strict UI ceiling), and `governance` / `ops` steps under brief constraints | Non-negotiable Phase Gate audits (`G3`–`G7`) and 3rd-rejection / contract escalations |
 | Verifies | Every step in an isolated `invoke_subagent` (`TypeName: "self"`, `Model: "inherit"`, zero file edits verified by `git status --porcelain`). **`owner-waived` skipping is prohibited.** Any `governance` step verified by `Neon` is pinned into the next Phase Gate's mandatory `Opus` inspection list | Phase Gate audits (using Orchestrator's pre-packaged **Audit Dossier** to fit within one 5h quota window), mandatory re-audit of Neon-verified `governance` steps, random spot checks, and optional `governance` verification |
 
 > [!WARNING]
@@ -221,7 +221,7 @@ These values go into `governance/thresholds.json` in Phase 3. They can only be t
 | Function length | ≤ 60 lines |
 | Cyclomatic complexity | ≤ 12 |
 | Nesting depth | ≤ 3 |
-| Diff budget per step | ≤ 800 changed lines by default (`≤ 1200` for non-boundary Phase 6 UI page `build` steps; `≤ 200` for routine contract-locked steps), strict brief ceilings machine-enforced by `scripts/check_scope.py` |
+| Diff budget per step | ≤ 5000 changed lines by default and for non-boundary Phase 6 UI page `build` steps (`≤ 200` for routine contract-locked steps), strict brief ceilings machine-enforced by `scripts/check_scope.py` |
 | `eslint-disable` / `@ts-ignore` / `@ts-expect-error` | 0 in `domain/`, `services/`; elsewhere ≤ 5 total, each citing a decision record |
 | Duplication (jscpd) | ≤ 3% |
 | Mutation score (Stryker), core modules | ≥ 70% initially, ratcheting |
@@ -229,3 +229,5 @@ These values go into `governance/thresholds.json` in Phase 3. They can only be t
 
 > [!NOTE]
 > **Threshold revision rationale (`S-507`):** `diffBudgetDefault` was raised from `400` to `800` and `diffBudgetUi` was added at `1200` (machine-enforced as strict brief ceilings by `scripts/check_scope.py`) to prevent artificial `a`/`b`/`c` step splits and orchestrator overhead on cohesive services and UI pages, while keeping `fileLinesMax ≤ 300`, `uiComponentLinesMax ≤ 250`, `functionLinesMax ≤ 60`, `cyclomaticComplexityMax ≤ 12`, `nestingDepthMax ≤ 3`, and monotonic test-file locking intact.
+>
+> **Threshold revision rationale (`S-608g`):** Per explicit owner directive, `diffBudgetDefault` and `diffBudgetUi` were raised to `5000` (machine-enforced by `scripts/check_scope.py`) to stop total-diff budget compression from degrading code readability or causing unproductive rewrite loops, while preserving `fileLinesMax ≤ 300`, `uiComponentLinesMax ≤ 250`, `functionLinesMax ≤ 60`, `cyclomaticComplexityMax ≤ 12`, `nestingDepthMax ≤ 3`, and monotonic test-file locking.
