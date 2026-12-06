@@ -32,6 +32,7 @@ function SettingsPane({ client, shell, renderSettings }: DashboardProps): ReactE
           onClose: shell.closeSettings,
           onReportResult: shell.reportResult,
           onNotify: shell.notify,
+          onRefreshStats: shell.refreshStats,
         })
       ) : (
         <div>

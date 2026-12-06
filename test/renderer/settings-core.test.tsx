@@ -1,0 +1,245 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it } from 'vitest';
+import { App } from '../../src/renderer/App';
+import type { IpcClient } from '../../src/renderer/boundary/ipc-client';
+import { renderSettingsModal } from '../../src/renderer/components/SettingsModal';
+import type { DashboardStats } from '../../src/renderer/shell/types';
+import type * as ipc from '../../src/shared/contracts/ipc';
+import { err, ok, type Result } from '../../src/shared/contracts/result';
+import type { AppSettings, PromptId, ShortcutId } from '../../src/shared/contracts/settings';
+
+const DEFAULT_SHORTCUTS = Object.fromEntries(
+  'nav.newCards=Ctrl+1|nav.library=Ctrl+2|nav.revision=Ctrl+3|nav.practice=Ctrl+4|nav.search=Ctrl+K|nav.settings=Ctrl+,|modal.close=Escape|card.submit=Ctrl+Enter|card.clear=Ctrl+L|card.new=Ctrl+N|practice.clear=Ctrl+Q|revision.flip=Space|revision.forget=F|revision.hard=H|revision.easy=E|revision.undo=Ctrl+Z|revision.shuffle=Ctrl+Tab|revision.edit=Ctrl+E|revision.save=Ctrl+S|revision.cancel=Escape|tab.usefulExpressions=Alt+1|tab.dailyWords=Alt+2|tab.glossary=Alt+3|tab.readyVersions=Alt+4'
+    .split('|')
+    .map((e) => e.split('=')),
+) as Record<ShortcutId, string>;
+const DEFAULT_PROMPTS = Object.fromEntries(
+  'generate-expression|generate-daily-word|generate-glossary|generate-ready-version|generate-revision-cloze|practice-pure-listener|practice-ai-version|rewrite-pass-a|rewrite-pass-b'
+    .split('|')
+    .map((id) => [id, `Default ${id} template`]),
+) as Record<PromptId, string>;
+const Z = { total: 0, due: 0, reviewedToday: 0 };
+const STATS: DashboardStats = {
+  dueCount: 0,
+  reviewedTodayCount: 0,
+  totalCards: 0,
+  byKind: { useful_expression: Z, daily_word: Z, glossary: Z, ready_version: Z },
+};
+const S1 = { skipSplashScreen: true, theme: 'light' as const, themeColor: 'monochrome' };
+const S2 = {
+  autoDownloadUpdates: false,
+  sketchEngineUrl: 'https://api.sketchengine.eu/bonito/run.cgi',
+};
+const S3 = {
+  sketchEngineKey: '',
+  sketchEngineValidUntil: '',
+  aiUrl: 'https://bboluo.com/v1',
+  aiKey: '',
+};
+const S4 = {
+  aiModel: 'gemini-3.8-flash',
+  semanticMatchDistance: 1.4,
+  rewriteDivider: 20,
+  practiceUsageCount: 0,
+};
+const BASE: AppSettings = {
+  ...S1,
+  ...S2,
+  ...S3,
+  ...S4,
+  customPrompts: {},
+  customShortcuts: { ...DEFAULT_SHORTCUTS },
+};
+
+function mergeSettings(base: AppSettings, patch: Partial<AppSettings>): AppSettings {
+  const nextPrompts: Partial<Record<PromptId, string>> = { ...base.customPrompts };
+  for (const [k, v] of Object.entries(patch.customPrompts ?? {})) {
+    const id = k as PromptId;
+    if (v.trim().length === 0) Reflect.deleteProperty(nextPrompts, id);
+    else nextPrompts[id] = v;
+  }
+  const customShortcuts =
+    patch.customShortcuts !== undefined
+      ? { ...base.customShortcuts, ...patch.customShortcuts }
+      : base.customShortcuts;
+  return { ...base, ...patch, customPrompts: nextPrompts, customShortcuts };
+}
+
+function createHarness() {
+  const calls: Array<{ channel: ipc.IpcChannel; payload: unknown }> = [];
+  const state = { settings: { ...BASE }, failAi: false };
+  const handlers: Partial<Record<ipc.IpcChannel, (p: unknown) => Result<unknown>>> = {
+    ping: () => ok('pong'),
+    'window-control': () => ok({ isMaximized: false }),
+    'get-dashboard-stats': () => ok(STATS),
+    'get-settings': () =>
+      ok({
+        settings: state.settings,
+        defaultPrompts: DEFAULT_PROMPTS,
+        defaultShortcuts: DEFAULT_SHORTCUTS,
+      }),
+    'save-settings': (p) =>
+      ok((state.settings = mergeSettings(state.settings, p as Partial<AppSettings>))),
+    'validate-sketch-engine': () => ok({ validUntil: '2027-03-15' }),
+    'validate-ai-api': (p) =>
+      state.failAi
+        ? err({ code: 'LLM_UNREACHABLE', endpoint: 'https://bboluo.com/v1', message: 'API down' })
+        : ok({ model: (p as { model: string }).model, latencyMs: 142 }),
+  };
+  const noop = () => () => undefined;
+  const client: IpcClient = {
+    invoke: (ch, ...args) => {
+      calls.push({ channel: ch, payload: args[0] });
+      const res =
+        handlers[ch]?.(args[0]) ?? err({ code: 'NOT_FOUND', entity: 'card', id: ch, message: ch });
+      return Promise.resolve(res as Result<ipc.IpcChannelMap[typeof ch]['res']>);
+    },
+    onWindowMaximized: noop,
+    onUpdaterEvent: noop,
+    onRevisionClozeEvent: noop,
+  };
+  return { client, calls, state };
+}
+
+const btn = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+const setVal = (label: string | RegExp, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const payloads = (h: ReturnType<typeof createHarness>, ch: ipc.IpcChannel) =>
+  h.calls.filter((c) => c.channel === ch).map((c) => c.payload);
+const waitText = (id: string, text: string) =>
+  waitFor(() => {
+    expect(screen.getByTestId(id).textContent).toContain(text);
+  });
+
+async function openSettings(preNav?: string) {
+  const h = createHarness();
+  render(<App client={h.client} renderSettings={renderSettingsModal} />);
+  await screen.findByRole('navigation', { name: 'Views' });
+  if (preNav !== undefined) btn(preNav);
+  btn('Settings');
+  await screen.findByTestId('settings-modal');
+  return h;
+}
+
+afterEach(cleanup);
+
+it('SET-1 & SET-3: switches all 6 tabs, validates algorithm ranges, and saves general settings', async () => {
+  const h = await openSettings();
+  expect(screen.getAllByRole('tab').map((el) => el.textContent)).toEqual([
+    'General',
+    'API',
+    'Prompts',
+    'Shortcuts',
+    'Taxonomy',
+    'Data',
+  ]);
+  for (const name of ['Taxonomy', 'Data']) {
+    tab(name);
+    expect(screen.getByRole('tab', { name }).getAttribute('aria-selected')).toBe('true');
+  }
+  tab('General');
+  setVal(/Semantic match distance/, '2.5');
+  btn('Save General Settings');
+  expect(screen.getByRole('alert').textContent).toContain('0.1 and 2.0');
+  expect(payloads(h, 'save-settings')).toHaveLength(0);
+
+  fireEvent.click(screen.getByLabelText('Skip startup splash screen'));
+  fireEvent.click(screen.getByLabelText('Automatically download updates'));
+  setVal('Theme', 'dark');
+  setVal('Accent color', 'emerald');
+  setVal(/Semantic match distance/, '1.1');
+  setVal(/Rewrite divider/, '15');
+  btn('Save General Settings');
+
+  await waitFor(() => {
+    expect(screen.getByTestId('app-shell').getAttribute('data-theme')).toBe('dark');
+  });
+  expect(screen.getByTestId('app-shell').getAttribute('data-theme-color')).toBe('emerald');
+  expect(payloads(h, 'save-settings')).toContainEqual({
+    skipSplashScreen: false,
+    autoDownloadUpdates: true,
+    theme: 'dark',
+    themeColor: 'emerald',
+    semanticMatchDistance: 1.1,
+    rewriteDivider: 15,
+  });
+});
+
+it('SET-2: validates Sketch Engine (saving validUntil), validates AI API, and reports errors', async () => {
+  const h = await openSettings();
+  tab('API');
+  setVal('Sketch Engine API Key', 'sk-123');
+  btn('Validate Sketch Engine');
+  await waitText('sketch-valid-until', '2027-03-15');
+  const sketchUrl = 'https://api.sketchengine.eu/bonito/run.cgi';
+  expect(payloads(h, 'validate-sketch-engine')).toContainEqual({
+    url: sketchUrl,
+    apiKey: 'sk-123',
+  });
+  expect(payloads(h, 'save-settings')).toContainEqual({
+    sketchEngineUrl: sketchUrl,
+    sketchEngineKey: 'sk-123',
+    sketchEngineValidUntil: '2027-03-15',
+  });
+  setVal('AI API Key', 'ai-key');
+  setVal('AI Model', 'gemini-3.8-flash');
+  btn('Validate AI API');
+  await waitText('ai-api-status', 'gemini-3.8-flash (142 ms)');
+  h.state.failAi = true;
+  btn('Validate AI API');
+  await waitFor(() => {
+    expect(screen.getAllByRole('alert').some((a) => a.textContent.includes('API down'))).toBe(true);
+  });
+  btn('Save API Settings');
+  await waitFor(() => {
+    expect(payloads(h, 'save-settings')).toHaveLength(2);
+  });
+});
+
+it('SET-4: shows zod warning banner, lists all 9 prompts, saves override, and resets to default', async () => {
+  const h = await openSettings();
+  tab('Prompts');
+  const banner = screen.getByTestId('prompts-warning-banner').textContent;
+  expect(banner).toContain('zod');
+  expect(banner.toLowerCase()).toContain('edit with care');
+  const select = screen.getByLabelText('Prompt template selector');
+  expect(select.querySelectorAll('option')).toHaveLength(9);
+  fireEvent.change(select, { target: { value: 'rewrite-pass-b' } });
+  const editor = screen.getByLabelText<HTMLTextAreaElement>('Prompt template');
+  await waitFor(() => {
+    expect(editor.value).toBe(DEFAULT_PROMPTS['rewrite-pass-b']);
+  });
+  fireEvent.change(editor, { target: { value: 'Custom pass B prompt' } });
+  btn('Save Prompt');
+  await waitText('prompt-override-status', 'Custom override');
+  expect(payloads(h, 'save-settings')).toContainEqual({
+    customPrompts: { 'rewrite-pass-b': 'Custom pass B prompt' },
+  });
+  btn('Reset to Default');
+  await waitFor(() => {
+    expect(editor.value).toBe(DEFAULT_PROMPTS['rewrite-pass-b']);
+  });
+  expect(payloads(h, 'save-settings')).toContainEqual({ customPrompts: { 'rewrite-pass-b': '' } });
+});
+
+it('SET-5: blocks Escape/Ctrl+1 from useAppShell while recording, saves chords, and resets', async () => {
+  const h = await openSettings('Library');
+  expect(screen.getByRole('main').getAttribute('data-view')).toBe('library');
+  tab('Shortcuts');
+  btn('Record Open Practice');
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(screen.getByTestId('settings-modal')).toBeTruthy();
+
+  btn('Record Open Practice');
+  fireEvent.keyDown(window, { key: '1', ctrlKey: true });
+  await waitText('shortcut-chord-nav.practice', 'Ctrl+1');
+  expect(screen.getByRole('main').getAttribute('data-view')).toBe('library');
+
+  btn('Record Focus Quick Search');
+  fireEvent.keyDown(window, { key: 'p', altKey: true, shiftKey: true });
+  await waitText('shortcut-chord-nav.search', 'Alt+Shift+P');
+  btn('Reset to Defaults');
+  await waitText('shortcut-chord-nav.search', 'Ctrl+K');
+  expect(payloads(h, 'save-settings').at(-1)).toEqual({ customShortcuts: DEFAULT_SHORTCUTS });
+});

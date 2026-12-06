@@ -45,6 +45,7 @@ export type SettingsSlotProps = Readonly<{
   onClose: () => void;
   onReportResult: <T>(result: Result<T>) => void;
   onNotify: (kind: ToastKind, message: string) => void;
+  onRefreshStats?: () => Promise<void>;
 }>;
 
 export const DEGRADED_MESSAGES: Readonly<Record<DegradedReason, string>> = {
