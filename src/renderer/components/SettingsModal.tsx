@@ -6,7 +6,9 @@ import {
   type SettingsTabBaseProps,
   type SettingsTabId,
 } from '../settings/constants';
+import { DataSettingsTab } from '../settings/DataSettingsTab';
 import { GeneralSettingsTab } from '../settings/GeneralSettingsTab';
+import { GlossaryTaxonomyManager } from '../settings/GlossaryTaxonomyManager';
 import { PromptsSettingsTab } from '../settings/PromptsSettingsTab';
 import { ShortcutsSettingsTab } from '../settings/ShortcutsSettingsTab';
 import type { SettingsSlotProps } from '../shell/types';
@@ -47,10 +49,12 @@ function ActivePanel({
   activeTab,
   base,
   defaults,
+  onRefreshStats,
 }: Readonly<{
   activeTab: SettingsTabId;
   base: SettingsTabBaseProps;
   defaults: Defaults;
+  onRefreshStats?: (() => Promise<void>) | undefined;
 }>): ReactElement {
   if (activeTab === 'general') return <GeneralSettingsTab {...base} />;
   if (activeTab === 'api') return <ApiSettingsTab {...base} />;
@@ -59,23 +63,29 @@ function ActivePanel({
   if (activeTab === 'shortcuts') {
     return <ShortcutsSettingsTab {...base} defaultShortcuts={defaults.shortcuts} />;
   }
-  const isTax = activeTab === 'taxonomy';
+  if (activeTab === 'taxonomy') {
+    return (
+      <GlossaryTaxonomyManager
+        client={base.client}
+        onReportResult={base.onReportResult}
+        onNotify={base.onNotify}
+      />
+    );
+  }
   return (
-    <div className="col-gap">
-      <h3>{isTax ? 'Glossary Taxonomy' : 'Data & Backup'}</h3>
-      <p>
-        {isTax
-          ? 'Manage glossary domains, fields, and tag migrations.'
-          : 'Export, import, migrate, or clear local vocabulary data.'}
-      </p>
-    </div>
+    <DataSettingsTab
+      client={base.client}
+      onReportResult={base.onReportResult}
+      onNotify={base.onNotify}
+      {...(onRefreshStats !== undefined ? { onRefreshStats } : {})}
+    />
   );
 }
 
 function SettingsModal(props: SettingsSlotProps): ReactElement {
   const [activeTab, setActiveTab] = useState<SettingsTabId>('general');
   const defaults = useSettingsDefaults(props);
-  const { onClose, ...base } = props;
+  const { onClose, onRefreshStats, ...base } = props;
   return (
     <div className="modal-backdrop">
       <div className="modal-card settings-modal col-gap" data-testid="settings-modal">
@@ -114,7 +124,12 @@ function SettingsModal(props: SettingsSlotProps): ReactElement {
           aria-labelledby={`settings-tab-${activeTab}`}
           className="settings-panel col-gap"
         >
-          <ActivePanel activeTab={activeTab} base={base} defaults={defaults} />
+          <ActivePanel
+            activeTab={activeTab}
+            base={base}
+            defaults={defaults}
+            onRefreshStats={onRefreshStats}
+          />
         </div>
       </div>
     </div>

@@ -1,6 +1,10 @@
+import type { DomainError } from '../../shared/contracts/errors';
 import type { AppSettings, PromptId, ShortcutId } from '../../shared/contracts/settings';
 import { matchesShortcutEvent, parseShortcutChord } from '../shell/shortcuts';
 import type { SettingsSlotProps } from '../shell/types';
+
+export const formatSettingsError = (error: DomainError): string =>
+  `[${error.code}] ${error.message}`;
 
 export type SettingsTabId = 'general' | 'api' | 'prompts' | 'shortcuts' | 'taxonomy' | 'data';
 export type SettingsTabBaseProps = Pick<
