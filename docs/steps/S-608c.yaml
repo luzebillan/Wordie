@@ -1,17 +1,18 @@
 id: S-608c
-title: "Implement Settings Taxonomy & Data tabs (GlossaryTaxonomyManager CRUD/reorder/migrate/orphan-remap & Data Backup/Import/v2-Import/Clear; SET-6, DATA-1)"
+title: "Implement Settings Taxonomy tab (GlossaryTaxonomyManager CRUD/reorder/migrate/orphan-remap; SET-6)"
 phase: 6
 kind: build
 implementer: neon
-verifier: neon # Isolated invoke_subagent; orchestrator locks test/renderer/settings-taxonomy-data.test.tsx on closeout
+verifier: neon # Isolated invoke_subagent; orchestrator locks test/renderer/settings-taxonomy.test.tsx on closeout
 depends_on: [S-608b]
 uses_holdout: false
 
 goal: >
-  Implement the `Taxonomy` (`GlossaryTaxonomyManager`, `SET-6`) and `Data` (`DATA-1`) tabs inside
-  `SettingsModal` strictly through `src/renderer/boundary/ipc-client`, reusing `ConfirmDialog` and
-  `TaxonomyTagBadge`, plus `happy-dom` tests covering taxonomy CRUD/reordering/migration/orphan
-  remapping and self-contained backup export/import, v2 archive import reporting, and confirmed clear.
+  Implement the `Taxonomy` tab (`GlossaryTaxonomyManager`, `SET-6`) inside `SettingsModal` strictly
+  through `src/renderer/boundary/ipc-client`, reusing `ConfirmDialog` and `TaxonomyTagBadge`, plus
+  readable `happy-dom` tests covering taxonomy CRUD, reordering, domain/field migration, and batch
+  orphan remapping. (`DataSettingsTab` `DATA-1` is split into `S-608d` so both steps stay clean and
+  uncompressed.)
 
 read_first:
   - AGENTS.md
@@ -19,30 +20,30 @@ read_first:
   - docs/SPEC.md
   - src/shared/contracts/cards.ts
   - src/shared/contracts/ipc.ts
-  - src/shared/contracts/settings.ts
   - src/shared/contracts/result.ts
   - src/renderer/boundary/ipc-client/index.ts
   - src/renderer/components/ConfirmDialog.tsx
   - src/renderer/components/TaxonomyTagBadge.tsx
   - src/renderer/components/SettingsModal.tsx
+  - src/renderer/settings/constants.ts
   - src/renderer/shell/types.ts
 
 reuse:
   - "src/renderer/components/ConfirmDialog.tsx: ConfirmDialog"
   - "src/renderer/components/TaxonomyTagBadge.tsx: TaxonomyTagBadge, taxonomyTagKey"
   - "src/shared/contracts/cards.ts: TaxonomyTag"
-  - "src/shared/contracts/settings.ts: V2ImportReport"
 
 allowed_paths:
   - "src/renderer/components/SettingsModal.tsx"
   - "src/renderer/settings/**"
   - "src/renderer/styles/settings.css"
-  - "test/renderer/settings-taxonomy-data.test.tsx"
+  - "test/renderer/settings-taxonomy.test.tsx"
 
 diff_budget: 1050
 
 out_of_scope:
   - "Modifying src/renderer/boundary/**, src/main/**, src/preload/**, src/shared/**, src/domain/**, App.tsx, Dashboard.tsx, Sidebar.tsx, workspaceRouter.tsx, ConfirmDialog.tsx, or any locked file (including test/renderer/settings-core.test.tsx)"
+  - "Implementing DataSettingsTab (belongs to S-608d)"
   - "Using vi.mock, eslint-disable, @ts-ignore, @ts-expect-error, .skip, .only, or silent catch blocks"
 
 acceptance:
@@ -57,7 +58,7 @@ acceptance:
   - cmd: "npm run jscpd"
     expect: "exit 0 (<= 3% duplication)"
   - cmd: "npm test"
-    expect: "exit 0 (all suites green including settings-taxonomy-data test and all locked tests)"
+    expect: "exit 0 (all suites green including settings-taxonomy test and all locked tests)"
   - cmd: "npm run build"
     expect: "exit 0 (clean Vite renderer + main + preload builds)"
   - cmd: "npm run format:check"
@@ -72,29 +73,23 @@ acceptance:
     expect: "exit 0 (hits=0)"
 
 escalate_if:
-  - "Any SET-6 or DATA-1 requirement contradicts src/shared/contracts/{cards,ipc,settings}.ts or locked test/renderer/settings-core.test.tsx"
-  - "GlossaryTaxonomyManager + DataTab + tests cannot fit cleanly within 1050 lines"
+  - "Any SET-6 requirement contradicts src/shared/contracts/{cards,ipc}.ts or locked test/renderer/settings-core.test.tsx"
+  - "GlossaryTaxonomyManager + tests cannot fit cleanly within 1050 lines without code-golfing"
 
 notes: >
   Keep every UI file <= 250 lines and test file <= 290 lines. Avoid unsafe `as` casts in `src/`.
+  Use clear, descriptive identifiers throughout — never code-golf names into 1-2 letter
+  abbreviations to save lines (escalate immediately if budget is tight).
   1. `GlossaryTaxonomyManager` (`SET-6`) wired into `SettingsModal` Taxonomy tab:
-     - Loads `get-taxonomy-counts` and `get-orphaned-glossary-tags` on mount/refresh, forwarding
-       results to `onReportResult`.
+     - Loads `get-taxonomy-counts` and `get-orphaned-glossary-tags` on mount/refresh with clean
+       unmount cancellation (preserving locked `test/renderer/settings-core.test.tsx`), forwarding
+       all results to `onReportResult`.
      - Displays domains/fields with per-tag card counts using `TaxonomyTagBadge`.
      - Supports adding fields (`upsert-taxonomy-field`), moving fields up/down
-       (`reorder-taxonomy-fields`), deleting domains/fields behind `ConfirmDialog`
+       (`reorder-taxonomy-fields`), deleting domains/fields strictly behind `ConfirmDialog`
        (`delete-taxonomy-field`), migrating a domain (`migrate-glossary-domain`), migrating a field
        (`migrate-glossary-field`), and batch-remapping or removing orphaned tags
        (`batch-migrate-glossary-tags`).
-  2. `DataSettingsTab` (`DATA-1`) wired into `SettingsModal` Data tab:
-     - Export self-contained backup (`export-data`, optional destination path input) displaying
-       resulting `archivePath`, `cardCount`, and `imageCount`.
-     - Import backup archive (`import-data`, optional archive path input) displaying restored counts
-       and calling `onRefreshStats?.()`.
-     - Import v2 archive (`import-v2-archive` with `sqlitePath` and optional `configJsonPath`)
-       displaying `V2ImportReport` counts (`sourceCardCount`, `importedCardCount`, `skippedCards`,
-       `clearedImageRefs`, `importedTagCount`, `importedReviewLogCount`) and calling
-       `onRefreshStats?.()`.
-     - Clear all data (`clear-data` with `{ confirm: true }`) strictly behind `ConfirmDialog`,
-       calling `onRefreshStats?.()` and `onNotify('info', ...)`.
+  2. Do NOT assert on temporary Data tab placeholder testids in `test/renderer/settings-taxonomy.test.tsx`
+     so `S-608d` stays cleanly decoupled.
   3. Leave changes uncommitted in the working tree for isolated verifier inspection.
