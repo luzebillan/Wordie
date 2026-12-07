@@ -121,7 +121,7 @@ acceptance:
     expect: "exit 0 (41/41 Vitest suites passing, 0 failures)"
   - cmd: "npm run build"
     expect: "exit 0 (clean Vite renderer + main + preload builds)"
-  - cmd: "npm run test:e2e"
+  - cmd: "npx playwright test test/e2e --workers=1 --reporter=list --output=reports/playwright-results"
     expect: "exit 0 (2/2 Playwright Electron E2E specs passing)"
   - cmd: "npm run format:check"
     expect: "exit 0 (Prettier formatted)"
