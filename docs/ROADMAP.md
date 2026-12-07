@@ -135,7 +135,7 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-608c | Implement Settings Taxonomy & Data tabs (`GlossaryTaxonomyManager` CRUD/reorder/migrate/orphan-remap & `DataSettingsTab` Backup/Import/v2-Import/Clear behind `ConfirmDialog` wired into `SettingsModal`; `SET-6`, `DATA-1`) | build | Neon | Neon (subagent) | S-608b, S-608g | done |
 | G6 | Phase gate 6 | audit | Claude Opus (Pass A + Pass B) | owner | S-605b, S-608c | done |
 | S-609g | G6 remediation (governance): require `import-data` `archivePath` (`D1` Option c), widen `revision-service.test.ts` timeout budget (`D2` Option a), and document/test IPC throw sanitization (`N3`) | governance | Neon | Opus (or Neon → G7) | G6 | done |
-| S-609 | G6 remediation (build): enforce required `archivePath` in `DataSettingsTab`/`DataSettingsSections` (`D1`), arm global shortcuts via `useLayoutEffect` in `useAppShell.ts` (`D2`), and sanitize `dispatchChannel` throws (`N3`) | build | Neon | Neon (subagent) | S-609g | ready |
+| S-609 | G6 remediation (build): enforce required `archivePath` in `DataSettingsTab`/`DataSettingsSections` (`D1`), arm global shortcuts via `useLayoutEffect` in `useAppShell.ts` (`D2`), and sanitize `dispatchChannel` throws (`N3`) | build | Neon | Neon (subagent) | S-609g | done |
 
 ## Phase 7: Cutover (goal: migration rehearsal, 100% parity verification, packaging, and v3.0.0 release)
 
