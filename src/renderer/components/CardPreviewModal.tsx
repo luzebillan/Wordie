@@ -1,9 +1,19 @@
+import { Loader2, Volume2, X } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
-import type { CardEntity, UsefulExpressionCard } from '../../shared/contracts/cards';
+import type { CardEntity } from '../../shared/contracts/cards';
 import type { DomainError } from '../../shared/contracts/errors';
 import type { IpcChannelMap } from '../../shared/contracts/ipc';
 import type { Result } from '../../shared/contracts/result';
 import type { IpcClient } from '../boundary/ipc-client';
+import { CardPreviewBody } from '../library/CardPreviewBody';
+import { CARD_KIND_LABELS } from '../library/libraryFilters';
+import {
+  MODAL_BACKDROP_CLS,
+  MODAL_CLOSE_BTN_CLS,
+  MODAL_HEADER_CLS,
+  MODAL_SURFACE_CLS,
+} from '../library/modalStyles';
+import { FORM_ALERT_CLS } from '../new-cards/formHelpers';
 
 type SimilarItem = IpcChannelMap['find-similar-cards']['res'][number];
 type SpeechHost = Readonly<{
@@ -13,7 +23,6 @@ type SpeechHost = Readonly<{
   }>;
   SpeechSynthesisUtterance?: new (text?: string) => SpeechSynthesisUtterance;
 }>;
-
 type CardPreviewModalProps = Readonly<{
   client: IpcClient;
   cardId?: number | undefined;
@@ -21,6 +30,9 @@ type CardPreviewModalProps = Readonly<{
   onClose: () => void;
   onReportResult: <T>(result: Result<T>) => void;
 }>;
+
+const KIND_PILL =
+  'px-2.5 py-0.5 rounded-lg bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 text-xs font-bold uppercase tracking-wider';
 
 function speakExpression(text: string): boolean {
   const host: SpeechHost = globalThis;
@@ -32,69 +44,6 @@ function speakExpression(text: string): boolean {
   utterance.lang = 'en-US';
   host.speechSynthesis.speak(utterance);
   return true;
-}
-
-function UsefulExpressionDetails({ card }: Readonly<{ card: UsefulExpressionCard }>): ReactElement {
-  return (
-    <div className="preview-details">
-      <p>
-        <strong>Style:</strong> {card.style} | <strong>Definition:</strong> {card.definition}
-      </p>
-      {card.nuance !== undefined ? <p>Nuance: {card.nuance}</p> : null}
-      {card.examples.length > 0 ? (
-        <ul>
-          {card.examples.map((example, index) => (
-            <li key={`example-${String(index)}`}>{example}</li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
-  );
-}
-
-function CardKindDetails({ card }: Readonly<{ card: CardEntity }>): ReactElement {
-  if (card.kind === 'useful_expression') return <UsefulExpressionDetails card={card} />;
-  if (card.kind === 'daily_word') {
-    return (
-      <div className="preview-details">
-        {card.promptZh !== undefined ? <p>Prompt: {card.promptZh}</p> : null}
-        <p>Candidates: {card.candidates.join(' / ')}</p>
-        {card.imageFilename !== undefined ? <p>Image: {card.imageFilename}</p> : null}
-      </div>
-    );
-  }
-  if (card.kind === 'glossary') {
-    return (
-      <div className="preview-details">
-        <p>
-          <strong>CN:</strong> {card.termCn} — {card.defCn}
-        </p>
-        <p>
-          <strong>EN:</strong> {card.termEn} — {card.defEn}
-        </p>
-        <div className="tag-list">
-          {card.tags.map((tag) => (
-            <span key={`${tag.domain}/${tag.field}`} className="tag-badge">
-              {tag.domain} / {tag.field}
-            </span>
-          ))}
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="preview-details">
-      <p>
-        <strong>Category:</strong> {card.syntacticCategory} | <strong>Source:</strong>{' '}
-        {card.sourceZh}
-      </p>
-      <ul>
-        {card.translationsEn.map((translation, index) => (
-          <li key={`translation-${String(index)}`}>{translation}</li>
-        ))}
-      </ul>
-    </div>
-  );
 }
 
 function useLoadedCard(
@@ -144,42 +93,50 @@ function useLoadedCard(
   return { activeCard, loadError, similar };
 }
 
-type PreviewBodyProps = Readonly<{
-  card: CardEntity;
-  similar: readonly SimilarItem[];
-  speechNotice: string | null;
-  onSpeak: () => void;
-}>;
-
-function PreviewBody({ card, similar, speechNotice, onSpeak }: PreviewBodyProps): ReactElement {
+function PreviewHeader(
+  p: Readonly<{ card: CardEntity | null; onSpeak: () => void; onClose: () => void }>,
+): ReactElement {
+  const badge =
+    p.card?.kind === 'useful_expression'
+      ? p.card.style
+      : p.card?.kind === 'ready_version'
+        ? p.card.syntacticCategory
+        : null;
   return (
-    <>
-      <CardKindDetails card={card} />
-      <div className="preview-meta row-gap" data-testid="card-preview-counters">
-        <span>Encounters: {card.encounterCount}</span>
-        <span>Uses: {card.useCount}</span>
-        <span>Manual reviews: {card.manualReviewCount}</span>
-        <button type="button" aria-label="Pronounce expression" onClick={onSpeak}>
-          Pronounce
+    <header className={MODAL_HEADER_CLS}>
+      <div className="flex items-center gap-2 flex-wrap min-w-0">
+        <span className={KIND_PILL}>
+          {p.card !== null ? CARD_KIND_LABELS[p.card.kind] : 'Card Preview'}
+        </span>
+        {badge !== null ? (
+          <span className="px-2 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 text-xs font-semibold">
+            {badge}
+          </span>
+        ) : null}
+      </div>
+      <div className="flex items-center gap-1 shrink-0">
+        {p.card !== null ? (
+          <button
+            type="button"
+            aria-label="Pronounce expression"
+            title="Pronounce expression"
+            className={MODAL_CLOSE_BTN_CLS}
+            onClick={p.onSpeak}
+          >
+            <Volume2 className="w-4 h-4" aria-hidden="true" />
+          </button>
+        ) : null}
+        <button
+          type="button"
+          aria-label="Close"
+          title="Close (Esc)"
+          className={MODAL_CLOSE_BTN_CLS}
+          onClick={p.onClose}
+        >
+          <X className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
-      {speechNotice !== null ? <p role="status">{speechNotice}</p> : null}
-      <section className="preview-similar" aria-label="Similar cards">
-        <h3>Similar Cards</h3>
-        {similar.length === 0 ? (
-          <p>No similar cards found.</p>
-        ) : (
-          <ul>
-            {similar.map((item) => (
-              <li key={item.card.id}>
-                <strong>{item.card.expression}</strong> — {item.card.meaning} (
-                {Math.round(item.similarity * 100)}%)
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </>
+    </header>
   );
 }
 
@@ -199,32 +156,42 @@ export function CardPreviewModal(props: CardPreviewModalProps): ReactElement {
     };
   }, [onClose]);
 
+  const handleSpeak = (): void => {
+    if (activeCard === null) return;
+    setSpeechNotice(
+      speakExpression(activeCard.expression) ? null : 'Speech synthesis is unavailable.',
+    );
+  };
+
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Card preview">
-      <div className="modal-card col-gap">
-        <header className="modal-header row-between">
-          <h2>{activeCard !== null ? activeCard.expression : 'Card Preview'}</h2>
-          <button type="button" onClick={onClose}>
-            Close
-          </button>
-        </header>
-        {loadError !== null ? (
-          <div className="modal-alert" role="alert">
-            [{loadError.code}] {loadError.message}
-          </div>
-        ) : activeCard === null ? (
-          <p role="status">Loading card...</p>
-        ) : (
-          <PreviewBody
-            card={activeCard}
-            similar={similar}
-            speechNotice={speechNotice}
-            onSpeak={() => {
-              const spoken = speakExpression(activeCard.expression);
-              setSpeechNotice(spoken ? null : 'Speech synthesis is unavailable.');
-            }}
-          />
-        )}
+    <div
+      className={MODAL_BACKDROP_CLS}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Card preview"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className={MODAL_SURFACE_CLS}>
+        <PreviewHeader card={activeCard} onSpeak={handleSpeak} onClose={onClose} />
+        <div className="flex-1 overflow-y-auto p-6">
+          {loadError !== null ? (
+            <div className={FORM_ALERT_CLS} role="alert">
+              [{loadError.code}] {loadError.message}
+            </div>
+          ) : activeCard === null ? (
+            <p
+              className="py-16 flex items-center justify-center gap-2 text-sm text-gray-400 dark:text-gray-500 m-0"
+              role="status"
+            >
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              Loading card...
+            </p>
+          ) : (
+            <CardPreviewBody card={activeCard} similar={similar} speechNotice={speechNotice} />
+          )}
+        </div>
       </div>
     </div>
   );

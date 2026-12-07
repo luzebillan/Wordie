@@ -1,80 +1,59 @@
+import { Library as LibraryIcon, Loader2 } from 'lucide-react';
 import type { ReactElement } from 'react';
 import type { CardEntity } from '../../shared/contracts/cards';
 import { CardPreviewModal } from '../components/CardPreviewModal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { AdvancedFilterBar } from '../library/AdvancedFilterBar';
 import { CardEditForm } from '../library/CardEditForm';
+import { BatchToolbar, LibraryHeader } from '../library/LibraryChrome';
 import { LibraryGridView, LibraryTableView } from '../library/LibraryViews';
 import { useLibraryWorkspace } from '../library/useLibraryWorkspace';
+import { FORM_ALERT_CLS } from '../new-cards/formHelpers';
 import type { PageSlotProps } from '../shell/types';
 
 type Ws = ReturnType<typeof useLibraryWorkspace>;
-const LAYOUTS = [
-  ['grid', 'Grid'],
-  ['table', 'Table'],
-] as const;
 
-function LibraryHeader({ ws, total }: Readonly<{ ws: Ws; total: number }>): ReactElement {
+function LibraryStatus({ ws }: Readonly<{ ws: Ws }>): ReactElement | null {
+  const activeError = ws.searchActive ? ws.searchError : ws.loadError;
+  if (activeError !== null) {
+    return (
+      <div className={FORM_ALERT_CLS} role="alert">
+        [{activeError.code}] {activeError.message}
+      </div>
+    );
+  }
+  const loadingMsg =
+    ws.searchActive && ws.searchLoading
+      ? 'Searching cards...'
+      : !ws.searchActive && ws.loading
+        ? 'Loading library...'
+        : null;
+  if (loadingMsg !== null) {
+    return (
+      <p
+        className="flex items-center justify-center gap-2 py-16 text-sm text-gray-500 dark:text-gray-400 m-0"
+        role="status"
+      >
+        <Loader2
+          className="w-4 h-4 animate-spin text-purple-600 dark:text-purple-400"
+          aria-hidden="true"
+        />
+        {loadingMsg}
+      </p>
+    );
+  }
+  if (ws.visibleCards.length > 0) return null;
   return (
-    <header className="library-header row-between">
-      <div>
-        <h1>Library</h1>
-        <p className="library-summary">
-          Total cards: {total} · Showing: {ws.visibleCards.length}
-        </p>
-      </div>
-      <div className="row-gap">
-        {ws.layout === 'grid' && ws.visibleCards.length > 0 ? (
-          <button type="button" onClick={ws.toggleSelectAll}>
-            {ws.allVisibleSelected ? 'Deselect Visible' : 'Select Visible'}
-          </button>
-        ) : null}
-        <div className="row-gap" role="group" aria-label="Layout view">
-          {LAYOUTS.map(([mode, label]) => (
-            <button
-              key={mode}
-              type="button"
-              aria-pressed={ws.layout === mode}
-              onClick={() => {
-                ws.setLayout(mode);
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-    </header>
-  );
-}
-
-function BatchToolbar({ ws }: Readonly<{ ws: Ws }>): ReactElement | null {
-  if (ws.selectedIds.size === 0) return null;
-  return (
-    <div className="library-batch row-between" role="toolbar" aria-label="Batch actions">
-      <span>{ws.selectedIds.size} selected</span>
-      <div className="row-gap">
-        <button
-          type="button"
-          disabled={ws.actionBusy}
-          onClick={() => {
-            void ws.resetIds([...ws.selectedIds], true);
-          }}
-        >
-          Reset Selected SRS
-        </button>
-        <button
-          type="button"
-          className="btn-danger"
-          disabled={ws.actionBusy}
-          onClick={ws.requestBatchDelete}
-        >
-          Delete Selected
-        </button>
-        <button type="button" disabled={ws.actionBusy} onClick={ws.clearSelection}>
-          Clear Selection
-        </button>
-      </div>
+    <div className="flex flex-col items-center justify-center h-60 bg-gray-50/50 dark:bg-[#1f2028]/50 rounded-3xl border border-dashed border-gray-200 dark:border-gray-800 px-6 text-center">
+      <LibraryIcon className="w-11 h-11 text-gray-300 dark:text-gray-600 mb-3" aria-hidden="true" />
+      <p
+        className="text-sm font-medium text-gray-500 dark:text-gray-400 m-0"
+        data-testid="library-empty"
+      >
+        {!ws.searchActive && ws.cards.length === 0
+          ? 'No cards in your library yet.'
+          : 'No cards match the current filters.'}
+      </p>
     </div>
   );
 }
@@ -83,25 +62,8 @@ function LibraryContent({
   ws,
   onStartDrill,
 }: Readonly<{ ws: Ws; onStartDrill?: ((cardId: number) => void) | undefined }>): ReactElement {
-  const activeError = ws.searchActive ? ws.searchError : ws.loadError;
-  if (activeError !== null) {
-    return (
-      <div className="modal-alert" role="alert">
-        [{activeError.code}] {activeError.message}
-      </div>
-    );
-  }
-  if (ws.searchActive && ws.searchLoading) return <p role="status">Searching cards...</p>;
-  if (!ws.searchActive && ws.loading) return <p role="status">Loading library...</p>;
-  if (ws.visibleCards.length === 0) {
-    return (
-      <p data-testid="library-empty">
-        {!ws.searchActive && ws.cards.length === 0
-          ? 'No cards in your library yet.'
-          : 'No cards match the current filters.'}
-      </p>
-    );
-  }
+  const status = LibraryStatus({ ws });
+  if (status !== null) return status;
   const viewProps = {
     cards: ws.visibleCards,
     selectedIds: ws.selectedIds,
@@ -137,7 +99,10 @@ export function LibraryPage(props: PageSlotProps): ReactElement {
   const total = props.stats !== null ? props.stats.totalCards : ws.cards.length;
   const del = ws.deleteTarget;
   return (
-    <section className="library-page col-gap" aria-label="Library">
+    <section
+      className="flex flex-col flex-1 min-h-0 gap-5 animate-in fade-in duration-300"
+      aria-label="Library"
+    >
       <LibraryHeader ws={ws} total={total} />
       <AdvancedFilterBar
         filter={ws.filter}

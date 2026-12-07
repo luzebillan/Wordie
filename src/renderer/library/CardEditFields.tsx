@@ -1,8 +1,15 @@
+import { X } from 'lucide-react';
 import type { ReactElement } from 'react';
 import type { LanguagePair } from '../../shared/contracts/cards';
 import type { Result } from '../../shared/contracts/result';
 import type { IpcClient } from '../boundary/ipc-client';
 import { GlossaryTaxonomySelector } from '../components/GlossaryTaxonomySelector';
+import {
+  renderEditList,
+  renderEditSelect,
+  renderEditText,
+  type SelectSpec,
+} from './CardEditControls';
 import {
   LANGUAGE_PAIRS,
   parseLanguagePair,
@@ -11,7 +18,6 @@ import {
   REGISTER_STYLES,
   SYNTACTIC_CATEGORIES,
   type CardEditDraft,
-  type IndexedEntry,
 } from './cardEditModel';
 
 type OnDraft = (next: CardEditDraft) => void;
@@ -24,7 +30,6 @@ type FieldsProps = Readonly<{
   allocId: () => number;
 }>;
 type DraftOf<K extends CardEditDraft['kind']> = Extract<CardEditDraft, { kind: K }>;
-type SelectSpec<T extends string> = readonly [readonly T[], (raw: string) => T | null];
 
 const STYLE_SEL: SelectSpec<(typeof REGISTER_STYLES)[number]> = [
   REGISTER_STYLES,
@@ -37,6 +42,8 @@ const CAT_SEL: SelectSpec<(typeof SYNTACTIC_CATEGORIES)[number]> = [
 const LANG_SEL: SelectSpec<LanguagePair> = [LANGUAGE_PAIRS, parseLanguagePair];
 const CANDIDATE_LIST = ['English candidates', 'Candidate', 'Add Candidate'] as const;
 const TRANSLATION_LIST = ['English translations', 'Translation', 'Add Translation'] as const;
+const CLEAR_IMG_CLS =
+  'inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 transition-colors cursor-pointer disabled:opacity-40 shrink-0';
 
 const binder =
   <T extends CardEditDraft>(draft: T, onChange: OnDraft) =>
@@ -45,109 +52,15 @@ const binder =
     onChange({ ...draft, [key]: value });
   };
 
-function renderText(
-  label: string,
-  value: string,
-  disabled: boolean,
-  onInput: (val: string) => void,
-  rows?: number,
-): ReactElement {
-  const onChange = (e: Readonly<{ target: Readonly<{ value: string }> }>) => {
-    onInput(e.target.value);
-  };
-  return (
-    <label>
-      {label}
-      {rows !== undefined ? (
-        <textarea rows={rows} value={value} disabled={disabled} onChange={onChange} />
-      ) : (
-        <input value={value} disabled={disabled} onChange={onChange} />
-      )}
-    </label>
-  );
-}
-
-function renderSelect<T extends string>(
-  label: string,
-  value: T,
-  [options, parse]: SelectSpec<T>,
-  disabled: boolean,
-  onSelect: (next: T) => void,
-): ReactElement {
-  return (
-    <label>
-      {label}
-      <select
-        value={value}
-        disabled={disabled}
-        onChange={(e) => {
-          const parsed = parse(e.target.value);
-          if (parsed !== null) onSelect(parsed);
-        }}
-      >
-        {options.map((opt) => (
-          <option key={opt} value={opt}>
-            {opt}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-function renderList(
-  [legend, itemLabel, addLabel]: readonly [string, string, string],
-  items: readonly IndexedEntry[],
-  p: FieldsProps,
-  onChange: (next: readonly IndexedEntry[]) => void,
-): ReactElement {
-  return (
-    <fieldset className="col-gap">
-      <legend>{legend}</legend>
-      {items.map((item, idx) => (
-        <div key={item.id} className="row-gap card-edit-row">
-          <input
-            aria-label={`${itemLabel} ${String(idx + 1)}`}
-            value={item.value}
-            disabled={p.disabled}
-            onChange={(e) => {
-              onChange(items.map((x) => (x.id === item.id ? { ...x, value: e.target.value } : x)));
-            }}
-          />
-          <button
-            type="button"
-            aria-label={`Remove ${itemLabel.toLowerCase()} ${String(idx + 1)}`}
-            disabled={p.disabled || items.length <= 1}
-            onClick={() => {
-              onChange(items.filter((x) => x.id !== item.id));
-            }}
-          >
-            Remove
-          </button>
-        </div>
-      ))}
-      <button
-        type="button"
-        disabled={p.disabled}
-        onClick={() => {
-          onChange([...items, { id: p.allocId(), value: '' }]);
-        }}
-      >
-        {addLabel}
-      </button>
-    </fieldset>
-  );
-}
-
 function renderUseful(d: DraftOf<'useful_expression'>, dis: boolean, onChange: OnDraft) {
   const set = binder(d, onChange);
   return (
     <>
-      {renderText('Expression', d.expression, dis, set('expression'))}
-      {renderSelect('Register style', d.style, STYLE_SEL, dis, set('style'))}
-      {renderText('Definition', d.definition, dis, set('definition'), 3)}
-      {renderText('Nuance (optional)', d.nuance, dis, set('nuance'))}
-      {renderText('Examples (one per line)', d.examplesText, dis, set('examplesText'), 3)}
+      {renderEditText('Expression', d.expression, dis, set('expression'))}
+      {renderEditSelect('Register style', d.style, STYLE_SEL, dis, set('style'))}
+      {renderEditText('Definition', d.definition, dis, set('definition'), 3)}
+      {renderEditText('Nuance (optional)', d.nuance, dis, set('nuance'))}
+      {renderEditText('Examples (one per line)', d.examplesText, dis, set('examplesText'), 3)}
     </>
   );
 }
@@ -155,25 +68,27 @@ function renderUseful(d: DraftOf<'useful_expression'>, dis: boolean, onChange: O
 function renderDaily(d: DraftOf<'daily_word'>, p: FieldsProps) {
   const set = binder(d, p.onChange);
   const setImg = set('imageFilename');
-  const clearBtn =
-    d.imageFilename.length > 0 ? (
-      <button
-        type="button"
-        disabled={p.disabled}
-        onClick={() => {
-          setImg('');
-        }}
-      >
-        Clear Image
-      </button>
-    ) : null;
   return (
     <>
-      {renderText('Chinese concept prompt', d.promptZh, p.disabled, set('promptZh'))}
-      {renderList(CANDIDATE_LIST, d.candidates, p, set('candidates'))}
-      <div className="row-gap card-edit-row">
-        {renderText('Image filename (optional)', d.imageFilename, p.disabled, setImg)}
-        {clearBtn}
+      {renderEditText('Chinese concept prompt', d.promptZh, p.disabled, set('promptZh'))}
+      {renderEditList(CANDIDATE_LIST, d.candidates, p.disabled, p.allocId, set('candidates'))}
+      <div className="flex items-end gap-2">
+        <div className="flex-1 min-w-0">
+          {renderEditText('Image filename (optional)', d.imageFilename, p.disabled, setImg)}
+        </div>
+        {d.imageFilename.length > 0 ? (
+          <button
+            type="button"
+            disabled={p.disabled}
+            onClick={() => {
+              setImg('');
+            }}
+            className={CLEAR_IMG_CLS}
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+            Clear Image
+          </button>
+        ) : null}
       </div>
     </>
   );
@@ -183,10 +98,12 @@ function renderGlossary(d: DraftOf<'glossary'>, p: FieldsProps) {
   const set = binder(d, p.onChange);
   return (
     <>
-      {renderText('Chinese term', d.termCn, p.disabled, set('termCn'))}
-      {renderText('English term', d.termEn, p.disabled, set('termEn'))}
-      {renderText('Chinese definition', d.defCn, p.disabled, set('defCn'), 3)}
-      {renderText('English definition', d.defEn, p.disabled, set('defEn'), 3)}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {renderEditText('Chinese term', d.termCn, p.disabled, set('termCn'))}
+        {renderEditText('English term', d.termEn, p.disabled, set('termEn'))}
+      </div>
+      {renderEditText('Chinese definition', d.defCn, p.disabled, set('defCn'), 3)}
+      {renderEditText('English definition', d.defEn, p.disabled, set('defEn'), 3)}
       <GlossaryTaxonomySelector
         client={p.client}
         selected={d.tags}
@@ -202,9 +119,15 @@ function renderReady(d: DraftOf<'ready_version'>, p: FieldsProps) {
   const set = binder(d, p.onChange);
   return (
     <>
-      {renderText('Chinese source', d.sourceZh, p.disabled, set('sourceZh'), 2)}
-      {renderList(TRANSLATION_LIST, d.translationsEn, p, set('translationsEn'))}
-      {renderSelect(
+      {renderEditText('Chinese source', d.sourceZh, p.disabled, set('sourceZh'), 2)}
+      {renderEditList(
+        TRANSLATION_LIST,
+        d.translationsEn,
+        p.disabled,
+        p.allocId,
+        set('translationsEn'),
+      )}
+      {renderEditSelect(
         'Syntactic category',
         d.syntacticCategory,
         CAT_SEL,
@@ -231,7 +154,7 @@ export function CardEditFields(p: FieldsProps): ReactElement {
   return (
     <>
       {body}
-      {renderSelect('Language pair', draft.languagePair, LANG_SEL, p.disabled, setLang)}
+      {renderEditSelect('Language pair', draft.languagePair, LANG_SEL, p.disabled, setLang)}
     </>
   );
 }

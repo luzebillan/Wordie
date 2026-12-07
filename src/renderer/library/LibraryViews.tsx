@@ -1,5 +1,6 @@
+import { Edit3, Eye, Play, RotateCcw, Trash2 } from 'lucide-react';
 import type { ReactElement } from 'react';
-import type { CardEntity } from '../../shared/contracts/cards';
+import type { CardEntity, SrsState } from '../../shared/contracts/cards';
 import { TaxonomyTagBadge, taxonomyTagKey } from '../components/TaxonomyTagBadge';
 import { CARD_KIND_LABELS, SRS_STATE_LABELS, summarizeCardSecondary } from './libraryFilters';
 
@@ -22,6 +23,33 @@ type LibraryViewProps = CardHandlers &
   }>;
 
 const TABLE_COLS = ['Expression', 'Details', 'Kind', 'Stage', 'Counters', 'Actions'] as const;
+const KIND_BADGE =
+  'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 whitespace-nowrap';
+const STAGE_BADGE: Readonly<Record<SrsState, string>> = {
+  0: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 monochrome:bg-gray-100 monochrome:text-gray-600 dark:monochrome:bg-gray-800 dark:monochrome:text-gray-300',
+  1: 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300',
+  2: 'bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300',
+  3: 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 monochrome:bg-gray-100 monochrome:text-gray-600 dark:monochrome:bg-gray-800 dark:monochrome:text-gray-300',
+};
+const STAGE_PILL =
+  'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider whitespace-nowrap shrink-0';
+const ACT_BASE =
+  'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed';
+const ACT_NEUTRAL =
+  'text-gray-600 dark:text-gray-300 bg-gray-100/80 dark:bg-gray-800/80 hover:bg-purple-100 dark:hover:bg-purple-900/40 hover:text-purple-700 dark:hover:text-purple-300';
+const ACT_RESET =
+  'text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/50 monochrome:text-gray-700 monochrome:bg-gray-100 dark:monochrome:text-gray-300 dark:monochrome:bg-gray-800';
+const ACT_DANGER =
+  'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/30 hover:bg-red-100 dark:hover:bg-red-900/50';
+const CHECKBOX_CLS =
+  'w-4 h-4 rounded border-gray-300 dark:border-gray-600 accent-purple-600 cursor-pointer shrink-0';
+const ICONS = {
+  Preview: <Eye className="w-3.5 h-3.5" aria-hidden="true" />,
+  Edit: <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />,
+  Drill: <Play className="w-3.5 h-3.5" aria-hidden="true" />,
+  'Reset SRS': <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />,
+  Delete: <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />,
+} as const;
 
 function CardSelectBox(
   p: Readonly<{ card: CardEntity; checked: boolean; onToggle: (id: number) => void }>,
@@ -34,36 +62,42 @@ function CardSelectBox(
       onChange={() => {
         p.onToggle(p.card.id);
       }}
+      className={CHECKBOX_CLS}
     />
   );
 }
 
+type ActionKey = keyof typeof ICONS;
+type ActionRow = readonly [ActionKey, string, boolean, string, () => void];
+
 function CardActions(p: Omit<CardHandlers, 'onToggleSelect'> & Readonly<{ card: CardEntity }>) {
   const { card, busy, onPreview, onEdit, onDrill, onResetCard, onRequestDeleteCard } = p;
+  const e = card.expression;
   const run = (fn: (c: CardEntity) => void) => () => {
     fn(card);
   };
-  const buttons: ReadonlyArray<readonly [string, string, boolean, string, () => void]> = [
-    ['Preview', `Preview ${card.expression}`, false, '', run(onPreview)],
-    ['Edit', `Edit ${card.expression}`, busy, '', run(onEdit)],
+  const rows: readonly ActionRow[] = [
+    ['Preview', `Preview ${e}`, false, ACT_NEUTRAL, run(onPreview)],
+    ['Edit', `Edit ${e}`, busy, ACT_NEUTRAL, run(onEdit)],
     ...(onDrill !== undefined
-      ? ([['Drill', `Drill ${card.expression}`, busy, '', run(onDrill)]] as const)
+      ? ([['Drill', `Drill ${e}`, busy, ACT_NEUTRAL, run(onDrill)]] as const)
       : []),
-    ['Reset SRS', `Reset SRS for ${card.expression}`, busy, '', run(onResetCard)],
-    ['Delete', `Delete ${card.expression}`, busy, 'btn-danger', run(onRequestDeleteCard)],
+    ['Reset SRS', `Reset SRS for ${e}`, busy, ACT_RESET, run(onResetCard)],
+    ['Delete', `Delete ${e}`, busy, ACT_DANGER, run(onRequestDeleteCard)],
   ];
   return (
-    <div className="library-card-actions row-gap">
-      {buttons.map(([text, label, disabled, cls, run]) => (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {rows.map(([text, label, disabled, cls, onClick]) => (
         <button
           key={text}
           type="button"
-          className={cls}
+          className={`${ACT_BASE} ${cls}`}
           aria-label={label}
           disabled={disabled}
-          onClick={run}
+          onClick={onClick}
         >
-          {text}
+          {ICONS[text]}
+          <span>{text}</span>
         </button>
       ))}
     </div>
@@ -73,7 +107,7 @@ function CardActions(p: Omit<CardHandlers, 'onToggleSelect'> & Readonly<{ card: 
 function CardTags({ card }: Readonly<{ card: CardEntity }>): ReactElement | null {
   if (card.kind !== 'glossary' || card.tags.length === 0) return null;
   return (
-    <div className="tag-list">
+    <div className="flex flex-wrap gap-1.5">
       {card.tags.map((tag) => (
         <TaxonomyTagBadge key={taxonomyTagKey(tag)} tag={tag} />
       ))}
@@ -84,33 +118,46 @@ function CardTags({ card }: Readonly<{ card: CardEntity }>): ReactElement | null
 export function LibraryGridView(p: LibraryViewProps): ReactElement {
   const { cards, selectedIds, onToggleSelect, ...actions } = p;
   return (
-    <div className="library-grid" data-testid="library-grid">
-      {cards.map((card) => (
-        <article
-          key={card.id}
-          className="library-card col-gap"
-          data-testid={`library-card-${String(card.id)}`}
-        >
-          <div className="row-between">
-            <label className="row-gap">
-              <CardSelectBox
-                card={card}
-                checked={selectedIds.has(card.id)}
-                onToggle={onToggleSelect}
-              />
-              <span className="tag-badge">{CARD_KIND_LABELS[card.kind]}</span>
-            </label>
-            <span className="tag-badge">{SRS_STATE_LABELS[card.state]}</span>
-          </div>
-          <h2 className="library-card-title">{card.expression}</h2>
-          <p className="library-card-detail">{summarizeCardSecondary(card)}</p>
-          <CardTags card={card} />
-          <p className="library-card-meta">
-            Enc: {card.encounterCount} · Use: {card.useCount} · Rev: {card.manualReviewCount}
-          </p>
-          <CardActions card={card} {...actions} />
-        </article>
-      ))}
+    <div
+      className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"
+      data-testid="library-grid"
+    >
+      {cards.map((card) => {
+        const sel = selectedIds.has(card.id);
+        const border = sel
+          ? 'border-purple-500 ring-1 ring-purple-500/20 shadow-md'
+          : 'border-gray-200 dark:border-gray-800 shadow-2xs';
+        return (
+          <article
+            key={card.id}
+            className={`group rounded-2xl bg-white dark:bg-[#1f2028] border ${border} hover:border-purple-300 dark:hover:border-purple-700 hover:shadow-md transition-all p-5 flex flex-col gap-3`}
+            data-testid={`library-card-${String(card.id)}`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <label className="flex items-center gap-2 cursor-pointer min-w-0">
+                <CardSelectBox card={card} checked={sel} onToggle={onToggleSelect} />
+                <span className={KIND_BADGE}>{CARD_KIND_LABELS[card.kind]}</span>
+              </label>
+              <span className={`${STAGE_PILL} ${STAGE_BADGE[card.state]}`}>
+                {SRS_STATE_LABELS[card.state]}
+              </span>
+            </div>
+            <h2 className="text-base font-bold text-gray-900 dark:text-gray-100 line-clamp-2 break-words leading-snug m-0">
+              {card.expression}
+            </h2>
+            <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-3 break-words leading-relaxed flex-1 m-0">
+              {summarizeCardSecondary(card)}
+            </p>
+            <CardTags card={card} />
+            <div className="pt-3 mt-auto border-t border-gray-100 dark:border-gray-800 flex flex-col gap-2.5">
+              <p className="text-xs font-medium text-gray-400 dark:text-gray-500 m-0">
+                Enc: {card.encounterCount} · Use: {card.useCount} · Rev: {card.manualReviewCount}
+              </p>
+              <CardActions card={card} {...actions} />
+            </div>
+          </article>
+        );
+      })}
     </div>
   );
 }
@@ -118,23 +165,36 @@ export function LibraryGridView(p: LibraryViewProps): ReactElement {
 function LibraryTableRow(p: CardHandlers & Readonly<{ card: CardEntity; selected: boolean }>) {
   const { card, selected, onToggleSelect, ...actions } = p;
   return (
-    <tr data-testid={`library-row-${String(card.id)}`}>
-      <td>
+    <tr
+      data-testid={`library-row-${String(card.id)}`}
+      className={`hover:bg-gray-50 dark:hover:bg-gray-800/30 transition-colors ${selected ? 'bg-purple-50/50 dark:bg-purple-900/15' : ''}`}
+    >
+      <td className="px-4 py-3 align-top">
         <CardSelectBox card={card} checked={selected} onToggle={onToggleSelect} />
       </td>
-      <td>
-        <div className="col-gap">
-          <strong>{card.expression}</strong>
+      <td className="px-4 py-3 align-top">
+        <div className="flex flex-col gap-1.5">
+          <strong className="font-semibold text-gray-900 dark:text-gray-100 line-clamp-2 break-words">
+            {card.expression}
+          </strong>
           <CardTags card={card} />
         </div>
       </td>
-      <td>{summarizeCardSecondary(card)}</td>
-      <td>{CARD_KIND_LABELS[card.kind]}</td>
-      <td>{SRS_STATE_LABELS[card.state]}</td>
-      <td>
+      <td className="px-4 py-3 align-top text-gray-600 dark:text-gray-400 max-w-xs">
+        <div className="line-clamp-2 break-words">{summarizeCardSecondary(card)}</div>
+      </td>
+      <td className="px-4 py-3 align-top">
+        <span className={KIND_BADGE}>{CARD_KIND_LABELS[card.kind]}</span>
+      </td>
+      <td className="px-4 py-3 align-top">
+        <span className={`${STAGE_PILL} ${STAGE_BADGE[card.state]}`}>
+          {SRS_STATE_LABELS[card.state]}
+        </span>
+      </td>
+      <td className="px-4 py-3 align-top text-xs text-gray-500 dark:text-gray-400 font-mono whitespace-nowrap">
         {card.encounterCount}/{card.useCount}/{card.manualReviewCount}
       </td>
-      <td>
+      <td className="px-4 py-3 align-top">
         <CardActions card={card} {...actions} />
       </td>
     </tr>
@@ -144,34 +204,43 @@ function LibraryTableRow(p: CardHandlers & Readonly<{ card: CardEntity; selected
 export function LibraryTableView(p: LibraryViewProps): ReactElement {
   const { cards, selectedIds, allVisibleSelected, onToggleSelectAll, ...handlers } = p;
   return (
-    <div className="library-table-wrap">
-      <table className="library-table" aria-label="Library cards table" data-testid="library-table">
-        <thead>
-          <tr>
-            <th>
-              <input
-                type="checkbox"
-                aria-label="Select all visible cards"
-                checked={allVisibleSelected}
-                onChange={onToggleSelectAll}
+    <div className="bg-white dark:bg-[#1f2028] border border-gray-200 dark:border-gray-800 rounded-2xl overflow-hidden shadow-2xs">
+      <div className="overflow-x-auto">
+        <table
+          className="w-full text-left border-collapse min-w-[780px]"
+          aria-label="Library cards table"
+          data-testid="library-table"
+        >
+          <thead className="sticky top-0 z-10 bg-gray-50/95 dark:bg-[#1a1b23]/95 border-b border-gray-200 dark:border-gray-800 text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+            <tr>
+              <th className="px-4 py-3 w-11">
+                <input
+                  type="checkbox"
+                  aria-label="Select all visible cards"
+                  checked={allVisibleSelected}
+                  onChange={onToggleSelectAll}
+                  className={CHECKBOX_CLS}
+                />
+              </th>
+              {TABLE_COLS.map((col) => (
+                <th key={col} className="px-4 py-3 font-semibold">
+                  {col}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100 dark:divide-gray-800/60 text-sm">
+            {cards.map((card) => (
+              <LibraryTableRow
+                key={card.id}
+                card={card}
+                selected={selectedIds.has(card.id)}
+                {...handlers}
               />
-            </th>
-            {TABLE_COLS.map((col) => (
-              <th key={col}>{col}</th>
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {cards.map((card) => (
-            <LibraryTableRow
-              key={card.id}
-              card={card}
-              selected={selectedIds.has(card.id)}
-              {...handlers}
-            />
-          ))}
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

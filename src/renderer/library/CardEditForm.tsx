@@ -1,9 +1,11 @@
+import { Edit3, Save, X } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { ReactElement, SyntheticEvent } from 'react';
 import type { CardEntity } from '../../shared/contracts/cards';
 import type { Result } from '../../shared/contracts/result';
 import type { AppSettings } from '../../shared/contracts/settings';
 import type { IpcClient } from '../boundary/ipc-client';
+import { FORM_ALERT_CLS } from '../new-cards/formHelpers';
 import { matchesShortcutEvent, parseShortcutChord } from '../shell/shortcuts';
 import { CardEditFields } from './CardEditFields';
 import {
@@ -14,6 +16,16 @@ import {
   type CardEditDraft,
 } from './cardEditModel';
 import { CARD_KIND_LABELS } from './libraryFilters';
+import {
+  MODAL_BACKDROP_CLS,
+  MODAL_CANCEL_BTN_CLS,
+  MODAL_CLOSE_BTN_CLS,
+  MODAL_FOOTER_CLS,
+  MODAL_HEADER_CLS,
+  MODAL_ICON_BADGE_CLS,
+  MODAL_PRIMARY_BTN_CLS,
+  MODAL_SURFACE_CLS,
+} from './modalStyles';
 
 type CardEditFormProps = Readonly<{
   card: CardEntity;
@@ -25,7 +37,7 @@ type CardEditFormProps = Readonly<{
 }>;
 
 function useEditKeyboard(
-  settings: AppSettings | null,
+  submitHint: string,
   saving: boolean,
   onSubmit: () => void,
   onClose: () => void,
@@ -33,9 +45,7 @@ function useEditKeyboard(
   const submitRef = useRef(onSubmit);
   submitRef.current = onSubmit;
   useEffect(() => {
-    const submitChord = parseShortcutChord(
-      settings?.customShortcuts['card.submit'] ?? 'Ctrl+Enter',
-    );
+    const submitChord = parseShortcutChord(submitHint);
     const onKeyDown = (event: KeyboardEvent): void => {
       // Do not bail on defaultPrevented: useAppShell also handles Escape.
       if (event.key === 'Escape' && !saving) {
@@ -51,7 +61,7 @@ function useEditKeyboard(
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [settings, saving, onClose]);
+  }, [submitHint, saving, onClose]);
 }
 
 function useCardEditController(props: CardEditFormProps) {
@@ -100,58 +110,113 @@ function useCardEditController(props: CardEditFormProps) {
   return { draft, setDraft, saving, error, allocId, submit };
 }
 
+function EditHeader(
+  p: Readonly<{ titleId: string; kindLabel: string; saving: boolean; onClose: () => void }>,
+): ReactElement {
+  return (
+    <header className={MODAL_HEADER_CLS}>
+      <div className="flex items-center gap-3 min-w-0">
+        <div className={MODAL_ICON_BADGE_CLS}>
+          <Edit3 className="w-5 h-5" aria-hidden="true" />
+        </div>
+        <h2
+          id={p.titleId}
+          className="text-base font-bold text-gray-900 dark:text-white m-0 truncate"
+        >
+          Edit {p.kindLabel}
+        </h2>
+      </div>
+      <button
+        type="button"
+        aria-label="Close"
+        title="Close (Esc)"
+        disabled={p.saving}
+        onClick={p.onClose}
+        className={MODAL_CLOSE_BTN_CLS}
+      >
+        <X className="w-5 h-5" aria-hidden="true" />
+      </button>
+    </header>
+  );
+}
+
+function EditFooter(
+  p: Readonly<{ submitHint: string; saving: boolean; onClose: () => void }>,
+): ReactElement {
+  return (
+    <div className={MODAL_FOOTER_CLS}>
+      <span className="text-xs text-gray-400 dark:text-gray-500 mr-auto">
+        Save shortcut: {p.submitHint}
+      </span>
+      <button
+        type="button"
+        disabled={p.saving}
+        onClick={p.onClose}
+        className={MODAL_CANCEL_BTN_CLS}
+      >
+        Cancel
+      </button>
+      <button type="submit" className={MODAL_PRIMARY_BTN_CLS} disabled={p.saving}>
+        <Save className="w-4 h-4" aria-hidden="true" />
+        {p.saving ? 'Saving...' : 'Save Changes'}
+      </button>
+    </div>
+  );
+}
+
 export function CardEditForm(props: CardEditFormProps): ReactElement {
   const { card, client, settings, onReportResult, onClose } = props;
   const ctrl = useCardEditController(props);
   const titleId = useId();
+  const submitHint = settings?.customShortcuts['card.submit'] ?? 'Ctrl+Enter';
   const triggerSubmit = useCallback(() => {
     void ctrl.submit();
   }, [ctrl.submit]);
 
-  useEditKeyboard(settings, ctrl.saving, triggerSubmit, onClose);
-
-  const handleFormSubmit = (event: SyntheticEvent<HTMLFormElement>): void => {
-    event.preventDefault();
-    triggerSubmit();
-  };
+  useEditKeyboard(submitHint, ctrl.saving, triggerSubmit, onClose);
 
   return (
     <div
-      className="modal-backdrop"
+      className={MODAL_BACKDROP_CLS}
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
       data-testid="card-edit-dialog"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !ctrl.saving) onClose();
+      }}
     >
-      <div className="modal-card card-edit-dialog col-gap">
-        <header className="modal-header row-between">
-          <h2 id={titleId}>Edit {CARD_KIND_LABELS[card.kind]}</h2>
-          <button type="button" disabled={ctrl.saving} onClick={onClose}>
-            Close
-          </button>
-        </header>
-        {ctrl.error !== null ? (
-          <div className="modal-alert" role="alert" data-testid="card-edit-error">
-            {ctrl.error}
+      <div className={MODAL_SURFACE_CLS}>
+        <EditHeader
+          titleId={titleId}
+          kindLabel={CARD_KIND_LABELS[card.kind]}
+          saving={ctrl.saving}
+          onClose={onClose}
+        />
+        <form
+          className="flex flex-col flex-1 min-h-0"
+          aria-label="Edit card form"
+          onSubmit={(event: SyntheticEvent<HTMLFormElement>) => {
+            event.preventDefault();
+            triggerSubmit();
+          }}
+        >
+          <div className="flex-1 overflow-y-auto p-6 space-y-4">
+            {ctrl.error !== null ? (
+              <div className={FORM_ALERT_CLS} role="alert" data-testid="card-edit-error">
+                {ctrl.error}
+              </div>
+            ) : null}
+            <CardEditFields
+              draft={ctrl.draft}
+              disabled={ctrl.saving}
+              client={client}
+              onReportResult={onReportResult}
+              onChange={ctrl.setDraft}
+              allocId={ctrl.allocId}
+            />
           </div>
-        ) : null}
-        <form className="modal-form" aria-label="Edit card form" onSubmit={handleFormSubmit}>
-          <CardEditFields
-            draft={ctrl.draft}
-            disabled={ctrl.saving}
-            client={client}
-            onReportResult={onReportResult}
-            onChange={ctrl.setDraft}
-            allocId={ctrl.allocId}
-          />
-          <div className="modal-actions row-gap">
-            <button type="submit" className="btn-primary" disabled={ctrl.saving}>
-              {ctrl.saving ? 'Saving...' : 'Save Changes'}
-            </button>
-            <button type="button" disabled={ctrl.saving} onClick={onClose}>
-              Cancel
-            </button>
-          </div>
+          <EditFooter submitHint={submitHint} saving={ctrl.saving} onClose={onClose} />
         </form>
       </div>
     </div>

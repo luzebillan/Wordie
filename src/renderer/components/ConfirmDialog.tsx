@@ -1,4 +1,14 @@
+import { AlertTriangle, X } from 'lucide-react';
 import { useEffect, useId, type ReactElement } from 'react';
+import {
+  MODAL_ALERT_BACKDROP_CLS,
+  MODAL_CANCEL_BTN_CLS,
+  MODAL_CLOSE_BTN_CLS,
+  MODAL_COMPACT_CLS,
+  MODAL_DANGER_BTN_CLS,
+  MODAL_FOOTER_CLS,
+  MODAL_HEADER_CLS,
+} from '../library/modalStyles';
 
 type ConfirmDialogProps = Readonly<{
   title: string;
@@ -9,6 +19,35 @@ type ConfirmDialogProps = Readonly<{
   onConfirm: () => void;
   onCancel: () => void;
 }>;
+
+function DialogHeader(
+  p: Readonly<{ titleId: string; title: string; busy: boolean; onCancel: () => void }>,
+): ReactElement {
+  return (
+    <header className={MODAL_HEADER_CLS}>
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="p-2 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 shrink-0">
+          <AlertTriangle className="w-5 h-5" aria-hidden="true" />
+        </div>
+        <h2
+          id={p.titleId}
+          className="text-base font-bold text-gray-900 dark:text-white m-0 truncate"
+        >
+          {p.title}
+        </h2>
+      </div>
+      <button
+        type="button"
+        aria-label="Close"
+        disabled={p.busy}
+        onClick={p.onCancel}
+        className={MODAL_CLOSE_BTN_CLS}
+      >
+        <X className="w-4 h-4" aria-hidden="true" />
+      </button>
+    </header>
+  );
+}
 
 export function ConfirmDialog(p: ConfirmDialogProps): ReactElement {
   const { confirmLabel = 'Confirm', cancelLabel = 'Cancel', busy = false, onCancel } = p;
@@ -28,22 +67,32 @@ export function ConfirmDialog(p: ConfirmDialogProps): ReactElement {
 
   return (
     <div
-      className="modal-backdrop"
+      className={MODAL_ALERT_BACKDROP_CLS}
       role="alertdialog"
       aria-modal="true"
       aria-labelledby={titleId}
       aria-describedby={descId}
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !busy) onCancel();
+      }}
     >
-      <div className="modal-card col-gap">
-        <header className="modal-header row-between">
-          <h2 id={titleId}>{p.title}</h2>
-        </header>
-        <p id={descId}>{p.description}</p>
-        <div className="modal-actions row-gap">
-          <button type="button" disabled={busy} onClick={onCancel}>
+      <div className={MODAL_COMPACT_CLS}>
+        <DialogHeader titleId={titleId} title={p.title} busy={busy} onCancel={onCancel} />
+        <div className="p-6 overflow-y-auto">
+          <p id={descId} className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed m-0">
+            {p.description}
+          </p>
+        </div>
+        <div className={MODAL_FOOTER_CLS}>
+          <button type="button" disabled={busy} onClick={onCancel} className={MODAL_CANCEL_BTN_CLS}>
             {cancelLabel}
           </button>
-          <button type="button" className="btn-danger" disabled={busy} onClick={p.onConfirm}>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={p.onConfirm}
+            className={MODAL_DANGER_BTN_CLS}
+          >
             {busy ? 'Working...' : confirmLabel}
           </button>
         </div>

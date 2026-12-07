@@ -1,212 +1,116 @@
+import { Save, Sparkles, X } from 'lucide-react';
+import { useEffect, type ReactElement } from 'react';
+import { REGISTER_STYLES } from '../library/cardEditModel';
 import {
-  useEffect,
-  useState,
-  type ChangeEvent,
-  type ReactElement,
-  type SyntheticEvent,
-} from 'react';
-import type { CreateCardInput, RegisterStyle } from '../../shared/contracts/cards';
-import type { Result } from '../../shared/contracts/result';
-import type { IpcClient } from '../boundary/ipc-client';
-import type { ToastKind } from '../shell/types';
+  MODAL_BACKDROP_CLS,
+  MODAL_CLOSE_BTN_CLS,
+  MODAL_HEADER_CLS,
+  MODAL_ICON_BADGE_CLS,
+  MODAL_PRIMARY_BTN_CLS,
+  MODAL_SURFACE_CLS,
+} from '../library/modalStyles';
+import { useNewCardModalForm, type NewCardModalProps } from '../library/useNewCardModalForm';
+import {
+  AiAssistButton,
+  FORM_ALERT_CLS,
+  FORM_INPUT_CLS,
+  FORM_TEXTAREA_CLS,
+  FormField,
+  SelectField,
+} from '../new-cards/formHelpers';
 
-const REGISTER_STYLES: readonly RegisterStyle[] = [
-  'General',
-  'Formal',
-  'Informal',
-  'Academic',
-  'Spoken',
-  'Written',
-];
-type FormValues = Readonly<{
-  expression: string;
-  context: string;
-  definition: string;
-  nuance: string;
-  examplesText: string;
-  style: RegisterStyle;
-}>;
-const INITIAL_VALUES: FormValues = {
-  expression: '',
-  context: '',
-  definition: '',
-  nuance: '',
-  examplesText: '',
-  style: 'General',
-};
-type NewCardModalProps = Readonly<{
-  client: IpcClient;
-  onClose: () => void;
-  onReportResult: <T>(result: Result<T>) => void;
-  onNotify: (kind: ToastKind, message: string) => void;
-  onRefreshStats: () => Promise<void>;
-}>;
+type FormModel = ReturnType<typeof useNewCardModalForm>;
 
-const parseRegisterStyle = (value: string): RegisterStyle | null =>
-  REGISTER_STYLES.find((style) => style === value) ?? null;
-
-function buildUsefulExpressionInput(values: FormValues): CreateCardInput {
-  const examples = values.examplesText
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
-  const trimmedNuance = values.nuance.trim();
-  return {
-    kind: 'useful_expression',
-    expression: values.expression.trim(),
-    definition: values.definition.trim(),
-    style: values.style,
-    ...(trimmedNuance.length > 0 ? { nuance: trimmedNuance } : {}),
-    ...(examples.length > 0 ? { examples } : {}),
-  };
-}
-
-async function requestAiFill(props: NewCardModalProps, values: FormValues) {
-  const trimmedContext = values.context.trim();
-  const res = await props.client.invoke('generate-expression', {
-    expression: values.expression.trim(),
-    ...(trimmedContext.length > 0 ? { context: trimmedContext } : {}),
-  });
-  props.onReportResult(res);
-  return res;
-}
-
-async function saveUsefulExpression(
-  props: NewCardModalProps,
-  values: FormValues,
-): Promise<string | null> {
-  const res = await props.client.invoke('create-card', buildUsefulExpressionInput(values));
-  props.onReportResult(res);
-  if (!res.ok) return `[${res.error.code}] ${res.error.message}`;
-  await props.onRefreshStats();
-  props.onNotify('info', `Saved "${res.value.expression}" to your bank.`);
-  props.onClose();
-  return null;
-}
-
-function useNewCardForm(props: NewCardModalProps) {
-  const [values, setValues] = useState<FormValues>(INITIAL_VALUES);
-  const [busy, setBusy] = useState<'ai' | 'save' | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
-
-  const handleTextChange =
-    (field: Exclude<keyof FormValues, 'style'>) =>
-    (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>): void => {
-      setValues((prev) => ({ ...prev, [field]: event.target.value }));
-    };
-
-  const handleStyleChange = (event: ChangeEvent<HTMLSelectElement>): void => {
-    const nextStyle = parseRegisterStyle(event.target.value);
-    if (nextStyle !== null) setValues((prev) => ({ ...prev, style: nextStyle }));
-  };
-
-  const handleAiFill = async (): Promise<void> => {
-    if (values.expression.trim().length === 0 || busy !== null) return;
-    setBusy('ai');
-    setFormError(null);
-    const res = await requestAiFill(props, values);
-    setBusy(null);
-    if (!res.ok) {
-      setFormError(`[${res.error.code}] ${res.error.message}`);
-      return;
-    }
-    setValues((prev) => ({
-      ...prev,
-      definition: res.value.definition,
-      nuance: res.value.nuance ?? '',
-      examplesText: res.value.examples.join('\n'),
-      style: res.value.style,
-    }));
-  };
-
-  const handleSubmit = async (event: SyntheticEvent<HTMLFormElement>): Promise<void> => {
-    event.preventDefault();
-    if (busy !== null) return;
-    if (values.expression.trim().length === 0 || values.definition.trim().length === 0) {
-      setFormError('Expression and definition are required.');
-      return;
-    }
-    setBusy('save');
-    setFormError(null);
-    const errorText = await saveUsefulExpression(props, values);
-    setBusy(null);
-    if (errorText !== null) setFormError(errorText);
-  };
-
-  return {
-    values,
-    busy,
-    formError,
-    handleTextChange,
-    handleStyleChange,
-    handleAiFill,
-    handleSubmit,
-  };
-}
-
-type NewCardFormState = ReturnType<typeof useNewCardForm>;
-
-function NewCardForm({ form }: Readonly<{ form: NewCardFormState }>): ReactElement {
-  const { values, busy, handleTextChange, handleStyleChange } = form;
+function BackFields({ f }: Readonly<{ f: FormModel }>): ReactElement {
   return (
-    <form
-      className="modal-form"
-      onSubmit={(event) => {
-        void form.handleSubmit(event);
-      }}
-    >
-      <label>
-        Expression
-        <input value={values.expression} onChange={handleTextChange('expression')} />
-      </label>
-      <label>
-        Context (optional)
-        <input value={values.context} onChange={handleTextChange('context')} />
-      </label>
-      <button
-        type="button"
-        disabled={values.expression.trim().length === 0 || busy !== null}
-        onClick={() => {
-          void form.handleAiFill();
-        }}
-      >
-        {busy === 'ai' ? 'Generating...' : 'AI Fill'}
-      </button>
-      <label>
-        Register style
-        <select value={values.style} onChange={handleStyleChange}>
-          {REGISTER_STYLES.map((item) => (
-            <option key={item} value={item}>
-              {item}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Definition
-        <textarea rows={2} value={values.definition} onChange={handleTextChange('definition')} />
-      </label>
-      <label>
-        Nuance (optional)
-        <input value={values.nuance} onChange={handleTextChange('nuance')} />
-      </label>
-      <label>
-        Examples (one per line)
+    <>
+      <FormField label="Definition">
+        <textarea
+          rows={3}
+          className={FORM_TEXTAREA_CLS}
+          placeholder="AI explanation or your own definition"
+          value={f.values.definition}
+          onChange={f.onText('definition')}
+        />
+      </FormField>
+      <FormField label="Nuance (optional)">
+        <input
+          className={FORM_INPUT_CLS}
+          placeholder="Tone, register, or usage nuance"
+          value={f.values.nuance}
+          onChange={f.onText('nuance')}
+        />
+      </FormField>
+      <FormField label="Examples (one per line)">
         <textarea
           rows={2}
-          value={values.examplesText}
-          onChange={handleTextChange('examplesText')}
+          className={FORM_TEXTAREA_CLS}
+          placeholder="One example sentence per line"
+          value={f.values.examplesText}
+          onChange={f.onText('examplesText')}
         />
-      </label>
-      <button type="submit" className="btn-primary" disabled={busy !== null}>
-        {busy === 'save' ? 'Saving...' : 'Save Card'}
-      </button>
+      </FormField>
+    </>
+  );
+}
+
+function NewCardForm({ f }: Readonly<{ f: FormModel }>): ReactElement {
+  return (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(e) => {
+        void f.onSubmit(e);
+      }}
+    >
+      <FormField label="Expression">
+        <input
+          className={FORM_INPUT_CLS}
+          placeholder="Enter target word or phrase"
+          value={f.values.expression}
+          onChange={f.onText('expression')}
+        />
+      </FormField>
+      <FormField label="Context (optional)">
+        <input
+          className={FORM_INPUT_CLS}
+          placeholder="Enter context or sentence"
+          value={f.values.context}
+          onChange={f.onText('context')}
+        />
+      </FormField>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <AiAssistButton
+          busy={f.busy === 'ai'}
+          disabled={f.values.expression.trim().length === 0 || f.busy !== null}
+          idleLabel="AI Fill"
+          busyLabel="Generating..."
+          onClick={() => {
+            void f.onAiFill();
+          }}
+        />
+        <div className="min-w-[180px] flex-1 max-w-xs">
+          <SelectField label="Register style" value={f.values.style} onChange={f.onStyle}>
+            {REGISTER_STYLES.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </SelectField>
+        </div>
+      </div>
+      <BackFields f={f} />
+      <div className="flex justify-end pt-3 border-t border-gray-100 dark:border-gray-800/80">
+        <button type="submit" className={MODAL_PRIMARY_BTN_CLS} disabled={f.busy !== null}>
+          <Save className="w-4 h-4" aria-hidden="true" />
+          {f.busy === 'save' ? 'Saving...' : 'Save Card'}
+        </button>
+      </div>
     </form>
   );
 }
 
 export function NewCardModal(props: NewCardModalProps): ReactElement {
-  const form = useNewCardForm(props);
+  const f = useNewCardModalForm(props);
   const { onClose } = props;
 
   useEffect(() => {
@@ -222,24 +126,42 @@ export function NewCardModal(props: NewCardModalProps): ReactElement {
 
   return (
     <div
-      className="modal-backdrop"
+      className={MODAL_BACKDROP_CLS}
       role="dialog"
       aria-modal="true"
       aria-label="New expression card"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="modal-card col-gap">
-        <header className="modal-header row-between">
-          <h2>New Useful Expression</h2>
-          <button type="button" onClick={onClose}>
-            Close
+      <div className={MODAL_SURFACE_CLS}>
+        <header className={MODAL_HEADER_CLS}>
+          <div className="flex items-center gap-3 min-w-0">
+            <div className={MODAL_ICON_BADGE_CLS}>
+              <Sparkles className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <h2 className="text-base font-bold text-gray-900 dark:text-white m-0 truncate">
+              New Useful Expression
+            </h2>
+          </div>
+          <button
+            type="button"
+            aria-label="Close"
+            title="Close (Esc)"
+            onClick={onClose}
+            className={MODAL_CLOSE_BTN_CLS}
+          >
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </header>
-        {form.formError !== null ? (
-          <div className="modal-alert" role="alert">
-            {form.formError}
-          </div>
-        ) : null}
-        <NewCardForm form={form} />
+        <div className="flex-1 overflow-y-auto p-6 space-y-4">
+          {f.formError !== null ? (
+            <div className={FORM_ALERT_CLS} role="alert">
+              {f.formError}
+            </div>
+          ) : null}
+          <NewCardForm f={f} />
+        </div>
       </div>
     </div>
   );
