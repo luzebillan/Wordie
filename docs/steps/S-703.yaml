@@ -1,0 +1,113 @@
+id: S-703
+title: "Production Electron build/packaging verification, cutover runbook, and post-G7 v3.0.0 release procedure"
+phase: 7
+kind: ops
+implementer: neon
+verifier: neon # Isolated invoke_subagent; pinned to G7 Claude Opus 5.5 audit
+depends_on: [S-702]
+uses_holdout: false
+
+goal: >
+  Verify the clean production Electron build (`dist/renderer/**`, `dist-electron/main/index.js`,
+  `dist-electron/preload/index.cjs`), native module ABI compatibility (`better-sqlite3` and
+  `onnxruntime-node` under Electron 45.4.1), and full runtime readiness, and produce an
+  evidence-backed cutover and release runbook at `docs/CUTOVER_RUNBOOK.md` covering pre-flight
+  build/ABI checks, honest installer-packaging boundary (no `electron-builder` in locked
+  `package.json`), step-by-step v2->v3 user cutover, rollback to `v2.3.0`, and the post-`G7`
+  `v3.0.0` annotated git tagging procedure (explicitly gated on `G7` `Claude Opus 5.5` + owner
+  `go` sign-off; do NOT create the `v3.0.0` git tag prematurely before `G7`).
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - docs/PARITY_AUDIT.md
+  - docs/adr/0004-legacy-data-and-migration-source.md
+  - docs/adr/0005-archive-policy-and-prompt-overrides.md
+  - docs/adr/0009-schema-and-migration-mapping.md
+  - package.json
+  - vite.config.ts
+  - vite.main.config.ts
+  - vite.preload.config.ts
+  - src/main/index.ts
+  - test/e2e/v2-rehearsal.spec.ts
+
+reuse:
+  - "src/main/index.ts: packaged promptsDir resolution and WORDIE_USER_DATA_DIR runtime config"
+  - "test/e2e/v2-rehearsal.spec.ts and test/e2e/app-smoke.spec.ts: verified Phase 7 rehearsal & E2E suites"
+
+allowed_paths:
+  - "docs/CUTOVER_RUNBOOK.md"
+
+diff_budget: 400
+
+out_of_scope:
+  - "Creating the v3.0.0 git tag before G7 Claude Opus 5.5 audit and owner go decision"
+  - "Installing electron-builder or modifying package.json, lockfiles, configs, source code, or tests"
+  - "Touching %APPDATA%\\wordie or mutating C:\\Users\\luzeb\\Documents\\wordie-archive-2026-10-27\\"
+  - "Claiming a standalone Windows .exe installer was built (zero W7 overclaiming)"
+  - "Hardcoding any real card text from the archived v2 wordie.sqlite"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/*.yaml"
+
+acceptance:
+  - cmd: "Remove-Item -Recurse -Force dist, dist-electron -ErrorAction SilentlyContinue; npm run build; Test-Path dist/renderer/index.html; Test-Path dist-electron/main/index.js; Test-Path dist-electron/preload/index.cjs"
+    expect: "exit 0 and all 3 True (clean production renderer + main + preload bundles generated)"
+  - cmd: "@'\nconst { spawnSync } = require('child_process');\nconst code = `console.log(JSON.stringify({electron:process.versions.electron,node:process.versions.node,modules:process.versions.modules})); const D=require('better-sqlite3'); const db=new D(':memory:'); const row=db.prepare('select 1 as ok').get(); db.close(); const ort=require('onnxruntime-node'); console.log('ABI_OK', row.ok, ort.listSupportedBackends().length);`;\nconst r = spawnSync('./node_modules/electron/dist/electron.exe', ['-e', code], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, encoding: 'utf8' });\nconsole.log(r.stdout.trim()); if (r.stderr.trim()) console.error(r.stderr.trim()); process.exit(r.status ?? 1);\n'@ | node -"
+    expect: "exit 0 printing Electron 45.4.1 / Node / ABI versions and ABI_OK 1 <backends>"
+  - cmd: "npm test"
+    expect: "exit 0 (41/41 Vitest suites / 240/240 tests passing)"
+  - cmd: "npx playwright test test/e2e --workers=1 --reporter=list --output=reports/playwright-results"
+    expect: "exit 0 (2/2 Playwright E2E specs passing against the fresh production build)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=103 errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-703.yaml --working-tree"
+    expect: "exit 0 (only docs/CUTOVER_RUNBOOK.md touched, diff <= 400, 0 escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+  - cmd: "git tag -l v3.0.0"
+    expect: "empty output (v3.0.0 tag NOT created prematurely before G7)"
+
+escalate_if:
+  - "Clean production build, Electron native ABI probe (better-sqlite3 / onnxruntime-node), or E2E smoke test fails"
+  - "docs/CUTOVER_RUNBOOK.md exceeds diff_budget 400"
+
+notes: >
+  Structure `docs/CUTOVER_RUNBOOK.md` concisely (target ~160–260 lines):
+  1. **Production Build & Native ABI Verification Evidence:** record exact observed values from
+     running the acceptance commands (`package.json` version `3.0.0`, `dist/renderer/index.html`,
+     `dist-electron/main/index.js`, `dist-electron/preload/index.cjs` sizes, Electron `45.4.1` /
+     Node / ABI module version, `better-sqlite3@13.2.0` + `onnxruntime-node` verification, `9/9`
+     hash-locked `prompts/*.txt` templates, `41/41` Vitest + `2/2` Playwright E2E green).
+  2. **Packaging & Distribution Boundary:** state transparently that v3.0.0 verifies the production
+     Vite + Electron runtime bundles directly (`npm run build` + `electron .`) and intentionally
+     keeps `package.json` free of `electron-builder` (zero unapproved deps, W11/W7). Document the
+     exact configuration checklist required if the owner later adds a standalone installer step
+     (`extraResources: ["prompts/**"]` matching `src/main/index.ts` `app.isPackaged` lookup,
+     `asarUnpack` for `better-sqlite3` and `onnxruntime-node`, Windows code-signing, and
+     `electron-updater` publish target).
+  3. **v2 -> v3 User Cutover Procedure (Windows):**
+     - Pre-cutover read-only SHA-256 verification of `C:\Users\luzeb\Documents\wordie-archive-2026-10-27\appdata-wordie\{wordie.sqlite,config.json}`
+       (verify actual hashes on disk via `Get-FileHash -Algorithm SHA256` during this step so the
+       runbook quotes real observed hashes, never guessed values!).
+     - Launch v3 (`npx electron .` from fresh `npm run build` with `%APPDATA%\wordie` clean).
+     - Settings -> Data -> `Import Legacy v2 Archive` pointing to `wordie.sqlite` and `config.json`.
+     - Verify exact `V2ImportReport`: `1,066` source -> `1,064` imported, `2` skipped (`#11`
+       `image_only_missing_asset`, `#725` `reversed_language_fields`), `#413` normalized, `#867`
+       untagged, `187` cleared missing image refs, `598` tags (`112` taxonomy pairs), `2` review logs
+       (log `#3` skipped).
+     - Re-enter secret API keys (`aiKey`, `sketchEngineKey`) in Settings -> API (`ADR-0005` /
+       `ADR-0009` redact secrets from v2 migration) and verify with Test buttons.
+     - Export initial v3 self-contained `.wordie-backup.zip` via Settings -> Data -> `Export Backup`.
+     - Quick post-cutover smoke checks across Library, Search (`Ctrl+K`), Revision, and Practice.
+  4. **Rollback Procedure (Back to `v2.3.0`):** exact safe steps to preserve any v3 data directory,
+     restore `C:\Users\luzeb\Documents\wordie-archive-2026-10-27\appdata-wordie\` to `%APPDATA%\wordie`,
+     verify hashes, and launch `../Wordie-legacy` (`legacy/v2` / tag `v2.3.0`).
+  5. **Post-`G7` `v3.0.0` Release Tagging Procedure:** explicitly gated on `G7` `Claude Opus 5.5`
+     audit + owner `go` decision (`docs/gates/G7.md` §6), listing exact annotated tag creation and
+     verification commands (`git tag -a v3.0.0 -m "Wordie v3.0.0"`, `git show v3.0.0 --stat`).
+  6. Leave `docs/CUTOVER_RUNBOOK.md` uncommitted in the working tree for isolated verifier inspection.
