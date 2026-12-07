@@ -153,6 +153,6 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-801 | Consolidate `SearchResultsPage` into `Library` with unified FTS5 + Latin prefix search and `Due only` filter | governance | Neon | Neon (subagent) | G7 | done |
 | S-802 | Install v2 UI stack (Tailwind v4, `lucide-react`, assets) and replicate v2 App Shell UI | governance | Neon | Neon (subagent) | S-801 | done |
 | S-803 | Replicate v2 UI style across New Cards workspace and taxonomy/fuzzy-match components | build | Neon | Neon (subagent) | S-802 | done |
-| S-804 | Replicate v2 UI style across Library workspace and shared card modals | build | Neon | Neon (subagent) | S-803 | ready |
-| S-805 | Replicate v2 UI style across Revision and Practice workspaces | build | Neon | Neon (subagent) | S-804 | todo |
+| S-804 | Replicate v2 UI style across Library workspace and shared card modals | build | Neon | Neon (subagent) | S-803 | done |
+| S-805 | Replicate v2 UI style across Revision and Practice workspaces | build | Neon | Neon (subagent) | S-804 | ready |
 | S-806 | Replicate v2 UI style across Settings modal and remove obsolete legacy CSS files | build | Neon | Neon (subagent) | S-805 | todo |
