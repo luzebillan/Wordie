@@ -1,0 +1,171 @@
+id: S-802
+title: "Install v2 UI stack (Tailwind v4, lucide-react, assets) and replicate v2 App Shell UI"
+phase: 8
+kind: governance
+implementer: neon
+verifier: neon # Isolated invoke_subagent; pinned for next Opus audit if gated
+depends_on: [S-801]
+uses_holdout: false
+
+goal: >
+  Install v2's exact frontend UI stack (tailwindcss v4, @tailwindcss/vite, tailwindcss-animate,
+  lucide-react), copy v2 static brand assets (icon.png, FORTE.TTF), port v2's dual-axis theme
+  system (light/dark + monochrome/colorful via CSS custom variants and documentElement classes),
+  and faithfully replicate v2's App Shell UI across Titlebar, Sidebar, SplashScreen, Dashboard,
+  ToastBanner, and QuickSearchPopup while keeping 100% of v3 behavior, contracts, ARIA/testid
+  hooks, and all existing tests green.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - ../Wordie-legacy/package.json
+  - ../Wordie-legacy/src/index.css
+  - ../Wordie-legacy/src/App.tsx
+  - ../Wordie-legacy/src/components/Titlebar.tsx
+  - ../Wordie-legacy/src/components/Sidebar.tsx
+  - ../Wordie-legacy/src/pages/Splash.tsx
+  - ../Wordie-legacy/src/pages/Dashboard.tsx
+  - vite.config.ts
+  - knip.json
+  - src/renderer/main.tsx
+  - src/renderer/App.tsx
+  - src/renderer/components/Titlebar.tsx
+  - src/renderer/components/Sidebar.tsx
+  - src/renderer/components/ToastBanner.tsx
+  - src/renderer/components/QuickSearchPopup.tsx
+  - src/renderer/pages/SplashScreen.tsx
+  - src/renderer/pages/Dashboard.tsx
+  - test/renderer/app-shell.test.tsx
+  - test/renderer/search-ui.test.tsx
+  - test/e2e/helpers/smoke-steps.ts
+
+reuse:
+  - "../Wordie-legacy/src/index.css: exact v2 Tailwind v4 theme variables, monochrome color remapping, scrollbars, animations"
+  - "../Wordie-legacy/src/assets/icon.png and ../Wordie-legacy/src/assets/fonts/FORTE.TTF: brand assets"
+  - "lucide-react: FileText, FolderClock, PenTool, Search, Settings, Library, RefreshCw, ArrowRight, X, CheckCircle2, AlertCircle"
+  - "scripts/check_locked_manifest.py: --update refreshes SHA-256 hashes for package.json, package-lock.json, knip.json"
+
+allowed_paths:
+  - "package.json"
+  - "package-lock.json"
+  - "vite.config.ts"
+  - "knip.json"
+  - "governance/locked-manifest.json"
+  - "src/renderer/assets/**"
+  - "src/renderer/assets.d.ts"
+  - "src/renderer/main.tsx"
+  - "src/renderer/App.tsx"
+  - "src/renderer/styles/v2-theme.css"
+  - "src/renderer/styles/app.css"
+  - "src/renderer/styles/search.css"
+  - "src/renderer/components/Titlebar.tsx"
+  - "src/renderer/components/Sidebar.tsx"
+  - "src/renderer/components/ToastBanner.tsx"
+  - "src/renderer/components/QuickSearchPopup.tsx"
+  - "src/renderer/pages/SplashScreen.tsx"
+  - "src/renderer/pages/Dashboard.tsx"
+
+diff_budget: 3500
+
+out_of_scope:
+  - "Modifying any locked test file, docs/SPEC.md, src/shared/**, src/domain/**, src/main/**, or src/preload/**"
+  - "Styling NewCards, Library, Revision, Practice, or Settings pages (handled in S-803..S-806)"
+  - "Breaking any existing aria-label, role, data-testid, data-theme, data-theme-color, data-view, or accessible button text asserted by tests"
+  - "Using any, eslint-disable, @ts-ignore, @ts-expect-error, console.*, or silent catch blocks"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/*.yaml"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across all 4 tsconfigs"
+  - cmd: "npm run lint"
+    expect: "exit 0 (0 ESLint errors/warnings; UI files <= 250 lines, fns <= 60 lines)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0 (0 dependency-cruiser violations)"
+  - cmd: "npm run knip"
+    expect: "exit 0 (0 unused files/exports/dependencies)"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (41/41 Vitest suites passing, 0 failures)"
+  - cmd: "npm run build"
+    expect: "exit 0 (clean Vite renderer + main + preload builds with Tailwind CSS compiled)"
+  - cmd: "npx playwright test test/e2e --workers=1 --reporter=list --output=reports/playwright-results"
+    expect: "exit 0 (2/2 Playwright Electron E2E specs passing)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-802.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, diff <= 3500, 0 escapes)"
+
+escalate_if:
+  - "Any locked renderer or E2E test cannot pass without changing the test"
+  - "Any UI component exceeds 250 lines after modular helper extraction"
+  - "Tailwind v4 + Vite 7 build or happy-dom asset import fails unexpectedly"
+
+notes: >
+  1. Dependencies (explicitly allowed by this governance brief):
+     - Install exact pinned versions matching v2 compatibility with Vite 7 / React 19:
+       `npm install --save-exact lucide-react tailwindcss-animate`
+       `npm install --save-dev --save-exact tailwindcss @tailwindcss/vite`
+     - Add `tailwindcss()` from `@tailwindcss/vite` to `vite.config.ts` plugins array.
+     - If `npm run knip` reports `tailwindcss` or `tailwindcss-animate` as unused (because they are
+       referenced via CSS `@import`/`@plugin`), add them to `ignoreDependencies` in `knip.json`.
+     - Run `python -B scripts/check_locked_manifest.py --update` after updating `package.json`,
+       `package-lock.json`, and `knip.json`.
+  2. Static assets & TypeScript typing:
+     - Copy `../Wordie-legacy/src/assets/icon.png` -> `src/renderer/assets/icon.png`.
+     - Copy `../Wordie-legacy/src/assets/fonts/FORTE.TTF` -> `src/renderer/assets/fonts/FORTE.TTF`.
+     - Create `src/renderer/assets.d.ts` declaring `declare module '*.png' { const src: string; export default src; }`.
+  3. Tailwind v4 theme stylesheet (`src/renderer/styles/v2-theme.css`, imported first in `main.tsx`):
+     - Port `../Wordie-legacy/src/index.css` verbatim (`@import "tailwindcss";`, `@plugin "tailwindcss-animate";`,
+       `@custom-variant dark (&:where(.dark, .dark *));`, `@custom-variant monochrome (&:where(.monochrome, .monochrome *));`,
+       `@font-face` for `'Forte'` pointing to `../assets/fonts/FORTE.TTF`, `:root`, `:root.dark`,
+       `:root.monochrome`, `:root.monochrome.dark` with full gray remapping of purple/blue/orange/indigo/yellow,
+       custom scrollbars, and `animate-card-pop` / `animate-card-fade` / `animate-toast` keyframes).
+     - CRITICAL Tailwind v4 cascade rule: wrap any remaining legacy compatibility rules in `app.css`
+       inside `@layer components { ... }` so they NEVER override Tailwind utility classes! Remove
+       the old `.titlebar*`, `.sidebar*`, `.splash*`, `.dashboard*`, `.banner*` rules from `app.css`
+       and remove `.sidebar-search-wrap*` / `.quick-search-*` rules from `search.css` once replaced
+       by Tailwind utility classes.
+  4. `App.tsx`:
+     - Keep `.app-shell`, `data-testid="app-shell"`, `data-theme`, `data-theme-color`.
+     - Add `useEffect` syncing `document.documentElement.classList` (`dark` when theme is `'dark'` or
+       `'system'` + prefers-color-scheme dark; `monochrome` when `themeColor === 'monochrome'`, removed
+       when `'colorful'` or non-monochrome), with `matchMedia` listener cleanup.
+     - Style `.app-shell` as `h-screen w-full overflow-hidden bg-white dark:bg-[#16171d] text-gray-900 dark:text-gray-100 flex flex-col`.
+  5. `Titlebar.tsx` (match `../Wordie-legacy/src/components/Titlebar.tsx`):
+     - Fixed transparent `h-10` top overlay (`z-[9999]`, `style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}` or
+       CSS `.titlebar-drag` / `.titlebar-no-drag` helper classes in `v2-theme.css` so ZERO `as any` is needed!).
+     - Right-aligned `no-drag` controls: subtle `Check Updates` button (`aria-label="Check for updates"`),
+       Windows-style 46px minimize (`aria-label="Minimize window"`), maximize/restore (`aria-label`, `aria-pressed`),
+       and red-hover close (`aria-label="Close window"`) buttons with crisp 10x10 SVG glyphs.
+     - Keep `data-testid="titlebar"`.
+  6. `Sidebar.tsx` (match `../Wordie-legacy/src/components/Sidebar.tsx`, <= 250 lines):
+     - `w-72 shrink-0 h-full bg-white/50 dark:bg-black/20 border-r border-gray-200 dark:border-gray-800 flex flex-col pt-12 pb-6 px-5 backdrop-blur-md`.
+     - Brand row: `wordieLogo` (`w-8 h-8 rounded-lg shadow-sm`) + `Wordie` gradient heading.
+     - Sketch Engine section: `Sketch Engine` uppercase label + `Until ${sketchUntil}` or `Not Configured` (from `shell.settings?.sketchEngineValidUntil`).
+     - Today stats section (`Today` uppercase label): `Cards Reviewed` (`reviewedTodayCount`), `Total Cards` (`totalCards`), `Cards To Review` (`dueCount`).
+     - Search box (`role="search"`, `aria-label="Quick search"`, `placeholder="Search cards (Ctrl+K)"`):
+       v2 rounded `bg-gray-100 dark:bg-black/40` input with left Lucide `Search` icon and submit arrow button when non-empty.
+     - Nav tabs (`New Cards`, `Library`, `Revision`, `Practice`) with Lucide icons (`FileText`, `Library`, `FolderClock`, `PenTool`),
+       v2 purple/monochrome active pill styling, preserving `aria-current={shell.activeView === id ? 'page' : undefined}`
+       and Revision due count badge (`Revision (N)` or inline text matching existing tests!).
+     - Bottom Settings button (`aria-pressed={shell.settingsOpen}`) with Lucide `Settings` icon + red dot when updater has available/downloaded update; plus v2 gradient "Restart to Update" button when `shell.updater.status === 'downloaded'`.
+  7. `QuickSearchPopup.tsx` (match v2 dropdown):
+     - Floating card `bg-white dark:bg-[#1f2028] border border-gray-200 dark:border-gray-700 rounded-xl shadow-[0_4px_20px_0_rgba(0,0,0,0.1)]`
+       with `animate-in fade-in zoom-in-95 duration-200`, styled result rows with purple/monochrome kind badge,
+       and styled `View all results for "..."` footer button. Keep all testids (`quick-search-popup`, `quick-search-item-*`),
+       `role="region"`, `aria-label="Quick search results"`, `role="status"`, `role="alert"`.
+  8. `SplashScreen.tsx` (match `../Wordie-legacy/src/pages/Splash.tsx`):
+     - Centered full-height `bg-white dark:bg-[#16171d]` with Forte-font gradient heading (`fontFamily: "'Forte', cursive, sans-serif"`),
+       date line (`data-testid="splash-date"`), glass stats card (`rounded-3xl border shadow-xl`) with gradient numbers
+       (`data-testid="splash-due-count"`, `data-testid="splash-reviewed-count"`), and styled `Continue` button.
+     - IMPORTANT: Keep exact text asserted by `test/renderer/app-shell.test.tsx`: `greeting(now.getHours())` (`Good morning` / `Good afternoon` / `Good evening`),
+       `formatDate(now)` (`December 1, 2026`), `Due for review`, `Reviewed today`, and `Continue` button!
+  9. `Dashboard.tsx` & `ToastBanner.tsx`:
+     - `Dashboard.tsx`: `flex h-screen w-full bg-gray-50 dark:bg-[#111216] overflow-hidden text-left` with `<main className="flex-1 overflow-hidden flex flex-col relative bg-white dark:bg-[#16171d]" data-view={shell.activeView}>` and scrollable inner container (`pt-12 pb-8 pl-8 pr-6`). Keep `SettingsPane` overlay wrapper clean for `SettingsModal`.
+     - `ToastBanner.tsx`: Floating non-intrusive v2-styled toast pills at bottom-center + compact top-right/top-bar degraded & updater notices (preserving `aria-label="Notifications"`, `data-testid="updater-banner"`, `data-degraded-reason`, `role="status"`, `role="alert"`, and all `Dismiss` / `Download` / `Cancel` / `Restart & Install` buttons).
+  10. Keep every UI component file <= 250 lines, function <= 60 lines, complexity <= 12, depth <= 3.
+  11. Run `npx prettier --write` on all edited TS/TSX/CSS/JSON files before running acceptance checks. Do NOT commit (orchestrator commits after verification).

@@ -1,0 +1,105 @@
+id: S-804
+title: "Replicate v2 UI style across Library workspace and shared card modals"
+phase: 8
+kind: build
+implementer: neon
+verifier: neon # Isolated invoke_subagent
+depends_on: [S-803]
+uses_holdout: false
+
+goal: >
+  Replicate v2's exact visual design, layout, and Lucide icons across LibraryPage, AdvancedFilterBar,
+  LibraryViews (grid and dense table), CardEditForm, CardEditFields, CardPreviewModal, NewCardModal,
+  and ConfirmDialog using Tailwind v4 utilities, including S-801's unified Library FTS5 search and
+  Due only toggle styled seamlessly in v2's filter bar aesthetic.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - ../Wordie-legacy/src/pages/Library.tsx
+  - ../Wordie-legacy/src/components/AdvancedFilterBar.tsx
+  - ../Wordie-legacy/src/components/CardEditForm.tsx
+  - ../Wordie-legacy/src/components/CardPreviewModal.tsx
+  - ../Wordie-legacy/src/components/NewCardModal.tsx
+  - ../Wordie-legacy/src/components/ui/ConfirmDialog.tsx
+  - ../Wordie-legacy/src/components/ui/Modal.tsx
+  - src/renderer/pages/LibraryPage.tsx
+  - src/renderer/library/AdvancedFilterBar.tsx
+  - src/renderer/library/LibraryViews.tsx
+  - src/renderer/library/CardEditForm.tsx
+  - src/renderer/library/CardEditFields.tsx
+  - src/renderer/components/CardPreviewModal.tsx
+  - src/renderer/components/NewCardModal.tsx
+  - src/renderer/components/ConfirmDialog.tsx
+  - test/renderer/library-workspace.test.tsx
+  - test/renderer/library-edit.test.tsx
+  - test/renderer/card-modals.test.tsx
+  - test/renderer/search-ui.test.tsx
+
+reuse:
+  - "src/renderer/styles/v2-theme.css: Tailwind v4 + dark/monochrome CSS custom variants + animate-card-pop"
+  - "src/renderer/components/TaxonomyTagBadge.tsx and GlossaryTaxonomySelector.tsx (styled in S-803)"
+  - "lucide-react: Library, Grid, List, Search, RotateCcw, Trash2, Edit3, Volume2, X, Plus, Sparkles, CheckSquare, Square, SlidersHorizontal, Play"
+
+allowed_paths:
+  - "src/renderer/pages/LibraryPage.tsx"
+  - "src/renderer/library/**"
+  - "src/renderer/components/CardPreviewModal.tsx"
+  - "src/renderer/components/NewCardModal.tsx"
+  - "src/renderer/components/ConfirmDialog.tsx"
+  - "src/renderer/styles/library.css"
+  - "src/renderer/styles/modals.css"
+
+diff_budget: 4000
+
+out_of_scope:
+  - "Modifying any locked test file, backend/IPC code, or unrelated workspaces (NewCards, Revision, Practice, Settings)"
+  - "Changing S-801 unified Library search logic, filter semantics, ARIA labels, roles, or data-testids"
+  - "Using any, eslint-disable, @ts-ignore, @ts-expect-error, or silent catch blocks"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across all 4 tsconfigs"
+  - cmd: "npm run lint"
+    expect: "exit 0 (0 ESLint errors/warnings; UI files <= 250 lines, fns <= 60 lines)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0"
+  - cmd: "npm run knip"
+    expect: "exit 0"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (41/41 Vitest suites passing)"
+  - cmd: "npm run build"
+    expect: "exit 0"
+  - cmd: "npx playwright test test/e2e --workers=1 --reporter=list --output=reports/playwright-results"
+    expect: "exit 0 (2/2 Playwright Electron E2E specs passing)"
+  - cmd: "npm run format:check"
+    expect: "exit 0"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-804.yaml --working-tree"
+    expect: "exit 0 (errors=0)"
+
+escalate_if:
+  - "Any locked test in library-workspace, library-edit, card-modals, search-ui, or E2E fails"
+  - "Any UI file exceeds 250 lines after helper extraction"
+
+notes: >
+  1. `LibraryPage.tsx`, `AdvancedFilterBar.tsx`, `LibraryViews.tsx`:
+     - Match v2's `Library.tsx` & `AdvancedFilterBar.tsx`: header with Lucide `Library` icon + card count badge
+       + right-aligned Grid/Table segmented toggle (`bg-gray-100 dark:bg-gray-800/80 p-1 rounded-lg`).
+     - Filter bar: sleek rounded search bar (with `Due only` toggle pill styled identically to v2 active pills),
+       card-kind filter selector, SRS status stage pill row with live counts (`New`, `Learning`, `Review`, `Relearning`),
+       and taxonomy tag pills + `Clear Filters` button.
+     - Batch action bar (when selected > 0): soft tinted pill bar with selection count, `Reset SRS`, `Delete Selected`, and clear selection.
+     - Grid view: responsive 2-3 column `rounded-2xl bg-white dark:bg-[#1f2028] border border-gray-200 dark:border-gray-800 hover:border-purple-300 dark:hover:border-purple-700 hover:shadow-md transition-all p-5` cards.
+     - Table view: clean sticky-header table with subtle row hover, checkbox selection, kind badge, truncated expression/meaning, SRS pill, and inline actions (`Preview`, `Drill`, `Edit`, `Reset SRS`, `Delete`).
+  2. `CardPreviewModal.tsx`, `NewCardModal.tsx`, `ConfirmDialog.tsx`, `CardEditForm.tsx`, `CardEditFields.tsx`:
+     - Port v2's modal backdrop (`fixed inset-0 z-50 bg-black/40 dark:bg-black/60 backdrop-blur-sm flex items-center justify-center p-4`)
+       and elevated dialog surface (`bg-white dark:bg-[#1a1b23] border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl max-h-[85vh] overflow-hidden flex flex-col`).
+     - `CardPreviewModal`: v2 header with kind pill, Web Speech pronunciation button (`Volume2`), structured card body,
+       counter pill strip (`Encounter`, `Use`, `Manual Review`), taxonomy tags, and bottom `Similar Cards` strip.
+     - `ConfirmDialog`: compact centered v2 danger/confirm dialog with clear title, message, Cancel + red Confirm CTA.
+     - `CardEditForm` & `CardEditFields`: clean v2 form styling inside modal/inline container with `Ctrl+Enter` save hint.
+  3. Empty `src/renderer/styles/library.css` and `src/renderer/styles/modals.css` once converted to Tailwind utilities.
+  4. Keep every UI component <= 250 lines, non-UI <= 300 lines, function <= 60 lines, complexity <= 12, depth <= 3. Run Prettier before checks; do NOT commit.

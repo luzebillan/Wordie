@@ -1,0 +1,103 @@
+id: S-803
+title: "Replicate v2 UI style across New Cards workspace and taxonomy/fuzzy-match components"
+phase: 8
+kind: build
+implementer: neon
+verifier: neon # Isolated invoke_subagent
+depends_on: [S-802]
+uses_holdout: false
+
+goal: >
+  Replicate v2's exact visual design, layout, typography, spacing, and Lucide icons across
+  NewCardsPage, all four creation forms (UsefulExpressionsForm, DailyWordsForm, GlossaryForm,
+  ReadyVersionsForm), formHelpers, FuzzyMatchList, TaxonomyTagBadge, and GlossaryTaxonomySelector
+  using Tailwind v4 utilities while preserving 100% of v3 structured card creation behavior and tests.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - ../Wordie-legacy/src/pages/Dashboard.tsx
+  - ../Wordie-legacy/src/components/NewCards/UsefulExpressions.tsx
+  - ../Wordie-legacy/src/components/NewCards/DailyWords.tsx
+  - ../Wordie-legacy/src/components/NewCards/Glossary.tsx
+  - ../Wordie-legacy/src/components/NewCards/ReadyVersions.tsx
+  - ../Wordie-legacy/src/components/NewCards/FuzzyMatchList.tsx
+  - ../Wordie-legacy/src/components/TaxonomyTagBadge.tsx
+  - ../Wordie-legacy/src/components/GlossaryTaxonomySelector.tsx
+  - src/renderer/pages/NewCardsPage.tsx
+  - src/renderer/new-cards/UsefulExpressionsForm.tsx
+  - src/renderer/new-cards/DailyWordsForm.tsx
+  - src/renderer/new-cards/GlossaryForm.tsx
+  - src/renderer/new-cards/ReadyVersionsForm.tsx
+  - src/renderer/new-cards/formHelpers.tsx
+  - src/renderer/components/FuzzyMatchList.tsx
+  - src/renderer/components/TaxonomyTagBadge.tsx
+  - src/renderer/components/GlossaryTaxonomySelector.tsx
+  - test/renderer/new-cards-core.test.tsx
+  - test/renderer/new-cards-glossary-rv.test.tsx
+
+reuse:
+  - "src/renderer/styles/v2-theme.css: Tailwind v4 + dark/monochrome CSS custom variants"
+  - "lucide-react: Sparkles, Plus, Trash2, Upload, Download, Image, Eraser, Check, Tag, ChevronDown, X, Shuffle"
+
+allowed_paths:
+  - "src/renderer/pages/NewCardsPage.tsx"
+  - "src/renderer/new-cards/**"
+  - "src/renderer/components/FuzzyMatchList.tsx"
+  - "src/renderer/components/TaxonomyTagBadge.tsx"
+  - "src/renderer/components/GlossaryTaxonomySelector.tsx"
+  - "src/renderer/styles/new-cards.css"
+
+diff_budget: 3500
+
+out_of_scope:
+  - "Modifying any locked test file, backend/IPC code, or unrelated workspaces (Library, Revision, Practice, Settings)"
+  - "Changing form validation rules, IPC payloads, keyboard shortcuts, or ARIA labels / data-testids asserted by tests"
+  - "Using any, eslint-disable, @ts-ignore, @ts-expect-error, or silent catch blocks"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across all 4 tsconfigs"
+  - cmd: "npm run lint"
+    expect: "exit 0 (0 ESLint errors/warnings; UI files <= 250 lines, fns <= 60 lines)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0"
+  - cmd: "npm run knip"
+    expect: "exit 0"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (41/41 Vitest suites passing)"
+  - cmd: "npm run build"
+    expect: "exit 0"
+  - cmd: "npx playwright test test/e2e --workers=1 --reporter=list --output=reports/playwright-results"
+    expect: "exit 0 (2/2 Playwright Electron E2E specs passing)"
+  - cmd: "npm run format:check"
+    expect: "exit 0"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-803.yaml --working-tree"
+    expect: "exit 0 (errors=0)"
+
+escalate_if:
+  - "Any locked test in test/renderer/new-cards-*.test.tsx or E2E fails due to markup structure"
+  - "Any UI file exceeds 250 lines after clean helper extraction"
+
+notes: >
+  1. `NewCardsPage.tsx` (match v2 Dashboard new-cards header):
+     - Top thin progress bar (`h-0.5 bg-gray-200 dark:bg-gray-800 rounded-full`) with reviewed/due dot legend.
+     - Rounded pill tab bar (`px-4 py-2 rounded-xl text-sm font-medium`, active `bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-400` which automatically remaps to gray in monochrome mode via `v2-theme.css`).
+     - Clean 2-column split layout: form on the left, live `FuzzyMatchList` panel on the right.
+     - Preserve `role="tablist"`, `role="tab"`, `aria-selected`, and exact tab names/counts.
+  2. Four creation forms (`UsefulExpressionsForm`, `DailyWordsForm`, `GlossaryForm`, `ReadyVersionsForm`) + `formHelpers.tsx`:
+     - Match v2's airy card-less / subtle-surface inputs (`bg-gray-50 dark:bg-[#1f2028] border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-2.5 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20`),
+       uppercase subtle labels (`text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider`),
+       AI-generate button with Lucide `Sparkles`, clean pill register/category selectors, candidate/translation row chips,
+       image preview & upload/download controls in `DailyWordsForm`, and bottom primary submit + ghost clear action bar.
+  3. `FuzzyMatchList.tsx`:
+     - Match v2 right-side similar/random card stack with subtle border cards, hover highlight, card-kind pill badge,
+       and compact `+1` counter pill buttons (`Encounter`, `Review`, `Use`) preserving all test labels/testids.
+  4. `TaxonomyTagBadge.tsx` & `GlossaryTaxonomySelector.tsx`:
+     - Port v2's exact pill badge aesthetic (`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium`)
+       and v2's domain/field selector chips + inline new-field creation bar.
+  5. Empty `src/renderer/styles/new-cards.css` (keep empty file until `S-806` deletes unused CSS imports in `main.tsx`).
+  6. Keep every UI component <= 250 lines, non-UI <= 300 lines, function <= 60 lines, complexity <= 12, depth <= 3. Run Prettier before checks; do NOT commit.
