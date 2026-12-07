@@ -72,12 +72,16 @@ function runExportAction(deps: DataActionDeps, rawDestinationPath: string): void
 }
 
 function runImportAction(deps: DataActionDeps, rawArchivePath: string): void {
+  if (deps.busyAction !== null) return;
   const archivePath = rawArchivePath.trim();
-  const payload = archivePath.length > 0 ? { archivePath } : {};
+  if (archivePath.length === 0) {
+    deps.setErrorText('Backup archive path is required.');
+    return;
+  }
   runDataIpc(
     deps,
     'import',
-    () => deps.props.client.invoke('import-data', payload),
+    () => deps.props.client.invoke('import-data', { archivePath }),
     (value) => {
       deps.setImportResult(value);
       triggerRefreshStats(deps.props);

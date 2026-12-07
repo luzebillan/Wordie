@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { DomainError } from '../../shared/contracts/errors';
 import type { UpdaterEvent } from '../../shared/contracts/ipc';
 import type { DegradedReason, Result } from '../../shared/contracts/result';
@@ -194,7 +194,7 @@ export function useAppShell(client: IpcClient) {
   const boot = useBootAndEvents(client, notes.reportResult);
   const actions = useShellIpcActions(client, notes, boot);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (boot.settings === null || boot.showSplash) return;
     const shortcuts = boot.settings.customShortcuts;
     const onKeyDown = (event: KeyboardEvent): void => {

@@ -83,9 +83,9 @@ export function ImportBackupSection(props: ImportSectionProps): ReactElement {
         Restores a self-contained v3 backup archive, replacing local cards, tags, review history,
         and cached images.
       </p>
-      <form className="modal-form" onSubmit={handleSubmit}>
+      <form className="modal-form" noValidate onSubmit={handleSubmit}>
         <label>
-          Backup archive path (optional)
+          Backup archive path
           <input
             type="text"
             placeholder="Path to .wordie-backup.zip"

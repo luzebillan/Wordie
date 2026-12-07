@@ -122,9 +122,13 @@ async function dispatchChannel(
     return await handler(parsed.value as never);
   } catch (cause: unknown) {
     const detail = cause instanceof Error ? cause.message : String(cause);
-    const message = `Unhandled error in IPC channel ${channel}: ${detail}`;
-    logger.error(message, { channel, detail });
-    return err({ code: 'VALIDATION_ERROR', issues: [{ path: channel, message }], message });
+    logger.error(`Unhandled error in IPC channel ${channel}`, { channel, detail });
+    const publicMsg = `Unexpected internal error in IPC channel ${channel}`;
+    return err({
+      code: 'VALIDATION_ERROR',
+      issues: [{ path: channel, message: 'Internal IPC handler error' }],
+      message: publicMsg,
+    });
   }
 }
 
