@@ -1,99 +1,17 @@
-:root {
-  --bg: #f8f9fb;
-  --surface: #fff;
-  --border: #dde2eb;
-  --text: #181c24;
-  --accent: #181c24;
-  --accent-fg: #fff;
-}
-.app-shell[data-theme='dark'] {
-  color-scheme: dark;
-  --bg: #111318;
-  --surface: #181b22;
-  --border: #2f3644;
-  --text: #eef1f7;
-  --accent: #eef1f7;
-  --accent-fg: #111318;
-}
-.app-shell[data-theme-color='indigo'] {
-  --accent: #4338ca;
-  --accent-fg: #fff;
-}
-.app-shell[data-theme-color='emerald'] {
-  --accent: #047857;
-  --accent-fg: #fff;
-}
-html,
-body,
-#root {
-  margin: 0;
-  height: 100%;
-  font-family: system-ui, sans-serif;
-}
-.app-shell {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  background: var(--bg);
-  color: var(--text);
-}
-.titlebar,
-.banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px 12px;
-}
-.titlebar {
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  -webkit-app-region: drag;
-  user-select: none;
-}
-.titlebar-controls {
-  display: flex;
-  gap: 6px;
-  -webkit-app-region: no-drag;
-}
-.banner-degraded {
-  background: #fffbeb;
-  color: #92400e;
-}
-.banner-updater,
-.banner-info {
-  background: #eff6ff;
-  color: #1e40af;
-}
-.banner-error {
-  background: #fef2f2;
-  color: #991b1b;
-}
-.splash {
-  flex: 1;
-  display: grid;
-  place-items: center;
-}
-.dashboard {
-  flex: 1;
-  display: grid;
-  grid-template-columns: 220px 1fr;
-}
-.sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  background: var(--surface);
-  border-right: 1px solid var(--border);
-}
-.sidebar-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  flex: 1;
-}
-button[aria-current='page'],
-.btn-primary {
-  background: var(--accent);
-  color: var(--accent-fg);
+/* Compatibility variables and helpers for pages not yet migrated to Tailwind (S-803..S-806). */
+@layer components {
+  :root {
+    --surface: #ffffff;
+    --accent-fg: #ffffff;
+  }
+
+  :root.dark {
+    --surface: #1f2028;
+    --accent-fg: #111216;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
 }

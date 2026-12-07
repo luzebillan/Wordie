@@ -18,6 +18,8 @@
     "kysely",
     "@huggingface/transformers",
     "electron-updater",
-    "@playwright/test"
+    "@playwright/test",
+    "tailwindcss",
+    "tailwindcss-animate"
   ]
 }

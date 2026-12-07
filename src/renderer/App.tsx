@@ -1,4 +1,4 @@
-import { useMemo, type ReactElement } from 'react';
+import { useEffect, useMemo, type ReactElement } from 'react';
 import { createIpcClient, type IpcClient } from './boundary/ipc-client';
 import { Titlebar } from './components/Titlebar';
 import { ToastBanner } from './components/ToastBanner';
@@ -14,6 +14,22 @@ type AppProps = Readonly<{
   renderSettings?: (props: SettingsSlotProps) => ReactElement;
 }>;
 
+function useDocumentThemeSync(theme: 'system' | 'light' | 'dark', themeColor: string): void {
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = (): void => {
+      const isDark = theme === 'dark' || (theme === 'system' && mediaQuery.matches);
+      document.documentElement.classList.toggle('dark', isDark);
+      document.documentElement.classList.toggle('monochrome', themeColor === 'monochrome');
+    };
+    apply();
+    mediaQuery.addEventListener('change', apply);
+    return () => {
+      mediaQuery.removeEventListener('change', apply);
+    };
+  }, [theme, themeColor]);
+}
+
 export function App({
   client: clientProp,
   now,
@@ -23,13 +39,17 @@ export function App({
   const client = useMemo(() => clientProp ?? createIpcClient(), [clientProp]);
   const bootDate = useMemo(() => (now !== undefined ? now() : new Date()), [now]);
   const shell = useAppShell(client);
+  const theme = shell.settings !== null ? shell.settings.theme : 'system';
+  const themeColor = shell.settings !== null ? shell.settings.themeColor : 'monochrome';
+
+  useDocumentThemeSync(theme, themeColor);
 
   return (
     <div
-      className="app-shell"
+      className="app-shell h-screen w-full overflow-hidden bg-white dark:bg-[#16171d] text-gray-900 dark:text-gray-100 flex flex-col"
       data-testid="app-shell"
-      data-theme={shell.settings !== null ? shell.settings.theme : 'system'}
-      data-theme-color={shell.settings !== null ? shell.settings.themeColor : 'monochrome'}
+      data-theme={theme}
+      data-theme-color={themeColor}
     >
       <Titlebar
         isMaximized={shell.isMaximized}
@@ -42,7 +62,10 @@ export function App({
       />
       <ToastBanner shell={shell} />
       {!shell.bootReady ? (
-        <main className="app-loading" role="status">
+        <main
+          className="flex-1 flex items-center justify-center bg-white dark:bg-[#16171d] text-sm text-gray-400 dark:text-gray-500"
+          role="status"
+        >
           Starting Wordie...
         </main>
       ) : shell.showSplash ? (

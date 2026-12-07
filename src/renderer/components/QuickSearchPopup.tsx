@@ -65,30 +65,47 @@ function PopupBody(
   const { state, onSelectCard } = props;
   if (state.error !== null) {
     return (
-      <div className="modal-alert" role="alert">
+      <div
+        className="m-2 px-3 py-2 rounded-lg bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-200 text-xs"
+        role="alert"
+      >
         [{state.error.code}] {state.error.message}
       </div>
     );
   }
-  if (state.loading) return <p role="status">Searching...</p>;
-  if (state.cards.length === 0) return <p className="quick-search-empty">No matching cards.</p>;
+  if (state.loading) {
+    return (
+      <p className="p-4 text-center text-sm text-gray-500 dark:text-gray-400" role="status">
+        Searching...
+      </p>
+    );
+  }
+  if (state.cards.length === 0) {
+    return (
+      <p className="p-4 text-center text-sm text-gray-500 dark:text-gray-400">No matching cards.</p>
+    );
+  }
   return (
-    <ul className="quick-search-list col-gap">
+    <ul className="py-1 list-none m-0 p-0">
       {state.cards.map((card) => (
-        <li key={card.id}>
+        <li key={card.id} className="border-b border-gray-100 dark:border-gray-800 last:border-0">
           <button
             type="button"
-            className="quick-search-item"
+            className="w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors flex flex-col"
             data-testid={`quick-search-item-${String(card.id)}`}
             onClick={() => {
               onSelectCard(card);
             }}
           >
-            <span className="row-between">
-              <strong>{card.expression}</strong>
-              <span className="tag-badge">{CARD_KIND_LABELS[card.kind]}</span>
-            </span>
-            <span className="quick-search-meaning">{card.meaning}</span>
+            <div className="text-sm font-bold text-gray-900 dark:text-gray-100 truncate">
+              {card.expression}
+            </div>
+            <div className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
+              {card.meaning}
+            </div>
+            <div className="text-[10px] mt-1 self-start inline-block px-1.5 py-0.5 bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-400 rounded uppercase tracking-wider font-medium">
+              {CARD_KIND_LABELS[card.kind]}
+            </div>
           </button>
         </li>
       ))}
@@ -116,13 +133,17 @@ export function QuickSearchPopup(props: QuickSearchPopupProps): ReactElement | n
 
   return (
     <div
-      className="quick-search-popup col-gap"
+      className="absolute top-full mt-2 left-0 w-full md:w-80 max-h-72 overflow-y-auto bg-white dark:bg-[#1f2028] border border-gray-200 dark:border-gray-700 rounded-xl shadow-[0_4px_20px_0_rgba(0,0,0,0.1)] flex flex-col z-50 animate-in fade-in zoom-in-95 duration-200"
       role="region"
       aria-label="Quick search results"
       data-testid="quick-search-popup"
     >
       <PopupBody state={state} onSelectCard={onSelectCard} />
-      <button type="button" className="quick-search-all" onClick={onViewAll}>
+      <button
+        type="button"
+        className="w-full text-left px-4 py-2.5 text-xs font-semibold text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-900/20 border-t border-gray-100 dark:border-gray-800 transition-colors"
+        onClick={onViewAll}
+      >
         View all results for &ldquo;{trimmed}&rdquo;
       </button>
     </div>

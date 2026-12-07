@@ -22,7 +22,7 @@ const TITLES: Readonly<Record<DashboardView, string>> = {
 
 function SettingsPane({ client, shell, renderSettings }: DashboardProps): ReactElement {
   return (
-    <section role="dialog" aria-label="Settings">
+    <section role="dialog" aria-label="Settings" className="fixed inset-0 z-50">
       {renderSettings !== undefined && shell.settings !== null ? (
         renderSettings({
           client,
@@ -34,11 +34,17 @@ function SettingsPane({ client, shell, renderSettings }: DashboardProps): ReactE
           onRefreshStats: shell.refreshStats,
         })
       ) : (
-        <div>
-          <h2>Settings</h2>
-          <button type="button" onClick={shell.closeSettings}>
-            Close Settings
-          </button>
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#1f2028] border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl p-6 min-w-[320px] flex flex-col gap-4">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 m-0">Settings</h2>
+            <button
+              type="button"
+              onClick={shell.closeSettings}
+              className="self-end px-4 py-2 rounded-lg text-sm font-medium bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+            >
+              Close Settings
+            </button>
+          </div>
         </div>
       )}
     </section>
@@ -66,17 +72,28 @@ export function Dashboard(props: DashboardProps): ReactElement {
     onClearDrill: shell.clearDrill,
   };
   return (
-    <div className="dashboard">
+    <div className="flex h-screen w-full bg-gray-50 dark:bg-[#111216] overflow-hidden text-left">
       <Sidebar client={client} shell={shell} onPreviewCard={setQuickPreviewCard} />
-      <main className="dashboard-main" data-view={shell.activeView}>
-        {renderPage !== undefined ? (
-          renderPage(pageProps)
-        ) : (
-          <section aria-label={TITLES[shell.activeView]}>
-            <h1>{TITLES[shell.activeView]}</h1>
-            {shell.stats !== null ? <p>Total cards: {shell.stats.totalCards}</p> : null}
-          </section>
-        )}
+      <main
+        className="flex-1 overflow-hidden flex flex-col relative bg-white dark:bg-[#16171d]"
+        data-view={shell.activeView}
+      >
+        <div className="flex-1 pt-12 pb-8 pl-8 pr-6 overflow-y-auto flex flex-col relative">
+          {renderPage !== undefined ? (
+            renderPage(pageProps)
+          ) : (
+            <section aria-label={TITLES[shell.activeView]} className="space-y-3">
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 m-0">
+                {TITLES[shell.activeView]}
+              </h1>
+              {shell.stats !== null ? (
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  Total cards: {shell.stats.totalCards}
+                </p>
+              ) : null}
+            </section>
+          )}
+        </div>
         {shell.settingsOpen ? <SettingsPane {...props} /> : null}
         {quickPreviewCard !== null ? (
           <CardPreviewModal
