@@ -1,7 +1,14 @@
+import { Check, Edit3 } from 'lucide-react';
 import type { ReactElement } from 'react';
 import type { DomainError } from '../../shared/contracts/errors';
 import type { PracticeRewriteResponse, VocabularyEdit } from '../../shared/contracts/ipc';
-import { PracticeErrorAlert } from './CompanionPanels';
+import {
+  PRACTICE_CARD_CLS,
+  PRACTICE_HEADING_CLS,
+  PRACTICE_HINT_CLS,
+  PRACTICE_NOTE_LIST_CLS,
+  PracticeErrorAlert,
+} from './CompanionPanels';
 import {
   buildAppliedPreviewText,
   buildCorrectionSegments,
@@ -22,35 +29,57 @@ type RewritePanelProps = VocabEditActions &
     error: DomainError | null;
   }>;
 
+const CORR_CHIP_CLS =
+  'inline-flex items-baseline gap-1 px-1.5 py-0.5 mx-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border border-amber-200/80 dark:border-amber-800/60 text-xs font-medium';
+const VOCAB_CHIP_BASE =
+  'inline-flex items-baseline gap-1 px-2 py-0.5 mx-0.5 rounded-md border text-xs font-medium transition-colors cursor-pointer';
+const VOCAB_CHIP_IDLE =
+  'bg-purple-100/80 hover:bg-purple-200/80 dark:bg-purple-900/40 dark:hover:bg-purple-800/60 text-purple-900 dark:text-purple-200 border-purple-300/80 dark:border-purple-700/70';
+const VOCAB_CHIP_APPLIED =
+  'bg-emerald-100/80 hover:bg-emerald-200/80 dark:bg-emerald-900/40 dark:hover:bg-emerald-800/60 text-emerald-900 dark:text-emerald-200 border-emerald-300/80 dark:border-emerald-700/70';
+const PREVIEW_BTN_CLS =
+  'px-2.5 py-1 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-300 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 transition-colors cursor-pointer';
+const APPLY_BTN_IDLE =
+  'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-white bg-purple-600 hover:bg-purple-700 monochrome:bg-gray-900 monochrome:hover:bg-black dark:monochrome:bg-gray-100 dark:monochrome:text-gray-900 transition-colors cursor-pointer disabled:opacity-50';
+const APPLY_BTN_DONE =
+  'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 cursor-not-allowed';
+
 function CorrectionsBlock({
   result,
 }: Readonly<{ result: PracticeRewriteResponse }>): ReactElement | null {
   if (result.corrections.length === 0) return null;
   const segments = buildCorrectionSegments(result.originalDraft, result.corrections);
   return (
-    <section className="practice-card" aria-label="Pass A corrections">
-      <h2>Essential Corrections</h2>
-      <p className="diff-text">
+    <section className={PRACTICE_CARD_CLS} aria-label="Pass A corrections">
+      <h2 className={PRACTICE_HEADING_CLS}>Essential Corrections</h2>
+      <p className="text-sm leading-7 text-gray-800 dark:text-gray-200 whitespace-pre-wrap">
         {segments.map((seg, idx) =>
           seg.kind === 'text' ? (
             <span key={`t-${String(idx)}`}>{seg.text}</span>
           ) : (
             <span
               key={`c-${String(seg.edit.start)}`}
-              className="diff-chip diff-chip-correction"
+              className={CORR_CHIP_CLS}
               data-edit-kind="correction"
               title={seg.edit.explanation}
             >
-              <del>{seg.edit.span}</del> → <ins>{seg.edit.replacement}</ins>
+              <del className="opacity-65">{seg.edit.span}</del> →{' '}
+              <ins className="no-underline font-semibold">{seg.edit.replacement}</ins>
             </span>
           ),
         )}
       </p>
-      <ul className="edit-notes">
+      <ul className={PRACTICE_NOTE_LIST_CLS}>
         {result.corrections.map((correction) => (
           <li key={`cn-${String(correction.start)}`}>
-            <strong>{correction.span}</strong> → <strong>{correction.replacement}</strong>:{' '}
-            {correction.explanation}
+            <strong className="font-semibold text-gray-800 dark:text-gray-200">
+              {correction.span}
+            </strong>{' '}
+            →{' '}
+            <strong className="font-semibold text-amber-800 dark:text-amber-300">
+              {correction.replacement}
+            </strong>
+            : {correction.explanation}
           </li>
         ))}
       </ul>
@@ -66,18 +95,29 @@ function VocabEditList({
   onApplyEdit,
 }: VocabEditActions & Readonly<{ edits: readonly VocabularyEdit[] }>): ReactElement {
   return (
-    <ul className="edit-notes">
+    <ul className={PRACTICE_NOTE_LIST_CLS}>
       {edits.map((edit) => {
         const key = vocabEditKey(edit);
         const applied = appliedKeys.has(key);
         return (
-          <li key={`vl-${key}`} className="vocab-edit-row">
-            <span>
-              <strong>{edit.span}</strong> → <strong>{edit.replacement}</strong>: {edit.explanation}
+          <li
+            key={`vl-${key}`}
+            className="flex flex-wrap items-center justify-between gap-2 py-1.5 border-t border-gray-100 dark:border-gray-800/80 first:border-t-0 first:pt-0"
+          >
+            <span className="min-w-0 flex-1">
+              <strong className="font-semibold text-gray-800 dark:text-gray-200">
+                {edit.span}
+              </strong>{' '}
+              →{' '}
+              <strong className="font-semibold text-purple-700 dark:text-purple-300">
+                {edit.replacement}
+              </strong>
+              : {edit.explanation}
             </span>
-            <span className="vocab-edit-actions">
+            <span className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
+                className={PREVIEW_BTN_CLS}
                 onClick={() => {
                   onPreviewCard(edit.cardId);
                 }}
@@ -86,11 +126,13 @@ function VocabEditList({
               </button>
               <button
                 type="button"
+                className={applied ? APPLY_BTN_DONE : APPLY_BTN_IDLE}
                 disabled={applied || applyingKey === key}
                 onClick={() => {
                   onApplyEdit(edit);
                 }}
               >
+                {applied ? <Check className="w-3 h-3" aria-hidden="true" /> : null}
                 {applied ? 'Applied' : 'Apply'}
               </button>
             </span>
@@ -107,32 +149,38 @@ function VocabularyBlock(
   const { result, appliedKeys, onPreviewCard } = props;
   if (result.vocabularyEdits.length === 0) {
     return (
-      <div className="rewrite-empty-notice" role="status" data-testid="rewrite-empty-fit">
+      <div
+        className="px-4 py-3 rounded-xl bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-800/50 text-sm text-blue-800 dark:text-blue-300 monochrome:bg-gray-100 monochrome:text-gray-700 monochrome:border-gray-200 dark:monochrome:bg-gray-800/80 dark:monochrome:text-gray-300 dark:monochrome:border-gray-700"
+        role="status"
+        data-testid="rewrite-empty-fit"
+      >
         No expressions in your bank fit this draft.
       </div>
     );
   }
   const segments = buildVocabularySegments(result.correctedDraft, result.vocabularyEdits);
   return (
-    <section className="practice-card" aria-label="Vocabulary suggestions">
-      <h2>Vocabulary Polishing</h2>
-      <p className="diff-text">
+    <section className={PRACTICE_CARD_CLS} aria-label="Vocabulary suggestions">
+      <h2 className={PRACTICE_HEADING_CLS}>Vocabulary Polishing</h2>
+      <p className="text-sm leading-7 text-gray-800 dark:text-gray-200 whitespace-pre-wrap">
         {segments.map((seg, idx) => {
           if (seg.kind === 'text') return <span key={`vt-${String(idx)}`}>{seg.text}</span>;
           const key = vocabEditKey(seg.edit);
+          const applied = appliedKeys.has(key);
           return (
             <button
               key={key}
               type="button"
-              className="diff-chip diff-chip-vocabulary"
+              className={`${VOCAB_CHIP_BASE} ${applied ? VOCAB_CHIP_APPLIED : VOCAB_CHIP_IDLE}`}
               data-edit-kind="vocabulary"
               data-card-id={seg.edit.cardId}
-              data-applied={appliedKeys.has(key) ? 'true' : 'false'}
+              data-applied={applied ? 'true' : 'false'}
               onClick={() => {
                 onPreviewCard(seg.edit.cardId);
               }}
             >
-              <del>{seg.edit.span}</del> → <ins>{seg.edit.replacement}</ins>
+              <del className="opacity-65">{seg.edit.span}</del> →{' '}
+              <ins className="no-underline font-semibold">{seg.edit.replacement}</ins>
             </button>
           );
         })}
@@ -146,7 +194,12 @@ export function RewritePanel(props: RewritePanelProps): ReactElement {
   const { result, error, appliedKeys } = props;
   if (error !== null) return <PracticeErrorAlert error={error} testId="rewrite-error" />;
   if (result === null) {
-    return <p className="practice-hint">Enter a draft and run Rewrite to see suggested edits.</p>;
+    return (
+      <div className={PRACTICE_HINT_CLS}>
+        <Edit3 className="w-6 h-6 opacity-40" aria-hidden="true" />
+        <p>Enter a draft and run Rewrite to see suggested edits.</p>
+      </div>
+    );
   }
   const previewText = buildAppliedPreviewText(
     result.correctedDraft,
@@ -154,12 +207,17 @@ export function RewritePanel(props: RewritePanelProps): ReactElement {
     appliedKeys,
   );
   return (
-    <div className="practice-results">
+    <div className="flex flex-col gap-4">
       <CorrectionsBlock result={result} />
       <VocabularyBlock {...props} result={result} />
-      <section className="practice-card" aria-label="Rewritten preview">
-        <h2>Rewritten Preview</h2>
-        <p data-testid="rewrite-preview-text">{previewText}</p>
+      <section className={PRACTICE_CARD_CLS} aria-label="Rewritten preview">
+        <h2 className={PRACTICE_HEADING_CLS}>Rewritten Preview</h2>
+        <p
+          className="text-sm leading-relaxed text-gray-800 dark:text-gray-200 whitespace-pre-wrap"
+          data-testid="rewrite-preview-text"
+        >
+          {previewText}
+        </p>
       </section>
     </div>
   );
