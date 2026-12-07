@@ -1,26 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, ReactElement } from 'react';
 import type { CreateCardInput } from '../../shared/contracts/cards';
-import { CardFormShell, joinQuery, useCardFormRunner } from './formHelpers';
+import { CandidatesSection, ImageSection } from './DailyWordsSections';
+import type { DailyDraft, DailyStrField } from './DailyWordsSections';
+import {
+  AiAssistButton,
+  CardFormShell,
+  FORM_INPUT_CLS,
+  FORM_SURFACE_CLS,
+  FormField,
+  joinQuery,
+  useCardFormRunner,
+} from './formHelpers';
 import type { NewCardFormProps } from './formHelpers';
 
-type Row = Readonly<{ id: number; expression: string; nuance: string }>;
-type DailyDraft = Readonly<{
-  promptZh: string;
-  context: string;
-  rows: readonly Row[];
-  localPath: string;
-  imageUrl: string;
-  imageFilename: string | null;
-}>;
-type StrField = 'promptZh' | 'context' | 'localPath' | 'imageUrl';
 type Validated =
   Readonly<{ ok: true; input: CreateCardInput }> | Readonly<{ ok: false; error: string }>;
 
-const IMAGE_MODES = [
-  ['upload', 'Local image path', 'localPath', 'Upload Local Image', 'Uploading...'],
-  ['download', 'Remote image URL', 'imageUrl', 'Download Image', 'Downloading...'],
-] as const;
 const emptyDraft = (id: number): DailyDraft => ({
   promptZh: '',
   context: '',
@@ -64,7 +60,7 @@ function useDailyWordForm(props: NewCardFormProps) {
   const patch = (p: Partial<DailyDraft>) => {
     setDraft((prev) => ({ ...prev, ...p }));
   };
-  const onField = (f: StrField) => (e: ChangeEvent<HTMLInputElement>) => {
+  const onField = (f: DailyStrField) => (e: ChangeEvent<HTMLInputElement>) => {
     patch({ [f]: e.target.value });
   };
   const reset = () => {
@@ -105,87 +101,6 @@ function useDailyWordForm(props: NewCardFormProps) {
   return { draft, busy, error, allocId, patch, onField, reset, runAi, attachImage, submit };
 }
 
-type DailyModel = ReturnType<typeof useDailyWordForm>;
-
-function CandidatesSection({ f }: Readonly<{ f: DailyModel }>): ReactElement {
-  const { draft, busy, patch, allocId } = f;
-  const setRow = (id: number) => (e: ChangeEvent<HTMLInputElement>) => {
-    patch({
-      rows: draft.rows.map((r) => (r.id === id ? { ...r, expression: e.target.value } : r)),
-    });
-  };
-  const delRow = (id: number) => () => {
-    patch({ rows: draft.rows.filter((r) => r.id !== id) });
-  };
-  const addRow = () => {
-    patch({ rows: [...draft.rows, { id: allocId(), expression: '', nuance: '' }] });
-  };
-  return (
-    <fieldset className="col-gap">
-      <legend>English candidates</legend>
-      {draft.rows.map((row, i) => (
-        <div key={row.id}>
-          <div className="row-gap">
-            <input
-              aria-label={`Candidate ${String(i + 1)}`}
-              value={row.expression}
-              onChange={setRow(row.id)}
-            />
-            <button
-              type="button"
-              aria-label={`Remove candidate ${String(i + 1)}`}
-              disabled={busy !== null || draft.rows.length <= 1}
-              onClick={delRow(row.id)}
-            >
-              Remove
-            </button>
-          </div>
-          {row.nuance.length > 0 ? <small>{row.nuance}</small> : null}
-        </div>
-      ))}
-      <button type="button" disabled={busy !== null} onClick={addRow}>
-        Add Candidate
-      </button>
-    </fieldset>
-  );
-}
-
-function ImageSection({ f }: Readonly<{ f: DailyModel }>): ReactElement {
-  const { draft, busy, patch, onField, attachImage } = f;
-  const clearImg = () => {
-    patch({ imageFilename: null });
-  };
-  return (
-    <fieldset className="col-gap">
-      <legend>Visual image (optional)</legend>
-      {IMAGE_MODES.map(([mode, label, field, idleText, busyText]) => (
-        <div key={mode} className="row-gap">
-          <input aria-label={label} value={draft[field]} onChange={onField(field)} />
-          <button
-            type="button"
-            disabled={draft[field].trim().length === 0 || busy !== null}
-            onClick={() => {
-              attachImage(mode);
-            }}
-          >
-            {busy === mode ? busyText : idleText}
-          </button>
-        </div>
-      ))}
-      {draft.imageFilename !== null ? (
-        <div className="row-between" data-testid="daily-word-image">
-          <span>
-            Attached image: <strong>{draft.imageFilename}</strong>
-          </span>
-          <button type="button" disabled={busy !== null} onClick={clearImg}>
-            Clear Image
-          </button>
-        </div>
-      ) : null}
-    </fieldset>
-  );
-}
-
 export function DailyWordsForm(props: NewCardFormProps): ReactElement {
   const f = useDailyWordForm(props);
   return (
@@ -197,23 +112,41 @@ export function DailyWordsForm(props: NewCardFormProps): ReactElement {
       onSubmit={f.submit}
       onClear={f.reset}
     >
-      <label>
-        Chinese concept prompt
-        <input value={f.draft.promptZh} onChange={f.onField('promptZh')} />
-      </label>
-      <label>
-        Context (optional)
-        <input value={f.draft.context} onChange={f.onField('context')} />
-      </label>
-      <button
-        type="button"
-        disabled={f.draft.promptZh.trim().length === 0 || f.busy !== null}
-        onClick={f.runAi}
-      >
-        {f.busy === 'ai' ? 'Generating...' : 'AI Assist'}
-      </button>
-      <CandidatesSection f={f} />
-      <ImageSection f={f} />
+      <div className={`${FORM_SURFACE_CLS} grid grid-cols-1 sm:grid-cols-2 gap-4`}>
+        <FormField label="Chinese concept prompt">
+          <input
+            className={FORM_INPUT_CLS}
+            placeholder="Enter Chinese word or concept"
+            value={f.draft.promptZh}
+            onChange={f.onField('promptZh')}
+          />
+        </FormField>
+        <FormField label="Context (optional)">
+          <input
+            className={FORM_INPUT_CLS}
+            placeholder="Usage context"
+            value={f.draft.context}
+            onChange={f.onField('context')}
+          />
+        </FormField>
+      </div>
+      <div>
+        <AiAssistButton
+          busy={f.busy === 'ai'}
+          disabled={f.draft.promptZh.trim().length === 0 || f.busy !== null}
+          idleLabel="AI Assist"
+          busyLabel="Generating..."
+          onClick={f.runAi}
+        />
+      </div>
+      <CandidatesSection draft={f.draft} busy={f.busy} allocId={f.allocId} patch={f.patch} />
+      <ImageSection
+        draft={f.draft}
+        busy={f.busy}
+        patch={f.patch}
+        onField={f.onField}
+        attachImage={f.attachImage}
+      />
     </CardFormShell>
   );
 }

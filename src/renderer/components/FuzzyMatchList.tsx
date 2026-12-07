@@ -1,9 +1,11 @@
+import { Loader2, Search, Shuffle, Sparkles } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 import type { CardEntity } from '../../shared/contracts/cards';
 import type { IpcChannelMap } from '../../shared/contracts/ipc';
 import type { Result } from '../../shared/contracts/result';
 import type { IpcClient } from '../boundary/ipc-client';
-import { formatError } from '../new-cards/formHelpers';
+import { CARD_KIND_LABELS } from '../library/libraryFilters';
+import { FORM_ALERT_CLS, formatError } from '../new-cards/formHelpers';
 
 type CardCounter = IpcChannelMap['increment-card-counter']['req']['counter'];
 type MatchEntry = Readonly<{ card: CardEntity; similarity: number | null }>;
@@ -20,6 +22,8 @@ const COUNTERS: ReadonlyArray<readonly [CardCounter, string]> = [
   ['manualReviewCount', 'Review'],
   ['useCount', 'Use'],
 ];
+const COUNTER_BTN_CLS =
+  'px-2 py-0.5 rounded-md text-[11px] font-semibold bg-purple-50 hover:bg-purple-600 text-purple-700 hover:text-white dark:bg-purple-950/50 dark:hover:bg-purple-600 dark:text-purple-300 dark:hover:text-white border border-purple-200/80 dark:border-purple-800/80 transition-colors cursor-pointer disabled:opacity-50';
 
 async function fetchMatches(
   client: IpcClient,
@@ -75,49 +79,135 @@ function useFuzzyMatches(client: IpcClient, trimmed: string, onReportResult: Rep
   return { ...st, busyKey, increment };
 }
 
+function MatchCardItem(
+  p: Readonly<{
+    entry: MatchEntry;
+    busyKey: string | null;
+    onIncrement: (id: number, counter: CardCounter) => Promise<void>;
+  }>,
+): ReactElement {
+  const { card, similarity } = p.entry;
+  return (
+    <li
+      className="bg-white dark:bg-[#1f2028] rounded-xl shadow-2xs border border-gray-200 dark:border-gray-700/80 hover:border-purple-400 dark:hover:border-purple-600 hover:shadow-md transition-all flex flex-col p-3.5 gap-2"
+      data-testid={`fuzzy-card-${String(card.id)}`}
+    >
+      <div className="flex items-center justify-between gap-2 min-w-0">
+        <span className="text-[10px] px-2 py-0.5 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 rounded-full font-medium shrink-0">
+          {CARD_KIND_LABELS[card.kind]}
+        </span>
+        {similarity !== null ? (
+          <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 shrink-0">
+            {Math.round(similarity * 100)}%
+          </span>
+        ) : null}
+      </div>
+      <strong className="text-sm font-bold text-gray-900 dark:text-gray-100 leading-snug break-words">
+        {card.expression}
+      </strong>
+      {card.meaning.length > 0 ? (
+        <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed line-clamp-3">
+          {card.meaning}
+        </p>
+      ) : null}
+      <div className="pt-2 mt-0.5 border-t border-gray-100 dark:border-gray-800/80 flex flex-wrap items-center gap-1.5">
+        {COUNTERS.map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            className={COUNTER_BTN_CLS}
+            aria-label={`${label} +1 for ${card.expression}`}
+            disabled={p.busyKey === `${String(card.id)}:${key}`}
+            onClick={() => void p.onIncrement(card.id, key)}
+          >
+            {label} {card[key]} +1
+          </button>
+        ))}
+      </div>
+    </li>
+  );
+}
+
+function PanelHeader(p: Readonly<{ isSimilar: boolean; loading: boolean }>): ReactElement {
+  return (
+    <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-gray-200/80 dark:border-gray-800/80">
+      <div className="flex items-center gap-2 min-w-0">
+        {p.isSimilar ? (
+          <Sparkles
+            className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0"
+            aria-hidden="true"
+          />
+        ) : (
+          <Shuffle
+            className="w-4 h-4 text-gray-500 dark:text-gray-400 shrink-0"
+            aria-hidden="true"
+          />
+        )}
+        <h2 className="text-base font-bold text-gray-900 dark:text-white m-0 truncate">
+          {p.isSimilar ? 'Similar Cards' : 'Random Cards'}
+        </h2>
+      </div>
+      {p.loading ? (
+        <span
+          className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider bg-gray-200 dark:bg-gray-800 text-gray-600 dark:text-gray-300 shrink-0"
+          role="status"
+        >
+          <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+          Loading...
+        </span>
+      ) : (
+        <span
+          className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider shrink-0 ${
+            p.isSimilar
+              ? 'bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/50'
+              : 'bg-gray-200 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
+          }`}
+        >
+          {p.isSimilar ? 'Semantic' : 'Random'}
+        </span>
+      )}
+    </div>
+  );
+}
+
 export function FuzzyMatchList({ client, query, onReportResult }: Props): ReactElement {
   const trimmed = query.trim();
+  const isSimilar = trimmed.length > 0;
   const st = useFuzzyMatches(client, trimmed, onReportResult);
+
   return (
-    <aside className="fuzzy-panel col-gap" aria-label="Similar cards">
-      <div className="row-between">
-        <h2>{trimmed.length > 0 ? 'Similar Cards' : 'Random Cards'}</h2>
-        {st.loading ? <span role="status">Loading...</span> : null}
-      </div>
+    <aside
+      className="w-full lg:w-80 shrink-0 bg-gray-100/60 dark:bg-[#16171d] rounded-2xl p-5 flex flex-col border border-gray-200 dark:border-gray-800 transition-all duration-300"
+      aria-label="Similar cards"
+    >
+      <PanelHeader isSimilar={isSimilar} loading={st.loading} />
+
       {st.error !== null ? (
-        <div className="modal-alert" role="alert">
+        <div className={`${FORM_ALERT_CLS} mb-3`} role="alert">
           {st.error}
         </div>
       ) : null}
+
       {st.entries.length === 0 && !st.loading ? (
-        <p>{trimmed.length > 0 ? 'No matching cards yet.' : 'No cards in bank yet.'}</p>
+        <div className="flex-1 flex flex-col items-center justify-center text-center py-10 px-4 opacity-70">
+          {isSimilar ? (
+            <Search className="w-9 h-9 mb-2.5 text-gray-400 stroke-1" aria-hidden="true" />
+          ) : (
+            <Shuffle className="w-9 h-9 mb-2.5 text-gray-400 stroke-1" aria-hidden="true" />
+          )}
+          <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
+            {isSimilar ? 'No matching cards yet.' : 'No cards in bank yet.'}
+          </p>
+        </div>
       ) : (
-        <ul className="fuzzy-list col-gap">
-          {st.entries.map(({ card, similarity }) => (
-            <li
-              key={card.id}
-              className="fuzzy-item col-gap"
-              data-testid={`fuzzy-card-${String(card.id)}`}
-            >
-              <div className="row-between">
-                <strong>{card.expression}</strong>
-                {similarity !== null ? <span>{Math.round(similarity * 100)}%</span> : null}
-              </div>
-              {card.meaning.length > 0 ? <div>{card.meaning}</div> : null}
-              <div className="row-gap">
-                {COUNTERS.map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-label={`${label} +1 for ${card.expression}`}
-                    disabled={st.busyKey === `${String(card.id)}:${key}`}
-                    onClick={() => void st.increment(card.id, key)}
-                  >
-                    {label} {card[key]} +1
-                  </button>
-                ))}
-              </div>
-            </li>
+        <ul className="list-none m-0 p-0 space-y-3 overflow-y-auto pr-0.5">
+          {st.entries.map((entry) => (
+            <MatchCardItem
+              key={entry.card.id}
+              entry={entry}
+              busyKey={st.busyKey}
+              onIncrement={st.increment}
+            />
           ))}
         </ul>
       )}

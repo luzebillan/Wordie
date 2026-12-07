@@ -3,7 +3,15 @@ import type { ChangeEvent, ReactElement } from 'react';
 import type { CreateCardInput, TaxonomyTag } from '../../shared/contracts/cards';
 import { GlossaryTaxonomySelector } from '../components/GlossaryTaxonomySelector';
 import { taxonomyTagKey } from '../components/TaxonomyTagBadge';
-import { CardFormShell, joinQuery, useCardFormRunner } from './formHelpers';
+import {
+  AiAssistButton,
+  CardFormShell,
+  FORM_INPUT_CLS,
+  FORM_TEXTAREA_CLS,
+  FormField,
+  joinQuery,
+  useCardFormRunner,
+} from './formHelpers';
 import type { NewCardFormProps } from './formHelpers';
 
 type GlossaryDraft = Readonly<{
@@ -105,6 +113,42 @@ function useGlossaryForm(props: NewCardFormProps) {
   return { draft, busy, error, aiTerm, onText, onTags, reset, runAi, submit };
 }
 
+type GlossaryModel = ReturnType<typeof useGlossaryForm>;
+
+function GlossaryDefinitionFields({ f }: Readonly<{ f: GlossaryModel }>): ReactElement {
+  return (
+    <>
+      <div>
+        <AiAssistButton
+          busy={f.busy === 'ai'}
+          disabled={f.aiTerm.length === 0 || f.busy !== null}
+          idleLabel="AI Assist"
+          busyLabel="Generating..."
+          onClick={f.runAi}
+        />
+      </div>
+      <FormField label="Chinese definition">
+        <textarea
+          rows={3}
+          className={FORM_TEXTAREA_CLS}
+          placeholder="Chinese explanation"
+          value={f.draft.defCn}
+          onChange={f.onText('defCn')}
+        />
+      </FormField>
+      <FormField label="English definition">
+        <textarea
+          rows={3}
+          className={FORM_TEXTAREA_CLS}
+          placeholder="English explanation"
+          value={f.draft.defEn}
+          onChange={f.onText('defEn')}
+        />
+      </FormField>
+    </>
+  );
+}
+
 export function GlossaryForm(props: NewCardFormProps): ReactElement {
   const f = useGlossaryForm(props);
   return (
@@ -116,29 +160,6 @@ export function GlossaryForm(props: NewCardFormProps): ReactElement {
       onSubmit={f.submit}
       onClear={f.reset}
     >
-      <label>
-        Chinese term
-        <input value={f.draft.termCn} onChange={f.onText('termCn')} />
-      </label>
-      <label>
-        English term
-        <input value={f.draft.termEn} onChange={f.onText('termEn')} />
-      </label>
-      <label>
-        Context (optional)
-        <input value={f.draft.context} onChange={f.onText('context')} />
-      </label>
-      <button type="button" disabled={f.aiTerm.length === 0 || f.busy !== null} onClick={f.runAi}>
-        {f.busy === 'ai' ? 'Generating...' : 'AI Assist'}
-      </button>
-      <label>
-        Chinese definition
-        <textarea rows={3} value={f.draft.defCn} onChange={f.onText('defCn')} />
-      </label>
-      <label>
-        English definition
-        <textarea rows={3} value={f.draft.defEn} onChange={f.onText('defEn')} />
-      </label>
       <GlossaryTaxonomySelector
         client={props.client}
         selected={f.draft.tags}
@@ -146,6 +167,33 @@ export function GlossaryForm(props: NewCardFormProps): ReactElement {
         onReportResult={props.onReportResult}
         disabled={f.busy !== null}
       />
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <FormField label="Chinese term">
+          <input
+            className={FORM_INPUT_CLS}
+            placeholder="Enter Chinese term"
+            value={f.draft.termCn}
+            onChange={f.onText('termCn')}
+          />
+        </FormField>
+        <FormField label="English term">
+          <input
+            className={FORM_INPUT_CLS}
+            placeholder="Enter English term"
+            value={f.draft.termEn}
+            onChange={f.onText('termEn')}
+          />
+        </FormField>
+      </div>
+      <FormField label="Context (optional)">
+        <input
+          className={FORM_INPUT_CLS}
+          placeholder="Domain or usage context"
+          value={f.draft.context}
+          onChange={f.onText('context')}
+        />
+      </FormField>
+      <GlossaryDefinitionFields f={f} />
     </CardFormShell>
   );
 }

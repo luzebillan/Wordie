@@ -1,7 +1,16 @@
 import { useEffect, useState } from 'react';
 import type { ChangeEvent, ReactElement } from 'react';
 import type { CreateCardInput, RegisterStyle } from '../../shared/contracts/cards';
-import { CardFormShell, joinQuery, useCardFormRunner } from './formHelpers';
+import {
+  AiAssistButton,
+  CardFormShell,
+  FORM_INPUT_CLS,
+  FORM_TEXTAREA_CLS,
+  FormField,
+  joinQuery,
+  SelectField,
+  useCardFormRunner,
+} from './formHelpers';
 import type { NewCardFormProps } from './formHelpers';
 
 const STYLES: readonly RegisterStyle[] = [
@@ -94,6 +103,41 @@ function useExpressionForm(props: NewCardFormProps) {
   return { draft, busy, error, onText, onStyle, reset, runAi, submit };
 }
 
+type ExpressionModel = ReturnType<typeof useExpressionForm>;
+
+function ExpressionBackFields({ f }: Readonly<{ f: ExpressionModel }>): ReactElement {
+  return (
+    <>
+      <FormField label="Definition">
+        <textarea
+          rows={4}
+          className={FORM_TEXTAREA_CLS}
+          placeholder="AI explanation or your own definition"
+          value={f.draft.definition}
+          onChange={f.onText('definition')}
+        />
+      </FormField>
+      <FormField label="Nuance (optional)">
+        <input
+          className={FORM_INPUT_CLS}
+          placeholder="Tone, register, or usage nuance"
+          value={f.draft.nuance}
+          onChange={f.onText('nuance')}
+        />
+      </FormField>
+      <FormField label="Examples (one per line)">
+        <textarea
+          rows={3}
+          className={FORM_TEXTAREA_CLS}
+          placeholder="One example sentence per line"
+          value={f.draft.examplesText}
+          onChange={f.onText('examplesText')}
+        />
+      </FormField>
+    </>
+  );
+}
+
 export function UsefulExpressionsForm(props: NewCardFormProps): ReactElement {
   const f = useExpressionForm(props);
   return (
@@ -105,43 +149,41 @@ export function UsefulExpressionsForm(props: NewCardFormProps): ReactElement {
       onSubmit={f.submit}
       onClear={f.reset}
     >
-      <label>
-        Expression
-        <input value={f.draft.expression} onChange={f.onText('expression')} />
-      </label>
-      <label>
-        Context (optional)
-        <input value={f.draft.context} onChange={f.onText('context')} />
-      </label>
-      <button
-        type="button"
-        disabled={f.draft.expression.trim().length === 0 || f.busy !== null}
-        onClick={f.runAi}
-      >
-        {f.busy === 'ai' ? 'Generating...' : 'AI Assist'}
-      </button>
-      <label>
-        Register style
-        <select value={f.draft.style} onChange={f.onStyle}>
-          {STYLES.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Definition
-        <textarea rows={3} value={f.draft.definition} onChange={f.onText('definition')} />
-      </label>
-      <label>
-        Nuance (optional)
-        <input value={f.draft.nuance} onChange={f.onText('nuance')} />
-      </label>
-      <label>
-        Examples (one per line)
-        <textarea rows={3} value={f.draft.examplesText} onChange={f.onText('examplesText')} />
-      </label>
+      <FormField label="Expression">
+        <input
+          className={FORM_INPUT_CLS}
+          placeholder="Enter target word or phrase"
+          value={f.draft.expression}
+          onChange={f.onText('expression')}
+        />
+      </FormField>
+      <FormField label="Context (optional)">
+        <input
+          className={FORM_INPUT_CLS}
+          placeholder="Enter context or sentence"
+          value={f.draft.context}
+          onChange={f.onText('context')}
+        />
+      </FormField>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <AiAssistButton
+          busy={f.busy === 'ai'}
+          disabled={f.draft.expression.trim().length === 0 || f.busy !== null}
+          idleLabel="AI Assist"
+          busyLabel="Generating..."
+          onClick={f.runAi}
+        />
+        <div className="min-w-[180px] flex-1 max-w-xs">
+          <SelectField label="Register style" value={f.draft.style} onChange={f.onStyle}>
+            {STYLES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </SelectField>
+        </div>
+      </div>
+      <ExpressionBackFields f={f} />
     </CardFormShell>
   );
 }

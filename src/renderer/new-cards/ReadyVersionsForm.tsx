@@ -1,7 +1,21 @@
+import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, ReactElement } from 'react';
 import type { CreateCardInput, SyntacticCategory } from '../../shared/contracts/cards';
-import { CardFormShell, joinQuery, useCardFormRunner } from './formHelpers';
+import {
+  AiAssistButton,
+  CardFormShell,
+  FORM_ADD_BTN_CLS,
+  FORM_INPUT_CLS,
+  FORM_LABEL_CLS,
+  FORM_REMOVE_BTN_CLS,
+  FORM_SECTION_CLS,
+  FORM_TEXTAREA_CLS,
+  FormField,
+  joinQuery,
+  SelectField,
+  useCardFormRunner,
+} from './formHelpers';
 import type { NewCardFormProps } from './formHelpers';
 
 const CATEGORIES: readonly SyntacticCategory[] = [
@@ -108,28 +122,42 @@ function TranslationsList({ f }: Readonly<{ f: ReadyModel }>): ReactElement {
     patch({ rows: [...draft.rows, { id: allocId(), text: '' }] });
   };
   return (
-    <fieldset className="col-gap">
-      <legend>English translations</legend>
-      {draft.rows.map((row, idx) => (
-        <div key={row.id} className="row-gap">
-          <input
-            aria-label={`Translation ${String(idx + 1)}`}
-            value={row.text}
-            onChange={setText(row.id)}
-          />
-          <button
-            type="button"
-            aria-label={`Remove translation ${String(idx + 1)}`}
-            disabled={busy !== null || draft.rows.length <= 1}
-            onClick={removeRow(row.id)}
-          >
-            Remove
-          </button>
-        </div>
-      ))}
-      <button type="button" disabled={busy !== null} onClick={addRow}>
-        Add Translation
-      </button>
+    <fieldset className="border-0 p-0 m-0 space-y-2">
+      <legend className={FORM_LABEL_CLS}>English translations</legend>
+      <div className={FORM_SECTION_CLS}>
+        {draft.rows.map((row, idx) => (
+          <div key={row.id} className="flex items-center gap-2">
+            <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 shrink-0">
+              {idx + 1}
+            </span>
+            <input
+              className={FORM_INPUT_CLS}
+              aria-label={`Translation ${String(idx + 1)}`}
+              placeholder="Enter English translation"
+              value={row.text}
+              onChange={setText(row.id)}
+            />
+            <button
+              type="button"
+              className={FORM_REMOVE_BTN_CLS}
+              aria-label={`Remove translation ${String(idx + 1)}`}
+              disabled={busy !== null || draft.rows.length <= 1}
+              onClick={removeRow(row.id)}
+            >
+              <Trash2 className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        ))}
+        <button
+          type="button"
+          className={FORM_ADD_BTN_CLS}
+          disabled={busy !== null}
+          onClick={addRow}
+        >
+          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+          Add Translation
+        </button>
+      </div>
     </fieldset>
   );
 }
@@ -145,36 +173,41 @@ export function ReadyVersionsForm(props: NewCardFormProps): ReactElement {
       onSubmit={f.submit}
       onClear={f.reset}
     >
-      <label>
-        Chinese source
+      <SelectField
+        label="Syntactic category"
+        value={f.draft.syntacticCategory}
+        onChange={(e) => {
+          f.patch({ syntacticCategory: toCategory(e.target.value) });
+        }}
+      >
+        <option value="">Select category...</option>
+        {CATEGORIES.map((category) => (
+          <option key={category} value={category}>
+            {category}
+          </option>
+        ))}
+      </SelectField>
+      <FormField label="Chinese source">
         <textarea
           rows={2}
+          className={FORM_TEXTAREA_CLS}
+          placeholder="Enter Chinese phrase or sentence"
           value={f.draft.sourceZh}
           onChange={(e) => {
             f.patch({ sourceZh: e.target.value });
           }}
         />
-      </label>
-      <button type="button" disabled={f.aiText.length === 0 || f.busy !== null} onClick={f.runAi}>
-        {f.busy === 'ai' ? 'Drafting...' : 'AI Pair Draft'}
-      </button>
+      </FormField>
+      <div>
+        <AiAssistButton
+          busy={f.busy === 'ai'}
+          disabled={f.aiText.length === 0 || f.busy !== null}
+          idleLabel="AI Pair Draft"
+          busyLabel="Drafting..."
+          onClick={f.runAi}
+        />
+      </div>
       <TranslationsList f={f} />
-      <label>
-        Syntactic category
-        <select
-          value={f.draft.syntacticCategory}
-          onChange={(e) => {
-            f.patch({ syntacticCategory: toCategory(e.target.value) });
-          }}
-        >
-          <option value="">Select category...</option>
-          {CATEGORIES.map((category) => (
-            <option key={category} value={category}>
-              {category}
-            </option>
-          ))}
-        </select>
-      </label>
     </CardFormShell>
   );
 }

@@ -17,6 +17,12 @@ const TABS: ReadonlyArray<readonly [CardKind, string, ShortcutId, string]> = [
   ['ready_version', 'Ready Versions', 'tab.readyVersions', 'Alt+4'],
 ];
 
+const TAB_BASE =
+  'px-4 py-2 rounded-xl text-sm font-medium transition-colors flex flex-col items-start gap-0.5 text-left cursor-pointer';
+const TAB_ACTIVE =
+  'bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-400 shadow-2xs';
+const TAB_IDLE = 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-[#1f2028]';
+
 function useNewCardsShortcuts(
   settings: AppSettings | null,
   onSelect: (kind: CardKind) => void,
@@ -54,27 +60,73 @@ function useNewCardsShortcuts(
   }, [settings, onSelect, onSubmit, onClear]);
 }
 
+function ProgressHeader(
+  p: Readonly<{ active: CardKind; stats: DashboardStats | null }>,
+): ReactElement {
+  const kindStats = p.stats !== null ? p.stats.byKind[p.active] : null;
+  const reviewed = kindStats !== null ? kindStats.reviewedToday : 0;
+  const due = kindStats !== null ? kindStats.due : 0;
+  const total = reviewed + due;
+  const reviewedPct = total > 0 ? (reviewed / total) * 100 : 0;
+  const duePct = total > 0 ? (due / total) * 100 : 0;
+
+  return (
+    <div className="mb-1">
+      <div className="flex items-center gap-4 text-xs font-medium text-gray-500 dark:text-gray-400 mb-2">
+        <span className="flex items-center gap-1.5">
+          <span className="w-1.5 h-1.5 rounded-full bg-gray-400 dark:bg-gray-500" />
+          Reviewed {reviewed}
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="w-1.5 h-1.5 rounded-full bg-gray-300 dark:bg-gray-700" />
+          To Review {due}
+        </span>
+      </div>
+      <div className="h-0.5 w-full bg-gray-200 dark:bg-gray-800 flex overflow-hidden rounded-full">
+        {total > 0 ? (
+          <>
+            <div
+              className="bg-gray-400 dark:bg-gray-500 h-full transition-all duration-500"
+              style={{ width: `${String(reviewedPct)}%` }}
+            />
+            <div
+              className="bg-gray-200 dark:bg-gray-700 h-full transition-all duration-500"
+              style={{ width: `${String(duePct)}%` }}
+            />
+          </>
+        ) : (
+          <div className="bg-gray-400 dark:bg-gray-500 h-full w-0" />
+        )}
+      </div>
+    </div>
+  );
+}
+
 function TabBar(
   p: Readonly<{ active: CardKind; stats: DashboardStats | null; onSelect: (k: CardKind) => void }>,
 ): ReactElement {
   return (
-    <div className="tag-list" role="tablist" aria-label="Card kinds">
+    <div className="flex flex-wrap items-center gap-2 pb-1" role="tablist" aria-label="Card kinds">
       {TABS.map(([kind, label]) => {
         const c = p.stats !== null ? p.stats.byKind[kind] : null;
+        const selected = p.active === kind;
         return (
           <button
             key={kind}
             type="button"
             role="tab"
-            className="new-cards-tab col-gap"
-            aria-selected={p.active === kind}
+            className={`${TAB_BASE} ${selected ? TAB_ACTIVE : TAB_IDLE}`}
+            aria-selected={selected}
             onClick={() => {
               p.onSelect(kind);
             }}
           >
             <span>{label}</span>
             {c !== null ? (
-              <small data-testid={`tab-counts-${kind}`}>
+              <small
+                className="text-[11px] font-normal opacity-75"
+                data-testid={`tab-counts-${kind}`}
+              >
                 Reviewed {c.reviewedToday} · Due {c.due}
               </small>
             ) : null}
@@ -121,11 +173,15 @@ export function NewCardsPage(props: PageSlotProps): ReactElement {
     clearSignal: signals.clear,
   };
   return (
-    <section className="new-cards-page col-gap" aria-label="New Cards">
-      <h1>New Cards</h1>
+    <section
+      className="flex flex-col flex-1 min-h-0 w-full space-y-4 animate-in fade-in duration-300"
+      aria-label="New Cards"
+    >
+      <h1 className="sr-only">New Cards</h1>
+      <ProgressHeader active={active} stats={props.stats} />
       <TabBar active={active} stats={props.stats} onSelect={selectTab} />
-      <div className="new-cards-layout">
-        <div className="new-cards-panel" role="tabpanel">
+      <div className="flex flex-col lg:flex-row gap-8 flex-1 min-h-0 items-start">
+        <div className="flex-1 min-w-0 w-full" role="tabpanel">
           {renderActiveForm(active, formProps)}
         </div>
         <FuzzyMatchList
