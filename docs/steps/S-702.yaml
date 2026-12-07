@@ -1,0 +1,91 @@
+id: S-702
+title: "Feature parity & requirement verification audit (55/55 FEATURE_INVENTORY items and 57/57 SPEC requirements verified with file:line & test evidence)"
+phase: 7
+kind: research
+implementer: neon
+verifier: neon # Isolated invoke_subagent
+depends_on: [S-701]
+uses_holdout: false
+
+goal: >
+  Produce a machine-verifiable, evidence-backed feature parity and specification compliance audit at
+  `docs/PARITY_AUDIT.md` verifying all 55 items (`F-001`..`F-055`) in `docs/FEATURE_INVENTORY.md`
+  and all 57 requirement IDs (`APP-1..5`, `BANK-1..3`, `LIB-1..5`, `SRCH-1..3`, `REV-1..6`,
+  `NEW-1..4`, `RW-1..2`, `RW-10..12`, `RW-20..25`, `RW-E1..E2`, `PRAC-1..4`, `DW-1..2`, `GLOS-1..2`,
+  `RV-1..2`, `SET-1..6`, `DATA-1`, `MIG-1..3`) in `docs/SPEC.md` against actual v3 source code
+  (`src/...:line`) and automated tests (`test/...:line`), documenting every ratified `change`/`drop`
+  delta (including `ADR-0005`, `ADR-0010`, and `S-609g` `D1` Option c) and flagging any real gap
+  honestly (zero overclaiming per W7).
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/FEATURE_INVENTORY.md
+  - docs/SPEC.md
+  - docs/ARCHITECTURE.md
+  - docs/CONTRACTS.md
+  - docs/gates/G6.md
+  - docs/adr/0005-archive-policy-and-prompt-overrides.md
+  - docs/adr/0009-schema-and-migration-mapping.md
+  - docs/adr/0010-revision-anki-sm2-and-cloze-prefetch.md
+
+reuse:
+  - "scripts/check_inventory.py: legacy inventory ID extraction conventions"
+  - "test/e2e/app-smoke.spec.ts, test/e2e/helpers/smoke-steps.ts, test/e2e/v2-rehearsal.spec.ts: Phase 7 E2E evidence"
+
+allowed_paths:
+  - "docs/PARITY_AUDIT.md"
+
+diff_budget: 800
+
+out_of_scope:
+  - "Modifying any source file, test file, contract, ADR, SPEC.md, FEATURE_INVENTORY.md, or locked file"
+  - "Inventing or guessing file paths, line numbers, or test coverage without reading the target files"
+  - "Claiming parity where a real defect or missing behavior exists (must report gap or ESCALATION honestly)"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/*.yaml"
+
+acceptance:
+  - cmd: "python -B -c \"import re, pathlib, sys; spec=pathlib.Path('docs/SPEC.md').read_text(encoding='utf-8'); reqs=re.findall(r'^- \\*\\*([A-Z]+-(?:\\d+|E\\d+))\\*\\*', spec, re.M); inv=pathlib.Path('docs/FEATURE_INVENTORY.md').read_text(encoding='utf-8'); feats=re.findall(r'^\\|\\s*(F-\\d{3})\\s*\\|', inv, re.M); doc=pathlib.Path('docs/PARITY_AUDIT.md').read_text(encoding='utf-8'); mf=[f for f in feats if not re.search(rf'\\b{re.escape(f)}\\b', doc)]; mr=[r for r in reqs if not re.search(rf'\\b{re.escape(r)}\\b', doc)]; refs=re.findall(r'`((?:src|test)/[A-Za-z0-9_./-]+\\.(?:ts|tsx)):(\\d+)(?:-(\\d+))?`', doc); bad=[]; [bad.append(f'{p}:{s}') for p,s,e in refs if not pathlib.Path(p).is_file() or int(s)<1 or int(e or s)>len(pathlib.Path(p).read_text(encoding='utf-8').splitlines()) or int(e or s)<int(s)]; print(f'feats={len(feats)-len(mf)}/{len(feats)} reqs={len(reqs)-len(mr)}/{len(reqs)} refs={len(refs)} bad_refs={len(bad)}'); bad and print('BAD:', bad[:10]); mf and print('MISS_F:', mf); mr and print('MISS_R:', mr); sys.exit(1 if mf or mr or bad or len(refs)<80 else 0)\""
+    expect: "exit 0 (feats=55/55, reqs=57/57, refs>=80, bad_refs=0 — every cited src/test file:line exists in bounds)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (all locked files intact, errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-702.yaml --working-tree"
+    expect: "exit 0 (only docs/PARITY_AUDIT.md touched, diff <= 800, 0 escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+
+escalate_if:
+  - "Any kept or changed FEATURE_INVENTORY item or SPEC requirement has a genuine unimplemented gap or broken behavior that contradicts SPEC.md or an accepted ADR"
+  - "docs/PARITY_AUDIT.md exceeds diff_budget 800"
+
+notes: >
+  Structure `docs/PARITY_AUDIT.md` cleanly and concisely (target ~260–420 lines):
+  1. Summary table: totals (`55/55` `FEATURE_INVENTORY.md` items: `keep`, `change`, `drop`; `57/57`
+     `SPEC.md` requirements; `44/44` IPC channels; `25/25` default shortcuts; automated test suite
+     summary: 41 Vitest suites / 240 tests + 2 Playwright E2E specs + S-602 live visible/hidden eval).
+  2. Table 1 — Feature Inventory Parity (`F-001`..`F-055`, all 55 rows):
+     Columns: `ID | Ratified Status | v3 Implementation (file:line) | Automated Test Evidence (file:line) | Audit Status & Notes`.
+     - For `drop` items (`F-024`, `F-052`), cite the exact locked test proving the legacy channel is
+       rejected/absent (`test/boundary/ipc-handlers.test.ts` / `test/boundary/ipc-client.test.ts`).
+     - For `change` items (`F-008`, `F-023`, `F-036`, `F-044`, `F-053`, `F-054`), note the ratified
+       v3 contract delta honestly (including `S-609g` `D1` Option c: explicit path input in
+       `DataSettingsTab` instead of native OS file dialogs for `export-data`/`import-data`, and
+       `ADR-0010` 4-button Anki SM-2 replacing legacy response-time thresholds for `F-013`/`F-014`/`F-043`).
+  3. Table 2 — Product Specification Verification (`57/57` requirement IDs across `APP`, `BANK`,
+     `LIB`, `SRCH`, `REV`, `NEW`, `RW`, `PRAC`, `DW`, `GLOS`, `RV`, `SET`, `DATA`, `MIG`):
+     Columns: `Req ID | Implementation Evidence (file:line) | Test / Eval Evidence (file:line) | Status & Notes`.
+     - For `RW-E1` / `RW-E2`, cite `src/domain/rewrite/index.ts`, `src/main/services/rewrite-service.ts`,
+       `test/domain/rewrite.test.ts`, `test/services/rewrite-service.test.ts`, and `docs/gates/G6.md`
+       visible (`88.55`) / hidden (`83.19`) live evaluation evidence (citing exact `src/` and `test/`
+       line ranges without quoting raw card text).
+  4. Section 4 — Known Non-Blocking Polish Notes & Ratified Deltas:
+     Summarize the non-blocking `G6` notes (`N4`–`N10`) and any minor parity observations honestly so
+     `S-703` and `G7` (`Claude Opus 5.5`) have a complete, transparent picture.
+  5. Format every code reference as `` `src/...:123` `` or `` `src/...:123-145` `` (and same for
+     `test/...`) so the acceptance line-bounds checker verifies every single citation automatically.
+  6. Leave `docs/PARITY_AUDIT.md` uncommitted in the working tree for isolated verifier inspection.
