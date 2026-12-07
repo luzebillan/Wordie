@@ -1,0 +1,176 @@
+id: S-701
+title: "Wire Electron main bootstrap, rehearse full v2->v3 import & backup round-trip on archived dataset copy, and add Playwright E2E smoke suite across all 6 pages"
+phase: 7
+kind: build
+implementer: neon
+verifier: neon # Isolated invoke_subagent
+depends_on: [G6, S-609]
+uses_holdout: false
+
+goal: >
+  Deliver a runnable, wired Electron desktop application and end-to-end Phase 7 verification:
+  (1) Wire `src/main/index.ts` as the Electron main-process composition root (frameless window per
+  APP-1, isolated `WORDIE_USER_DATA_DIR` / `WORDIE_EMBEDDER_CACHE_DIR` runtime env support, SQLite
+  `openDatabase`, explicit `promptsDir` resolution for bundled/packaged builds, full 44-channel
+  `registerIpcHandlers`, maximize/unmaximize push forwarding, and clean `will-quit` DB shutdown).
+  (2) Add a real disk-backed v2->v3 import and self-contained `.wordie-backup.zip` round-trip
+  rehearsal (`test/e2e/v2-rehearsal.spec.ts`) on a temp copy of the archived v2 dataset
+  (`C:\Users\luzeb\Documents\wordie-archive-2026-10-27\appdata-wordie\wordie.sqlite` + `config.json`)
+  using real local `M1` ONNX `q8` embeddings (`384`-d `Float32` BLOBs), verifying exact `ADR-0009`
+  migration counts (`1,064` imported, `#11`/`#725` skipped, `#413` normalized, `#867` untagged,
+  `187` cleared image refs, `598` tags, `2` review logs, `0` source mutation), real semantic search,
+  and full `exportBackup` -> `clearData` -> `importBackup` round-trip including bundled `images/*`
+  and SRS `state`/`lapses` preservation (`DATA-1`, `ADR-0005`, `MIG-1..3`).
+  (3) Add a Playwright Electron E2E smoke suite (`test/e2e/app-smoke.spec.ts`, plus optional shared
+  helper in `test/e2e/`) launching the built Electron app against an isolated `WORDIE_USER_DATA_DIR`
+  and exercising all 6 pages (`SplashScreen`, `NewCardsPage`, `LibraryPage`, `SearchResultsPage`,
+  `RevisionPage`, `PracticePage`) plus `SettingsModal` (`SET-4` banner, `DataSettingsTab` empty-path
+  `D1` validation, and live UI v2 import / backup export / clear / backup import round-trip).
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - docs/ARCHITECTURE.md
+  - docs/adr/0005-archive-policy-and-prompt-overrides.md
+  - docs/adr/0007-retrieval-and-embedding-strategy.md
+  - docs/adr/0009-schema-and-migration-mapping.md
+  - src/main/index.ts
+  - src/main/boundary/ipc-handlers/index.ts
+  - src/main/boundary/db/connection.ts
+  - src/main/boundary/embedder/index.ts
+  - src/main/boundary/llm-gateway/prompts.ts
+  - src/main/services/migration-service.ts
+  - src/main/services/backup-service.ts
+  - src/renderer/App.tsx
+  - src/renderer/settings/DataSettingsSections.tsx
+  - src/renderer/settings/DataSettingsTab.tsx
+  - test/services/migration-service.test.ts
+  - test/boundary/embedder.test.ts
+
+reuse:
+  - "src/main/boundary/db/connection.ts: openDatabase(dbPath) returning Result<DbHandle>"
+  - "src/main/boundary/ipc-handlers/index.ts: registerIpcHandlers, PUSH_CHANNELS, WindowControlTarget"
+  - "src/main/boundary/embedder/index.ts: embedBatch, EMBEDDING_DIMS, EMBEDDING_BYTE_LENGTH"
+  - "src/main/services/migration-service.ts: importV2Archive"
+  - "src/main/services/backup-service.ts: exportBackup, importBackup, clearData"
+  - "src/main/services/card-service.ts: createCard, uploadLocalImage"
+  - "src/main/services/search-service.ts: findSimilarCards, searchCards"
+  - "src/shared/logger/index.ts: createLogger"
+
+allowed_paths:
+  - "src/main/index.ts"
+  - "test/e2e/**"
+
+diff_budget: 2000
+
+out_of_scope:
+  - "Modifying any locked file, contract, schema, prompt, existing test file, or renderer UI source"
+  - "Adding new dependencies or modifying package.json / tsconfig*.json / knip.json / vitest.config.ts"
+  - "Touching %APPDATA%\\wordie or mutating C:\\Users\\luzeb\\Documents\\wordie-archive-2026-10-27\\"
+  - "Hardcoding any real card text from the archived v2 wordie.sqlite (spike/check_no_card_text.py)"
+  - "Using try/catch or .catch() in src/main/index.ts, console.* anywhere, JSON.parse, language regexes, or NODE_ENV/VITEST branches"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/*.yaml"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across all 4 tsconfigs (including test/e2e/**)"
+  - cmd: "npm run lint"
+    expect: "exit 0 (0 ESLint errors/warnings; files <= 300 lines, fns <= 60 lines, complexity <= 12, depth <= 3)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0 (0 dependency-cruiser violations)"
+  - cmd: "npm run knip"
+    expect: "exit 0 (0 unused exports/files/dependencies)"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (41/41 Vitest suites / 240/240 tests passing)"
+  - cmd: "npm run build"
+    expect: "exit 0 (clean renderer + main + preload Vite build)"
+  - cmd: "npx playwright test test/e2e --workers=1 --reporter=list --output=reports/playwright-results"
+    expect: "exit 0 (all E2E rehearsal and 6-page Electron smoke specs passing with zero uncaught page errors)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (checked=98 errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-701.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, diff <= 2000, 0 escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+
+escalate_if:
+  - "Wiring src/main/index.ts reveals a real defect in a renderer component, preload bridge, IPC handler, or locked contract that blocks Electron boot or any of the 6 pages"
+  - "Real M1 ONNX embedding or better-sqlite3 fails inside Electron runtime"
+  - "Any file exceeds 300 lines or total diff exceeds 2000"
+
+notes: >
+  Key technical details verified before drafting:
+  1. `src/main/index.ts` constraints:
+     - Not in `governance/boundary-allowlist.json`, so zero `try/catch`, zero `.catch()`, zero
+       `JSON.parse`, zero `console.*` (use `createLogger('main')`), zero `NODE_ENV`/`VITEST` checks.
+     - Support runtime env overrides:
+       * `WORDIE_USER_DATA_DIR`: if set & non-empty, call `app.setPath('userData', resolvedDir)`
+         before `app.whenReady()` and store `wordie.sqlite`, `images/`, `backups/` inside it.
+       * `WORDIE_EMBEDDER_CACHE_DIR` (and optional `WORDIE_EMBEDDER_LOCAL_ONLY === '1'`): if set &
+         non-empty, pass `embedder: { cacheDir, ...(localOnly ? { localFilesOnly: true } : {}) }`
+         to `registerIpcHandlers`.
+     - Pass explicit `promptsDir`: `app.isPackaged ? join(process.resourcesPath, 'prompts') : resolve(currentDir, '../../prompts')`
+       because `prompts.ts`'s `DEFAULT_PROMPTS_DIR` resolves 4 levels up from unbundled `src/`.
+     - Create `BrowserWindow` with `frame: false` (APP-1), `width: 1200`, `height: 800`,
+       `minWidth: 960`, `minHeight: 640`, `preload: preloadPath`, `contextIsolation: true`,
+       `nodeIntegration: false`, `sandbox: true`.
+     - Call `registerIpcHandlers(ipcMain, ...)` BEFORE `createMainWindow()` loads HTML so initial
+       renderer boot IPC (`ping`, `get-settings`, `get-dashboard-stats`, `window-control`) succeeds.
+     - Forward `mainWindow.on('maximize')` and `mainWindow.on('unmaximize')` via `sendEvent` on
+       `PUSH_CHANNELS.windowMaximized`.
+     - On `will-quit`: prevent default once, call `disposeIpc()`, then `void db.close().then(() => { app.quit(); })`.
+  2. `test/e2e/v2-rehearsal.spec.ts`:
+     - Always copy `C:\Users\luzeb\Documents\wordie-archive-2026-10-27\appdata-wordie\{wordie.sqlite,config.json}`
+       into a temp dir (`mkdtempSync`), hash the original `wordie.sqlite` before and after to prove
+       zero source mutation. If the local archive or `C:\Users\luzeb\Documents\wordie-spike-cache\hf\Xenova\paraphrase-multilingual-MiniLM-L12-v2\onnx\model_quantized.onnx`
+       is absent (e.g. CI runner), run the same rehearsal against a seeded synthetic v2 SQLite archive
+       so the test never skips silently on CI while running the full 1,066 -> 1,064 real-M1 rehearsal
+       locally!
+     - On real archive + local M1 cache: embed all 1,064 cards with real `embedBatch(..., { cacheDir: LOCAL_HF_CACHE, localFilesOnly: true })`
+       (set generous Playwright `test.setTimeout(180_000)`), verify all ADR-0009 report counts, verify
+       1,064 valid 384-d unit-normalized embeddings, verify FTS5 + `findSimilarCards` semantic query,
+       add 1 Daily Words card with a valid 1x1 PNG image via `uploadLocalImage` + `createCard`, then
+       run `exportBackup` -> `clearData({ confirm: true })` -> `importBackup` and assert byte-exact
+       restoration of all 1,065 cards (including SRS `state`, `lapses`, `intervalDays`, `easeFactor`),
+       598 tags, 2 review logs, 1 PNG image (exact SHA-256), 1,065 embeddings, and non-secret settings
+       (zero secret keys). Clean up temp dirs in `try/finally`.
+  3. `test/e2e/app-smoke.spec.ts` (and optional helper `test/e2e/electron-fixture.ts`):
+     - Always run against `dist-electron/main/index.js` (`_electron.launch({ args: ['.'], env: ... })`)
+       with isolated temp `WORDIE_USER_DATA_DIR` and `WORDIE_EMBEDDER_CACHE_DIR` (`LOCAL_HF_CACHE` +
+       `WORDIE_EMBEDDER_LOCAL_ONLY=1` when `LOCAL_M1_ONNX` exists).
+     - Attach `page.on('pageerror', ...)` and assert zero uncaught errors at test end.
+     - Exercise all 6 pages + SettingsModal end-to-end:
+       (a) SplashScreen (`APP-1`, `APP-2`, `APP-5`): frameless titlebar buttons visible, date/counters
+           rendered, click `Continue` -> `Dashboard` loads with zero error toasts.
+       (b) SettingsModal (`SET-1..6`, `DATA-1`, `S-609` `D1`): open with `Ctrl+,`, verify General/API/
+           Prompts (mandatory `SET-4` warning note)/Shortcuts/Taxonomy/Data tabs; on Data tab verify
+           empty-path Import Backup shows `"Backup archive path is required."`; run live UI v2 archive
+           import (using a temp seeded synthetic v2 SQLite + config.json + PNG image covering all 4
+           card kinds + tags + review log), verify `v2-import-report` displays, export `.wordie-backup.zip`,
+           clear all data via `ConfirmDialog`, and re-import that `.wordie-backup.zip`, verifying full
+           restoration before closing Settings.
+       (c) NewCardsPage (`NEW-1..4`): verify all 4 tabs, create a new `Useful Expression` card via form,
+           verify `FuzzyMatchList` displays real matches, click `+1` counter button.
+       (d) LibraryPage (`LIB-1..5`): navigate via sidebar/`Ctrl+2`, toggle Grid/Table, filter by kind,
+           open `CardPreviewModal` (verify details + similar cards, close via `Escape`), open `CardEditForm`
+           and save an edit.
+       (e) SearchResultsPage (`SRCH-1..3`): press `Ctrl+K`, enter query to see quick-search popup,
+           submit to open `SearchResultsPage` (including `type:useful_expression` and a CJK query).
+       (f) RevisionPage (`REV-1..6`): navigate via sidebar/`Ctrl+3`, verify due card loads, flip & grade
+           with `Space`, undo with `Ctrl+Z`, shuffle with `Ctrl+Tab`.
+       (g) PracticePage (`PRAC-1..4`, `RW-24`): navigate via sidebar/`Ctrl+4`, verify Rewrite / Pure Listener /
+           AI Version tabs and milestone progress bar, open/close `NewCardModal` via `Ctrl+N`, type & clear
+           draft via `Ctrl+Q`, submit a draft with unconfigured API key and verify typed `LLM_UNCONFIGURED`
+           error alert renders (never silent "no changes").
+  4. ESLint applies to `test/e2e/**`: keep every file <= 300 lines, every function <= 60 lines,
+     complexity <= 12, nesting <= 3, zero `console.*`, zero `JSON.parse`, zero language regexes,
+     zero `any`, zero `eslint-disable`. Split clean helper functions/files under `test/e2e/` as needed.
+  5. Do not commit; leave edits in the working tree for isolated verifier inspection.
