@@ -180,30 +180,29 @@ it('DATA-1: exports self-contained backup with optional path and surfaces errors
   ).toBe(true);
 });
 
-it('DATA-1: imports backup archive, renders restored counts, and refreshes dashboard stats', async () => {
+it('DATA-1: validates archivePath, imports backup archive, renders restored counts, and refreshes stats', async () => {
   const h = await openDataTab();
   const statsBefore = countCalls(h.calls, 'get-dashboard-stats');
 
   fireEvent.click(screen.getByRole('button', { name: 'Import Backup' }));
+  expect(screen.getByTestId('data-settings-error').textContent).toContain('required');
+  expect(payloadsFor(h.calls, 'import-data')).toHaveLength(0);
+
+  fireEvent.change(screen.getByLabelText('Backup archive path'), {
+    target: { value: 'D:\\backups\\v3.wordie-backup.zip' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Import Backup' }));
+
   const resultEl = await screen.findByTestId('import-backup-result');
   expect(resultEl.textContent).toContain('42 cards');
   expect(resultEl.textContent).toContain('18 tags');
   expect(resultEl.textContent).toContain('9 review logs');
   expect(resultEl.textContent).toContain('5 images');
-  expect(payloadsFor(h.calls, 'import-data')[0]).toEqual({});
+  expect(payloadsFor(h.calls, 'import-data')).toEqual([
+    { archivePath: 'D:\\backups\\v3.wordie-backup.zip' },
+  ]);
   await waitFor(() => {
     expect(countCalls(h.calls, 'get-dashboard-stats')).toBeGreaterThan(statsBefore);
-  });
-
-  fireEvent.change(screen.getByLabelText('Backup archive path (optional)'), {
-    target: { value: 'D:\\backups\\v3.wordie-backup.zip' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Import Backup' }));
-  await waitFor(() => {
-    expect(payloadsFor(h.calls, 'import-data')).toHaveLength(2);
-  });
-  expect(payloadsFor(h.calls, 'import-data')[1]).toEqual({
-    archivePath: 'D:\\backups\\v3.wordie-backup.zip',
   });
 });
 

@@ -146,7 +146,7 @@ export type IpcChannelMap = Readonly<{
     { archivePath: string; cardCount: number; imageCount: number }
   >;
   'import-data': Ipc<
-    { archivePath?: string },
+    { archivePath: string },
     { cardCount: number; tagCount: number; reviewLogCount: number; imageCount: number }
   >;
   'import-v2-archive': Ipc<{ sqlitePath: string; configJsonPath?: string }, V2ImportReport>;

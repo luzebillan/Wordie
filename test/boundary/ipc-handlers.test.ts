@@ -286,4 +286,14 @@ describe('AI unconfigured errors and zod boundary payload validation', () => {
     ];
     for (const [ch, p] of bad) expect(await h.fail(ch, p)).toBe('VALIDATION_ERROR');
   });
+
+  it('sanitizes unexpected throws in dispatchChannel', async () => {
+    const h = createHarness(() => {
+      throw new Error('secret C:\\private\\leak.db');
+    });
+    const res = await h.call('create-card', UE_CARD);
+    expect([res.ok, res.ok ? '' : res.error.code]).toEqual([false, 'VALIDATION_ERROR']);
+    const dump = res.ok ? '' : `${res.error.message} ${JSON.stringify(res.error)}`;
+    expect([dump.includes('secret'), dump.includes('leak.db')]).toEqual([false, false]);
+  });
 });

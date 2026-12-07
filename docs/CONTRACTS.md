@@ -271,7 +271,7 @@ export type PracticeRewriteResponse = {
 | `get-orphaned-glossary-tags` | `void` | `ReadonlyArray<TaxonomyTag & { cardCount: number }>` | `SET-6`, `F-046` |
 | `batch-migrate-glossary-tags`| `{ mappings: ReadonlyArray<{ from: TaxonomyTag; to: TaxonomyTag \| null }> }` | `{ updatedCards: number }` | `SET-6`, `F-046` |
 | `export-data` | `{ destinationPath?: string }` | `{ archivePath: string; cardCount: number; imageCount: number }` | `DATA-1`, `F-053` |
-| `import-data` | `{ archivePath?: string }` | `{ cardCount: number; tagCount: number; reviewLogCount: number; imageCount: number }` | `DATA-1`, `F-054` |
+| `import-data` | `{ archivePath: string }` | `{ cardCount: number; tagCount: number; reviewLogCount: number; imageCount: number }` | `DATA-1`, `F-054` |
 | `import-v2-archive` | `{ sqlitePath: string; configJsonPath?: string }` | `V2ImportReport` | `MIG-1..3` |
 | `clear-data` | `{ confirm: true }` | `{ cleared: true }` | `DATA-1`, `F-055` |
 | `window-control` | `{ action: 'minimize' \| 'toggle-maximize' \| 'close' \| 'is-maximized' }` | `{ isMaximized: boolean }` | `APP-1`, `F-047` |

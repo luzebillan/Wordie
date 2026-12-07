@@ -65,6 +65,7 @@ export type Result<T, E = DomainError> = OkResult<T> | ErrResult<E>;
 1. **Boundaries only (`src/main/boundary/**`, `src/renderer/boundary/ipc-client/**`):**
    - Only modules inside `**/boundary/**` (`governance/boundary-allowlist.json`) may use `try / catch` to trap third-party package exceptions (`better-sqlite3`, `fetch`, `node:fs`, `JSON.parse`, `@huggingface/transformers`, `electron-updater`, `ipcRenderer.invoke`).
    - Every `catch` block in a boundary **must** log the raw error via `src/shared/logger/` and return `err(<DomainError>)` (or, for an explicitly approved degraded path, return `ok(fallbackValue, ['<DegradedReason>'])`).
+   - Unexpected uncaught throws trapped by `boundary/ipc-handlers` `dispatchChannel` must log the raw `cause` server-side via `src/shared/logger/` and return a sanitized `VALIDATION_ERROR` without forwarding raw `cause.message` or filesystem paths to the renderer.
    - Empty `catch {}` blocks and `catch` blocks returning bare `[]`, `null`, `''`, or `{}` are banned across the entire repository by ESLint (`no-restricted-syntax`).
 2. **Forbidden outside boundaries (`src/domain/**`, `src/text/lang/**`, `src/main/services/**`, `src/renderer/pages/**`, `src/renderer/components/**`):**
    - `try / catch` and `.catch()` are banned by ESLint outside `**/boundary/**` and `test/**`.

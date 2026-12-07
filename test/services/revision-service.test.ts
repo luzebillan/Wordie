@@ -240,11 +240,11 @@ describe('cloze retry, error isolation, and circuit-breaker', () => {
     const srv = await startSrv((b) => {
       if (b.includes('flaky')) return ++h1 === 1 ? { status: 500, body: '{}' } : clozeRes('ok1');
       if (b.includes('broken')) return (++h2, { status: 503, body: '{}' });
-      return ++h3 === 1 ? clozeRes('late', 250) : clozeRes('ok3');
+      return ++h3 === 1 ? clozeRes('late', 1500) : clozeRes('ok3');
     });
     await setLlm(db, srv.url);
     const q = { activeCardId: u1.id, upcomingCardIds: [u2.id, u3.id] };
-    await syncF(db, q, { clozeTimeoutMs: 80 });
+    await syncF(db, q, { clozeTimeoutMs: 500 });
     const snap = ok(await syncRevisionPrefetch(db, { upcomingCardIds: [u1.id, u2.id, u3.id] }));
     const e2 = snap.entries.find((e) => e.cardId === u2.id);
     const sc =
