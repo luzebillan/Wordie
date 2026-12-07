@@ -133,13 +133,15 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-608b | Implement Settings modal core UI (`SettingsModal` wired in `Dashboard`: General & Algorithm settings, API validators, Prompts editor with mandatory `SET-4` warning banner, Shortcuts recorder; `SET-1..5`) | build | Neon | Neon (subagent) | S-608a | done |
 | S-608g | Raise `diffBudgetDefault` and `diffBudgetUi` ceilings to `5000` (owner-directed anti-code-golfing revision) and refresh `locked-manifest.json` | governance | Neon | Opus (or Neon → G6) | S-608b | done |
 | S-608c | Implement Settings Taxonomy & Data tabs (`GlossaryTaxonomyManager` CRUD/reorder/migrate/orphan-remap & `DataSettingsTab` Backup/Import/v2-Import/Clear behind `ConfirmDialog` wired into `SettingsModal`; `SET-6`, `DATA-1`) | build | Neon | Neon (subagent) | S-608b, S-608g | done |
-| G6 | Phase gate 6 | audit | Claude Opus | owner | S-605b, S-608c | ready |
+| G6 | Phase gate 6 | audit | Claude Opus (Pass A + Pass B) | owner | S-605b, S-608c | done |
+| S-609g | G6 remediation (governance): require `import-data` `archivePath` (`D1` Option c), widen `revision-service.test.ts` timeout budget (`D2` Option a), and document/test IPC throw sanitization (`N3`) | governance | Neon | Opus (or Neon → G7) | G6 | ready |
+| S-609 | G6 remediation (build): enforce required `archivePath` in `DataSettingsTab`/`DataSettingsSections` (`D1`), arm global shortcuts via `useLayoutEffect` in `useAppShell.ts` (`D2`), and sanitize `dispatchChannel` throws (`N3`) | build | Neon | Neon (subagent) | S-609g | todo |
 
 ## Phase 7: Cutover (goal: migration rehearsal, 100% parity verification, packaging, and v3.0.0 release)
 
 | ID | Title | Kind | Implementer | Verifier | Depends | Status |
 |---|---|---|---|---|---|---|
-| S-701 | Full v2→v3 import & backup round-trip rehearsal on a copy of the archived v2 dataset + Playwright E2E smoke suite across all 6 pages | build | Neon | Neon (subagent) | G6 | todo |
+| S-701 | Full v2→v3 import & backup round-trip rehearsal on a copy of the archived v2 dataset + Playwright E2E smoke suite across all 6 pages | build | Neon | Neon (subagent) | G6, S-609 | todo |
 | S-702 | Feature parity & requirement verification audit (`55/55` `FEATURE_INVENTORY.md` items and `57/57` `SPEC.md` requirements verified with `file:line` & test evidence) | research | Neon | Neon (subagent) | S-701 | todo |
 | S-703 | Production Electron build/packaging verification, cutover runbook, and `v3.0.0` release tag | ops | Neon | Opus (or Neon → G7) | S-702 | todo |
 | G7 | Final release gate | audit | Claude Opus | owner | S-703 | todo |
