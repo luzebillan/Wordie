@@ -49,31 +49,3 @@
 .quick-search-all {
   width: 100%;
 }
-.search-page {
-  padding: 16px;
-}
-.search-header h1,
-.search-summary,
-.search-card-title,
-.search-card-detail {
-  margin: 0;
-}
-.search-bar-panel,
-.search-batch,
-.search-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 12px;
-}
-.search-page-input {
-  flex: 1 1 280px;
-}
-.search-chips,
-.search-card-footer {
-  flex-wrap: wrap;
-}
-.search-card-meta {
-  font-size: 0.85rem;
-  opacity: 0.8;
-}

@@ -3,14 +3,9 @@ import type { CardEntity } from '../../shared/contracts/cards';
 import type { DomainError } from '../../shared/contracts/errors';
 import type { IpcChannelMap } from '../../shared/contracts/ipc';
 import type { PageSlotProps } from '../shell/types';
-import {
-  computeStageCounts,
-  filterLibraryCards,
-  INITIAL_LIBRARY_FILTER,
-  toNonEmptyIds,
-  type LibraryFilterState,
-} from './libraryFilters';
+import { computeStageCounts, filterLibraryCards, toNonEmptyIds } from './libraryFilters';
 import type { LibraryLayout } from './LibraryViews';
+import { useLibraryFilterSearch } from './useLibrarySearch';
 
 type TaxItem = IpcChannelMap['get-taxonomy-counts']['res'][number];
 type DeleteTarget = Readonly<{ ids: readonly [number, ...number[]]; label: string }>;
@@ -141,14 +136,27 @@ function useLibraryMutations(
 
 export function useLibraryWorkspace(props: PageSlotProps) {
   const data = useLibraryData(props.client, props.onReportResult);
-  const [filter, setFilter] = useState<LibraryFilterState>(INITIAL_LIBRARY_FILTER);
+  const [reloadTick, setReloadTick] = useState(0);
   const [layout, setLayout] = useState<LibraryLayout>('grid');
   const [previewCard, setPreviewCard] = useState<CardEntity | null>(null);
   const [editingCard, setEditingCard] = useState<CardEntity | null>(null);
-  const stageCounts = useMemo(() => computeStageCounts(data.cards, filter), [data.cards, filter]);
-  const visibleCards = useMemo(() => filterLibraryCards(data.cards, filter), [data.cards, filter]);
+  const { client, onReportResult, onRefreshStats, onNotify, submittedSearch } = props;
+  const fs = useLibraryFilterSearch(client, onReportResult, submittedSearch, reloadTick);
+  const baseCards = fs.searchActive ? fs.search.cards : data.cards;
+  const stageCounts = useMemo(
+    () => computeStageCounts(baseCards, fs.filter),
+    [baseCards, fs.filter],
+  );
+  const visibleCards = useMemo(
+    () => filterLibraryCards(baseCards, fs.filter),
+    [baseCards, fs.filter],
+  );
   const selection = useSelection(visibleCards);
-  const mutations = useLibraryMutations(props, data.reload, selection, (ids) => {
+  const reloadAll = useCallback(async () => {
+    await data.reload();
+    setReloadTick((n) => n + 1);
+  }, [data.reload]);
+  const mutations = useLibraryMutations(props, reloadAll, selection, (ids) => {
     setPreviewCard((prev) => (prev !== null && ids.includes(prev.id) ? null : prev));
     setEditingCard((prev) => (prev !== null && ids.includes(prev.id) ? null : prev));
   });
@@ -156,18 +164,19 @@ export function useLibraryWorkspace(props: PageSlotProps) {
     async (updated: CardEntity): Promise<void> => {
       setEditingCard(null);
       setPreviewCard((prev) => (prev !== null && prev.id === updated.id ? updated : prev));
-      await data.reload();
-      await props.onRefreshStats();
-      props.onNotify('info', `Updated "${updated.expression}".`);
+      await reloadAll();
+      await onRefreshStats();
+      onNotify('info', `Updated "${updated.expression}".`);
     },
-    [data.reload, props.onRefreshStats, props.onNotify],
+    [reloadAll, onRefreshStats, onNotify],
   );
   return {
     ...data,
     ...selection,
     ...mutations,
-    filter,
-    setFilter,
+    ...fs,
+    searchLoading: fs.search.loading,
+    searchError: fs.search.error,
     layout,
     setLayout,
     stageCounts,

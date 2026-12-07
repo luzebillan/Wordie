@@ -83,18 +83,20 @@ function LibraryContent({
   ws,
   onStartDrill,
 }: Readonly<{ ws: Ws; onStartDrill?: ((cardId: number) => void) | undefined }>): ReactElement {
-  if (ws.loadError !== null) {
+  const activeError = ws.searchActive ? ws.searchError : ws.loadError;
+  if (activeError !== null) {
     return (
       <div className="modal-alert" role="alert">
-        [{ws.loadError.code}] {ws.loadError.message}
+        [{activeError.code}] {activeError.message}
       </div>
     );
   }
-  if (ws.loading) return <p role="status">Loading library...</p>;
+  if (ws.searchActive && ws.searchLoading) return <p role="status">Searching cards...</p>;
+  if (!ws.searchActive && ws.loading) return <p role="status">Loading library...</p>;
   if (ws.visibleCards.length === 0) {
     return (
       <p data-testid="library-empty">
-        {ws.cards.length === 0
+        {!ws.searchActive && ws.cards.length === 0
           ? 'No cards in your library yet.'
           : 'No cards match the current filters.'}
       </p>
@@ -142,6 +144,7 @@ export function LibraryPage(props: PageSlotProps): ReactElement {
         stageCounts={ws.stageCounts}
         taxonomyCounts={ws.taxonomyCounts}
         onChange={ws.setFilter}
+        onSubmitSearch={ws.submitSearch}
       />
       <BatchToolbar ws={ws} />
       <LibraryContent ws={ws} onStartDrill={props.onStartDrill} />

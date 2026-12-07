@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../../src/renderer/App';
 import type { IpcClient } from '../../src/renderer/boundary/ipc-client';
@@ -242,12 +242,15 @@ describe('APP-3 & ADR-0008: routing, slots, and declared degraded banners', () =
     expect(screen.getByText(/intent_extraction_empty/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss embedder_unavailable notice' }));
     expect(screen.queryByText(/embedder_unavailable/)).toBeNull();
+    const nav = screen.getByRole('navigation', { name: 'Views' });
+    expect(within(nav).getAllByRole('button')).toHaveLength(4);
+    expect(screen.queryByRole('button', { name: 'Search Results' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Practice' }));
     expect(screen.getByTestId('page-slot').textContent).toBe('practice:');
     const search = screen.getByRole('searchbox', { name: 'Quick search' });
     fireEvent.change(search, { target: { value: 'idiom' } });
     fireEvent.submit(search.closest('form') as HTMLFormElement);
-    expect(screen.getByTestId('page-slot').textContent).toBe('search-results:idiom');
+    expect(screen.getByTestId('page-slot').textContent).toBe('library:idiom');
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     expect(screen.getByTestId('settings-slot').textContent).toBe('gemini-3.8-flash');
   });

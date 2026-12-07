@@ -175,8 +175,9 @@ it('REV-1/2/6: grades Space/F/H/E, requeues Forgot, and drills from Library/Sear
   expect(pay(h, 'get-card')).toContainEqual({ id: 2 });
   click('Back to Due Queue');
   await waitId('revision-card-1');
-  await drillFrom('Search Results', 'search-result-3', 'Drill step by step', 3, 'is:due');
+  await drillFrom('Library', 'library-card-3', 'Drill step by step', 3, 'Due only');
   expect(pay(h, 'get-card')).toContainEqual({ id: 3 });
+  expect(pay(h, 'search-cards')).toContainEqual({ query: 'is:due' });
 });
 it('REV-2/3/6: reverts via Ctrl+Z, shuffles via Ctrl+Tab, and reverses Glossary/Ready Version', async () => {
   const h = await mountRev([SEED[1], SEED[2], SEED[0]]);

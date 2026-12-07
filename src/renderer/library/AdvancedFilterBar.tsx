@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, SyntheticEvent } from 'react';
 import type { CardKind, SrsState, TaxonomyTag } from '../../shared/contracts/cards';
 import type { IpcChannelMap } from '../../shared/contracts/ipc';
 import { TaxonomyTagBadge, taxonomyTagKey } from '../components/TaxonomyTagBadge';
@@ -17,6 +17,7 @@ type FilterBarProps = Readonly<{
   stageCounts: Readonly<Record<SrsState, number>>;
   taxonomyCounts: readonly TaxItem[];
   onChange: (next: LibraryFilterState) => void;
+  onSubmitSearch: () => void;
 }>;
 const parseKind = (val: string): CardKind | 'all' =>
   CARD_KIND_OPTIONS.find(([kind]) => kind === val)?.[0] ?? 'all';
@@ -79,8 +80,65 @@ function TaxonomyFilterGroup(
   );
 }
 
+function SearchFilterRow(
+  p: Readonly<{
+    filter: LibraryFilterState;
+    patch: (next: Partial<LibraryFilterState>) => void;
+    onClear: () => void;
+    onSubmitSearch: () => void;
+  }>,
+): ReactElement {
+  const { filter, patch, onClear, onSubmitSearch } = p;
+  const handleSubmit = (event: SyntheticEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    onSubmitSearch();
+  };
+  return (
+    <form className="library-filter-row row-gap" onSubmit={handleSubmit}>
+      <input
+        type="search"
+        className="library-search-input"
+        aria-label="Filter library text"
+        placeholder="Search cards or operators: is:due, type:glossary, tag:Finance"
+        value={filter.query}
+        onChange={(e) => {
+          patch({ query: e.target.value });
+        }}
+      />
+      <button
+        type="button"
+        aria-pressed={filter.dueOnly}
+        onClick={() => {
+          patch({ dueOnly: !filter.dueOnly });
+        }}
+      >
+        Due only
+      </button>
+      <select
+        aria-label="Filter by card kind"
+        value={filter.kind}
+        onChange={(e) => {
+          patch({ kind: parseKind(e.target.value) });
+        }}
+      >
+        <option value="all">All kinds</option>
+        {CARD_KIND_OPTIONS.map(([kind, label]) => (
+          <option key={kind} value={kind}>
+            {label}
+          </option>
+        ))}
+      </select>
+      {hasActiveFilters(filter) ? (
+        <button type="button" onClick={onClear}>
+          Clear Filters
+        </button>
+      ) : null}
+    </form>
+  );
+}
+
 export function AdvancedFilterBar(p: FilterBarProps): ReactElement {
-  const { filter, stageCounts, taxonomyCounts, onChange } = p;
+  const { filter, stageCounts, taxonomyCounts, onChange, onSubmitSearch } = p;
   const activeKey = filter.tag !== null ? taxonomyTagKey(filter.tag) : null;
   const patch = (next: Partial<LibraryFilterState>) => {
     onChange({ ...filter, ...next });
@@ -90,37 +148,12 @@ export function AdvancedFilterBar(p: FilterBarProps): ReactElement {
   };
   return (
     <section className="library-filters col-gap" aria-label="Library filters">
-      <div className="library-filter-row row-gap">
-        <input
-          type="search"
-          className="library-search-input"
-          aria-label="Filter library text"
-          placeholder="Filter by expression, meaning, or tag..."
-          value={filter.query}
-          onChange={(e) => {
-            patch({ query: e.target.value });
-          }}
-        />
-        <select
-          aria-label="Filter by card kind"
-          value={filter.kind}
-          onChange={(e) => {
-            patch({ kind: parseKind(e.target.value) });
-          }}
-        >
-          <option value="all">All kinds</option>
-          {CARD_KIND_OPTIONS.map(([kind, label]) => (
-            <option key={kind} value={kind}>
-              {label}
-            </option>
-          ))}
-        </select>
-        {hasActiveFilters(filter) ? (
-          <button type="button" onClick={onClear}>
-            Clear Filters
-          </button>
-        ) : null}
-      </div>
+      <SearchFilterRow
+        filter={filter}
+        patch={patch}
+        onClear={onClear}
+        onSubmitSearch={onSubmitSearch}
+      />
       <StageFilterGroup
         active={filter.state}
         counts={stageCounts}

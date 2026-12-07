@@ -6,12 +6,14 @@ export type LibraryFilterState = Readonly<{
   state: SrsState | 'all';
   tag: TaxonomyTag | null;
   query: string;
+  dueOnly: boolean;
 }>;
 export const INITIAL_LIBRARY_FILTER: LibraryFilterState = {
   kind: 'all',
   state: 'all',
   tag: null,
   query: '',
+  dueOnly: false,
 };
 export const CARD_KIND_OPTIONS: ReadonlyArray<readonly [CardKind, string]> = [
   ['useful_expression', 'Useful Expressions'],
@@ -34,33 +36,14 @@ export const SRS_STATE_LABELS: Readonly<Record<SrsState, string>> = {
 };
 
 export const hasActiveFilters = (f: LibraryFilterState): boolean =>
-  f.kind !== 'all' || f.state !== 'all' || f.tag !== null || f.query.trim().length > 0;
+  f.kind !== 'all' || f.state !== 'all' || f.tag !== null || f.dueOnly || f.query.trim().length > 0;
 
-function collectSearchableFields(card: CardEntity): readonly string[] {
-  if (card.kind === 'useful_expression')
-    return [
-      card.expression,
-      card.definition,
-      card.style,
-      ...(card.nuance !== undefined ? [card.nuance] : []),
-      ...card.examples,
-    ];
-  if (card.kind === 'daily_word')
-    return [
-      card.expression,
-      ...card.candidates,
-      ...(card.promptZh !== undefined ? [card.promptZh] : []),
-      ...(card.imageFilename !== undefined ? [card.imageFilename] : []),
-    ];
-  if (card.kind === 'glossary')
-    return [
-      card.termCn,
-      card.termEn,
-      card.defCn,
-      card.defEn,
-      ...card.tags.map((t) => `${t.domain} / ${t.field}`),
-    ];
-  return [card.sourceZh, card.syntacticCategory, ...card.translationsEn];
+export function buildLibrarySearchQuery(filter: LibraryFilterState): string {
+  const trimmed = filter.query.trim();
+  if (!filter.dueOnly) return trimmed;
+  if (trimmed.length === 0) return 'is:due';
+  const hasDue = trimmed.split(/\s+/).some((tok) => tok.toLowerCase() === 'is:due');
+  return hasDue ? trimmed : `${trimmed} is:due`;
 }
 
 function matchesNonStateFilters(card: CardEntity, filter: LibraryFilterState): boolean {
@@ -70,10 +53,7 @@ function matchesNonStateFilters(card: CardEntity, filter: LibraryFilterState): b
     const key = taxonomyTagKey(filter.tag);
     if (!card.tags.some((t) => taxonomyTagKey(t) === key)) return false;
   }
-  const needle = filter.query.trim().toLowerCase();
-  return needle.length === 0
-    ? true
-    : collectSearchableFields(card).some((val) => val.toLowerCase().includes(needle));
+  return true;
 }
 
 export function computeStageCounts(

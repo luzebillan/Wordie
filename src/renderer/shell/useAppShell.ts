@@ -5,7 +5,14 @@ import type { DegradedReason, Result } from '../../shared/contracts/result';
 import type { AppSettings } from '../../shared/contracts/settings';
 import type { IpcClient } from '../boundary/ipc-client';
 import { matchGlobalShortcut, type GlobalShortcutId } from './shortcuts';
-import type { DashboardStats, DashboardView, ToastItem, ToastKind, UpdaterBarState } from './types';
+import type {
+  DashboardStats,
+  DashboardView,
+  SubmittedSearch,
+  ToastItem,
+  ToastKind,
+  UpdaterBarState,
+} from './types';
 
 function reduceUpdaterEvent(prev: UpdaterBarState, event: UpdaterEvent): UpdaterBarState {
   if (event.type === 'update-available') {
@@ -171,9 +178,18 @@ function useShellIpcActions(
 function useViewNav() {
   const [activeView, setActiveViewRaw] = useState<DashboardView>('new-cards');
   const [drillCardId, setDrillCardId] = useState<number | null>(null);
+  const [submittedSearch, setSubmittedSearch] = useState<SubmittedSearch | null>(null);
+  const searchSeq = useRef(0);
   const setActiveView = useCallback((view: DashboardView) => {
     setDrillCardId(null);
+    setSubmittedSearch(null);
     setActiveViewRaw(view);
+  }, []);
+  const openSearchInLibrary = useCallback((query: string) => {
+    searchSeq.current += 1;
+    setDrillCardId(null);
+    setSubmittedSearch({ query, seq: searchSeq.current });
+    setActiveViewRaw('library');
   }, []);
   const startDrill = useCallback((cardId: number) => {
     setDrillCardId(cardId);
@@ -182,11 +198,19 @@ function useViewNav() {
   const clearDrill = useCallback(() => {
     setDrillCardId(null);
   }, []);
-  return { activeView, drillCardId, setActiveView, startDrill, clearDrill };
+  return {
+    activeView,
+    drillCardId,
+    submittedSearch,
+    setActiveView,
+    openSearchInLibrary,
+    startDrill,
+    clearDrill,
+  };
 }
 
 export function useAppShell(client: IpcClient) {
-  const nav = useViewNav();
+  const { openSearchInLibrary, ...nav } = useViewNav();
   const [searchQuery, setSearchQuery] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -224,7 +248,7 @@ export function useAppShell(client: IpcClient) {
     setSearchQuery,
     submitSearch: (q: string) => {
       setSearchQuery(q);
-      nav.setActiveView('search-results');
+      openSearchInLibrary(q);
     },
     dismissSplash: () => {
       boot.setShowSplash(false);

@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { matchesTagFilters, parseSearchQuery } from '../../src/domain/search';
 import { App } from '../../src/renderer/App';
 import type { IpcClient } from '../../src/renderer/boundary/ipc-client';
 import type { DashboardStats } from '../../src/renderer/shell/types';
@@ -12,47 +13,27 @@ import type { AppSettings, PromptId, ShortcutId } from '../../src/shared/contrac
 const mapEmpty = (csv: string) => Object.fromEntries(csv.split(',').map((k) => [k, '']));
 const SHORTCUTS = {
   ...(mapEmpty(
-    'nav.newCards,nav.library,nav.revision,nav.practice,nav.search,nav.settings,modal.close,' +
-      'card.submit,card.clear,card.new,practice.clear,revision.flip,revision.forget,revision.hard,' +
-      'revision.easy,revision.undo,revision.shuffle,revision.edit,revision.save,revision.cancel,' +
-      'tab.usefulExpressions,tab.dailyWords,tab.glossary,tab.readyVersions',
+    'nav.newCards,nav.library,nav.revision,nav.practice,nav.search,nav.settings,modal.close',
   ) as Record<ShortcutId, string>),
   'nav.library': 'Ctrl+2',
   'modal.close': 'Escape',
 };
-const PROMPTS = mapEmpty(
-  'generate-expression,generate-daily-word,generate-glossary,generate-ready-version,' +
-    'generate-revision-cloze,practice-pure-listener,practice-ai-version,rewrite-pass-a,rewrite-pass-b',
-) as Record<PromptId, string>;
-const SETTINGS: AppSettings = {
-  skipSplashScreen: true,
-  theme: 'light',
-  themeColor: 'monochrome',
-  autoDownloadUpdates: false,
-  sketchEngineUrl: 'https://api.sketchengine.eu/bonito/run.cgi',
-  sketchEngineKey: '',
-  sketchEngineValidUntil: '',
-  aiUrl: 'https://bboluo.com/v1',
-  aiKey: 'k',
-  aiModel: 'gemini-3.8-flash',
-  semanticMatchDistance: 1.4,
-  rewriteDivider: 20,
-  practiceUsageCount: 0,
-  customPrompts: {},
-  customShortcuts: SHORTCUTS,
-};
+const PROMPTS = {} as Record<PromptId, string>;
+const S1 = { skipSplashScreen: true, theme: 'light' as const, themeColor: 'monochrome' };
+const S2 = { autoDownloadUpdates: false, sketchEngineUrl: '', sketchEngineKey: '' };
+const S3 = { sketchEngineValidUntil: '', aiUrl: 'https://bboluo.com/v1', aiKey: 'k' };
+const S4 = { aiModel: 'gemini-3.8-flash', semanticMatchDistance: 1.4, rewriteDivider: 20 };
+const S5 = { practiceUsageCount: 0, customPrompts: {}, customShortcuts: SHORTCUTS };
+const SETTINGS: AppSettings = { ...S1, ...S2, ...S3, ...S4, ...S5 };
+const ISO = '2026-11-01T00:00:00.000Z';
+const B1 = { languagePair: 'zh-en' as const, encounterCount: 2, useCount: 1, manualReviewCount: 0 };
+const B2 = { repetitions: 1, intervalDays: 3, easeFactor: 2.5, lapses: 0 };
 const BASE = {
-  languagePair: 'zh-en' as const,
-  encounterCount: 2,
-  useCount: 1,
-  manualReviewCount: 0,
-  repetitions: 1,
-  intervalDays: 3,
-  easeFactor: 2.5,
-  lapses: 0,
+  ...B1,
+  ...B2,
   nextReviewDate: '2026-12-05T00:00:00.000Z',
-  createdAt: '2026-11-01T00:00:00.000Z',
-  updatedAt: '2026-11-01T00:00:00.000Z',
+  createdAt: ISO,
+  updatedAt: ISO,
 };
 const mk = <T extends object>(id: number, state: 0 | 1 | 2 | 3, extra: T) => ({
   ...BASE,
@@ -60,12 +41,14 @@ const mk = <T extends object>(id: number, state: 0 | 1 | 2 | 3, extra: T) => ({
   state,
   ...extra,
 });
+const NOW = '2026-12-06T00:00:00.000Z';
 const CARD_DW: DailyWordCard = mk(2, 1, {
   kind: 'daily_word' as const,
   expression: 'brisk / crisp',
   meaning: '清凉',
   promptZh: '清凉',
   candidates: ['brisk', 'crisp'] as readonly [string, ...string[]],
+  nextReviewDate: '2026-12-20T00:00:00.000Z',
 });
 const SEED: readonly CardEntity[] = [
   mk(1, 0, {
@@ -99,8 +82,7 @@ const SEED: readonly CardEntity[] = [
 const TAX = [{ domain: 'Finance', field: 'Markets', sortOrder: 0, cardCount: 1 }] as const;
 type Call = Readonly<{ channel: IpcChannel; payload: unknown }>;
 type Opts = Readonly<{ failGetCards?: boolean }>;
-
-function buildStats(cards: readonly CardEntity[]): DashboardStats {
+const buildStats = (cards: readonly CardEntity[]): DashboardStats => {
   const c = (k: CardEntity['kind']) => {
     const t = cards.filter((item) => item.kind === k).length;
     return { total: t, due: t, reviewedToday: 0 };
@@ -112,8 +94,19 @@ function buildStats(cards: readonly CardEntity[]): DashboardStats {
     ready_version: c('ready_version'),
   };
   return { dueCount: cards.length, reviewedTodayCount: 0, totalCards: cards.length, byKind };
-}
-
+};
+const searchSeed = (cards: readonly CardEntity[], raw: string, limit?: number) => {
+  const q = parseSearchQuery(raw);
+  const needle = q.text.toLowerCase();
+  const hit = (c: CardEntity) =>
+    (q.kind === undefined || c.kind === q.kind) &&
+    (q.state === undefined || c.state === q.state) &&
+    (!q.isDue || c.nextReviewDate <= NOW) &&
+    matchesTagFilters(c, q.tags) &&
+    (needle === '' || `${c.expression}\0${c.meaning}`.toLowerCase().includes(needle));
+  const out = cards.filter(hit);
+  return limit !== undefined ? out.slice(0, limit) : out;
+};
 function createHarness(opts?: Opts) {
   let cards: CardEntity[] = [...SEED];
   const calls: Call[] = [];
@@ -129,20 +122,24 @@ function createHarness(opts?: Opts) {
     'get-taxonomy-counts': ok(TAX),
     'find-similar-cards': ok([{ card: CARD_DW, similarity: 0.88 }]),
   };
-  const dispatch = (ch: IpcChannel, p: unknown): Result<unknown> => {
-    if (ch === 'get-dashboard-stats') return ok(buildStats(cards));
-    if (ch === 'get-cards')
-      return opts?.failGetCards === true
+  const rpc: Partial<Record<IpcChannel, (p: unknown) => Result<unknown>>> = {
+    'get-dashboard-stats': () => ok(buildStats(cards)),
+    'get-cards': () =>
+      opts?.failGetCards === true
         ? err({ code: 'DB_ERROR', action: 'get-cards', message: 'Disk offline' })
-        : ok([...cards]);
-    if (ch === 'delete-cards') {
-      const ids = (p as IpcChannelMap['delete-cards']['req']).ids;
+        : ok([...cards]),
+    'search-cards': (p) => {
+      const req = p as IpcChannelMap['search-cards']['req'];
+      return ok(searchSeed(cards, req.query, req.limit));
+    },
+    'delete-cards': (p) => {
+      const { ids } = p as IpcChannelMap['delete-cards']['req'];
       const before = cards.length;
       cards = cards.filter((item) => !ids.includes(item.id));
       return ok({ deletedCount: before - cards.length });
-    }
-    if (ch === 'reset-cards-progress') {
-      const ids = (p as IpcChannelMap['reset-cards-progress']['req']).ids;
+    },
+    'reset-cards-progress': (p) => {
+      const { ids } = p as IpcChannelMap['reset-cards-progress']['req'];
       let resetCount = 0;
       cards = cards.map((item) => {
         if (!ids.includes(item.id)) return item;
@@ -150,14 +147,15 @@ function createHarness(opts?: Opts) {
         return { ...item, state: 0, repetitions: 0, intervalDays: 0, lapses: 0, easeFactor: 2.5 };
       });
       return ok({ resetCount });
-    }
-    return staticRes[ch] ?? err({ code: 'NOT_FOUND', entity: 'card', id: ch, message: ch });
+    },
   };
   const invoke: IpcClient['invoke'] = (channel, ...args) => {
     calls.push({ channel, payload: args[0] });
-    return Promise.resolve(
-      dispatch(channel, args[0]) as Result<IpcChannelMap[typeof channel]['res']>,
-    );
+    const res =
+      rpc[channel]?.(args[0]) ??
+      staticRes[channel] ??
+      err({ code: 'NOT_FOUND', entity: 'card', id: channel, message: channel });
+    return Promise.resolve(res as Result<IpcChannelMap[typeof channel]['res']>);
   };
   return {
     client: { invoke, onWindowMaximized: noop, onUpdaterEvent: noop, onRevisionClozeEvent: noop },
@@ -221,11 +219,22 @@ describe('LIB-1, LIB-2 & LIB-4: Grid/Table, filters, and CardPreviewModal', () =
     click('Finance / Markets (1)');
     expect([hasCard(3), hasCard(4)]).toEqual([true, false]);
     click('Finance / Markets (1)');
+    click('Due only');
+    expect(screen.getByRole('button', { name: 'Due only' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    await waitFor(() => {
+      expect([hasCard(1), hasCard(2), hasCard(3)]).toEqual([true, false, true]);
+    });
+    click('Due only');
+    await screen.findByTestId('library-card-2');
     const q = screen.getByLabelText('Filter library text');
     fireEvent.change(q, { target: { value: '清凉' } });
-    expect([hasCard(1), hasCard(2)]).toEqual([false, true]);
+    await waitFor(() => {
+      expect([hasCard(1), hasCard(2)]).toEqual([false, true]);
+    });
     fireEvent.change(q, { target: { value: 'zzz' } });
-    expect(screen.getByTestId('library-empty').textContent).toContain('match');
+    expect((await screen.findByTestId('library-empty')).textContent).toContain('match');
   });
 });
 

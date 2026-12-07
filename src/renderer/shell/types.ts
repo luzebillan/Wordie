@@ -4,7 +4,8 @@ import type { DegradedReason, Result } from '../../shared/contracts/result';
 import type { AppSettings } from '../../shared/contracts/settings';
 import type { IpcClient } from '../boundary/ipc-client';
 
-export type DashboardView = 'new-cards' | 'library' | 'search-results' | 'revision' | 'practice';
+export type DashboardView = 'new-cards' | 'library' | 'revision' | 'practice';
+export type SubmittedSearch = Readonly<{ query: string; seq: number }>;
 export type DashboardStats = IpcChannelMap['get-dashboard-stats']['res'];
 export type ToastKind = 'error' | 'info';
 export type ToastItem = Readonly<{
@@ -27,6 +28,7 @@ export type PageSlotProps = Readonly<{
   settings: AppSettings | null;
   stats: DashboardStats | null;
   searchQuery: string;
+  submittedSearch?: SubmittedSearch | null;
   onNavigate: (view: DashboardView) => void;
   onSearchSubmit: (query: string) => void;
   onReportResult: <T>(result: Result<T>) => void;

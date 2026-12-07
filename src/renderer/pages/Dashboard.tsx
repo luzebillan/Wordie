@@ -16,7 +16,6 @@ type DashboardProps = Readonly<{
 const TITLES: Readonly<Record<DashboardView, string>> = {
   'new-cards': 'New Cards',
   library: 'Library',
-  'search-results': 'Search Results',
   revision: 'Revision',
   practice: 'Practice',
 };
@@ -55,6 +54,7 @@ export function Dashboard(props: DashboardProps): ReactElement {
     settings: shell.settings,
     stats: shell.stats,
     searchQuery: shell.searchQuery,
+    submittedSearch: shell.submittedSearch,
     onNavigate: shell.setActiveView,
     onSearchSubmit: shell.submitSearch,
     onReportResult: shell.reportResult,
@@ -74,9 +74,6 @@ export function Dashboard(props: DashboardProps): ReactElement {
         ) : (
           <section aria-label={TITLES[shell.activeView]}>
             <h1>{TITLES[shell.activeView]}</h1>
-            {shell.activeView === 'search-results' && shell.searchQuery.length > 0 ? (
-              <p data-testid="active-search-query">Query: {shell.searchQuery}</p>
-            ) : null}
             {shell.stats !== null ? <p>Total cards: {shell.stats.totalCards}</p> : null}
           </section>
         )}

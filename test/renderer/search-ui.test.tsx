@@ -11,46 +11,31 @@ import { err, ok, type DegradedReason, type Result } from '../../src/shared/cont
 import type { AppSettings, PromptId, ShortcutId } from '../../src/shared/contracts/settings';
 
 const SHORTCUTS = {
-  'nav.newCards': '',
-  'nav.library': '',
-  'nav.revision': '',
-  'nav.practice': '',
-  'nav.settings': '',
+  ...Object.fromEntries(
+    'nav.newCards,nav.library,nav.revision,nav.practice,nav.settings'
+      .split(',')
+      .map((k) => [k, '']),
+  ),
   'nav.search': 'Ctrl+K',
   'modal.close': 'Escape',
 } as Record<ShortcutId, string>;
-const SETTINGS: AppSettings = {
-  skipSplashScreen: true,
-  theme: 'light',
-  themeColor: 'indigo',
-  autoDownloadUpdates: false,
-  sketchEngineUrl: 'https://api.sketchengine.eu/bonito/run.cgi',
-  sketchEngineKey: '',
-  sketchEngineValidUntil: '',
-  aiUrl: 'https://bboluo.com/v1',
-  aiKey: 'k',
-  aiModel: 'gemini-3.8-flash',
-  semanticMatchDistance: 1.4,
-  rewriteDivider: 20,
-  practiceUsageCount: 0,
-  customPrompts: {},
-  customShortcuts: SHORTCUTS,
-};
+const S1 = { skipSplashScreen: true, theme: 'light' as const, themeColor: 'indigo' };
+const S2 = { autoDownloadUpdates: false, sketchEngineUrl: '', sketchEngineKey: '' };
+const S3 = { sketchEngineValidUntil: '', aiUrl: 'https://bboluo.com/v1', aiKey: 'k' };
+const S4 = { aiModel: 'gemini-3.8-flash', semanticMatchDistance: 1.4, rewriteDivider: 20 };
+const S5 = { practiceUsageCount: 0, customPrompts: {}, customShortcuts: SHORTCUTS };
+const SETTINGS: AppSettings = { ...S1, ...S2, ...S3, ...S4, ...S5 };
 const NOW = '2026-12-02T00:00:00.000Z';
+const B0 = { languagePair: 'zh-en' as const, encounterCount: 1, useCount: 2, manualReviewCount: 0 };
+const B1 = { easeFactor: 2.5, lapses: 0, createdAt: NOW, updatedAt: NOW };
 const base = (id: number, state: 0 | 1 | 2 | 3, due: boolean) => ({
+  ...B0,
+  ...B1,
   id,
-  languagePair: 'zh-en' as const,
-  encounterCount: 1,
-  useCount: 2,
-  manualReviewCount: 0,
   state,
   repetitions: state === 0 ? 0 : 2,
   intervalDays: state === 0 ? 0 : 5,
-  easeFactor: 2.5,
-  lapses: 0,
   nextReviewDate: due ? '2026-12-01T00:00:00.000Z' : '2026-12-10T00:00:00.000Z',
-  createdAt: NOW,
-  updatedAt: NOW,
 });
 const SEED: readonly CardEntity[] = [
   {
@@ -120,41 +105,44 @@ function createHarness(opts?: Opts) {
   const fixed: Partial<Record<IpcChannel, Result<unknown>>> = {
     ping: ok('pong'),
     'window-control': ok({ isMaximized: false }),
+    'get-taxonomy-counts': ok([]),
     'get-settings': ok({
       settings: SETTINGS,
       defaultPrompts: {} as Record<PromptId, string>,
       defaultShortcuts: SHORTCUTS,
     }),
   };
-  const dispatch = (ch: IpcChannel, p: unknown): Result<unknown> => {
-    if (ch === 'get-dashboard-stats') return ok(makeStats(cards));
-    if (ch === 'get-random-cards') return ok(cards.slice(0, 2));
-    if (ch === 'find-similar-cards')
-      return ok(cards[0] !== undefined ? [{ card: cards[0], similarity: 0.91 }] : []);
-    if (ch === 'search-cards') {
+  const rpc: Partial<Record<IpcChannel, (p: unknown) => Result<unknown>>> = {
+    'get-dashboard-stats': () => ok(makeStats(cards)),
+    'get-cards': () => ok([...cards]),
+    'get-random-cards': () => ok(cards.slice(0, 2)),
+    'find-similar-cards': () =>
+      ok(cards[0] !== undefined ? [{ card: cards[0], similarity: 0.91 }] : []),
+    'search-cards': (p) => {
       if (opts?.failSearch === true)
         return err({ code: 'DB_ERROR', action: 'search-cards', message: 'FTS index offline' });
       const req = p as IpcChannelMap['search-cards']['req'];
       return ok(queryCards(cards, req.query, req.limit), opts?.degraded);
-    }
-    if (ch === 'reset-cards-progress') {
+    },
+    'reset-cards-progress': (p) => {
       const { ids } = p as IpcChannelMap['reset-cards-progress']['req'];
       cards = cards.map((c) => (ids.includes(c.id) ? { ...c, state: 0, repetitions: 0 } : c));
       return ok({ resetCount: ids.length });
-    }
-    if (ch === 'delete-cards') {
+    },
+    'delete-cards': (p) => {
       const { ids } = p as IpcChannelMap['delete-cards']['req'];
       const before = cards.length;
       cards = cards.filter((c) => !ids.includes(c.id));
       return ok({ deletedCount: before - cards.length });
-    }
-    return fixed[ch] ?? err({ code: 'NOT_FOUND', entity: 'card', id: ch, message: ch });
+    },
   };
   const invoke: IpcClient['invoke'] = (channel, ...args) => {
     calls.push({ channel, payload: args[0] });
-    return Promise.resolve(
-      dispatch(channel, args[0]) as Result<IpcChannelMap[typeof channel]['res']>,
-    );
+    const res =
+      rpc[channel]?.(args[0]) ??
+      fixed[channel] ??
+      err({ code: 'NOT_FOUND', entity: 'card', id: channel, message: channel });
+    return Promise.resolve(res as Result<IpcChannelMap[typeof channel]['res']>);
   };
   return {
     client: { invoke, onWindowMaximized: noop, onUpdaterEvent: noop, onRevisionClozeEvent: noop },
@@ -165,13 +153,16 @@ function createHarness(opts?: Opts) {
 const clickBtn = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const btnIn = (el: HTMLElement, name: string) =>
   fireEvent.click(within(el).getByRole('button', { name }));
+const submitInput = (el: HTMLElement, value: string) => {
+  fireEvent.change(el, { target: { value } });
+  fireEvent.submit(el.closest('form') as HTMLFormElement);
+};
 async function mountApp(opts?: Opts) {
   const h = createHarness(opts);
   render(<App client={h.client} renderPage={renderWorkspacePage} />);
   await screen.findByRole('navigation', { name: 'Views' });
   return h;
 }
-
 afterEach(cleanup);
 
 describe('SRCH-1: global Ctrl+K quick-search popup', () => {
@@ -217,58 +208,66 @@ describe('SRCH-1: global Ctrl+K quick-search popup', () => {
     expect(screen.queryByTestId('quick-search-popup')).toBeNull();
     fireEvent.focus(search);
     fireEvent.submit(search.closest('form') as HTMLFormElement);
-    expect(await screen.findByRole('region', { name: 'Search Results' })).toBeTruthy();
-    expect(await screen.findByTestId('search-result-101')).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'Library' })).toBeTruthy();
+    expect(await screen.findByTestId('library-card-101')).toBeTruthy();
   });
 });
 
-describe('SRCH-2: SearchResultsPage operators, tag helper, degraded notice, and errors', () => {
-  it('supports operator chips, tag helper, degraded notice, and explicit search errors', async () => {
+describe('SRCH-2: Library unified search, Due only, operators, degraded notice, and errors', () => {
+  it('supports Due only, operators, clean Library nav reset, degraded notice, and errors', async () => {
     await mountApp({ degraded: ['embedder_unavailable'] });
-    clickBtn('Search Results');
-    expect(screen.getByTestId('search-empty').textContent).toContain('keyword or operator');
-    clickBtn('is:due');
-    await screen.findByTestId('search-result-1');
-    expect(screen.getByTestId('search-result-3')).toBeTruthy();
-    expect(screen.queryByTestId('search-result-2')).toBeNull();
+    clickBtn('Library');
+    await screen.findByTestId('library-grid');
+    clickBtn('Due only');
+    await screen.findByTestId('library-card-1');
+    expect(screen.getByTestId('library-card-3')).toBeTruthy();
+    expect(screen.queryByTestId('library-card-2')).toBeNull();
     expect(screen.getByText(/embedder_unavailable/)).toBeTruthy();
-    clickBtn('type:glossary');
+    const input = screen.getByLabelText('Filter library text');
+    submitInput(input, 'type:glossary');
     await waitFor(() => {
-      expect(screen.queryByTestId('search-result-1')).toBeNull();
+      expect(screen.queryByTestId('library-card-1')).toBeNull();
     });
-    expect(screen.getByTestId('search-result-3').textContent).toContain('Finance / Markets');
-    clickBtn('tag:');
-    const input = screen.getByRole('searchbox', { name: 'Search cards query' });
-    expect(document.activeElement).toBe(input);
-    fireEvent.change(input, { target: { value: 'tag:Finance' } });
-    clickBtn('Search');
-    await screen.findByTestId('search-result-3');
+    expect(screen.getByTestId('library-card-3').textContent).toContain('Finance / Markets');
+    submitInput(input, 'tag:Finance');
+    await screen.findByTestId('library-card-3');
+    submitInput(screen.getByRole('searchbox', { name: 'Quick search' }), 'yield');
+    await screen.findByTestId('library-card-3');
+    expect(screen.queryByTestId('library-card-2')).toBeNull();
+    clickBtn('Library');
+    await screen.findByTestId('library-card-2');
     cleanup();
     await mountApp({ failSearch: true });
-    const quick = screen.getByRole('searchbox', { name: 'Quick search' });
-    fireEvent.focus(quick);
-    fireEvent.change(quick, { target: { value: 'yield' } });
-    const popup = await screen.findByTestId('quick-search-popup');
-    expect(await within(popup).findByRole('alert')).toBeTruthy();
-    clickBtn('Search Results');
-    clickBtn('is:due');
+    const qErr = screen.getByRole('searchbox', { name: 'Quick search' });
+    fireEvent.focus(qErr);
+    fireEvent.change(qErr, { target: { value: 'yield' } });
+    expect(
+      await within(await screen.findByTestId('quick-search-popup')).findByRole('alert'),
+    ).toBeTruthy();
+    clickBtn('Library');
+    clickBtn('Due only');
     const alerts = await screen.findAllByRole('alert');
     expect(alerts.some((el) => el.textContent.includes('[DB_ERROR] FTS index offline'))).toBe(true);
   });
 });
 
-describe('SRCH-3: SearchResultsPage preview, batch SRS reset, and confirmed delete', () => {
+describe('SRCH-3: Library searched results preview, batch SRS reset, and confirmed delete', () => {
   it('previews cards, resets selected SRS, and guards batch delete with ConfirmDialog', async () => {
     const h = await mountApp();
-    clickBtn('Search Results');
-    clickBtn('is:due');
-    await screen.findByTestId('search-result-1');
+    clickBtn('Library');
+    await screen.findByTestId('library-grid');
+    clickBtn('Due only');
+    await waitFor(() => {
+      expect(screen.queryByTestId('library-card-2')).toBeNull();
+    });
+    await screen.findByTestId('library-card-1');
     clickBtn('Preview yield curve');
-    const preview = await screen.findByRole('dialog', { name: 'Card preview' });
-    expect(preview.textContent).toContain('Bond return across maturities');
+    expect((await screen.findByRole('dialog', { name: 'Card preview' })).textContent).toContain(
+      'Bond return across maturities',
+    );
     fireEvent.keyDown(window, { key: 'Escape' });
-    clickBtn('Select All');
-    const bar = screen.getByRole('toolbar', { name: 'Search batch actions' });
+    clickBtn('Select Visible');
+    const bar = screen.getByRole('toolbar', { name: 'Batch actions' });
     expect(bar.textContent).toContain('2 selected');
     btnIn(bar, 'Reset Selected SRS');
     await waitFor(() => {
@@ -282,7 +281,7 @@ describe('SRCH-3: SearchResultsPage preview, batch SRS reset, and confirmed dele
     clickBtn('Delete Selected');
     btnIn(screen.getByRole('alertdialog'), 'Delete');
     await waitFor(() => {
-      expect(screen.queryByTestId('search-result-1')).toBeNull();
+      expect(screen.queryByTestId('library-card-1')).toBeNull();
     });
     expect(h.calls).toContainEqual({ channel: 'delete-cards', payload: { ids: [1] } });
     expect(screen.getByText(/Deleted 1 card/)).toBeTruthy();

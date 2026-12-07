@@ -176,6 +176,11 @@ describe('FTS5 CJK unigram, Latin diacritic, and syncCardsFts', () => {
     const q = (query: string) => fts({ query });
     expect([await q('cafe'), await q('智')]).toEqual([[uCard.id], [gCard.id]]);
     expect([await q('人工智能'), await q('CompSci')]).toEqual([[gCard.id], [gCard.id]]);
+    expect([await q('caf'), await q('resum'), await q('comp')]).toEqual([
+      [uCard.id],
+      [uCard.id],
+      [gCard.id],
+    ]);
     const sf: C.FtsSearchParams = { query: '', kind: 'glossary', tag: TAG_ML, dueBeforeIso: T1 };
     expect(await fts({ ...sf, limit: 5 })).toEqual([gCard.id]);
     expect(await C.searchCardsFts(db, { query: '!!!' })).toStrictEqual(ok([]));

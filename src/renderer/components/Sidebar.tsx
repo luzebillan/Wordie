@@ -23,7 +23,6 @@ const NAV_ITEMS: readonly (readonly [DashboardView, string])[] = [
   ['library', 'Library'],
   ['revision', 'Revision'],
   ['practice', 'Practice'],
-  ['search-results', 'Search Results'],
 ];
 
 function useOutsideClick(

@@ -142,18 +142,19 @@ export async function verifySearchFlow(page: Page): Promise<void> {
   await expect(popup.getByTestId('quick-search-item-10')).toBeVisible();
 
   await quickInput.press('Enter');
-  await expect(page.locator('main[data-view="search-results"]')).toBeVisible();
-  await expect(page.getByTestId('search-result-10')).toBeVisible();
+  await expect(page.locator('main[data-view="library"]')).toBeVisible();
+  await expect(page.getByTestId('library-card-10')).toBeVisible();
+  await expect(page.getByTestId('library-card-5')).toHaveCount(0);
 
-  const queryInput = page.getByLabel('Search cards query');
+  const queryInput = page.getByLabel('Filter library text');
   await queryInput.fill('type:useful_expression');
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
-  await expect(page.getByTestId('search-result-10')).toBeVisible();
-  await expect(page.getByTestId('search-result-5')).toHaveCount(0);
+  await queryInput.press('Enter');
+  await expect(page.getByTestId('library-card-10')).toBeVisible();
+  await expect(page.getByTestId('library-card-5')).toHaveCount(0);
 
   await queryInput.fill('光子');
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
-  await expect(page.getByTestId('search-result-5')).toBeVisible();
+  await queryInput.press('Enter');
+  await expect(page.getByTestId('library-card-5')).toBeVisible();
 }
 
 export async function verifyRevisionFlow(page: Page): Promise<void> {

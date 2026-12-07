@@ -272,7 +272,7 @@ export const searchCardsFts = (db: DbHandle, p: FtsSearchParams): CardsRes => {
   const toks = isEmpty(p) ? [] : zhLanguagePack.ftsTokens(p.query);
   return toks.length === 0
     ? Promise.resolve(ok([]))
-    : queryAndHydrate(db, 'search_cards_fts', p, toks.map((t) => `"${t}"`).join(' '));
+    : queryAndHydrate(db, 'search_cards_fts', p, toks.map((t) => `"${t}"*`).join(' '));
 };
 export const listCardEmbeddings = (db: DbHandle): Res<readonly CardEmbeddingRow[]> =>
   tryRes('list_card_embeddings', async () => {

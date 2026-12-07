@@ -14,7 +14,7 @@ Wordie is a personal, offline-first desktop app for building and actively using 
 ### Application shell and window lifecycle (`APP`)
 - **APP-1** Single-window Electron desktop shell with a custom frameless draggable titlebar providing minimize, maximize/restore, and close controls (`F-047`). The insecure legacy multi-window helper (`open-win`, `F-052`) is dropped.
 - **APP-2** Animated startup splash screen displaying a current-date greeting, cards due for review, and cards reviewed today (`F-048`), bypassed when `skipSplashScreen` is enabled (`F-040`).
-- **APP-3** Main navigation shell (`Dashboard` and `Sidebar`) hosting view routing across New Cards, Library, Search Results, Revision, and Practice, toast notifications, and global keyboard navigation shortcuts (`F-049`).
+- **APP-3** Main navigation shell (`Dashboard` and `Sidebar`) hosting 4-item view routing across New Cards, Library, Revision, and Practice, the global sidebar quick-search box (`Ctrl+K`), toast notifications, and global keyboard navigation shortcuts (`F-049`).
 - **APP-4** Application updater supporting manual update checks and optional automatic background downloads (`autoDownloadUpdates`), download progress reporting, download cancellation, and quit-and-install restart (`F-050`).
 - **APP-5** Main-process IPC health check (`ping` returning `'pong'`, `F-051`).
 
@@ -36,19 +36,19 @@ Wordie is a personal, offline-first desktop app for building and actively using 
 
 ### Library (`LIB`)
 - **LIB-1** Library view displays all cards across all four card kinds and toggles between a responsive card grid and a dense table layout (`F-001`).
-- **LIB-2** Advanced filter bar filters the library by card kind, SRS status stage (`New`, `Learning`, `Review`, `Relearning` with live counts), hierarchical taxonomy `Domain/Field` badges (`F-034`), and text query (`F-002`).
+- **LIB-2** Advanced filter bar unifies Library filtering and backend search: users can filter by card kind, `Due only` toggle (`is:due`), SRS status stage (`New`, `Learning`, `Review`, `Relearning` with live counts), hierarchical taxonomy `Domain/Field` badges (`F-034`), and an FTS5/operator search query (`is:due`, `type:<kind>`, `tag:<field>`, `is:<stage>`) (`F-002`, `F-010`).
 - **LIB-3** Users can act on individual cards via row/card context menu (`F-005`) or on multiple selected cards via the batch toolbar to permanently delete cards after a confirmation modal (`F-003`) or reset SRS progress back to `New` (`state = 0`, `repetitions = 0`, `interval = 0`, `lapses = 0`, `easeFactor = 2.5`; `F-004`).
 - **LIB-4** Card preview modal (`Escape` / `modal.close` to dismiss) shows full structured card fields, taxonomy badges, encounter/use/manual-review counters, Web Speech synthesis pronunciation playback, and semantically similar cards (`F-006`).
 - **LIB-5** Inline type-specific edit form (`Ctrl+Enter` / `card.submit` to save) validates and updates card fields, register style, syntactic category, or taxonomy tags according to BANK-3 (`F-007`).
 
 ### Search (`SRCH`)
-- **SRCH-1** Pressing `Ctrl+K` (`nav.search`) from any screen focuses the global sidebar search box and displays an instant debounced popup of up to 15 top matching cards (`F-009`).
-- **SRCH-2** Full search results view supports structured filter operators (such as `is:due`, `tag:<field>`, `type:<kind>`) combined with SQLite FTS5 full-text indexing that handles CJK unigrams and Latin diacritics (`F-010`, ADR-0003).
-- **SRCH-3** Users can open card preview, reset SRS progress in batch, and permanently delete selected cards with confirmation directly from the search results view (`F-011`).
+- **SRCH-1** Pressing `Ctrl+K` (`nav.search`) from any screen focuses the global sidebar search box and displays an instant debounced popup of up to 15 top matching cards (`F-009`); submitting a query (`Enter` or "View all results") routes to `Library` with that query active.
+- **SRCH-2** Unified `Library` search supports structured filter operators (such as `is:due`, `tag:<field>`, `type:<kind>`) and the `Due only` toggle combined with SQLite FTS5 full-text indexing that handles CJK unigrams, Latin diacritics, and Latin/alphanumeric prefix matching (`F-010`, ADR-0003).
+- **SRCH-3** Users can open card preview, drill, edit, reset SRS progress in batch, and permanently delete selected cards with confirmation directly on searched results in `Library` (`F-011`).
 
 ## 3. Revision / spaced repetition (`REV`)
 
-- **REV-1** Opening Revision (`nav.revision`) starts a daily spaced-repetition session preloaded with all due cards (`nextReviewDate <= now`), showing remaining queue count and a session progress bar (`F-012`). Users can also launch a targeted single-card review drill directly from any Library or Search card (`F-019`).
+- **REV-1** Opening Revision (`nav.revision`) starts a daily spaced-repetition session preloaded with all due cards (`nextReviewDate <= now`), showing remaining queue count and a session progress bar (`F-012`). Users can also launch a targeted single-card review drill directly from any card in Library (including searched or `Due only` results) (`F-019`).
 - **REV-2** During review, standard Anki SM-2 4-button grading (`'forgot' | 'hard' | 'good' | 'easy'`, `ADR-0010`) replaces response-time grading: `Space` (`revision.flip`) flips the card when the front is shown and submits `'good'` when the answer is revealed; `F` (`revision.forget`), `H` (`revision.hard`), and `E` (`revision.easy`) submit their ratings when the answer is revealed (`F-013..014`). Ratings update `state`, `repetitions`, `intervalDays`, `easeFactor`, `lapses`, and `nextReviewDate` (03:00 local cutoff with Anki fuzz), requeueing the card in the current session on `'forgot'` and learning/relearning `'hard'`. Every review atomically updates the card and inserts a `review_logs` row recording `previousState`.
 - **REV-3** Pressing `Ctrl+Z` (`revision.undo`) reverts the most recent review action in the current session by restoring `previousState` from `review_logs` and stepping back in the queue (`F-015`). Pressing `Ctrl+Tab` (`revision.shuffle`) randomizes remaining unreviewed cards in the session queue and resets flip state (`F-016`).
 - **REV-4** Pressing `Ctrl+E` (`revision.edit`) enters inline card text quick-editing mode during review (`ADR-0010`); `Ctrl+S` (`revision.save`) validates and persists updated fields to SQLite, and `Escape` (`revision.cancel`) cancels edits (`F-017`).
