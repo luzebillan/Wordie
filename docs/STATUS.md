@@ -2,10 +2,10 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-12-07 (`G7` Final Release Gate audited by `Claude Opus 5.5` at `9203e36` [`GATE_CHECKS: PASS`, `91.92%` Stryker, `41/41` Vitest / `240/240` tests, `2/2` Playwright E2E, `103/0` locked files, `0/0` scope, `0` defects]; owner signed **`go`** in `docs/gates/G7.md` §6; `G7` closed and annotated tag `v3.0.0` created per `docs/CUTOVER_RUNBOOK.md` §5)
-- **Phase:** 7 — Cutover (**Complete — `v3.0.0` tagged on branch `v3`**; all Phases 0–7 steps and `G0`–`G7` gates `done`)
+- **Last updated:** 2026-12-07 (`S-801` brief authored for `v3.0.1` unified Library search consolidation; `v3.0.0` tagged at `b8ac269`)
+- **Phase:** 8 — Post-`v3.0.0` Maintenance (`v3.0.1` polish in progress; Phases 0–7 and `G0`–`G7` complete)
 - **Last completed step:** `G7` (Final Release Gate audit `9203e36` + owner `go` closeout; `v3.0.0` annotated tag created).
-- **Ready steps:** None (`v3.0.0` roadmap complete; optional `v3.0.1` follow-ups if requested after owner hands-on testing: `G7` `N1` fatal-startup rejection handler, `N2` rehearsal branch reporting, `G6` `N4`–`N10` / `S-702` `A1`–`A2` polish, or `electron-builder` Windows installer per `docs/CUTOVER_RUNBOOK.md` §2).
+- **Ready steps:** `S-801` (`governance`, Consolidate `SearchResultsPage` into `Library` with unified FTS5 + Latin prefix search and `Due only` filter; working-tree execution alongside owner's WIP Editorial Paper UI/CSS edits).
 - **Guardrail enforcement:** Full Phase 3 local + GitHub Actions CI governance suite + Phase 4 locked single-command gate runner (`scripts/check_gate.py`) + `S-507`/`S-608g` brief budget ceiling (`5000`, acknowledged by owner at `G6`) & orchestrator unlocked-test guards (`scripts/check_scope.py`) active, with monotonic test-file locking (`103` locked files, including `43` locked test files and `9` locked `prompts/*.txt` templates).
 - **G7 Opus Audit Pin List:** Closed (`S-609g` `3e643bd`, `S-703` `b81ebb4`, and `100%` sample `S-609`, `S-701`, `S-702` all passed in `docs/gates/G7.md` §4 with `0` blocking defects).
 - **Post-`v3.0.0` cutover notes:** (1) `%APPDATA%\wordie` already exists on this machine — move it aside per `docs/CUTOVER_RUNBOOK.md` §3 Step 1 before first live launch/v2 import, or test safely with `$env:WORDIE_USER_DATA_DIR="$env:TEMP\wordie-v3-preview"; npx electron .`. (2) Rollback to frozen `v2.3.0` (`09df22d`) is documented in `docs/CUTOVER_RUNBOOK.md` §4. (3) `v3.0.0` is tagged locally only (not pushed to remote unless requested).

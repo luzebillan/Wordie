@@ -1,0 +1,221 @@
+id: S-801
+title: "Consolidate SearchResultsPage into Library with unified FTS5 + Latin prefix search and Due only filter"
+phase: 8
+kind: governance
+implementer: neon
+verifier: neon # Isolated invoke_subagent; pinned for next Opus audit if gated
+depends_on: [G7]
+uses_holdout: false
+
+goal: >
+  Owner-directed v3.0.1 consolidation of the standalone Search Results view into Library while
+  preserving the global Ctrl+K quick-search popup and the owner's in-progress Editorial Paper
+  UI/CSS working-tree edits:
+  (1) Backend FTS5 Latin/alphanumeric prefix matching (`src/main/boundary/db/repos/cards-repo.ts`):
+      change `searchCardsFts` query token formatting from exact `"tok"` to prefix `"tok"*` so
+      partial Latin prefixes (e.g. `caf` -> `café racer`, `resum` -> `résumé note`) match in both
+      Ctrl+K quick search and Library search while keeping CJK single-character unigram matching
+      exact and regex-free (W4).
+  (2) Navigation & routing consolidation (`Sidebar.tsx`, `types.ts`, `useAppShell.ts`,
+      `workspaceRouter.tsx`, `Dashboard.tsx`, remove `SearchResultsPage.tsx`, clean unused
+      `.search-*` page rules in `search.css`):
+      remove `'search-results'` from `DashboardView` and `Sidebar` `NAV_ITEMS` (restoring the
+      4-item workspace nav: New Cards, Library, Revision, Practice). Keep the global Sidebar
+      `Ctrl+K` quick-search box & `QuickSearchPopup`; submitting a global search (`Enter` or
+      "View all results") navigates to `'library'` and pushes a one-way `submittedSearch` payload
+      (`{ query, seq }`) into `LibraryPage`. Clicking the `Library` nav item directly clears
+      `submittedSearch` so Library opens unfiltered.
+  (3) Unified Library search & filtering (`libraryFilters.ts`, `AdvancedFilterBar.tsx`,
+      `useLibraryWorkspace.ts`, `LibraryPage.tsx`):
+      - Add a `Due only` toggle button (`aria-pressed`) in `AdvancedFilterBar`, wrap the search
+        input in a `<form>` for instant Enter submission, and update its placeholder to hint
+        structured operators (`is:due`, `type:glossary`, `tag:Finance`).
+      - When `effectiveQuery` (combining `filter.query` and `is:due` when `dueOnly` is on) is
+        non-empty, invoke backend `search-cards` (debounced on typing, immediate on form submit /
+        `dueOnly` toggle / incoming `submittedSearch`), forward results to `onReportResult`
+        (surfacing explicit errors and declared `degraded` banners), and AND-overlay UI filters
+        (`kind`, `state`, `tag`) on the returned matches. Compute `stageCounts` from the active
+        base card set (`searchCards` when `effectiveQuery !== ''`, else `get-cards`). Reload both
+        `get-cards` and any active `search-cards` query after edit, SRS reset, or delete.
+      - Never revert or overwrite the owner's existing Editorial Paper styling edits across
+        `Sidebar.tsx`, `Titlebar.tsx`, and `src/renderer/styles/*.css`.
+  (4) Spec, locked tests & manifest (`docs/SPEC.md`, `test/boundary/cards-repo.test.ts`,
+      `test/renderer/app-shell.test.tsx`, `test/renderer/library-workspace.test.tsx`,
+      `test/renderer/revision-page.test.tsx`, `test/renderer/search-ui.test.tsx`,
+      `test/e2e/helpers/smoke-steps.ts`, `governance/locked-manifest.json`):
+      update `APP-3`, `LIB-2`, `REV-1`, and `SRCH-1..3` in `docs/SPEC.md`, update the affected
+      locked tests to cover unified Library FTS5 + prefix + `Due only` + operator search +
+      Ctrl+K handoff + E2E smoke flow, and refresh `governance/locked-manifest.json`.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - src/main/boundary/db/repos/cards-repo.ts
+  - src/domain/search/index.ts
+  - src/renderer/shell/types.ts
+  - src/renderer/shell/useAppShell.ts
+  - src/renderer/shell/workspaceRouter.tsx
+  - src/renderer/pages/Dashboard.tsx
+  - src/renderer/components/Sidebar.tsx
+  - src/renderer/components/QuickSearchPopup.tsx
+  - src/renderer/pages/LibraryPage.tsx
+  - src/renderer/library/libraryFilters.ts
+  - src/renderer/library/AdvancedFilterBar.tsx
+  - src/renderer/library/useLibraryWorkspace.ts
+  - src/renderer/styles/search.css
+  - test/boundary/cards-repo.test.ts
+  - test/renderer/app-shell.test.tsx
+  - test/renderer/library-workspace.test.tsx
+  - test/renderer/revision-page.test.tsx
+  - test/renderer/search-ui.test.tsx
+  - test/e2e/helpers/smoke-steps.ts
+
+reuse:
+  - "src/main/services/search-service.ts: search-cards IPC (FTS5 + is:due / type: / tag: / is:<stage>)"
+  - "src/domain/search/index.ts: parseSearchQuery (reference for operator tokens)"
+  - "src/renderer/components/QuickSearchPopup.tsx: debounced search-cards + cancellation pattern"
+  - "scripts/check_locked_manifest.py: --update refreshes SHA-256 hashes for edited locked files"
+
+allowed_paths:
+  - "docs/SPEC.md"
+  - "governance/locked-manifest.json"
+  - "src/main/boundary/db/repos/cards-repo.ts"
+  - "src/renderer/components/Sidebar.tsx"
+  - "src/renderer/components/Titlebar.tsx"
+  - "src/renderer/pages/Dashboard.tsx"
+  - "src/renderer/pages/LibraryPage.tsx"
+  - "src/renderer/pages/SearchResultsPage.tsx"
+  - "src/renderer/library/**"
+  - "src/renderer/shell/**"
+  - "src/renderer/styles/*.css"
+  - "test/boundary/cards-repo.test.ts"
+  - "test/renderer/app-shell.test.tsx"
+  - "test/renderer/library-workspace.test.tsx"
+  - "test/renderer/revision-page.test.tsx"
+  - "test/renderer/search-ui.test.tsx"
+  - "test/e2e/helpers/smoke-steps.ts"
+
+diff_budget: 3500
+
+out_of_scope:
+  - "Reverting, discarding, or overwriting the owner's in-progress Editorial Paper UI/CSS edits in Titlebar.tsx, Sidebar.tsx, or src/renderer/styles/*.css (only remove Search Results nav item in Sidebar.tsx and unused .search-* page rules in search.css)"
+  - "Modifying src/shared/contracts/**, src/domain/**, src/main/services/**, or any unlocked/unrelated workspace page (NewCards, Revision, Practice, Settings)"
+  - "Using vi.mock, eslint-disable, @ts-ignore, @ts-expect-error, .skip, .only, language regexes outside text/lang/**, or silent catch blocks"
+  - "Committing any changes (leave all edits uncommitted in the working tree per owner instruction)"
+  - "Editing docs/ROADMAP.md, docs/STATUS.md, or docs/steps/*.yaml"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across all 4 tsconfigs"
+  - cmd: "npm run lint"
+    expect: "exit 0 (0 ESLint errors/warnings; files <= 300 lines, UI <= 250 lines, fns <= 60 lines)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0 (0 dependency-cruiser violations)"
+  - cmd: "npm run knip"
+    expect: "exit 0 (0 unused files/exports/dependencies)"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (41/41 Vitest suites passing, 0 failures)"
+  - cmd: "npm run build"
+    expect: "exit 0 (clean Vite renderer + main + preload builds)"
+  - cmd: "npm run test:e2e"
+    expect: "exit 0 (2/2 Playwright Electron E2E specs passing)"
+  - cmd: "npm run format:check"
+    expect: "exit 0 (Prettier formatted)"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-801.yaml --working-tree"
+    expect: "exit 0 (only allowed_paths touched, diff <= 3500, 0 escapes)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+
+escalate_if:
+  - "Any modified UI component exceeds 250 lines or non-UI file exceeds 300 lines"
+  - "Any existing locked test outside allowed_paths fails under the new Library search behavior"
+  - "Playwright E2E fails due to an unexpected IPC or build issue"
+
+notes: >
+  Keep every UI component file <= 250 lines, every non-UI source/test file <= 300 lines, every
+  function <= 60 lines, complexity <= 12, nesting depth <= 3.
+  1. `src/main/boundary/db/repos/cards-repo.ts`:
+     - In `searchCardsFts` (line 275), change `toks.map((t) => `"${t}"`).join(' ')` to
+       `toks.map((t) => `"${t}"*`).join(' ')` (zero regexes; Han unigrams remain exact 1-char tokens
+       while Latin/alphanumeric tokens gain prefix matching).
+  2. `src/renderer/shell/types.ts`, `src/renderer/shell/useAppShell.ts`,
+     `src/renderer/shell/workspaceRouter.tsx`, `src/renderer/pages/Dashboard.tsx`,
+     `src/renderer/components/Sidebar.tsx`:
+     - Remove `'search-results'` from `DashboardView`, `Dashboard.tsx` `TITLES` & placeholder,
+       `workspaceRouter.tsx`, and `Sidebar.tsx` `NAV_ITEMS` (and `ICON_PATHS`). Preserve all of
+       the owner's existing Editorial Paper icon/markup edits in `Sidebar.tsx`!
+     - Add `SubmittedSearch = Readonly<{ query: string; seq: number }>` to `types.ts` and optional
+       `submittedSearch?: SubmittedSearch | null` to `PageSlotProps`.
+     - In `useAppShell.ts`: track `submittedSearch` (`null` initially). `setActiveView` resets
+       `submittedSearch` to `null` (so clicking `Library` in Sidebar opens unfiltered Library).
+       `submitSearch(q)` updates `searchQuery = q`, increments `seq` to set
+       `submittedSearch = { query: q, seq }`, and switches active view directly to `'library'`.
+     - Pass `submittedSearch: shell.submittedSearch` in `Dashboard.tsx` `pageProps`.
+  3. Delete `src/renderer/pages/SearchResultsPage.tsx`. In `src/renderer/styles/search.css`,
+     remove only the unused `.search-page`, `.search-header`, `.search-summary`, `.search-card*`,
+     `.search-bar-panel`, `.search-batch`, `.search-chips`, `.search-page-input` rules while
+     keeping `.sidebar-search-wrap*` and `.quick-search-*` rules intact.
+  4. Unified Library (`libraryFilters.ts`, `AdvancedFilterBar.tsx`, `useLibraryWorkspace.ts`,
+     `LibraryPage.tsx`):
+     - `LibraryFilterState` adds `dueOnly: boolean` (initial `false`). `hasActiveFilters` includes
+       `f.dueOnly`.
+     - Add helper `buildLibrarySearchQuery(filter: LibraryFilterState): string`:
+       trims `filter.query`; if `filter.dueOnly` is true and the trimmed query does not already
+       contain an `is:due` token (case-insensitive whitespace-split check), appends `'is:due'`.
+     - Remove local text matching (`collectSearchableFields`) from `libraryFilters.ts`; keep
+       `kind`, `state`, and `tag` filtering (`filterLibraryCards`, `computeStageCounts`).
+     - In `AdvancedFilterBar.tsx`:
+       - Wrap the search input (`aria-label="Filter library text"`,
+         `placeholder="Search cards or operators: is:due, type:glossary, tag:Finance"`) in a
+         `<form>` calling `onSubmitSearch()` on submit so pressing Enter runs immediately.
+       - Add a `Due only` toggle button (`type="button"`, `aria-pressed={filter.dueOnly}`) next to
+         the kind `<select>` (and `Clear Filters` button when active).
+     - In `useLibraryWorkspace.ts`:
+       - Initialize `filter` from `props.submittedSearch` if non-null (`query: props.submittedSearch.query`),
+         and watch `props.submittedSearch?.seq` via `useEffect` to reset filters to
+         `{ ...INITIAL_LIBRARY_FILTER, query: props.submittedSearch.query }` and trigger immediate
+         search whenever a new global `Ctrl+K` submission arrives (even if already on Library).
+       - Implement `useLibrarySearch(client, report, effectiveQuery, immediateKey, reloadTick)`:
+         when `effectiveQuery === ''`, returns idle state without invoking `search-cards`.
+         When `effectiveQuery !== ''`, marks loading immediately (including when `effectiveQuery`
+         differs from the last settled query so stale cards never flash), debounces typing by
+         `150ms` (or `0ms` when triggered by `immediateKey` such as `dueOnly` toggle, form Enter,
+         or incoming `submittedSearch`), invokes `client.invoke('search-cards', { query: effectiveQuery })`,
+         calls `report(res)`, and stores `{ query, cards, loading: false, error }`.
+       - Base card list is `effectiveQuery !== '' ? search.cards : data.cards`. Compute `stageCounts`
+         and `visibleCards` from this base card list. After mutations (`resetIds`, `confirmDelete`,
+         `completeEdit`), bump `reloadTick` alongside `data.reload()` so active search results stay fresh.
+       - Surface `search.error` cleanly in `LibraryContent` as `<div className="modal-alert" role="alert">`
+         and show `<p role="status">Searching cards...</p>` while `search.loading` is true.
+  5. Update `docs/SPEC.md` (`APP-3`, `LIB-2`, `SRCH-1..3`, `REV-1`) to match the unified Library
+     search architecture and FTS5 Latin prefix matching.
+  6. Update locked tests (all <= 290 lines):
+     - `test/boundary/cards-repo.test.ts`: add FTS5 Latin prefix assertions (`caf` -> `uCard`,
+       `resum` -> `uCard`, `comp` -> `gCard`).
+     - `test/renderer/app-shell.test.tsx`: assert 4 nav views (no `Search Results` nav button) and
+       `submitSearch` routes to `library:idiom`.
+     - `test/renderer/library-workspace.test.tsx`: add `search-cards` handler to `createHarness`
+       (using `parseSearchQuery` + `matchesTagFilters` + text match), await async search results for
+       `清凉` and `zzz`, and verify `Due only` toggle filtering.
+     - `test/renderer/revision-page.test.tsx`: replace `drillFrom('Search Results', ...)` with
+       drilling card 3 from `Library` after toggling `Due only` (verifying `library-card-3` ->
+       `Drill step by step`).
+     - `test/renderer/search-ui.test.tsx`: keep `SRCH-1` (`Ctrl+K` popup cap 15, preview, Escape,
+       outside click, submit lands in `Library` with `library-card-101`), update `SRCH-2` to test
+       `Library` `Due only`, `type:glossary`, `tag:Finance`, degraded banner, explicit error alert,
+       and clean `Library` nav click clearing stale search, and update `SRCH-3` to test preview,
+       batch SRS reset, and confirmed delete on searched cards in `Library`.
+     - `test/e2e/helpers/smoke-steps.ts`: update `verifySearchFlow` so pressing `Enter` in Quick
+       Search lands on `main[data-view="library"]` showing `library-card-10`, then tests
+       `type:useful_expression` and `光子` in `Filter library text` (pressing `Enter`).
+  7. Run `npx prettier --write` on all touched files, then run
+     `python -B scripts/check_locked_manifest.py --update`, and re-run all acceptance commands.
+  8. Do NOT run `git commit` or `git add`; leave all changes uncommitted in the working tree.

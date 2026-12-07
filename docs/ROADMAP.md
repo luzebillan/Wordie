@@ -145,3 +145,9 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-702 | Feature parity & requirement verification audit (`55/55` `FEATURE_INVENTORY.md` items and `57/57` `SPEC.md` requirements verified with `file:line` & test evidence) | research | Neon | Neon (subagent) | S-701 | done |
 | S-703 | Production Electron build/packaging verification, cutover runbook, and `v3.0.0` release tag | ops | Neon | Opus (or Neon → G7) | S-702 | done |
 | G7 | Final release gate | audit | Claude Opus | owner | S-703 | done |
+
+## Phase 8: Post-v3.0.0 Maintenance (v3.0.1 polish)
+
+| ID | Title | Kind | Implementer | Verifier | Depends | Status |
+|---|---|---|---|---|---|---|
+| S-801 | Consolidate `SearchResultsPage` into `Library` with unified FTS5 + Latin prefix search and `Due only` filter | governance | Neon | Neon (subagent) | G7 | ready |
