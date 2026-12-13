@@ -2,10 +2,10 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-12-13 (`S-807` closed at `7150a8c`; UAT UX polish for toast auto-dismiss, modal backdrop guards, and SplashScreen auto-advance done)
-- **Phase:** 8 — Post-`v3.0.0` Maintenance (`S-801`–`S-807` complete; awaiting owner UAT / release tagging)
+- **Last updated:** 2026-12-13 (`S-808` opened and marked `ready`; `S-809` queued for Browse/drag-and-drop UI)
+- **Phase:** 8 — Post-`v3.0.0` Maintenance (`S-801`–`S-807` complete; `S-808` ready)
 - **Last completed step:** `S-807` (`7150a8c`, verified by isolated subagent; `test/renderer/ux-polish.test.tsx` locked).
-- **Ready steps:** None (`S-801`–`S-807` all `done`; note Neon-verified `governance` steps `S-801` and `S-802` are pinned for mandatory `Claude Opus 5.5` inspection if Phase 8 is gated).
+- **Ready steps:** `S-808` (`governance`, unified `data_version=3`, seamless startup v2→v3 auto-upgrade retaining local API keys, and file-picker/drag-drop contracts; Neon-verified `governance` steps `S-801`, `S-802`, `S-808` pinned for mandatory `Claude Opus 5.5` inspection if Phase 8 is gated).
 - **Guardrail enforcement:** Full Phase 3 local + GitHub Actions CI governance suite + Phase 4 locked single-command gate runner (`scripts/check_gate.py`) + `S-507`/`S-608g` brief budget ceiling (`5000`, acknowledged by owner at `G6`) & orchestrator unlocked-test guards (`scripts/check_scope.py`) active, with monotonic test-file locking (`104` locked files, including `44` locked test files and `9` locked `prompts/*.txt` templates).
 - **G7 Opus Audit Pin List:** Closed (`S-609g` `3e643bd`, `S-703` `b81ebb4`, and `100%` sample `S-609`, `S-701`, `S-702` all passed in `docs/gates/G7.md` §4 with `0` blocking defects).
 - **Post-`v3.0.0` cutover notes:** (1) `%APPDATA%\wordie` already exists on this machine — move it aside per `docs/CUTOVER_RUNBOOK.md` §3 Step 1 before first live launch/v2 import, or test safely with `$env:WORDIE_USER_DATA_DIR="$env:TEMP\wordie-v3-preview"; npx electron .`. (2) Rollback to frozen `v2.3.0` (`09df22d`) is documented in `docs/CUTOVER_RUNBOOK.md` §4. (3) `v3.0.0` is tagged locally only (not pushed to remote unless requested).

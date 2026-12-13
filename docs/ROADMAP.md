@@ -157,3 +157,5 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-805 | Replicate v2 UI style across Revision and Practice workspaces | build | Neon | Neon (subagent) | S-804 | done |
 | S-806 | Replicate v2 UI style across Settings modal and remove obsolete legacy CSS files | build | Neon | Neon (subagent) | S-805 | done |
 | S-807 | Fix UAT UX bugs: toast auto-dismiss, modal outside-click guards, and SplashScreen auto-advance | build | Neon | Neon (subagent) | S-806 | done |
+| S-808 | Unified `data_version=3` (DB `db_meta` & backup manifest), seamless startup v2→v3 auto-upgrade (retaining local API keys), and file-picker/drag-drop contracts | governance | Neon | Neon (subagent) | S-807 | ready |
+| S-809 | Add native `Browse…`, drag-and-drop, and Import `ConfirmDialog` to Data Settings & Daily Words local image upload | governance | Neon | Neon (subagent) | S-808 | todo |
