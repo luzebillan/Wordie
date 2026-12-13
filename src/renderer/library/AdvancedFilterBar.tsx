@@ -1,10 +1,11 @@
 import { Clock, RotateCcw, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { ReactElement, SyntheticEvent } from 'react';
-import type { CardKind, SrsState, TaxonomyTag } from '../../shared/contracts/cards';
+import type { CardKind, SrsState } from '../../shared/contracts/cards';
 import type { IpcChannelMap } from '../../shared/contracts/ipc';
 import { CustomSelect } from '../components/CustomSelect';
-import { TaxonomyTagBadge, taxonomyTagKey } from '../components/TaxonomyTagBadge';
+import { ContextualSubFilters } from './ContextualFilters';
 import {
+  applyKindChange,
   CARD_KIND_OPTIONS,
   hasActiveFilters,
   INITIAL_LIBRARY_FILTER,
@@ -46,6 +47,8 @@ const SEARCH_INPUT_CLS =
   'w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-[#16171d] border border-gray-200 dark:border-gray-800 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 rounded-xl text-sm text-gray-800 dark:text-gray-200 placeholder:text-gray-400 outline-none transition-all';
 const CLEAR_BTN_CLS =
   'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-colors cursor-pointer shrink-0';
+const KIND_TRIGGER_CLS =
+  'inline-flex items-center justify-between gap-2 px-3 py-2 bg-gray-50 dark:bg-[#16171d] border border-gray-200 dark:border-gray-800 rounded-xl text-xs font-medium text-gray-700 dark:text-gray-200 hover:border-gray-300 dark:hover:border-gray-700 outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition-all cursor-pointer min-w-[152px]';
 
 function StageFilterGroup(
   p: Readonly<{
@@ -86,40 +89,6 @@ function StageFilterGroup(
   );
 }
 
-function TaxonomyFilterGroup(
-  p: Readonly<{
-    items: readonly TaxItem[];
-    activeKey: string | null;
-    onToggle: (t: TaxonomyTag) => void;
-  }>,
-): ReactElement | null {
-  if (p.items.length === 0) return null;
-  return (
-    <div
-      className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-gray-100 dark:border-gray-800"
-      role="group"
-      aria-label="Filter by taxonomy"
-    >
-      {p.items.map((item) => {
-        const tag: TaxonomyTag = { domain: item.domain, field: item.field };
-        const key = taxonomyTagKey(tag);
-        return (
-          <TaxonomyTagBadge
-            key={key}
-            tag={tag}
-            count={item.cardCount}
-            active={p.activeKey === key}
-            onToggle={p.onToggle}
-          />
-        );
-      })}
-    </div>
-  );
-}
-
-const KIND_TRIGGER_CLS =
-  'inline-flex items-center justify-between gap-2 px-3 py-2 bg-gray-50 dark:bg-[#16171d] border border-gray-200 dark:border-gray-800 rounded-xl text-xs font-medium text-gray-700 dark:text-gray-200 hover:border-gray-300 dark:hover:border-gray-700 outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition-all cursor-pointer min-w-[152px]';
-
 function KindFilterSelect(
   p: Readonly<{ value: CardKind | 'all'; onChange: (kind: CardKind | 'all') => void }>,
 ): ReactElement {
@@ -145,12 +114,14 @@ function KindFilterSelect(
 function SearchFilterRow(
   p: Readonly<{
     filter: LibraryFilterState;
+    taxonomyCounts: readonly TaxItem[];
     patch: (next: Partial<LibraryFilterState>) => void;
+    onChange: (next: LibraryFilterState) => void;
     onClear: () => void;
     onSubmitSearch: () => void;
   }>,
 ): ReactElement {
-  const { filter, patch, onClear, onSubmitSearch } = p;
+  const { filter, taxonomyCounts, patch, onChange, onClear, onSubmitSearch } = p;
   const dueCls = filter.dueOnly ? DUE_ACTIVE_CLS : DUE_IDLE_CLS;
   return (
     <form
@@ -190,9 +161,10 @@ function SearchFilterRow(
       <KindFilterSelect
         value={filter.kind}
         onChange={(kind) => {
-          patch({ kind });
+          onChange(applyKindChange(filter, kind));
         }}
       />
+      <ContextualSubFilters filter={filter} taxonomyCounts={taxonomyCounts} patch={patch} />
       {hasActiveFilters(filter) ? (
         <button type="button" onClick={onClear} className={CLEAR_BTN_CLS}>
           <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
@@ -205,7 +177,6 @@ function SearchFilterRow(
 
 export function AdvancedFilterBar(p: FilterBarProps): ReactElement {
   const { filter, stageCounts, taxonomyCounts, onChange, onSubmitSearch } = p;
-  const activeKey = filter.tag !== null ? taxonomyTagKey(filter.tag) : null;
   const patch = (next: Partial<LibraryFilterState>) => {
     onChange({ ...filter, ...next });
   };
@@ -219,7 +190,9 @@ export function AdvancedFilterBar(p: FilterBarProps): ReactElement {
     >
       <SearchFilterRow
         filter={filter}
+        taxonomyCounts={taxonomyCounts}
         patch={patch}
+        onChange={onChange}
         onClear={onClear}
         onSubmitSearch={onSubmitSearch}
       />
@@ -228,13 +201,6 @@ export function AdvancedFilterBar(p: FilterBarProps): ReactElement {
         counts={stageCounts}
         onSelect={(state) => {
           patch({ state });
-        }}
-      />
-      <TaxonomyFilterGroup
-        items={taxonomyCounts}
-        activeKey={activeKey}
-        onToggle={(t) => {
-          patch({ tag: activeKey === taxonomyTagKey(t) ? null : t });
         }}
       />
     </section>

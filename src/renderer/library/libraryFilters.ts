@@ -1,17 +1,30 @@
-import type { CardEntity, CardKind, SrsState, TaxonomyTag } from '../../shared/contracts/cards';
-import { taxonomyTagKey } from '../components/TaxonomyTagBadge';
+import type {
+  CardEntity,
+  CardKind,
+  RegisterStyle,
+  SrsState,
+  SyntacticCategory,
+} from '../../shared/contracts/cards';
 
 export type LibraryFilterState = Readonly<{
   kind: CardKind | 'all';
   state: SrsState | 'all';
-  tag: TaxonomyTag | null;
+  domain: string | null;
+  field: string | null;
+  style: RegisterStyle | 'all';
+  syntacticCategory: SyntacticCategory | 'all';
+  withImageOnly: boolean;
   query: string;
   dueOnly: boolean;
 }>;
 export const INITIAL_LIBRARY_FILTER: LibraryFilterState = {
   kind: 'all',
   state: 'all',
-  tag: null,
+  domain: null,
+  field: null,
+  style: 'all',
+  syntacticCategory: 'all',
+  withImageOnly: false,
   query: '',
   dueOnly: false,
 };
@@ -36,7 +49,31 @@ export const SRS_STATE_LABELS: Readonly<Record<SrsState, string>> = {
 };
 
 export const hasActiveFilters = (f: LibraryFilterState): boolean =>
-  f.kind !== 'all' || f.state !== 'all' || f.tag !== null || f.dueOnly || f.query.trim().length > 0;
+  f.kind !== 'all' ||
+  f.state !== 'all' ||
+  f.domain !== null ||
+  f.field !== null ||
+  f.style !== 'all' ||
+  f.syntacticCategory !== 'all' ||
+  f.withImageOnly ||
+  f.dueOnly ||
+  f.query.trim().length > 0;
+
+export function applyKindChange(
+  filter: LibraryFilterState,
+  kind: CardKind | 'all',
+): LibraryFilterState {
+  const keepTaxonomy = kind === 'all' || kind === 'glossary';
+  return {
+    ...filter,
+    kind,
+    domain: keepTaxonomy ? filter.domain : null,
+    field: keepTaxonomy ? filter.field : null,
+    style: kind === 'useful_expression' ? filter.style : 'all',
+    syntacticCategory: kind === 'ready_version' ? filter.syntacticCategory : 'all',
+    withImageOnly: kind === 'daily_word' ? filter.withImageOnly : false,
+  };
+}
 
 export function buildLibrarySearchQuery(filter: LibraryFilterState): string {
   const trimmed = filter.query.trim();
@@ -46,14 +83,30 @@ export function buildLibrarySearchQuery(filter: LibraryFilterState): string {
   return hasDue ? trimmed : `${trimmed} is:due`;
 }
 
-function matchesNonStateFilters(card: CardEntity, filter: LibraryFilterState): boolean {
-  if (filter.kind !== 'all' && card.kind !== filter.kind) return false;
-  if (filter.tag !== null) {
-    if (card.kind !== 'glossary') return false;
-    const key = taxonomyTagKey(filter.tag);
-    if (!card.tags.some((t) => taxonomyTagKey(t) === key)) return false;
+function matchesTaxonomyFilter(card: CardEntity, filter: LibraryFilterState): boolean {
+  if (filter.domain === null) return true;
+  if (card.kind !== 'glossary') return false;
+  return card.tags.some(
+    (t) => t.domain === filter.domain && (filter.field === null || t.field === filter.field),
+  );
+}
+
+function matchesKindSubFilter(card: CardEntity, filter: LibraryFilterState): boolean {
+  if (filter.style !== 'all') {
+    return card.kind === 'useful_expression' && card.style === filter.style;
+  }
+  if (filter.syntacticCategory !== 'all') {
+    return card.kind === 'ready_version' && card.syntacticCategory === filter.syntacticCategory;
+  }
+  if (filter.withImageOnly) {
+    return card.kind === 'daily_word' && card.imageFilename !== undefined;
   }
   return true;
+}
+
+function matchesNonStateFilters(card: CardEntity, filter: LibraryFilterState): boolean {
+  if (filter.kind !== 'all' && card.kind !== filter.kind) return false;
+  return matchesTaxonomyFilter(card, filter) && matchesKindSubFilter(card, filter);
 }
 
 export function computeStageCounts(

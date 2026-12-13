@@ -79,7 +79,10 @@ const SEED: readonly CardEntity[] = [
     syntacticCategory: 'Verb Phrase' as const,
   }),
 ];
-const TAX = [{ domain: 'Finance', field: 'Markets', sortOrder: 0, cardCount: 1 }] as const;
+const TAX = [
+  { domain: 'Finance', field: 'Markets', sortOrder: 0, cardCount: 1 },
+  { domain: 'Life Science', field: 'Biology', sortOrder: 1, cardCount: 0 },
+] as const;
 type Call = Readonly<{ channel: IpcChannel; payload: unknown }>;
 type Opts = Readonly<{ failGetCards?: boolean }>;
 const buildStats = (cards: readonly CardEntity[]): DashboardStats => {
@@ -215,9 +218,26 @@ describe('LIB-1, LIB-2 & LIB-4: Grid/Table, filters, and CardPreviewModal', () =
     click('Relearning (1)');
     expect([hasCard(2), hasCard(4)]).toEqual([false, true]);
     click('Relearning (1)');
-    click('Finance / Markets (1)');
+    fireEvent.click(screen.getByLabelText('Filter by domain'));
+    expect(screen.queryByRole('option', { name: /Life Science/ })).toBeNull();
+    fireEvent.click(screen.getByRole('option', { name: 'Finance (1)' }));
     expect([hasCard(3), hasCard(4)]).toEqual([true, false]);
-    click('Finance / Markets (1)');
+    fireEvent.click(screen.getByLabelText('Filter by field'));
+    fireEvent.click(screen.getByRole('option', { name: 'Markets (1)' }));
+    expect([hasCard(3), hasCard(4)]).toEqual([true, false]);
+    click('Clear Filters');
+    fireEvent.click(screen.getByLabelText('Filter by card kind'));
+    fireEvent.click(screen.getByRole('option', { name: 'Useful Expressions' }));
+    expect(screen.queryByLabelText('Filter by domain')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Filter by style'));
+    fireEvent.click(screen.getByRole('option', { name: 'Formal' }));
+    expect(hasCard(1)).toBe(false);
+    click('Clear Filters');
+    fireEvent.click(screen.getByLabelText('Filter by card kind'));
+    fireEvent.click(screen.getByRole('option', { name: 'Daily Words' }));
+    click('With image');
+    expect(hasCard(2)).toBe(false);
+    click('Clear Filters');
     click('Due only');
     expect(screen.getByRole('button', { name: 'Due only' }).getAttribute('aria-pressed')).toBe(
       'true',

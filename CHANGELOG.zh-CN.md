@@ -17,6 +17,7 @@
 
 ### Changed
 
+- 重构词库筛选栏（`AdvancedFilterBar`），彻底移除底部平铺的术语标签墙，固定为紧凑两行布局，并在卡片类型选择器右侧增加上下文子筛选：`All kinds` / `Glossary` 显示两级联动 **Domain → Field** 下拉框（默认隐藏 0 卡标签，无术语卡时不展示，支持直接按大类筛选），`Useful Expressions` 显示 **Style**、`Ready Versions` 显示 **Category**、`Daily Words` 显示 **With image** 筛选。
 - 全面统一并优化 New Cards 制卡体验：重构 `GlossaryTaxonomySelector` 为两级「Category 下拉 + 当前领域 Field chips + 行内 `+ Field` 新增 + `Assigned` 已选区」并支持一键跳转「设置 → Taxonomy」；将 `RegisterStyle` 全链路收口为 `General` / `Formal` / `Informal`（启动时自动兼容转换旧 `Academic`/`Written`/`Spoken` 数据）并改用横向 Pill 单选按钮；Ready Versions 分类默认选中 `Noun Phrase` 并改用横向 Pill 单选；将 Daily Words 图片区上移至正面区域；4 类表单及新建弹窗的 AI 生成按钮统一命名为 **Back Side**，并恢复两段式 `Ctrl+Enter`（背面为空时触发生成，非空时保存）。
 - 抽取公共 `useBackdropDismiss` Hook 统一弹窗遮罩关闭行为（仅当 `pointerdown` 与 `pointerup` 均落在遮罩层时才关闭，彻底避免拖选文本误触）：为设置弹窗（`SettingsModal`）开启点击外部关闭，并为新建词卡（`NewCardModal`）与词卡编辑弹窗（`CardEditForm`）按是否修改（`isDirty`）分流——未输入/未改动时支持点击外部关闭，有未保存改动时自动锁定防止误丢草稿。
 - 将设置页、词库筛选栏、新建词卡及词卡编辑弹窗中的所有原生 `<select>` 下拉框统一替换为基于 Portal 定位的 `CustomSelect` 浮层组件（自动适配浅色/深色/Monochrome 主题、防容器裁切与键盘导航），并同步打磨 `AiModelCombobox` 使其视觉体系完全一致。
