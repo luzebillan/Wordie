@@ -57,6 +57,10 @@ export async function verifySettingsAndDataRoundTrip(page: Page, workDir: string
 
   await modal.getByLabel('Backup archive path').fill(backupZipPath);
   await modal.getByRole('button', { name: 'Import Backup' }).click();
+  const importConfirm = page.getByRole('alertdialog');
+  await expect(importConfirm).toBeVisible();
+  await importConfirm.getByRole('button', { name: 'Import Backup' }).click();
+  await expect(importConfirm).toBeHidden();
   await expect(page.getByTestId('import-backup-result')).toContainText(
     'Restored 7 cards, 2 tags, 2 review logs, and 1 images.',
   );

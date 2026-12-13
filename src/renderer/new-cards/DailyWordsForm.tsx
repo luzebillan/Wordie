@@ -17,6 +17,13 @@ import type { NewCardFormProps } from './formHelpers';
 type Validated =
   Readonly<{ ok: true; input: CreateCardInput }> | Readonly<{ ok: false; error: string }>;
 
+const SUPPORTED_IMAGE_EXTS = ['.png', '.jpg', '.jpeg', '.webp'] as const;
+
+const hasSupportedImageExt = (filePath: string): boolean => {
+  const lower = filePath.toLowerCase();
+  return SUPPORTED_IMAGE_EXTS.some((ext) => lower.endsWith(ext));
+};
+
 const emptyDraft = (id: number): DailyDraft => ({
   promptZh: '',
   context: '',
@@ -46,12 +53,72 @@ function validateDailyWord(d: DailyDraft): Validated {
   return { ok: true, input };
 }
 
+type DailyRunner = ReturnType<typeof useCardFormRunner<'ai' | 'upload' | 'download'>>;
+
+function useDailyWordImageActions(
+  props: NewCardFormProps,
+  draft: DailyDraft,
+  runner: DailyRunner,
+  patch: (p: Partial<DailyDraft>) => void,
+) {
+  const { busy, setError, run } = runner;
+  const uploadPath = (sourcePath: string) => {
+    void run(
+      'upload',
+      () => props.client.invoke('upload-local-image', { sourcePath }),
+      ({ imageFilename }) => {
+        patch({ imageFilename, localPath: '' });
+      },
+    );
+  };
+  const attachImage = (mode: 'upload' | 'download') => {
+    const raw = (mode === 'upload' ? draft.localPath : draft.imageUrl).trim();
+    if (raw.length === 0 || busy !== null) return;
+    if (mode === 'upload') {
+      uploadPath(raw);
+      return;
+    }
+    void run(
+      'download',
+      () => props.client.invoke('download-image', { url: raw }),
+      ({ imageFilename }) => {
+        patch({ imageFilename, imageUrl: '' });
+      },
+    );
+  };
+  const browseLocalImage = () => {
+    if (busy !== null) return;
+    void props.client.invoke('pick-file', { mode: 'open-image' }).then((res) => {
+      props.onReportResult(res);
+      if (!res.ok) {
+        setError(res.error.message);
+        return;
+      }
+      if (res.value.filePath !== null) uploadPath(res.value.filePath);
+    });
+  };
+  const dropLocalImage = (file: File) => {
+    if (busy !== null) return;
+    const resolved = props.client.getPathForFile?.(file).trim() ?? '';
+    if (resolved.length === 0) {
+      setError('Unable to read dropped image path. Use Browse... instead.');
+      return;
+    }
+    if (!hasSupportedImageExt(resolved)) {
+      setError('Drop a PNG, JPEG, or WebP image file.');
+      return;
+    }
+    setError(null);
+    uploadPath(resolved);
+  };
+  return { attachImage, browseLocalImage, dropLocalImage };
+}
+
 function useDailyWordForm(props: NewCardFormProps) {
   const nextId = useRef(2);
   const [draft, setDraft] = useState<DailyDraft>(() => emptyDraft(1));
-  const { busy, error, setError, run, saveCard } = useCardFormRunner<'ai' | 'upload' | 'download'>(
-    props,
-  );
+  const runner = useCardFormRunner<'ai' | 'upload' | 'download'>(props);
+  const { busy, error, setError, run, saveCard } = runner;
   useEffect(() => {
     props.onQueryChange(joinQuery([draft.promptZh, ...draft.rows.map((r) => r.expression)]));
   }, [draft.promptZh, draft.rows, props.onQueryChange]);
@@ -81,24 +148,14 @@ function useDailyWordForm(props: NewCardFormProps) {
       },
     );
   };
-  const attachImage = (mode: 'upload' | 'download') => {
-    const raw = (mode === 'upload' ? draft.localPath : draft.imageUrl).trim();
-    if (raw.length === 0 || busy !== null) return;
-    const call = () =>
-      mode === 'upload'
-        ? props.client.invoke('upload-local-image', { sourcePath: raw })
-        : props.client.invoke('download-image', { url: raw });
-    void run(mode, call, ({ imageFilename }) => {
-      patch({ imageFilename, ...(mode === 'upload' ? { localPath: '' } : { imageUrl: '' }) });
-    });
-  };
+  const imageActions = useDailyWordImageActions(props, draft, runner, patch);
   const submit = () => {
     if (busy !== null) return;
     const checked = validateDailyWord(draft);
     if (!checked.ok) setError(checked.error);
     else saveCard(checked.input, reset);
   };
-  return { draft, busy, error, allocId, patch, onField, reset, runAi, attachImage, submit };
+  return { draft, busy, error, allocId, patch, onField, reset, runAi, submit, ...imageActions };
 }
 
 export function DailyWordsForm(props: NewCardFormProps): ReactElement {
@@ -146,6 +203,8 @@ export function DailyWordsForm(props: NewCardFormProps): ReactElement {
         patch={f.patch}
         onField={f.onField}
         attachImage={f.attachImage}
+        browseLocalImage={f.browseLocalImage}
+        dropLocalImage={f.dropLocalImage}
       />
     </CardFormShell>
   );

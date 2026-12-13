@@ -1,5 +1,6 @@
 import { AlertTriangle, Database } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
+import type { PickFileMode } from '../../shared/contracts/ipc';
 import type { Result } from '../../shared/contracts/result';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import type { SettingsSlotProps } from '../shell/types';
@@ -28,6 +29,7 @@ type DataActionDeps = Readonly<{
   setErrorText: (next: string | null) => void;
   setExportResult: (next: ExportBackupSummary | null) => void;
   setImportResult: (next: ImportBackupSummary | null) => void;
+  setPendingImportPath: (next: string | null) => void;
   setClearDialogOpen: (next: boolean) => void;
 }>;
 
@@ -70,18 +72,13 @@ function runExportAction(deps: DataActionDeps, rawDestinationPath: string): void
   );
 }
 
-function runImportAction(deps: DataActionDeps, rawArchivePath: string): void {
-  if (deps.busyAction !== null) return;
-  const archivePath = rawArchivePath.trim();
-  if (archivePath.length === 0) {
-    deps.setErrorText('Backup archive path is required.');
-    return;
-  }
+function runConfirmImportAction(deps: DataActionDeps, archivePath: string): void {
   runDataIpc(
     deps,
     'import',
     () => deps.props.client.invoke('import-data', { archivePath }),
     (value) => {
+      deps.setPendingImportPath(null);
       deps.setImportResult(value);
       triggerRefreshStats(deps.props);
       deps.props.onNotify('info', `Backup imported (${String(value.cardCount)} cards restored).`);
@@ -104,11 +101,44 @@ function runClearAction(deps: DataActionDeps): void {
   );
 }
 
+async function runPickFileAction(
+  deps: DataActionDeps,
+  mode: PickFileMode,
+  currentPath?: string,
+): Promise<string | null> {
+  const trimmed = currentPath?.trim() ?? '';
+  const req = trimmed.length > 0 ? { mode, defaultPath: trimmed } : { mode };
+  const res = await deps.props.client.invoke('pick-file', req);
+  if (!deps.isMounted()) return null;
+  deps.props.onReportResult(res);
+  if (!res.ok) {
+    deps.setErrorText(formatSettingsError(res.error));
+    return null;
+  }
+  if (res.value.filePath !== null) deps.setErrorText(null);
+  return res.value.filePath;
+}
+
+function resolveDroppedBackupFile(deps: DataActionDeps, file: File): string | null {
+  const resolved = deps.props.client.getPathForFile?.(file).trim() ?? '';
+  if (resolved.length === 0) {
+    deps.setErrorText('Unable to read dropped file path. Use Browse... instead.');
+    return null;
+  }
+  if (!resolved.toLowerCase().endsWith('.zip')) {
+    deps.setErrorText('Drop a .wordie-backup.zip archive file.');
+    return null;
+  }
+  deps.setErrorText(null);
+  return resolved;
+}
+
 function useDataSettingsActions(props: DataSettingsTabProps) {
   const [busyAction, setBusyAction] = useState<DataActionKind>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [exportResult, setExportResult] = useState<ExportBackupSummary | null>(null);
   const [importResult, setImportResult] = useState<ImportBackupSummary | null>(null);
+  const [pendingImportPath, setPendingImportPath] = useState<string | null>(null);
   const [clearDialogOpen, setClearDialogOpen] = useState(false);
   const mountedRef = useRef(true);
 
@@ -127,6 +157,7 @@ function useDataSettingsActions(props: DataSettingsTabProps) {
     setErrorText,
     setExportResult,
     setImportResult,
+    setPendingImportPath,
     setClearDialogOpen,
   };
 
@@ -135,13 +166,28 @@ function useDataSettingsActions(props: DataSettingsTabProps) {
     errorText,
     exportResult,
     importResult,
+    pendingImportPath,
     clearDialogOpen,
+    setPendingImportPath,
     setClearDialogOpen,
+    handlePickExport: (currentPath: string) => runPickFileAction(deps, 'save-backup', currentPath),
+    handlePickImport: () => runPickFileAction(deps, 'open-backup'),
+    handleDropBackup: (file: File) => resolveDroppedBackupFile(deps, file),
     handleExport: (destinationPath: string): void => {
       runExportAction(deps, destinationPath);
     },
-    handleImport: (archivePath: string): void => {
-      runImportAction(deps, archivePath);
+    handleRequestImport: (rawArchivePath: string): void => {
+      if (busyAction !== null) return;
+      const archivePath = rawArchivePath.trim();
+      if (archivePath.length === 0) {
+        setErrorText('Backup archive path is required.');
+        return;
+      }
+      setErrorText(null);
+      setPendingImportPath(archivePath);
+    },
+    handleConfirmImport: (): void => {
+      if (pendingImportPath !== null) runConfirmImportAction(deps, pendingImportPath);
     },
     handleConfirmClear: (): void => {
       runClearAction(deps);
@@ -170,12 +216,15 @@ export function DataSettingsTab(props: DataSettingsTabProps): ReactElement {
         active={actions.busyAction === 'export'}
         result={actions.exportResult}
         onExport={actions.handleExport}
+        onBrowse={actions.handlePickExport}
       />
       <ImportBackupSection
         busy={busy}
         active={actions.busyAction === 'import'}
         result={actions.importResult}
-        onImport={actions.handleImport}
+        onRequestImport={actions.handleRequestImport}
+        onBrowse={actions.handlePickImport}
+        onDropFile={actions.handleDropBackup}
       />
       <ClearDataSection
         busy={busy}
@@ -183,6 +232,18 @@ export function DataSettingsTab(props: DataSettingsTabProps): ReactElement {
           actions.setClearDialogOpen(true);
         }}
       />
+      {actions.pendingImportPath !== null ? (
+        <ConfirmDialog
+          title="Import Backup Archive?"
+          description="Restoring this backup will replace all current cards, taxonomy tags, review history, and cached images. Continue?"
+          confirmLabel="Import Backup"
+          busy={actions.busyAction === 'import'}
+          onConfirm={actions.handleConfirmImport}
+          onCancel={() => {
+            actions.setPendingImportPath(null);
+          }}
+        />
+      ) : null}
       {actions.clearDialogOpen ? (
         <ConfirmDialog
           title="Clear All Data?"

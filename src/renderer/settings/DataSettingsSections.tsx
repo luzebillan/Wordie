@@ -1,5 +1,5 @@
-import { Download, ShieldAlert, Trash2, Upload } from 'lucide-react';
-import { useId, useState, type ReactElement, type SyntheticEvent } from 'react';
+import { Download, FolderOpen, ShieldAlert, Trash2, Upload } from 'lucide-react';
+import { useId, useState, type DragEvent, type ReactElement, type SyntheticEvent } from 'react';
 import type { IpcChannelMap } from '../../shared/contracts/ipc';
 import {
   SETTINGS_CARD_CLS,
@@ -10,6 +10,7 @@ import {
   SETTINGS_MONO_INPUT_CLS,
   SETTINGS_PRIMARY_BTN_CLS,
   SETTINGS_REPORT_CLS,
+  SETTINGS_SECONDARY_BTN_CLS,
   SETTINGS_SECTION_HEADER_CLS,
 } from './settingsStyles';
 
@@ -22,7 +23,9 @@ function PathField(
     placeholder: string;
     value: string;
     disabled: boolean;
+    browseLabel: string;
     onChange: (value: string) => void;
+    onBrowse: () => void;
   }>,
 ): ReactElement {
   const id = useId();
@@ -31,17 +34,29 @@ function PathField(
       <label htmlFor={id} className={SETTINGS_LABEL_CLS}>
         {p.label}
       </label>
-      <input
-        id={id}
-        type="text"
-        placeholder={p.placeholder}
-        value={p.value}
-        disabled={p.disabled}
-        onChange={(event) => {
-          p.onChange(event.target.value);
-        }}
-        className={SETTINGS_MONO_INPUT_CLS}
-      />
+      <div className="flex items-center gap-2">
+        <input
+          id={id}
+          type="text"
+          placeholder={p.placeholder}
+          value={p.value}
+          disabled={p.disabled}
+          onChange={(event) => {
+            p.onChange(event.target.value);
+          }}
+          className={SETTINGS_MONO_INPUT_CLS}
+        />
+        <button
+          type="button"
+          aria-label={p.browseLabel}
+          className={`${SETTINGS_SECONDARY_BTN_CLS} shrink-0`}
+          disabled={p.disabled}
+          onClick={p.onBrowse}
+        >
+          <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Browse...</span>
+        </button>
+      </div>
     </div>
   );
 }
@@ -51,6 +66,7 @@ type ExportSectionProps = Readonly<{
   active: boolean;
   result: ExportBackupSummary | null;
   onExport: (destinationPath: string) => void;
+  onBrowse: (currentPath: string) => Promise<string | null>;
 }>;
 
 export function ExportBackupSection(props: ExportSectionProps): ReactElement {
@@ -58,6 +74,11 @@ export function ExportBackupSection(props: ExportSectionProps): ReactElement {
   const handleSubmit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     props.onExport(destinationPath);
+  };
+  const handleBrowse = (): void => {
+    void props.onBrowse(destinationPath).then((picked) => {
+      if (picked !== null) setDestinationPath(picked);
+    });
   };
 
   return (
@@ -77,7 +98,9 @@ export function ExportBackupSection(props: ExportSectionProps): ReactElement {
           placeholder="Leave blank to save in the default backup folder"
           value={destinationPath}
           disabled={props.busy}
+          browseLabel="Browse export path"
           onChange={setDestinationPath}
+          onBrowse={handleBrowse}
         />
         <div className="flex justify-end">
           <button type="submit" className={SETTINGS_PRIMARY_BTN_CLS} disabled={props.busy}>
@@ -106,18 +129,52 @@ type ImportSectionProps = Readonly<{
   busy: boolean;
   active: boolean;
   result: ImportBackupSummary | null;
-  onImport: (archivePath: string) => void;
+  onRequestImport: (archivePath: string) => void;
+  onBrowse: () => Promise<string | null>;
+  onDropFile: (file: File) => string | null;
 }>;
 
 export function ImportBackupSection(props: ImportSectionProps): ReactElement {
   const [archivePath, setArchivePath] = useState('');
+  const [dragActive, setDragActive] = useState(false);
+
   const handleSubmit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    props.onImport(archivePath);
+    props.onRequestImport(archivePath);
+  };
+  const handleBrowse = (): void => {
+    void props.onBrowse().then((picked) => {
+      if (picked !== null) setArchivePath(picked);
+    });
+  };
+  const handleDragOver = (event: DragEvent<HTMLFieldSetElement>): void => {
+    event.preventDefault();
+    if (!props.busy) setDragActive(true);
+  };
+  const handleDrop = (event: DragEvent<HTMLFieldSetElement>): void => {
+    event.preventDefault();
+    setDragActive(false);
+    if (props.busy) return;
+    const file = event.dataTransfer.files[0];
+    if (file === undefined) return;
+    const resolved = props.onDropFile(file);
+    if (resolved !== null) setArchivePath(resolved);
   };
 
+  const dropRing = dragActive
+    ? 'ring-2 ring-purple-500/40 border-purple-500 dark:border-purple-400'
+    : '';
+
   return (
-    <fieldset className={SETTINGS_CARD_CLS}>
+    <fieldset
+      className={`${SETTINGS_CARD_CLS} transition-colors ${dropRing}`}
+      data-testid="import-backup-dropzone"
+      onDragOver={handleDragOver}
+      onDragLeave={() => {
+        setDragActive(false);
+      }}
+      onDrop={handleDrop}
+    >
       <legend className="sr-only">Import Backup Archive</legend>
       <div className={SETTINGS_SECTION_HEADER_CLS} aria-hidden="true">
         <span className="w-2 h-2 rounded-full bg-blue-500" />
@@ -125,7 +182,9 @@ export function ImportBackupSection(props: ImportSectionProps): ReactElement {
       </div>
       <p className="text-xs text-gray-500 dark:text-gray-400">
         Restores a self-contained v3 backup archive, replacing local cards, tags, review history,
-        and cached images.
+        and cached images. Drag &amp; drop a{' '}
+        <code className={SETTINGS_INLINE_CODE_CLS}>.wordie-backup.zip</code> file here or click
+        Browse.
       </p>
       <form className="space-y-3" noValidate onSubmit={handleSubmit}>
         <PathField
@@ -133,7 +192,9 @@ export function ImportBackupSection(props: ImportSectionProps): ReactElement {
           placeholder="Path to .wordie-backup.zip"
           value={archivePath}
           disabled={props.busy}
+          browseLabel="Browse backup archive"
           onChange={setArchivePath}
+          onBrowse={handleBrowse}
         />
         <div className="flex justify-end">
           <button type="submit" className={SETTINGS_PRIMARY_BTN_CLS} disabled={props.busy}>

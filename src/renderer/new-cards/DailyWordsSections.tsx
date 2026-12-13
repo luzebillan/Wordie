@@ -1,5 +1,5 @@
-import { Download, Image, Plus, Trash2, Upload, X } from 'lucide-react';
-import type { ChangeEvent, ReactElement } from 'react';
+import { Download, FolderOpen, Image, Plus, Trash2, Upload, X } from 'lucide-react';
+import { useState, type ChangeEvent, type DragEvent, type ReactElement } from 'react';
 import {
   FORM_ADD_BTN_CLS,
   FORM_INPUT_CLS,
@@ -27,6 +27,8 @@ type SectionsProps = Readonly<{
   patch: (p: Partial<DailyDraft>) => void;
   onField: (f: DailyStrField) => (e: ChangeEvent<HTMLInputElement>) => void;
   attachImage: (mode: ImageMode) => void;
+  browseLocalImage: () => void;
+  dropLocalImage: (file: File) => void;
 }>;
 
 const IMAGE_MODES = [
@@ -123,10 +125,41 @@ export function CandidatesSection({
 }
 
 function ImagePreviewBox(
-  p: Readonly<{ filename: string | null; disabled: boolean; onClear: () => void }>,
+  p: Readonly<{
+    filename: string | null;
+    disabled: boolean;
+    onClear: () => void;
+    onDropFile: (file: File) => void;
+  }>,
 ): ReactElement {
+  const [dragActive, setDragActive] = useState(false);
+
+  const handleDragOver = (event: DragEvent<HTMLDivElement>): void => {
+    event.preventDefault();
+    if (!p.disabled) setDragActive(true);
+  };
+  const handleDrop = (event: DragEvent<HTMLDivElement>): void => {
+    event.preventDefault();
+    setDragActive(false);
+    if (p.disabled) return;
+    const file = event.dataTransfer.files[0];
+    if (file !== undefined) p.onDropFile(file);
+  };
+
+  const borderCls = dragActive
+    ? 'border-purple-500 bg-purple-50/40 dark:bg-purple-950/20'
+    : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-[#1f2028]';
+
   return (
-    <div className="border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-xl bg-white dark:bg-[#1f2028] p-3.5">
+    <div
+      className={`border-2 border-dashed rounded-xl p-3.5 transition-colors ${borderCls}`}
+      data-testid="daily-word-image-dropzone"
+      onDragOver={handleDragOver}
+      onDragLeave={() => {
+        setDragActive(false);
+      }}
+      onDrop={handleDrop}
+    >
       {p.filename !== null ? (
         <div className="flex items-center justify-between gap-3" data-testid="daily-word-image">
           <div className="flex items-center gap-2 min-w-0 text-xs text-gray-600 dark:text-gray-300">
@@ -151,7 +184,7 @@ function ImagePreviewBox(
       ) : (
         <div className="flex items-center justify-center gap-2 py-2 text-xs text-gray-400 dark:text-gray-500">
           <Image className="w-4 h-4" aria-hidden="true" />
-          <span>Photo preview area</span>
+          <span>Drop a PNG, JPEG, or WebP image here or click Browse</span>
         </div>
       )}
     </div>
@@ -164,7 +197,12 @@ export function ImageSection({
   patch,
   onField,
   attachImage,
-}: Pick<SectionsProps, 'draft' | 'busy' | 'patch' | 'onField' | 'attachImage'>): ReactElement {
+  browseLocalImage,
+  dropLocalImage,
+}: Pick<
+  SectionsProps,
+  'draft' | 'busy' | 'patch' | 'onField' | 'attachImage' | 'browseLocalImage' | 'dropLocalImage'
+>): ReactElement {
   return (
     <fieldset className="border-0 p-0 m-0 space-y-2">
       <legend className={FORM_LABEL_CLS}>Visual image (optional)</legend>
@@ -178,6 +216,18 @@ export function ImageSection({
               value={draft[field]}
               onChange={onField(field)}
             />
+            {mode === 'upload' ? (
+              <button
+                type="button"
+                aria-label="Browse local image"
+                className={IMG_BTN_CLS}
+                disabled={busy !== null}
+                onClick={browseLocalImage}
+              >
+                <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                Browse...
+              </button>
+            ) : null}
             <button
               type="button"
               className={IMG_BTN_CLS}
@@ -201,6 +251,7 @@ export function ImageSection({
           onClear={() => {
             patch({ imageFilename: null });
           }}
+          onDropFile={dropLocalImage}
         />
       </div>
     </fieldset>

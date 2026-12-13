@@ -55,7 +55,14 @@ const BASE_SETTINGS: AppSettings = {
 
 function createDataHarness() {
   const calls: CallRecord[] = [];
-  const state = { failExport: false, failClear: false };
+  const state = {
+    failExport: false,
+    failImport: false,
+    failClear: false,
+    pickedExportPath: 'D:\\picked\\save.wordie-backup.zip' as string | null,
+    pickedImportPath: 'D:\\picked\\restore.wordie-backup.zip' as string | null,
+    droppedPaths: new Map<string, string>(),
+  };
 
   const handlers: Partial<Record<ipc.IpcChannel, (payload: unknown) => Result<unknown>>> = {
     ping: () => ok('pong'),
@@ -83,7 +90,20 @@ function createDataHarness() {
         imageCount: 5,
       });
     },
-    'import-data': () => ok({ cardCount: 42, tagCount: 18, reviewLogCount: 9, imageCount: 5 }),
+    'import-data': () =>
+      state.failImport
+        ? err({
+            code: 'FS_ARCHIVE_ERROR',
+            path: 'D:\\backups\\v3.wordie-backup.zip',
+            action: 'backup_import',
+            message: 'Incompatible backup archive.',
+          })
+        : ok({ cardCount: 42, tagCount: 18, reviewLogCount: 9, imageCount: 5 }),
+    'pick-file': (payload) => {
+      const req = payload as ipc.IpcChannelMap['pick-file']['req'];
+      if (req.mode === 'save-backup') return ok({ filePath: state.pickedExportPath });
+      return ok({ filePath: state.pickedImportPath });
+    },
     'clear-data': () =>
       state.failClear
         ? err({ code: 'DB_ERROR', action: 'clear_data', message: 'Database busy' })
@@ -102,6 +122,7 @@ function createDataHarness() {
     onWindowMaximized: noop,
     onUpdaterEvent: noop,
     onRevisionClozeEvent: noop,
+    getPathForFile: (file) => state.droppedPaths.get(file.name) ?? '',
   };
   return { client, calls, state };
 }
@@ -159,12 +180,13 @@ it('DATA-1: exports self-contained backup with optional path and surfaces errors
   ).toBe(true);
 });
 
-it('DATA-1: validates archivePath, imports backup archive, renders restored counts, and refreshes stats', async () => {
+it('DATA-1: validates archivePath, guards import behind ConfirmDialog, renders restored counts, and refreshes stats', async () => {
   const h = await openDataTab();
   const statsBefore = countCalls(h.calls, 'get-dashboard-stats');
 
   fireEvent.click(screen.getByRole('button', { name: 'Import Backup' }));
   expect(screen.getByTestId('data-settings-error').textContent).toContain('required');
+  expect(screen.queryByRole('alertdialog')).toBeNull();
   expect(payloadsFor(h.calls, 'import-data')).toHaveLength(0);
 
   fireEvent.change(screen.getByLabelText('Backup archive path'), {
@@ -172,17 +194,87 @@ it('DATA-1: validates archivePath, imports backup archive, renders restored coun
   });
   fireEvent.click(screen.getByRole('button', { name: 'Import Backup' }));
 
+  const firstDialog = screen.getByRole('alertdialog');
+  expect(payloadsFor(h.calls, 'import-data')).toHaveLength(0);
+  fireEvent.click(within(firstDialog).getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(payloadsFor(h.calls, 'import-data')).toHaveLength(0);
+
+  h.state.failImport = true;
+  fireEvent.click(screen.getByRole('button', { name: 'Import Backup' }));
+  fireEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Import Backup' }),
+  );
+  await waitFor(() => {
+    expect(screen.getByTestId('data-settings-error').textContent).toContain(
+      'Incompatible backup archive.',
+    );
+  });
+  expect(screen.getByRole('alertdialog')).toBeTruthy();
+
+  h.state.failImport = false;
+  fireEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Import Backup' }),
+  );
+
   const resultEl = await screen.findByTestId('import-backup-result');
+  expect(screen.queryByRole('alertdialog')).toBeNull();
   expect(resultEl.textContent).toContain('42 cards');
   expect(resultEl.textContent).toContain('18 tags');
   expect(resultEl.textContent).toContain('9 review logs');
   expect(resultEl.textContent).toContain('5 images');
   expect(payloadsFor(h.calls, 'import-data')).toEqual([
     { archivePath: 'D:\\backups\\v3.wordie-backup.zip' },
+    { archivePath: 'D:\\backups\\v3.wordie-backup.zip' },
   ]);
   await waitFor(() => {
     expect(countCalls(h.calls, 'get-dashboard-stats')).toBeGreaterThan(statsBefore);
   });
+});
+
+it('DATA-1: supports native Browse... pickers and drag-and-drop for backup archives', async () => {
+  const h = await openDataTab();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Browse export path' }));
+  await waitFor(() => {
+    expect(
+      screen.getByLabelText<HTMLInputElement>('Destination archive path (optional)').value,
+    ).toBe('D:\\picked\\save.wordie-backup.zip');
+  });
+  expect(payloadsFor(h.calls, 'pick-file')[0]).toEqual({ mode: 'save-backup' });
+
+  h.state.pickedExportPath = null;
+  fireEvent.click(screen.getByRole('button', { name: 'Browse export path' }));
+  await waitFor(() => {
+    expect(payloadsFor(h.calls, 'pick-file')).toHaveLength(2);
+  });
+  expect(screen.getByLabelText<HTMLInputElement>('Destination archive path (optional)').value).toBe(
+    'D:\\picked\\save.wordie-backup.zip',
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Browse backup archive' }));
+  await waitFor(() => {
+    expect(screen.getByLabelText<HTMLInputElement>('Backup archive path').value).toBe(
+      'D:\\picked\\restore.wordie-backup.zip',
+    );
+  });
+  expect(payloadsFor(h.calls, 'pick-file')[2]).toEqual({ mode: 'open-backup' });
+
+  const dropzone = screen.getByTestId('import-backup-dropzone');
+  const invalidFile = new File(['{}'], 'cards_backup.json', { type: 'application/json' });
+  h.state.droppedPaths.set('cards_backup.json', 'D:\\legacy\\cards_backup.json');
+  fireEvent.drop(dropzone, { dataTransfer: { files: [invalidFile] } });
+  expect(screen.getByTestId('data-settings-error').textContent).toContain(
+    'Drop a .wordie-backup.zip archive file.',
+  );
+
+  const validFile = new File(['zip'], 'fresh.wordie-backup.zip', { type: 'application/zip' });
+  h.state.droppedPaths.set('fresh.wordie-backup.zip', 'D:\\drops\\fresh.wordie-backup.zip');
+  fireEvent.drop(dropzone, { dataTransfer: { files: [validFile] } });
+  expect(screen.getByLabelText<HTMLInputElement>('Backup archive path').value).toBe(
+    'D:\\drops\\fresh.wordie-backup.zip',
+  );
+  expect(screen.queryByTestId('data-settings-error')).toBeNull();
 });
 
 it('DATA-1: omits manual legacy v2 archive import UI from Settings Data tab', async () => {
