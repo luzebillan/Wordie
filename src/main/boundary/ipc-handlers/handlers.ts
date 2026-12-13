@@ -134,6 +134,7 @@ const buildSettingsAndTaxonomyHandlers = (c: HandlerContext) => ({
   'validate-sketch-engine': (p: P['validate-sketch-engine']) =>
     Settings.validateSettingsSketchEngine(p),
   'validate-ai-api': (p: P['validate-ai-api']) => Settings.validateSettingsAiApi(p),
+  'list-ai-models': (p: P['list-ai-models']) => Settings.listSettingsAiModels(p),
   'get-taxonomy-counts': () => Tax.getTaxonomyCounts(c.db),
   'upsert-taxonomy-field': (p: P['upsert-taxonomy-field']) =>
     Tax.upsertTaxonomyField(c.db, {

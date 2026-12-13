@@ -33,7 +33,7 @@ const S2 = {
 const S3 = {
   sketchEngineKey: '',
   sketchEngineValidUntil: '',
-  aiUrl: 'https://bboluo.com/v1',
+  aiUrl: 'https://bak.cabo.lol/v1',
   aiKey: '',
 };
 const S4 = {
@@ -67,7 +67,12 @@ function mergeSettings(base: AppSettings, patch: Partial<AppSettings>): AppSetti
 
 function createHarness() {
   const calls: Array<{ channel: ipc.IpcChannel; payload: unknown }> = [];
-  const state = { settings: { ...BASE }, failAi: false };
+  const state = {
+    settings: { ...BASE },
+    failAi: false,
+    failModels: false,
+    models: ['claude-sonnet-4', 'gemini-3.8-flash', 'gpt-4o-mini'] as readonly string[],
+  };
   const handlers: Partial<Record<ipc.IpcChannel, (p: unknown) => Result<unknown>>> = {
     ping: () => ok('pong'),
     'window-control': () => ok({ isMaximized: false }),
@@ -83,8 +88,17 @@ function createHarness() {
     'validate-sketch-engine': () => ok({ validUntil: '2027-03-15' }),
     'validate-ai-api': (p) =>
       state.failAi
-        ? err({ code: 'LLM_UNREACHABLE', endpoint: 'https://bboluo.com/v1', message: 'API down' })
+        ? err({ code: 'LLM_UNREACHABLE', endpoint: 'https://bak.cabo.lol/v1', message: 'API down' })
         : ok({ model: (p as { model: string }).model, latencyMs: 142 }),
+    'list-ai-models': () =>
+      state.failModels
+        ? err({
+            code: 'LLM_UNREACHABLE',
+            endpoint: 'https://bak.cabo.lol/v1/models',
+            statusCode: 404,
+            message: 'LLM HTTP 404',
+          })
+        : ok({ models: state.models }),
     'updater-control': (p) => {
       const action = (p as ipc.IpcChannelMap['updater-control']['req']).action;
       return action === 'get-version'
@@ -200,6 +214,45 @@ it('SET-2: validates Sketch Engine (saving validUntil), validates AI API, and re
   btn('Save API Settings');
   await waitFor(() => {
     expect(payloads(h, 'save-settings')).toHaveLength(2);
+  });
+});
+
+it('SET-2b: fetches AI models into searchable combobox, selects a model, and degrades cleanly on fetch error', async () => {
+  const h = await openSettings();
+  tab('API');
+  const fetchBtn = screen.getByRole('button', { name: 'Fetch AI models' });
+  expect((fetchBtn as HTMLButtonElement).disabled).toBe(true);
+
+  setVal('AI API Key', 'sk-live');
+  expect((fetchBtn as HTMLButtonElement).disabled).toBe(false);
+  fireEvent.click(fetchBtn);
+
+  await waitText('ai-models-count', '3 models available');
+  expect(payloads(h, 'list-ai-models')).toContainEqual({
+    url: 'https://bak.cabo.lol/v1',
+    apiKey: 'sk-live',
+  });
+
+  const modelInput = screen.getByLabelText<HTMLInputElement>('AI Model');
+  fireEvent.focus(modelInput);
+  expect(screen.getAllByRole('option')).toHaveLength(3);
+
+  fireEvent.change(modelInput, { target: { value: 'claude' } });
+  expect(screen.getAllByRole('option').map((el) => el.textContent)).toEqual(['claude-sonnet-4']);
+
+  fireEvent.click(screen.getByRole('option', { name: 'claude-sonnet-4' }));
+  expect(modelInput.value).toBe('claude-sonnet-4');
+
+  h.state.failModels = true;
+  fireEvent.click(screen.getByRole('button', { name: 'Fetch AI models' }));
+  await waitText('ai-models-error', 'LLM HTTP 404');
+
+  fireEvent.change(modelInput, { target: { value: 'custom-local-model' } });
+  btn('Save API Settings');
+  await waitFor(() => {
+    expect(payloads(h, 'save-settings')).toContainEqual(
+      expect.objectContaining({ aiModel: 'custom-local-model' }),
+    );
   });
 });
 

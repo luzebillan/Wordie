@@ -48,7 +48,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   sketchEngineUrl: 'https://api.sketchengine.eu/bonito/run.cgi',
   sketchEngineKey: '',
   sketchEngineValidUntil: '',
-  aiUrl: 'https://bboluo.com/v1',
+  aiUrl: 'https://bak.cabo.lol/v1',
   aiKey: '',
   aiModel: 'gemini-3.8-flash',
   semanticMatchDistance: 1.4,
@@ -182,6 +182,9 @@ export async function buildLlmGatewayConfig(
 export const validateSettingsAiApi = (
   i: Gw.ValidateAiApiInput,
 ): Promise<Result<Gw.ValidateAiApiResult>> => Gw.validateAiApi(i);
+export const listSettingsAiModels = (
+  i: Gw.ListAiModelsInput,
+): Promise<Result<Gw.ListAiModelsResult>> => Gw.listAiModels(i);
 export const validateSettingsSketchEngine = (
   i: Sketch.ValidateSketchEngineInput,
 ): Promise<Result<Sketch.ValidateSketchEngineResult>> => Sketch.validateSketchEngine(i);

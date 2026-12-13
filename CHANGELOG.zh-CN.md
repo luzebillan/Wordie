@@ -1,0 +1,33 @@
+# 更新日志
+
+[English Changelog](./CHANGELOG.md)
+
+本文档记录 Wordie 的所有重要变更。
+
+格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本（Semantic Versioning）](https://semver.org/lang/zh-CN/)。
+
+## [Unreleased]
+
+### Added
+
+- 新增 `list-ai-models` IPC 通道（调用 `GET {aiUrl}/models`），并将「设置 → API」中的 AI Model 输入框升级为可搜索下拉选择框（`AiModelCombobox`），支持自动/手动拉取模型列表、关键字过滤、键盘导航，以及在服务商不支持 `/models` 接口时保留手动输入兜底。
+- 新增中文更新日志（`CHANGELOG.zh-CN.md`）。
+
+### Changed
+
+- 默认 OpenAI 兼容 AI API 地址（`aiUrl`）从 `https://bboluo.com/v1` 更改为 `https://bak.cabo.lol/v1`。
+- 将右上角常驻的「检查更新」按钮与浮动更新横幅替换为按需出现的标题栏胶囊按钮（仅在检测到新版本时显示：`vX.X.X available` → 下载进度条 → `Restart & Update`）。
+- 打包版本启动时自动静默检查更新（`src/main/index.ts`），并将手动检查更新与当前版本号展示移至「设置 → General → Startup & Updates」。
+- 启用 Windows NSIS 一键静默更新安装并在完成后自动重启（`electron-builder.json`、`quitAndInstall(true, true)`）。
+- 仓库维护流程从重写期分步简报（`S-xxx`）与文件锁清单切换为轻量维护模式（`AGENTS.md`、`CHANGELOG.md` 与精简 CI）。
+
+## [3.0.0] - 2026-12-14
+
+### Added
+
+- 基于 Electron、React 19、TypeScript（`strict`）、SQLite（`better-sqlite3` + Kysely）和本地 ONNX 向量模型（`paraphrase-multilingual-MiniLM-L12-v2`、`q8`）完成 v3 桌面端重写。
+- 统一 4 类词卡库（`Useful Expressions`、`Daily Words`、`Glossary`、`Ready Versions`），支持 FTS5 + 语义向量混合检索、自定义术语分类体系以及自包含 `.wordie-backup.zip` 备份/恢复。
+- 标准 4 按钮 Anki SM-2 间隔重复复习（`Forgot`、`Hard`、`Good`、`Easy`）、会话内撤销、行内编辑（`Ctrl+E`）以及有界 LLM 完形填空预取。
+- 双阶段 Practice Rewrite 改写流水线，包含结构化 LLM 校验、双通道候选检索、Pure Listener 与 AI Version 辅助视图。
+- 启动时自动完成 v2→v3 数据库与图片资源迁移（保留本地 API Key 与 SRS 复习历史）。
+- 跨平台 `electron-builder` 打包配置，内置离线 `q8` 模型与 GitHub Releases 自动发布工作流。

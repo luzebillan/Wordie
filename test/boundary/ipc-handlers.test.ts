@@ -17,7 +17,8 @@ const EXPECTED_CHANNELS = (
   'get-due-cards review-card undo-review sync-revision-prefetch get-dashboard-stats ' +
   'generate-expression generate-daily-word generate-glossary generate-ready-version ' +
   'generate-revision-cloze practice-pure-listener practice-ai-version practice-rewrite ' +
-  'get-settings save-settings validate-sketch-engine validate-ai-api get-taxonomy-counts ' +
+  'get-settings save-settings validate-sketch-engine validate-ai-api list-ai-models ' +
+  'get-taxonomy-counts ' +
   'upsert-taxonomy-field delete-taxonomy-field reorder-taxonomy-fields migrate-glossary-domain ' +
   'migrate-glossary-field get-orphaned-glossary-tags batch-migrate-glossary-tags export-data ' +
   'import-data pick-file get-startup-upgrade-status retry-startup-upgrade clear-data ' +
@@ -106,9 +107,9 @@ function createHarness(embedBatch?: H.IpcHandlerDeps['embedBatch'], filePicker?:
   return { db, handlers, call, run, fail, winState: drv.winState, pushed, tempDir, dispose, drv };
 }
 describe('IPC registration, ping, window, and updater controls', () => {
-  it('registers all 46 channels verbatim, omits legacy channels, and disposes cleanly', () => {
+  it('registers all 47 channels verbatim, omits legacy channels, and disposes cleanly', () => {
     const h = createHarness();
-    expect([H.IPC_CHANNELS.length, h.handlers.size]).toEqual([46, 46]);
+    expect([H.IPC_CHANNELS.length, h.handlers.size]).toEqual([47, 47]);
     expect([...H.IPC_CHANNELS].sort()).toStrictEqual([...EXPECTED_CHANNELS].sort());
     const p0 = { windowMaximized: 'window-maximized', updaterEvent: 'updater-event' };
     expect(H.PUSH_CHANNELS).toStrictEqual({ ...p0, revisionClozeEvent: 'revision-cloze-event' });
@@ -252,7 +253,7 @@ describe('AI unconfigured errors and zod boundary payload validation', () => {
   it('returns typed errors for AI channels and VALIDATION_ERROR for malformed payloads', async () => {
     const h = createHarness();
     const draft = { draft: 'A brief draft sentence.' };
-    const aiApi = { url: 'https://bboluo.com/v1', apiKey: '', model: 'gemini-3.8-flash' };
+    const aiApi = { url: 'https://bak.cabo.lol/v1', apiKey: '', model: 'gemini-3.8-flash' };
     const u = {
       'practice-pure-listener': draft,
       'practice-ai-version': draft,
@@ -262,6 +263,7 @@ describe('AI unconfigured errors and zod boundary payload validation', () => {
       'generate-glossary': { term: 'quantum annealing' },
       'generate-ready-version': { text: '清晨漫步' },
       'validate-ai-api': aiApi,
+      'list-ai-models': { url: aiApi.url, apiKey: '' },
     };
     const sk = { url: 'https://api.sketchengine.eu/bonito/run.cgi', apiKey: '' };
     const bad = {

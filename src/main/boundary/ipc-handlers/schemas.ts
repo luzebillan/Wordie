@@ -88,6 +88,7 @@ const CHANNEL_SCHEMAS = {
   'save-settings': z.record(z.unknown()),
   'validate-sketch-engine': obj({ url: req, apiKey: req }),
   'validate-ai-api': obj({ url: z.string(), apiKey: z.string(), model: z.string() }),
+  'list-ai-models': obj({ url: z.string(), apiKey: z.string() }),
   'get-taxonomy-counts': empty,
   'upsert-taxonomy-field': obj({ domain: req, field: req, sortOrder: nn.optional() }),
   'delete-taxonomy-field': obj({ domain: req, field: optReq }),

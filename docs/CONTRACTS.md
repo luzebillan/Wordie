@@ -110,7 +110,7 @@ export type AppSettings = {
   readonly sketchEngineUrl: string;               // default: 'https://api.sketchengine.eu/bonito/run.cgi'
   readonly sketchEngineKey: string;               // default: '' (omitted from backup exports)
   readonly sketchEngineValidUntil: string;        // default: ''
-  readonly aiUrl: string;                         // default: 'https://bboluo.com/v1'
+  readonly aiUrl: string;                         // default: 'https://bak.cabo.lol/v1'
   readonly aiKey: string;                         // default: '' (omitted from backup exports)
   readonly aiModel: string;                       // default: 'gemini-3.8-flash'
   // Retrieval & practice parameters (SET-3, zod range-validated; SRS timer knobs removed per ADR-0010)
@@ -262,6 +262,7 @@ export type PracticeRewriteResponse = {
 | `save-settings` | `Partial<AppSettings>` | `AppSettings` | `SET-1..5`, `F-039..045` |
 | `validate-sketch-engine` | `{ url: string; apiKey: string }` | `{ validUntil: string }` | `SET-2`, `F-041` |
 | `validate-ai-api` | `{ url: string; apiKey: string; model: string }` | `{ model: string; latencyMs: number }` | `SET-2`, `F-042` |
+| `list-ai-models` | `{ url: string; apiKey: string }` | `{ models: readonly string[] }` | `SET-2`, `F-042` |
 | `get-taxonomy-counts` | `void` | `ReadonlyArray<{ domain: string; field: string; sortOrder: number; cardCount: number }>` | `GLOS-2`, `SET-6`, `F-034`, `F-046` |
 | `upsert-taxonomy-field` | `{ domain: string; field: string; sortOrder?: number }` | `{ domain: string; field: string }` | `GLOS-2`, `SET-6`, `F-034`, `F-046` |
 | `delete-taxonomy-field` | `{ domain: string; field?: string }` | `{ deletedCount: number }` | `SET-6`, `F-046` |

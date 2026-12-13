@@ -1,13 +1,17 @@
 import { AlertTriangle, Check } from 'lucide-react';
 import {
+  useCallback,
   useEffect,
   useId,
+  useRef,
   useState,
   type ChangeEvent,
   type ReactElement,
+  type ReactNode,
   type SyntheticEvent,
 } from 'react';
 import type { AppSettings } from '../../shared/contracts/settings';
+import { AiModelCombobox } from './AiModelCombobox';
 import { saveSettingsPatch, type SettingsTabBaseProps } from './constants';
 import {
   SETTINGS_ACCENT_BTN_CLS,
@@ -33,9 +37,8 @@ const SKETCH_FIELDS: readonly FieldDef[] = [
   ['sketchEngineKey', 'Sketch Engine API Key', 'password', 'Enter Sketch Engine API key', false],
 ];
 const AI_FIELDS: readonly FieldDef[] = [
-  ['aiUrl', 'AI API Base URL', 'text', 'https://api.openai.com/v1', true],
+  ['aiUrl', 'AI API Base URL', 'text', 'https://bak.cabo.lol/v1', true],
   ['aiKey', 'AI API Key', 'password', 'sk-...', false],
-  ['aiModel', 'AI Model', 'text', 'gemini-3.8-flash', true],
 ];
 const toDraft = (s: AppSettings): ApiDraft => ({
   sketchEngineUrl: s.sketchEngineUrl,
@@ -88,6 +91,7 @@ type ApiGroupProps = Readonly<{
   legend: string;
   dotCls: string;
   fields: readonly FieldDef[];
+  extraField?: ReactNode;
   draft: ApiDraft;
   bind: (k: keyof ApiDraft) => (e: ChangeEvent<HTMLInputElement>) => void;
   btnLabel: string;
@@ -125,6 +129,7 @@ function ApiGroup(p: ApiGroupProps): ReactElement {
             />
           </div>
         ))}
+        {p.extraField ?? null}
       </div>
       <div className="flex flex-wrap items-center gap-3 pt-1">
         <button
@@ -146,6 +151,48 @@ function ApiGroup(p: ApiGroupProps): ReactElement {
   );
 }
 
+function useAiModelCatalog(props: SettingsTabBaseProps, aiUrl: string, aiKey: string) {
+  const [models, setModels] = useState<readonly string[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [errorText, setErrorText] = useState<string | null>(null);
+  const seqRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const fetchModels = useCallback(
+    (rawUrl: string, rawKey: string) => {
+      const [url, apiKey] = [rawUrl.trim(), rawKey.trim()];
+      if (url.length === 0 || apiKey.length === 0) return;
+      const seq = ++seqRef.current;
+      setLoading(true);
+      setErrorText(null);
+      void props.client.invoke('list-ai-models', { url, apiKey }).then((res) => {
+        if (!mountedRef.current || seq !== seqRef.current) return;
+        setLoading(false);
+        if (res.ok) setModels(res.value.models);
+        else setErrorText(`[${res.error.code}] ${res.error.message}`);
+      });
+    },
+    [props.client],
+  );
+
+  useEffect(() => {
+    fetchModels(props.settings.aiUrl, props.settings.aiKey);
+  }, [fetchModels, props.settings.aiUrl, props.settings.aiKey]);
+
+  const onRefresh = () => {
+    fetchModels(aiUrl, aiKey);
+  };
+  const canFetch = aiUrl.trim().length > 0 && aiKey.trim().length > 0;
+  return { models, loading, errorText, canFetch, onRefresh };
+}
+
 function useApiActions(props: SettingsTabBaseProps) {
   const [draft, setDraft] = useState<ApiDraft>(() => toDraft(props.settings));
   const [busy, setBusy] = useState<ApiBusy>(null);
@@ -154,12 +201,16 @@ function useApiActions(props: SettingsTabBaseProps) {
     ai: null,
   });
   const [errorText, setErrorText] = useState<string | null>(null);
+  const catalog = useAiModelCatalog(props, draft.aiUrl, draft.aiKey);
   useEffect(() => {
     setDraft(toDraft(props.settings));
   }, [props.settings]);
 
   const bind = (k: keyof ApiDraft) => (e: ChangeEvent<HTMLInputElement>) => {
     setDraft((p) => ({ ...p, [k]: e.target.value }));
+  };
+  const setAiModel = (aiModel: string) => {
+    setDraft((p) => ({ ...p, aiModel }));
   };
   const check = (kind: 'sketch' | 'ai') => () => {
     if (busy !== null) return;
@@ -194,7 +245,9 @@ function useApiActions(props: SettingsTabBaseProps) {
     busy,
     status,
     errorText,
+    catalog,
     bind,
+    setAiModel,
     onSave,
     onSketch: check('sketch'),
     onAi: check('ai'),
@@ -202,6 +255,7 @@ function useApiActions(props: SettingsTabBaseProps) {
 }
 
 export function ApiSettingsTab(props: SettingsTabBaseProps): ReactElement {
+  const modelFieldId = useId();
   const api = useApiActions(props);
   const saved = props.settings.sketchEngineValidUntil;
   const sketchNote = api.status.sketch ?? (saved.length > 0 ? `Valid until: ${saved}` : null);
@@ -229,6 +283,19 @@ export function ApiSettingsTab(props: SettingsTabBaseProps): ReactElement {
         legend="OpenAI-Compatible AI API"
         dotCls="bg-blue-500"
         fields={AI_FIELDS}
+        extraField={
+          <AiModelCombobox
+            id={modelFieldId}
+            value={api.draft.aiModel}
+            models={api.catalog.models}
+            loading={api.catalog.loading}
+            disabled={api.busy !== null}
+            errorText={api.catalog.errorText}
+            canFetch={api.catalog.canFetch}
+            onChange={api.setAiModel}
+            onRefresh={api.catalog.onRefresh}
+          />
+        }
         draft={api.draft}
         bind={api.bind}
         btnLabel={api.busy === 'ai' ? 'Validating...' : 'Validate AI API'}

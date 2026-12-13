@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   callStructured,
+  listAiModels,
   validateAiApi,
+  type ListAiModelsResult,
   type LlmGatewayConfig,
   type ValidateAiApiInput,
   type ValidateAiApiResult,
@@ -267,6 +269,38 @@ describe('llm-gateway parser: validateAiApi and record/replay integration', () =
     expect(okSrv.reqs[0]?.headers.authorization).toBe('Bearer k1');
     const failSrv = await startServer(() => ({ status: 403, body: '{"error":"forbidden"}' }));
     assertUnreachable(errVal(await validateAiApi(vIn(`${failSrv.baseUrl}/v1`, 'bad'))), 403);
+  });
+
+  it('lists deduplicated sorted models via GET /models and rejects invalid credentials or payloads', async () => {
+    expect(errVal(await listAiModels({ url: 'ftp://bad', apiKey: 'k1' }))).toMatchObject({
+      code: 'LLM_UNCONFIGURED',
+      missing: 'aiUrl',
+    });
+    expect(errVal(await listAiModels({ url: 'http://127.0.0.1/v1', apiKey: '  ' }))).toMatchObject({
+      code: 'LLM_UNCONFIGURED',
+      missing: 'aiKey',
+    });
+    const okSrv = await startServer(() => ({
+      status: 200,
+      body: JSON.stringify({
+        data: [{ id: 'gpt-4o-mini' }, { id: 'claude-sonnet-4' }, { id: 'gpt-4o-mini' }],
+      }),
+    }));
+    const listed: ListAiModelsResult = okVal(
+      await listAiModels({ url: `${okSrv.baseUrl}/v1/`, apiKey: 'k-list' }),
+    );
+    expect(listed.models).toEqual(['claude-sonnet-4', 'gpt-4o-mini']);
+    expect([
+      okSrv.reqs[0]?.method,
+      okSrv.reqs[0]?.url,
+      okSrv.reqs[0]?.headers.authorization,
+    ]).toEqual(['GET', '/v1/models', 'Bearer k-list']);
+    const badSrv = await startServer(() => ({ status: 404, body: '{"error":"not found"}' }));
+    const err404 = errVal(await listAiModels({ url: `${badSrv.baseUrl}/v1`, apiKey: 'k1' }));
+    expect(err404).toMatchObject({ code: 'LLM_UNREACHABLE', statusCode: 404 });
+    const malSrv = await startServer(() => ({ status: 200, body: '{"data":"invalid"}' }));
+    const errMal = errVal(await listAiModels({ url: `${malSrv.baseUrl}/v1`, apiKey: 'k1' }));
+    expect(errMal).toMatchObject({ code: 'LLM_UNREACHABLE', statusCode: 200 });
   });
 
   it('records a live callStructured exchange and replays it identically offline', async () => {

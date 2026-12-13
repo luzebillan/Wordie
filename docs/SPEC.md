@@ -9,7 +9,7 @@ Wordie is a personal, offline-first desktop app for building and actively using 
 
 - **Language pairs:** Chinese ↔ English at launch. The architecture must support other pairs (Chinese ↔ French next) without schema changes (see ADR-0003).
 - **Users:** a single local user. No accounts, no sync in v3.0.
-- **LLM:** a user-configured, OpenAI-compatible endpoint (currently `https://bboluo.com/v1`, model `gemini-3.8-flash`). The app must work, in degraded but declared form, when the LLM is unreachable.
+- **LLM:** a user-configured, OpenAI-compatible endpoint (currently `https://bak.cabo.lol/v1`, model `gemini-3.8-flash`). The app must work, in degraded but declared form, when the LLM is unreachable.
 
 ### Application shell and window lifecycle (`APP`)
 - **APP-1** Single-window Electron desktop shell with a custom frameless draggable titlebar providing minimize, maximize/restore, and close controls (`F-047`). The insecure legacy multi-window helper (`open-win`, `F-052`) is dropped.
@@ -115,7 +115,7 @@ Wordie is a personal, offline-first desktop app for building and actively using 
 ## 7. Settings and data backup (`SET`, `DATA`)
 
 - **SET-1** Settings modal (`Ctrl+,` / `nav.settings`) provides tabbed configuration across General, API, Prompts, Shortcuts, Taxonomy, and Data (`F-039`), including general preferences `skipSplashScreen` (default `false`), `theme` (`'system' | 'light' | 'dark'`, default `'system'`), and `themeColor` (default `'monochrome'`, `F-040`).
-- **SET-2** API settings configure and verify Sketch Engine credentials (`sketchEngineUrl`, `sketchEngineKey`, `sketchEngineValidUntil` via `validate-sketch-engine`, `F-041`) and the OpenAI-compatible LLM endpoint (`aiUrl` default `'https://bboluo.com/v1'`, `aiKey`, `aiModel` default `'gemini-3.8-flash'` via `validate-ai-api`, `F-042`).
+- **SET-2** API settings configure and verify Sketch Engine credentials (`sketchEngineUrl`, `sketchEngineKey`, `sketchEngineValidUntil` via `validate-sketch-engine`, `F-041`) and the OpenAI-compatible LLM endpoint (`aiUrl` default `'https://bak.cabo.lol/v1'`, `aiKey`, `aiModel` default `'gemini-3.8-flash'` via `validate-ai-api` and searchable model selection via `list-ai-models`, `F-042`).
 - **SET-3** Algorithm settings configure semantic retrieval and practice parameters (`semanticMatchDistance` default `1.4`, `rewriteDivider` default `20`, `F-043`) with zod numeric range validation at the settings boundary; legacy timer/multiplier SRS knobs were removed in favor of standard Anki SM-2 (`ADR-0010`).
 - **SET-4** Custom AI prompt overrides (`F-044`, ADR-0005) allow users to edit prompt templates for AI pipelines (`promptGlossary`, `promptDailyWord`, `promptExpression`, `promptRevisionCloze`, `promptPureListener`, `promptAiVersion`, and the Pass A / Pass B Rewrite prompts) and reset any prompt to its built-in default. Every customized prompt still runs through `callStructured(promptId, input, zodSchema)` and must satisfy the pipeline's fixed zod response schema. The Settings Prompts UI must display a clear warning/disclaimer explaining how prompts interact with strict structured output validation, advising users against modifying them unnecessarily, and cautioning them to edit with care.
 - **SET-5** Keyboard shortcut settings (`customShortcuts`, `F-045`) support interactive key-chord recording, persistent keybinding overrides, and resetting shortcuts to defaults.

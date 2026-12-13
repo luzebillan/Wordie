@@ -1,12 +1,21 @@
 # Changelog
 
+[中文更新日志](./CHANGELOG.zh-CN.md)
+
 All notable changes to Wordie are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Added `list-ai-models` IPC channel (`GET {aiUrl}/models`) and replaced the manual AI Model text box in Settings → API with a searchable model dropdown (`AiModelCombobox`) featuring a Fetch button, keyboard navigation, and manual input fallback when a provider does not expose `/models`.
+- Added Chinese changelog (`CHANGELOG.zh-CN.md`).
+
 ### Changed
+
+- Changed the default OpenAI-compatible AI API base URL (`aiUrl`) from `https://bboluo.com/v1` to `https://bak.cabo.lol/v1`.
 
 - Replaced the permanent top-right `Check Updates` button and floating updater banner with a contextual titlebar pill that appears only when an update is detected (`vX.X.X available` → downloading progress bar → `Restart & Update`).
 - Added silent automatic update checking on startup in packaged builds (`src/main/index.ts`), and moved manual update checks (with current version display) into Settings → General → Startup & Updates.

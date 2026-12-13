@@ -74,7 +74,7 @@ describe('settings-service defaults (SET-1..5)', () => {
     expect([Object.keys(s).length, Object.keys(sc).length]).toEqual([15, 24]);
     expect([res.settings, res.defaultShortcuts]).toStrictEqual([s, sc]);
     const core = [s.skipSplashScreen, s.theme, s.themeColor, s.autoDownloadUpdates, s.aiUrl];
-    expect(core).toEqual([false, 'system', 'monochrome', false, 'https://bboluo.com/v1']);
+    expect(core).toEqual([false, 'system', 'monochrome', false, 'https://bak.cabo.lol/v1']);
     const nums = [s.aiModel, s.semanticMatchDistance, s.rewriteDivider, s.practiceUsageCount];
     expect(nums).toEqual(['gemini-3.8-flash', 1.4, 20, 0]);
     const keys = [sc['revision.edit'], sc['revision.flip'], sc['nav.search'], sc['nav.settings']];

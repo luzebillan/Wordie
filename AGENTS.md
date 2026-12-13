@@ -50,7 +50,7 @@ npm run build
 ```
 
 - **Commits**: use Conventional Commits (`feat(scope): ...`, `fix(scope): ...`, `refactor(scope): ...`, `chore(scope): ...`), one logical change per commit.
-- **Changelog**: record user-visible or behavior-changing edits under `## [Unreleased]` in `CHANGELOG.md` (Keep a Changelog format).
+- **Changelog**: record user-visible or behavior-changing edits under `## [Unreleased]` in both `CHANGELOG.md` (English) and `CHANGELOG.zh-CN.md` (Chinese) (Keep a Changelog format).
 - **Living docs**: keep `docs/SPEC.md`, `docs/ARCHITECTURE.md`, `docs/CONTRACTS.md`, and `docs/adr/` accurate at the boundary/contract level—do not document line-by-line implementation details.
 
 ## 5. Release Flow

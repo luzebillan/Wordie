@@ -14,7 +14,7 @@ import { getCardById, listCards } from '../boundary/db/repos/cards-repo';
 import { getAllSettings } from '../boundary/db/repos/settings-repo';
 import { callStructured, type LlmGatewayConfig } from '../boundary/llm-gateway';
 
-const DEFAULT_AI_URL = 'https://bboluo.com/v1';
+const DEFAULT_AI_URL = 'https://bak.cabo.lol/v1';
 const DEFAULT_AI_MODEL = 'gemini-3.8-flash';
 const DEFAULT_CLOZE_TIMEOUT_MS = 15_000;
 const CIRCUIT_BREAKER_STATUSES = new Set([401, 402, 403, 429]);

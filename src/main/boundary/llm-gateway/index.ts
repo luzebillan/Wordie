@@ -7,11 +7,15 @@ import { renderPromptTemplate, resolvePromptTemplate } from './prompts';
 
 const logger = createLogger('llm-gateway');
 const DEFAULT_TIMEOUT_MS = 60_000;
+const DEFAULT_MODELS_TIMEOUT_MS = 15_000;
 const TRAILING_SLASHES = /\/+$/;
 
 const openAiEnvelopeSchema = z.object({
   choices: z.array(z.object({ message: z.object({ content: z.string() }) })).min(1),
   usage: z.object({ total_tokens: z.number().int().nonnegative().optional() }).optional(),
+});
+const openAiModelsEnvelopeSchema = z.object({
+  data: z.array(z.object({ id: z.string().trim().min(1) })),
 });
 
 type ChatMessage = Readonly<{ role: 'user' | 'assistant'; content: string }>;
@@ -35,6 +39,12 @@ export type ValidateAiApiInput = Readonly<{
   timeoutMs?: number;
 }>;
 export type ValidateAiApiResult = Readonly<{ model: string; latencyMs: number }>;
+export type ListAiModelsInput = Readonly<{
+  url: string;
+  apiKey: string;
+  timeoutMs?: number;
+}>;
+export type ListAiModelsResult = Readonly<{ models: readonly string[] }>;
 
 const errDetail = (cause: unknown): string =>
   cause instanceof Error ? cause.message : String(cause);
@@ -53,14 +63,27 @@ function isValidHttpUrl(rawUrl: string): boolean {
   return protocol === 'http:' || protocol === 'https:';
 }
 
-function validateConfig(aiUrl: string, aiKey: string, aiModel: string): Result<ValidatedConfig> {
+function validateBaseCredentials(
+  aiUrl: string,
+  aiKey: string,
+): Result<Readonly<{ baseUrl: string; apiKey: string }>> {
   const url = aiUrl.trim();
   if (!isValidHttpUrl(url)) return unconfigured('aiUrl', 'LLM API URL must be http or https');
   const apiKey = aiKey.trim();
   if (apiKey.length === 0) return unconfigured('aiKey', 'LLM API key is required');
+  return ok({ baseUrl: url.replace(TRAILING_SLASHES, ''), apiKey });
+}
+
+function validateConfig(aiUrl: string, aiKey: string, aiModel: string): Result<ValidatedConfig> {
+  const creds = validateBaseCredentials(aiUrl, aiKey);
+  if (!creds.ok) return creds;
   const model = aiModel.trim();
   if (model.length === 0) return unconfigured('aiModel', 'LLM model name is required');
-  return ok({ endpoint: `${url.replace(TRAILING_SLASHES, '')}/chat/completions`, apiKey, model });
+  return ok({
+    endpoint: `${creds.value.baseUrl}/chat/completions`,
+    apiKey: creds.value.apiKey,
+    model,
+  });
 }
 
 function buildRequestBody(req: CompletionRequest): string {
@@ -72,14 +95,9 @@ function buildRequestBody(req: CompletionRequest): string {
   );
 }
 
-function parseOpenAiEnvelope(
-  rawText: string,
-  endpoint: string,
-  statusCode: number,
-): Result<CompletionReply> {
-  let rawJson: unknown;
+function parseJsonBody(rawText: string, endpoint: string, statusCode: number): Result<unknown> {
   try {
-    rawJson = JSON.parse(rawText);
+    return ok(JSON.parse(rawText));
   } catch (cause) {
     const detail = errDetail(cause);
     logger.warn('LLM endpoint returned non-JSON HTTP body', { endpoint, statusCode, detail });
@@ -89,7 +107,16 @@ function parseOpenAiEnvelope(
       statusCode,
     );
   }
-  const parsed = openAiEnvelopeSchema.safeParse(rawJson);
+}
+
+function parseOpenAiEnvelope(
+  rawText: string,
+  endpoint: string,
+  statusCode: number,
+): Result<CompletionReply> {
+  const json = parseJsonBody(rawText, endpoint, statusCode);
+  if (!json.ok) return json;
+  const parsed = openAiEnvelopeSchema.safeParse(json.value);
   const firstChoice = parsed.success ? parsed.data.choices[0] : undefined;
   if (!parsed.success || firstChoice === undefined) {
     logger.warn('LLM endpoint returned malformed OpenAI envelope', { endpoint, statusCode });
@@ -105,36 +132,71 @@ function parseOpenAiEnvelope(
   });
 }
 
-async function sendChatCompletion(req: CompletionRequest): Promise<Result<CompletionReply>> {
+function parseModelsEnvelope(
+  rawText: string,
+  endpoint: string,
+  statusCode: number,
+): Result<ListAiModelsResult> {
+  const json = parseJsonBody(rawText, endpoint, statusCode);
+  if (!json.ok) return json;
+  const parsed = openAiModelsEnvelopeSchema.safeParse(json.value);
+  if (!parsed.success) {
+    logger.warn('LLM endpoint returned malformed OpenAI models envelope', { endpoint, statusCode });
+    return unreachable(
+      endpoint,
+      `Malformed OpenAI models envelope (HTTP ${String(statusCode)})`,
+      statusCode,
+    );
+  }
+  const models = Array.from(new Set(parsed.data.data.map((m) => m.id))).sort((a, b) =>
+    a.localeCompare(b),
+  );
+  return ok({ models });
+}
+
+async function fetchTextWithTimeout(
+  endpoint: string,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<Result<Readonly<{ status: number; body: string }>>> {
   const controller = new AbortController();
   const timer = setTimeout(() => {
     controller.abort();
-  }, req.timeoutMs);
+  }, timeoutMs);
   let response: Response;
-  let rawText: string;
+  let body: string;
   try {
-    response = await globalThis.fetch(req.endpoint, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${req.apiKey}`, 'Content-Type': 'application/json' },
-      body: buildRequestBody(req),
-      signal: controller.signal,
-    });
-    rawText = await response.text();
+    response = await globalThis.fetch(endpoint, { ...init, signal: controller.signal });
+    body = await response.text();
   } catch (cause) {
     const detail = errDetail(cause);
-    logger.error('LLM HTTP request failed', { endpoint: req.endpoint, detail });
-    return unreachable(req.endpoint, `LLM request failed: ${detail}`);
+    logger.error('LLM HTTP request failed', { endpoint, detail });
+    return unreachable(endpoint, `LLM request failed: ${detail}`);
   } finally {
     clearTimeout(timer);
   }
   if (!response.ok) {
     logger.warn('LLM endpoint returned non-2xx HTTP status', {
-      endpoint: req.endpoint,
+      endpoint,
       statusCode: response.status,
     });
-    return unreachable(req.endpoint, `LLM HTTP ${String(response.status)}`, response.status);
+    return unreachable(endpoint, `LLM HTTP ${String(response.status)}`, response.status);
   }
-  return parseOpenAiEnvelope(rawText, req.endpoint, response.status);
+  return ok({ status: response.status, body });
+}
+
+async function sendChatCompletion(req: CompletionRequest): Promise<Result<CompletionReply>> {
+  const fetched = await fetchTextWithTimeout(
+    req.endpoint,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${req.apiKey}`, 'Content-Type': 'application/json' },
+      body: buildRequestBody(req),
+    },
+    req.timeoutMs,
+  );
+  if (!fetched.ok) return fetched;
+  return parseOpenAiEnvelope(fetched.value.body, req.endpoint, fetched.value.status);
 }
 
 function parseStructuredContent<T>(
@@ -229,6 +291,19 @@ export async function callStructured<T>(
     isCustomPrompt,
     message: `LLM output for ${promptId} failed schema validation after 2 attempts: ${validationError}`,
   });
+}
+
+export async function listAiModels(input: ListAiModelsInput): Promise<Result<ListAiModelsResult>> {
+  const creds = validateBaseCredentials(input.url, input.apiKey);
+  if (!creds.ok) return creds;
+  const endpoint = `${creds.value.baseUrl}/models`;
+  const fetched = await fetchTextWithTimeout(
+    endpoint,
+    { method: 'GET', headers: { Authorization: `Bearer ${creds.value.apiKey}` } },
+    input.timeoutMs ?? DEFAULT_MODELS_TIMEOUT_MS,
+  );
+  if (!fetched.ok) return fetched;
+  return parseModelsEnvelope(fetched.value.body, endpoint, fetched.value.status);
 }
 
 export async function validateAiApi(
