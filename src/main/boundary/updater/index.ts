@@ -93,7 +93,7 @@ async function loadDefaultDriver(): Promise<Result<UpdaterDriver>> {
         await au.downloadUpdate(t instanceof CancellationToken ? t : undefined);
       },
       quitAndInstall: () => {
-        au.quitAndInstall();
+        au.quitAndInstall(true, true);
       },
       onEvent: (listener) => attachEvents(au, listener),
     };

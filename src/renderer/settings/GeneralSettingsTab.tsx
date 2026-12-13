@@ -1,4 +1,4 @@
-import { AlertTriangle, Check } from 'lucide-react';
+import { AlertTriangle, Check, RefreshCw } from 'lucide-react';
 import {
   useEffect,
   useState,
@@ -19,6 +19,7 @@ import {
   SETTINGS_ALERT_CLS,
   SETTINGS_CARD_CLS,
   SETTINGS_PRIMARY_BTN_CLS,
+  SETTINGS_SECONDARY_BTN_CLS,
   SETTINGS_SECTION_HEADER_CLS,
 } from './settingsStyles';
 
@@ -152,6 +153,62 @@ function AlgorithmSection({ f }: Readonly<{ f: ReturnType<typeof useGeneralForm>
   );
 }
 
+function ManualUpdateRow(props: SettingsTabBaseProps): ReactElement {
+  const [version, setVersion] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void props.client.invoke('updater-control', { action: 'get-version' }).then((res) => {
+      if (!cancelled && res.ok) setVersion(res.value.version);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [props.client]);
+
+  const onCheck = (): void => {
+    if (checking) return;
+    setChecking(true);
+    void props.client
+      .invoke('updater-control', { action: 'check' })
+      .then((res) => {
+        props.onReportResult(res);
+        if (!res.ok) return;
+        if (res.value.updateAvailable === false) {
+          props.onNotify('info', `Wordie v${res.value.version} is up to date.`);
+        }
+      })
+      .finally(() => {
+        setChecking(false);
+      });
+  };
+
+  return (
+    <div className="pt-3 border-t border-gray-200/60 dark:border-gray-800/80 flex items-center justify-between gap-4">
+      <div className="min-w-0">
+        <div className="text-sm font-medium text-gray-800 dark:text-gray-200">
+          Application updates
+        </div>
+        <div className="text-xs text-gray-500 dark:text-gray-400">
+          {version !== null
+            ? `Current version: v${version}. Checks automatically on startup.`
+            : 'Checks automatically on startup.'}
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={onCheck}
+        disabled={checking}
+        className={SETTINGS_SECONDARY_BTN_CLS}
+      >
+        <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} aria-hidden="true" />
+        <span>{checking ? 'Checking...' : 'Check for Updates'}</span>
+      </button>
+    </div>
+  );
+}
+
 export function GeneralSettingsTab(props: SettingsTabBaseProps): ReactElement {
   const f = useGeneralForm(props);
   return (
@@ -182,6 +239,7 @@ export function GeneralSettingsTab(props: SettingsTabBaseProps): ReactElement {
             onChange={f.bindBool('autoDownloadUpdates')}
           />
         </div>
+        <ManualUpdateRow {...props} />
       </section>
       <AlgorithmSection f={f} />
       <div className="flex justify-end pt-1">

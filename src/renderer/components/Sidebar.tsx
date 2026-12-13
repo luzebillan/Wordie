@@ -5,7 +5,6 @@ import {
   FolderClock,
   Library,
   PenTool,
-  RefreshCw,
   Search,
   Settings,
 } from 'lucide-react';
@@ -163,36 +162,16 @@ function SidebarSearchBox({ client, shell, onPreviewCard }: SidebarProps): React
 }
 
 function SidebarFooter({ shell }: Readonly<{ shell: AppShellState }>): ReactElement {
-  const hasUpdate = shell.updater.status === 'available' || shell.updater.status === 'downloaded';
   return (
-    <>
-      {shell.updater.status === 'downloaded' ? (
-        <button
-          type="button"
-          onClick={() => {
-            void shell.handleUpdaterAction('quit-and-install');
-          }}
-          className="mb-3 w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 shadow-md shadow-purple-500/20 transition-all animate-pulse hover:animate-none"
-        >
-          <RefreshCw className="h-4 w-4" aria-hidden="true" />
-          Restart to Update
-        </button>
-      ) : null}
-      <button
-        type="button"
-        aria-pressed={shell.settingsOpen}
-        onClick={shell.toggleSettings}
-        className={`mb-4 ${BTN_ROW} ${shell.settingsOpen ? NAV_ACTIVE : NAV_IDLE}`}
-      >
-        <span className="relative">
-          <Settings className="w-5 h-5 shrink-0" aria-hidden="true" />
-          {hasUpdate ? (
-            <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white dark:ring-black/20" />
-          ) : null}
-        </span>
-        Settings
-      </button>
-    </>
+    <button
+      type="button"
+      aria-pressed={shell.settingsOpen}
+      onClick={shell.toggleSettings}
+      className={`mb-4 ${BTN_ROW} ${shell.settingsOpen ? NAV_ACTIVE : NAV_IDLE}`}
+    >
+      <Settings className="w-5 h-5 shrink-0" aria-hidden="true" />
+      Settings
+    </button>
   );
 }
 

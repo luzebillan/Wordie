@@ -6,6 +6,7 @@ import { CardPreviewModal } from '../../src/renderer/components/CardPreviewModal
 import { ConfirmDialog } from '../../src/renderer/components/ConfirmDialog';
 import { NewCardModal } from '../../src/renderer/components/NewCardModal';
 import { renderSettingsModal } from '../../src/renderer/components/SettingsModal';
+import { Titlebar } from '../../src/renderer/components/Titlebar';
 import { ToastBanner } from '../../src/renderer/components/ToastBanner';
 import { CardEditForm } from '../../src/renderer/library/CardEditForm';
 import { SplashScreen } from '../../src/renderer/pages/SplashScreen';
@@ -106,6 +107,11 @@ function ToastHarness({ client }: Readonly<{ client: IpcClient }>) {
           {`Emit ${k}`}
         </button>
       ))}
+      <Titlebar
+        isMaximized={shell.isMaximized}
+        updater={shell.updater}
+        onWindowAction={() => undefined}
+      />
       <ToastBanner shell={shell} />
     </div>
   );
@@ -163,7 +169,7 @@ it('auto-dismisses info (3s) and error (5s) toasts, clears timers on dismiss/unm
   h.emitUpdater({ type: 'update-available', version: '3.1.0' });
   advance(60_000);
   expect(screen.getByText(/embedder_unavailable/)).toBeTruthy();
-  expect(screen.getByTestId('updater-banner').textContent).toContain('3.1.0');
+  expect(screen.getByTestId('updater-pill').textContent).toContain('v3.1.0 available');
 
   clickBtn('Emit error');
   expect(vi.getTimerCount()).toBe(1);

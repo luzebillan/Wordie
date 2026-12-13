@@ -31,10 +31,7 @@ function reduceUpdaterEvent(prev: UpdaterBarState, event: UpdaterEvent): Updater
       percent: Math.round(event.percent ?? 0),
     };
   }
-  return {
-    status: 'error',
-    message: event.error !== undefined ? event.error.message : 'Updater error.',
-  };
+  return { status: 'idle' };
 }
 
 const SHORTCUT_VIEWS: Readonly<Partial<Record<GlobalShortcutId, DashboardView>>> = {
@@ -106,7 +103,11 @@ function useNotifications() {
   return { toasts, degradedReasons, notify, reportResult, dismissToast, dismissDegraded };
 }
 
-function useBootAndEvents(client: IpcClient, reportResult: <T>(result: Result<T>) => void) {
+function useBootAndEvents(
+  client: IpcClient,
+  reportResult: <T>(result: Result<T>) => void,
+  notify: (kind: ToastKind, message: string, code?: DomainError['code']) => void,
+) {
   const [bootReady, setBootReady] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
   const [settings, setSettings] = useState<AppSettings | null>(null);
@@ -139,6 +140,13 @@ function useBootAndEvents(client: IpcClient, reportResult: <T>(result: Result<T>
       setIsMaximized(ev.isMaximized);
     });
     const unsubUpd = client.onUpdaterEvent((ev) => {
+      if (ev.type === 'update-error') {
+        notify(
+          'error',
+          ev.error !== undefined ? ev.error.message : 'Updater error.',
+          ev.error?.code,
+        );
+      }
       setUpdater((prev) => reduceUpdaterEvent(prev, ev));
     });
     return () => {
@@ -146,7 +154,7 @@ function useBootAndEvents(client: IpcClient, reportResult: <T>(result: Result<T>
       unsubWin();
       unsubUpd();
     };
-  }, [client, reportResult]);
+  }, [client, notify, reportResult]);
 
   return {
     bootReady,
@@ -236,7 +244,7 @@ export function useAppShell(client: IpcClient) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const notes = useNotifications();
-  const boot = useBootAndEvents(client, notes.reportResult);
+  const boot = useBootAndEvents(client, notes.reportResult, notes.notify);
   const actions = useShellIpcActions(client, notes, boot);
 
   useLayoutEffect(() => {
@@ -279,9 +287,6 @@ export function useAppShell(client: IpcClient) {
     },
     closeSettings: () => {
       setSettingsOpen(false);
-    },
-    dismissUpdater: () => {
-      boot.setUpdater({ status: 'idle' });
     },
   };
 }

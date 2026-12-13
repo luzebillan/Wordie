@@ -15,7 +15,7 @@ Wordie is a personal, offline-first desktop app for building and actively using 
 - **APP-1** Single-window Electron desktop shell with a custom frameless draggable titlebar providing minimize, maximize/restore, and close controls (`F-047`). The insecure legacy multi-window helper (`open-win`, `F-052`) is dropped.
 - **APP-2** Animated startup splash screen displaying a current-date greeting, cards due for review, and cards reviewed today (`F-048`), bypassed when `skipSplashScreen` is enabled (`F-040`).
 - **APP-3** Main navigation shell (`Dashboard` and `Sidebar`) hosting 4-item view routing across New Cards, Library, Revision, and Practice, the global sidebar quick-search box (`Ctrl+K`), toast notifications, and global keyboard navigation shortcuts (`F-049`).
-- **APP-4** Application updater supporting manual update checks and optional automatic background downloads (`autoDownloadUpdates`), download progress reporting, download cancellation, and quit-and-install restart (`F-050`).
+- **APP-4** Application updater that silently checks for updates on packaged startup (with manual check in Settings → General) and optional automatic background downloads (`autoDownloadUpdates`). The titlebar stays minimal when idle and reveals a compact pill button only when an update is detected (`vX.X.X available` → downloading progress bar with click-to-cancel → `Restart & Update`), installing silently and relaunching automatically on Windows NSIS (`F-050`).
 - **APP-5** Main-process IPC health check (`ping` returning `'pong'`, `F-051`).
 
 ## 1. Card bank (`BANK`)

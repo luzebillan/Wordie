@@ -85,6 +85,12 @@ function createHarness() {
       state.failAi
         ? err({ code: 'LLM_UNREACHABLE', endpoint: 'https://bboluo.com/v1', message: 'API down' })
         : ok({ model: (p as { model: string }).model, latencyMs: 142 }),
+    'updater-control': (p) => {
+      const action = (p as ipc.IpcChannelMap['updater-control']['req']).action;
+      return action === 'get-version'
+        ? ok({ version: '3.0.0' })
+        : ok({ version: '3.0.0', updateAvailable: false });
+    },
   };
   const noop = () => () => undefined;
   const client: IpcClient = {
@@ -242,4 +248,14 @@ it('SET-5: blocks Escape/Ctrl+1 from useAppShell while recording, saves chords, 
   btn('Reset to Defaults');
   await waitText('shortcut-chord-nav.search', 'Ctrl+K');
   expect(payloads(h, 'save-settings').at(-1)).toEqual({ customShortcuts: DEFAULT_SHORTCUTS });
+});
+
+it('APP-4: checks for updates manually from General settings and displays current version', async () => {
+  const h = await openSettings();
+  expect(await screen.findByText(/Current version: v3\.0\.0/)).toBeTruthy();
+  btn('Check for Updates');
+  await waitFor(() => {
+    expect(payloads(h, 'updater-control')).toContainEqual({ action: 'check' });
+  });
+  expect(await screen.findByText('Wordie v3.0.0 is up to date.')).toBeTruthy();
 });

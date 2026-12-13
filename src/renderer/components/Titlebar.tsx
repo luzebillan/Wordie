@@ -1,10 +1,14 @@
 import type { ReactElement } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { Download, RefreshCw } from 'lucide-react';
+import type { UpdaterBarState } from '../shell/types';
+
+type UpdaterPillAction = 'start-download' | 'cancel-download' | 'quit-and-install';
 
 type TitlebarProps = Readonly<{
   isMaximized: boolean;
+  updater?: UpdaterBarState;
   onWindowAction: (action: 'minimize' | 'toggle-maximize' | 'close') => void;
-  onCheckUpdates: () => void;
+  onUpdaterAction?: (action: UpdaterPillAction) => void;
 }>;
 
 const WIN_BTN_CLASS =
@@ -23,10 +27,76 @@ const MAX_PATH = 'M0 0h10v10H0V0zm1 1v8h8V1H1z';
 const RESTORE_PATH = 'M2 0h8v8H2V0zm1 1v6h6V1H3zM0 2h2v1H1v6h6V8h1v2H0V2z';
 const CLOSE_PATH = 'M10 1L9 0 5 4 1 0 0 1l4 4-4 4 1 1 4-4 4 4 1-1-4-4z';
 
+function UpdaterPill({
+  updater,
+  onAction,
+}: Readonly<{
+  updater: UpdaterBarState;
+  onAction?: ((action: UpdaterPillAction) => void) | undefined;
+}>): ReactElement | null {
+  if (updater.status === 'idle') return null;
+
+  if (updater.status === 'available') {
+    return (
+      <button
+        type="button"
+        data-testid="updater-pill"
+        title={`Download Wordie v${updater.version}`}
+        onClick={() => {
+          onAction?.('start-download');
+        }}
+        className="h-6 px-2.5 mr-2 rounded-full text-[11px] font-semibold bg-purple-600 hover:bg-purple-700 text-white shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+      >
+        <Download className="w-3 h-3 shrink-0" aria-hidden="true" />
+        <span>v{updater.version} available</span>
+      </button>
+    );
+  }
+
+  if (updater.status === 'downloading') {
+    return (
+      <button
+        type="button"
+        data-testid="updater-pill"
+        title="Click to cancel download"
+        aria-label="Downloading update — click to cancel"
+        onClick={() => {
+          onAction?.('cancel-download');
+        }}
+        className="h-6 px-2.5 mr-2 rounded-full text-[11px] font-medium bg-purple-100 hover:bg-purple-200 dark:bg-purple-900/40 dark:hover:bg-purple-900/60 text-purple-800 dark:text-purple-200 border border-purple-200 dark:border-purple-800/70 transition-colors flex items-center gap-2 cursor-pointer"
+      >
+        <span>Downloading</span>
+        <progress
+          max={100}
+          value={updater.percent}
+          aria-label="Download progress"
+          className="w-14 h-1.5 rounded-full overflow-hidden accent-purple-600 dark:accent-purple-400"
+        />
+      </button>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      data-testid="updater-pill"
+      title={`Restart and install Wordie v${updater.version}`}
+      onClick={() => {
+        onAction?.('quit-and-install');
+      }}
+      className="h-6 px-2.5 mr-2 rounded-full text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+    >
+      <RefreshCw className="w-3 h-3 shrink-0" aria-hidden="true" />
+      <span>Restart &amp; Update</span>
+    </button>
+  );
+}
+
 export function Titlebar({
   isMaximized,
+  updater,
   onWindowAction,
-  onCheckUpdates,
+  onUpdaterAction,
 }: TitlebarProps): ReactElement {
   const win = (action: 'minimize' | 'toggle-maximize' | 'close') => () => {
     onWindowAction(action);
@@ -38,16 +108,9 @@ export function Titlebar({
     >
       <div className="flex-1" />
       <div className="titlebar-no-drag flex h-full items-center">
-        <button
-          type="button"
-          aria-label="Check for updates"
-          title="Check for updates"
-          onClick={onCheckUpdates}
-          className="h-full px-3 gap-1.5 hover:bg-black/5 dark:hover:bg-white/10 text-gray-400 hover:text-gray-700 dark:text-gray-500 dark:hover:text-gray-200 transition-colors flex items-center justify-center text-[11px] font-medium"
-        >
-          <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Check Updates</span>
-        </button>
+        {updater !== undefined ? (
+          <UpdaterPill updater={updater} onAction={onUpdaterAction} />
+        ) : null}
         <button
           type="button"
           aria-label="Minimize window"

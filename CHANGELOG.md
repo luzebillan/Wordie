@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Replaced the permanent top-right `Check Updates` button and floating updater banner with a contextual titlebar pill that appears only when an update is detected (`vX.X.X available` → downloading progress bar → `Restart & Update`).
+- Added silent automatic update checking on startup in packaged builds (`src/main/index.ts`), and moved manual update checks (with current version display) into Settings → General → Startup & Updates.
+- Enabled Windows NSIS one-click silent update installation with automatic relaunch (`electron-builder.json`, `quitAndInstall(true, true)`).
 - Switched repository workflow from rewrite-phase step briefs (`S-xxx`) and locked-file manifests to lightweight maintenance mode (`AGENTS.md`, `CHANGELOG.md`, and streamlined CI).
 
 ## [3.0.0] - 2026-12-14

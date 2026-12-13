@@ -162,11 +162,12 @@ describe('APP-2 & APP-5: boot sequence, theme attributes, and SplashScreen', () 
   });
 });
 
-describe('APP-1 & APP-4: Titlebar controls and updater notification bar', () => {
-  it('dispatches window-control actions, syncs onWindowMaximized, and checks updates', async () => {
+describe('APP-1 & APP-4: Titlebar controls and updater pill', () => {
+  it('dispatches window-control actions, syncs onWindowMaximized, and hides pill when idle', async () => {
     const h = createHarness({ settings: { skipSplashScreen: true } });
     render(<App client={h.client} />);
     await screen.findByRole('navigation', { name: 'Views' });
+    expect(screen.queryByTestId('updater-pill')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Minimize window' }));
     fireEvent.click(screen.getByRole('button', { name: 'Maximize window' }));
     await waitFor(() => {
@@ -175,24 +176,23 @@ describe('APP-1 & APP-4: Titlebar controls and updater notification bar', () => 
     h.emitMaximized({ isMaximized: false });
     expect(screen.getByRole('button', { name: 'Maximize window' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Close window' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
     await waitFor(() => {
       expect(h.calls).toContainEqual({ channel: 'window-control', payload: { action: 'close' } });
-      expect(h.calls).toContainEqual({ channel: 'updater-control', payload: { action: 'check' } });
     });
   });
 
-  it('handles available, progress cancel, downloaded install, and update-error events', async () => {
+  it('transitions titlebar pill across available, downloading progress, downloaded, and error toast', async () => {
     const h = createHarness({ settings: { skipSplashScreen: true } });
     render(<App client={h.client} />);
     await screen.findByRole('navigation', { name: 'Views' });
     h.emitUpdater({ type: 'update-available', version: '3.1.0' });
-    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    fireEvent.click(screen.getByRole('button', { name: 'v3.1.0 available' }));
     h.emitUpdater({ type: 'download-progress', version: '3.1.0', percent: 42 });
-    expect(screen.getByTestId('updater-banner').textContent).toContain('42%');
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    const progress = screen.getByRole('progressbar', { name: 'Download progress' });
+    expect(progress.getAttribute('value')).toBe('42');
+    fireEvent.click(screen.getByTestId('updater-pill'));
     h.emitUpdater({ type: 'update-downloaded', version: '3.1.0' });
-    fireEvent.click(screen.getByRole('button', { name: 'Restart & Install' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restart & Update' }));
     await waitFor(() => {
       const actions = h.calls.filter((c) => c.channel === 'updater-control').map((c) => c.payload);
       expect(actions).toEqual([
@@ -205,6 +205,7 @@ describe('APP-1 & APP-4: Titlebar controls and updater notification bar', () => 
       type: 'update-error',
       error: { code: 'UPDATER_ERROR', stage: 'download', message: 'Checksum mismatch' },
     });
+    expect(screen.queryByTestId('updater-pill')).toBeNull();
     expect(screen.getByRole('alert').textContent).toContain('Checksum mismatch');
   });
 });

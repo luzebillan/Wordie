@@ -19,8 +19,7 @@ export type UpdaterBarState =
   | Readonly<{ status: 'idle' }>
   | Readonly<{ status: 'available'; version: string }>
   | Readonly<{ status: 'downloading'; version?: string; percent: number }>
-  | Readonly<{ status: 'downloaded'; version: string }>
-  | Readonly<{ status: 'error'; message: string }>;
+  | Readonly<{ status: 'downloaded'; version: string }>;
 
 export type PageSlotProps = Readonly<{
   view: DashboardView;

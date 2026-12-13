@@ -2,6 +2,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BrowserWindow, app, ipcMain } from 'electron';
+import type { UpdaterEvent } from '../shared/contracts/ipc';
 import { createLogger } from '../shared/logger/index';
 import { inspectDatabaseFile, openDatabase, type DbHandle } from './boundary/db/connection';
 import { embedBatch as defaultEmbedBatch, type EmbedderOptions } from './boundary/embedder';
@@ -14,6 +15,8 @@ import {
   type WindowControlTarget,
 } from './boundary/ipc-handlers';
 import { createElectronFilePicker } from './boundary/ipc-handlers/file-picker';
+import { handleUpdaterControl } from './boundary/updater';
+import { getSettings } from './services/settings-service';
 import { createStartupUpgradeController } from './startup-upgrade';
 
 const logger = createLogger('main');
@@ -171,6 +174,39 @@ function mountFullIpc(
   });
 }
 
+const STARTUP_UPDATE_CHECK_DELAY_MS = 3000;
+
+function scheduleStartupUpdateCheck(db: DbHandle, win: BrowserWindow): void {
+  if (!app.isPackaged) return;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const runCheck = (): void => {
+    void getSettings(db).then((settingsRes) => {
+      const autoDownload = settingsRes.ok ? settingsRes.value.settings.autoDownloadUpdates : false;
+      let silentCheck = true;
+      const onEvent = (ev: UpdaterEvent): void => {
+        // Suppress offline/network errors during the background startup probe; manual checks report normally.
+        if (silentCheck && ev.type === 'update-error') {
+          logger.info('Startup update check skipped', { message: ev.error?.message });
+          return;
+        }
+        sendWindowEvent(PUSH_CHANNELS.updaterEvent, ev);
+      };
+      void handleUpdaterControl({ action: 'check' }, { autoDownload, onEvent }).finally(() => {
+        silentCheck = false;
+      });
+    });
+  };
+  win.webContents.once('did-finish-load', () => {
+    timer = setTimeout(runCheck, STARTUP_UPDATE_CHECK_DELAY_MS);
+  });
+  win.once('closed', () => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  });
+}
+
 async function bootstrap(): Promise<void> {
   await app.whenReady();
   const userDataDir = app.getPath('userData');
@@ -212,7 +248,8 @@ async function bootstrap(): Promise<void> {
   }
   mountFullIpc(userDataDir, dbRes.value, embedder);
   logger.info('Main process initialized', { userDataDir });
-  await createMainWindow();
+  const win = await createMainWindow();
+  scheduleStartupUpdateCheck(dbRes.value, win);
 }
 
 configureUserDataDir();

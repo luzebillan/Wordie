@@ -67,11 +67,12 @@ function AppWorkspace({
     >
       <Titlebar
         isMaximized={shell.isMaximized}
+        updater={shell.updater}
         onWindowAction={(action) => {
           void shell.handleWindowAction(action);
         }}
-        onCheckUpdates={() => {
-          void shell.handleUpdaterAction('check');
+        onUpdaterAction={(action) => {
+          void shell.handleUpdaterAction(action);
         }}
       />
       <ToastBanner shell={shell} />
@@ -123,7 +124,6 @@ function UpgradeShell({
             if (res.ok) setIsMaximized(res.value.isMaximized);
           });
         }}
-        onCheckUpdates={() => undefined}
       />
       <StartupUpgradeScreen client={client} onComplete={onComplete} />
     </div>
