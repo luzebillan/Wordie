@@ -1,7 +1,7 @@
 {
-  "fileLinesMax": 300,
-  "uiComponentLinesMax": 250,
-  "functionLinesMax": 60,
+  "fileLinesMax": 500,
+  "uiComponentLinesMax": 400,
+  "functionLinesMax": 80,
   "cyclomaticComplexityMax": 12,
   "nestingDepthMax": 3,
   "diffBudgetDefault": 5000,

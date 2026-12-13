@@ -154,8 +154,8 @@ const readEntry = (b: Buffer, o: number, cdStart: number, cdEnd: number) => {
   const name = b.subarray(o + 46, o + 46 + nLen).toString('utf8');
   if (!safeName(name)) return imp(`Unsafe ZIP path: ${name}`);
   const [lnLen, dStart] = [r16(b, lOff + 26), lOff + 30 + r16(b, lOff + 26) + r16(b, lOff + 28)];
-  if (dStart + cSz > cdStart || b.subarray(lOff + 30, lOff + 30 + lnLen).toString('utf8') !== name)
-    return imp('Bad ZIP local');
+  const lName = b.subarray(lOff + 30, lOff + 30 + lnLen).toString('utf8');
+  if (dStart + cSz > cdStart || lName !== name) return imp('Bad ZIP local');
   const raw = inflateSlice(m, b.subarray(dStart, dStart + cSz));
   if (!raw.ok) return raw;
   return raw.value.length === uSz && crc32(raw.value) >>> 0 === crc
@@ -235,9 +235,19 @@ const verifyImages = (man: BackupManifest, data: BackupData, map: BufMap, p: str
 const parseManifest = (raw: unknown, file: string): Result<BackupManifest> => {
   const rec = z.object({ dataVersion: z.number().int() }).safeParse(raw);
   if (!rec.success) return valErr('manifest.dataVersion', 'Invalid backup manifest: dataVersion');
-  const [v, m] = [rec.data.dataVersion, CURRENT_BACKUP_DATA_VERSION];
-  if (v > m) return imp(`Backup dataVersion ${String(v)} > ${String(m)}. Update Wordie.`, file);
-  if (v < m) return imp(`Unsupported backup dataVersion ${String(v)} (min ${String(m)}).`, file);
+  const [v, max] = [rec.data.dataVersion, CURRENT_BACKUP_DATA_VERSION];
+  if (v > max) {
+    return imp(
+      `Backup dataVersion ${String(v)} is newer than this version of Wordie supports (max ${String(max)}). Please update Wordie first.`,
+      file,
+    );
+  }
+  if (v < max) {
+    return imp(
+      `Unsupported backup dataVersion ${String(v)} (minimum supported version is ${String(max)}).`,
+      file,
+    );
+  }
   const man = manifestS.safeParse(raw);
   return man.success ? ok(man.data) : zodErr('Invalid manifest.json', man.error);
 };
@@ -290,7 +300,8 @@ const parseArchive = (map: BufMap, file: string): Result<BackupArchivePayload> =
 export const readBackupArchive = async (file: string): Promise<Result<BackupArchivePayload>> => {
   try {
     const raw = await readFile(file);
-    const badMsg = 'Unsupported backup format: Wordie v3 only imports .wordie-backup.zip archives.';
+    const badMsg =
+      'Unsupported backup format: Wordie v3 only imports .wordie-backup.zip archives created by Wordie v3 or later.';
     if (raw.length < 4 || r32(raw, 0) !== SIG_L) return imp(badMsg, file);
     const map = unpackZip(raw);
     return map.ok ? parseArchive(map.value, file) : map;

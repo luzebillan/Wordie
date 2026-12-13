@@ -66,7 +66,7 @@ I've labeled each item **Observed** (it's in your codebase) or **Reported** (a c
 **What it looks like:** each bug report adds a branch, a regex, a prompt rule or a fallback at the spot where the symptom showed up. `ai.ts` grew to 2,316 lines this way. The Rewrite prompt has kept collecting rules.
 **Countermeasures:**
 - [S] **Bug protocol:** (1) add a failing test or test-set case that reproduces the bug; (2) write a root-cause note: *which contract or assumption was wrong*; (3) fix it at that layer. If the root cause lies in a contract, the step stops and escalates.
-- [M] Size limits: file ≤ 300 lines (UI ≤ 250), function ≤ 60, cyclomatic complexity ≤ 12, nesting depth ≤ 3.
+- [M] Size limits (`src/**` only, skipping blank lines and comments; `test/**` exempt per `S-808g`): file ≤ 500 lines (UI ≤ 400), function ≤ 80, cyclomatic complexity ≤ 12, nesting depth ≤ 3. **Anti-code-golfing rule:** never destructively compress code, abbreviate names, strip blank lines/comments, or burn repeated turns line-golfing to satisfy a line cap—either split cleanly into a cohesive module or stop immediately and escalate to the owner (special cases may be waived).
 - [M] **Ratchet:** total lines and complexity per module are recorded. A step that grows a module beyond what its brief allows fails.
 - [M] Prompt files are locked. Changing one requires test-set results attached to the step, and the test-set score can't go down.
 
@@ -217,8 +217,8 @@ These values go into `governance/thresholds.json` in Phase 3. They can only be t
 
 | Metric | Value |
 |---|---|
-| File length | ≤ 300 lines (UI components ≤ 250) |
-| Function length | ≤ 60 lines |
+| File length (`src/**`, skipping blanks/comments; `test/**` exempt) | ≤ 500 lines (UI components ≤ 400) |
+| Function length (`src/**`, skipping blanks/comments; `test/**` exempt) | ≤ 80 lines |
 | Cyclomatic complexity | ≤ 12 |
 | Nesting depth | ≤ 3 |
 | Diff budget per step | ≤ 5000 changed lines by default and for non-boundary Phase 6 UI page `build` steps (`≤ 200` for routine contract-locked steps), strict brief ceilings machine-enforced by `scripts/check_scope.py` |
@@ -230,4 +230,6 @@ These values go into `governance/thresholds.json` in Phase 3. They can only be t
 > [!NOTE]
 > **Threshold revision rationale (`S-507`):** `diffBudgetDefault` was raised from `400` to `800` and `diffBudgetUi` was added at `1200` (machine-enforced as strict brief ceilings by `scripts/check_scope.py`) to prevent artificial `a`/`b`/`c` step splits and orchestrator overhead on cohesive services and UI pages, while keeping `fileLinesMax ≤ 300`, `uiComponentLinesMax ≤ 250`, `functionLinesMax ≤ 60`, `cyclomaticComplexityMax ≤ 12`, `nestingDepthMax ≤ 3`, and monotonic test-file locking intact.
 >
-> **Threshold revision rationale (`S-608g`):** Per explicit owner directive, `diffBudgetDefault` and `diffBudgetUi` were raised to `5000` (machine-enforced by `scripts/check_scope.py`) to stop total-diff budget compression from degrading code readability or causing unproductive rewrite loops, while preserving `fileLinesMax ≤ 300`, `uiComponentLinesMax ≤ 250`, `functionLinesMax ≤ 60`, `cyclomaticComplexityMax ≤ 12`, `nestingDepthMax ≤ 3`, and monotonic test-file locking.
+> **Threshold revision rationale (`S-608g`):** Per explicit owner directive, `diffBudgetDefault` and `diffBudgetUi` were raised to `5000` (machine-enforced by `scripts/check_scope.py`) to stop total-diff budget compression from degrading code readability or causing unproductive rewrite loops, while preserving structural guardrails and monotonic test-file locking.
+
+> **Threshold revision rationale (`S-808g`):** Per explicit owner directive (Option A), `fileLinesMax` was raised from `300` to `500`, `uiComponentLinesMax` from `250` to `400`, and `functionLinesMax` from `60` to `80` (with `skipBlankLines: true, skipComments: true`), and `test/**` was exempted from `max-lines` / `max-lines-per-function`, while keeping `cyclomaticComplexityMax ≤ 12`, `nestingDepthMax ≤ 3`, `depcruise`, `knip`, `jscpd ≤ 3%`, and monotonic test-file locking intact. Agents must **never** destructively compress code or burn multiple turns line-golfing to fit a line cap; if a file genuinely exceeds the cap, either split it cleanly or stop and ask the owner for a waiver.

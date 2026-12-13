@@ -335,8 +335,14 @@ export default tseslint.config(
       '@typescript-eslint/ban-ts-comment': tsComment({ descriptionFormat: '^: ADR-\\d{4}' }),
       'no-console': 'error',
       'no-empty': ['error', { allowEmptyCatch: false }],
-      'max-lines': ['error', { max: thresholds.fileLinesMax }],
-      'max-lines-per-function': ['error', { max: thresholds.functionLinesMax }],
+      'max-lines': [
+        'error',
+        { max: thresholds.fileLinesMax, skipBlankLines: true, skipComments: true },
+      ],
+      'max-lines-per-function': [
+        'error',
+        { max: thresholds.functionLinesMax, skipBlankLines: true, skipComments: true },
+      ],
       complexity: ['error', { max: thresholds.cyclomaticComplexityMax }],
       'max-depth': ['error', { max: thresholds.nestingDepthMax }],
       'wordie/no-noisy-comments': 'error',
@@ -352,7 +358,19 @@ export default tseslint.config(
   },
   {
     files: ['src/renderer/{pages,components}/**/*.tsx', 'src/renderer/App.tsx'],
-    rules: { 'max-lines': ['error', { max: thresholds.uiComponentLinesMax }] },
+    rules: {
+      'max-lines': [
+        'error',
+        { max: thresholds.uiComponentLinesMax, skipBlankLines: true, skipComments: true },
+      ],
+    },
+  },
+  {
+    files: ['test/**/*.{ts,tsx}'],
+    rules: {
+      'max-lines': 'off',
+      'max-lines-per-function': 'off',
+    },
   },
   { files: allowlist.consoleAllowed, rules: { 'no-console': 'off' } },
   syntax(allowlist.languageRegexAllowed, srcBase),

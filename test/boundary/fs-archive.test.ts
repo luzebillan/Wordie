@@ -194,7 +194,7 @@ describe('verified backup archive write and read (DATA-1)', () => {
     errIs(futRes, { code: 'FS_ARCHIVE_ERROR', action: 'backup_import' });
     if (!futRes.ok) {
       expect(futRes.error.message).toContain('dataVersion 4');
-      expect(futRes.error.message).toContain('Update Wordie');
+      expect(futRes.error.message).toContain('Please update Wordie');
     }
     const oldPath = join(dir, 'old.wordie-backup.zip');
     writeFileSync(oldPath, A.packZip(mk({ ...man, dataVersion: 2 }, data, PNG)));
