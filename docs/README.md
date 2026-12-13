@@ -1,26 +1,19 @@
 # Wordie v3 Documentation
 
-This folder is the **single source of truth** for Wordie v3. If the code and these documents disagree, that is a defect: either the code is wrong, or a decision record must explicitly change the document.
+This folder holds the living architectural and product reference for Wordie v3. Documents stay at the **requirements, boundaries, and decisions** level—source code is the single source of truth for implementation details.
 
-## Reading order for a new conversation
+## Living Documents
 
-1. [`../AGENTS.md`](../AGENTS.md): hard rules (loaded automatically)
-2. [`STATUS.md`](STATUS.md): where the project is right now
-3. [`ROADMAP.md`](ROADMAP.md): the step ledger
-4. The step brief in [`steps/`](steps/)
-5. Whatever the brief lists under `read_first`
-
-## Map
-
-| Document | Purpose | Who may change it |
+| Document | Purpose | When to update |
 |---|---|---|
-| [`SPEC.md`](SPEC.md) | What the product must do, with acceptance examples | Governance steps (Claude) |
-| [`adr/`](adr/) | Architecture decision records; append-only, superseded explicitly | Governance steps (Claude) |
-| [`process/WORKFLOW.md`](process/WORKFLOW.md) | Roles, step lifecycle, verification, escalation, phase gates | Governance steps |
-| [`process/GUARDRAILS.md`](process/GUARDRAILS.md) | Code rules targeting known Gemini weaknesses, and how each is enforced | Governance steps |
-| [`process/VERIFIER_CHECKLIST.md`](process/VERIFIER_CHECKLIST.md) | Questions a verifier must answer with evidence | Governance steps |
-| [`process/STEP_BRIEF_TEMPLATE.yaml`](process/STEP_BRIEF_TEMPLATE.yaml) | Template for every step brief | Governance steps |
-| [`process/PHASE_GATE_TEMPLATE.md`](process/PHASE_GATE_TEMPLATE.md) | One-page report for the human at each phase end | Governance steps |
-| [`ROADMAP.md`](ROADMAP.md) | Step ledger | Orchestrator, after verification |
-| [`STATUS.md`](STATUS.md) | Current state, open questions, risks | Orchestrator, after every step |
-| [`steps/`](steps/) | One brief per step | Orchestrator (briefs for build steps), Claude (governance briefs) |
+| [`../AGENTS.md`](../AGENTS.md) | Codebase map, maintenance workflow, guardrails, verification commands | When directory layout or dev/CI workflow changes |
+| [`../CHANGELOG.md`](../CHANGELOG.md) | Chronological log of user-visible changes and fixes (Keep a Changelog) | On every user-visible or behavior-changing commit |
+| [`SPEC.md`](SPEC.md) | Product requirements and acceptance behavior | When product requirements or UX contracts change |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Module layers, boundaries, and dependency rules | When module boundaries or data flows change |
+| [`CONTRACTS.md`](CONTRACTS.md) | Domain types, IPC channels, LLM gateway, and prompt schemas | When cross-process or schema contracts change |
+| [`adr/`](adr/) | Architecture Decision Records (append-only; supersede explicitly) | Before large architectural or schema changes |
+| [`CUTOVER_RUNBOOK.md`](CUTOVER_RUNBOOK.md) | Packaging, release, v2→v3 upgrade, and rollback notes | When release or rollback procedures change |
+
+## Historical Reference (Read-Only)
+
+- [`FEATURE_INVENTORY.md`](FEATURE_INVENTORY.md), [`DATA_INVENTORY.md`](DATA_INVENTORY.md), [`PARITY_AUDIT.md`](PARITY_AUDIT.md), and [`spike/`](spike/) document the v2→v3 rewrite analysis and retrieval evaluation. Rewrite-phase step briefs (`docs/steps/`) and gate logs (`docs/gates/`) remain preserved in git history (`v3.0.0`).

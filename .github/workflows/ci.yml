@@ -21,30 +21,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
       - name: Install dependencies
         run: npm ci
-      - name: Scope guard
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            BASE="${{ github.event.pull_request.base.sha }}"; HEAD="${{ github.event.pull_request.head.sha }}"
-          elif [ "${{ github.event_name }}" = "push" ] && [ -n "${{ github.event.before }}" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
-            BASE="${{ github.event.before }}"; HEAD="${{ github.sha }}"
-          else
-            BASE="HEAD~1"; HEAD="HEAD"
-          fi
-          python scripts/check_scope.py --base "$BASE" --head "$HEAD"
-      - name: Locked-file manifest, ADR citations, and card-text checks
-        run: |
-          python scripts/check_locked_manifest.py
-          python scripts/check_adr_citations.py
-          if [ -f "C:/Users/luzeb/Documents/wordie-archive-2026-10-27/appdata-wordie/wordie.sqlite" ]; then
-            python spike/check_no_card_text.py
-          else
-            echo "Skipping spike/check_no_card_text.py: local v2 archive not present on hosted runner."
-          fi
       - name: Typecheck and format check
         run: |
           npm run typecheck

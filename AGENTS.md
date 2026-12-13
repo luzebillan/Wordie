@@ -1,54 +1,60 @@
-# Wordie v3 — Agent Rules (always loaded)
+# Wordie v3 — Agent Guidelines (Maintenance Mode)
 
-Wordie is a desktop vocabulary app (Electron + React + TypeScript + SQLite) being **rebuilt from scratch** on branch `v3`.
-The legacy v2 code lives read-only at `../Wordie-legacy` (branch `legacy/v2`). It is reference material, never a source to copy from without review.
+Wordie is a single-user desktop vocabulary app (Electron + React + TypeScript + SQLite) on branch `v3`.
 
-## 1. Before doing anything
+## 1. Codebase Map
 
-1. Read `docs/STATUS.md` (where the project is) and `docs/ROADMAP.md` (the step ledger).
-2. Identify your step ID and read its brief in `docs/steps/S-xxx.yaml`. **No brief → no work.** Ask for one.
-3. Read every document the brief lists under `read_first`. Do not rely on memory of earlier conversations.
+| Area | Path | Responsibility |
+|---|---|---|
+| Shared contracts & logger | `src/shared/contracts/`, `src/shared/logger/` | Domain types, `Result<T>`, `DomainError`, IPC channel schemas |
+| Pure domain logic | `src/domain/{cards,rewrite,search,srs}/` | Pure business rules (no Electron/DB/network I/O) |
+| Language packs | `src/text/lang/` | `en` / `zh` lemmatization, FTS tokenization, sentence splitting |
+| Main process bootstrap | `src/main/index.ts`, `src/main/startup-upgrade.ts` | Electron lifecycle, window creation, v2→v3 startup upgrade |
+| Main services | `src/main/services/` | Card, taxonomy, settings, search, revision, rewrite, backup, migration |
+| Main boundaries | `src/main/boundary/{db,embedder,fs-archive,http-sketch,ipc-handlers,llm-gateway,updater}/` | All external I/O, zod validation, SQLite/Kysely, ONNX, LLM, `electron-updater` |
+| Preload bridge | `src/preload/index.ts` | Context-isolated `window.wordie` IPC bridge |
+| Renderer UI | `src/renderer/{shell,components,pages,new-cards,library,revision,practice,settings,boundary}/` | React UI, shell state (`useAppShell.ts`), IPC client |
+| Prompts | `prompts/*.txt` | Default structured LLM prompt templates |
+| Tests | `test/` | Unit, boundary, service, renderer (`happy-dom`), and Playwright E2E tests |
 
-- **`kind: audit` fast-start (`G5`–`G7`):** Phase Gate auditors are exempt from re-reading `WORKFLOW.md`, `GUARDRAILS.md`, `STATUS.md`, `ROADMAP.md`, and `PHASE_GATE_TEMPLATE.md` on Turn 1; `docs/steps/G<n>.yaml` and `docs/gates/G<n>.md` are self-contained (read other docs only if a concrete finding disputes a rule).
+## 2. Tiered Change Workflow
 
-## 2. Hard rules (violations fail the step)
+Choose process weight by change risk:
 
-- **Stay in scope.** Modify only paths in the brief's `allowed_paths`. Respect its `diff_budget`.
-- **Never modify locked paths** (see `docs/process/GUARDRAILS.md` §Locked files) unless the brief has `kind: governance`.
-- **Never relax a guardrail**: no `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, threshold edits, `.skip`/`.only`, or test deletion.
-- **Validate at boundaries, trust inside.** No defensive `|| []`, redundant null/typeof checks, or `catch` that returns a default value outside `**/boundary/**`.
-- **No silent fallbacks.** Any degradation must be declared in a decision record, reported in the result, and tested.
-- **No new dependencies** and no dependency upgrades unless the brief explicitly allows them.
-- **No hand-written fake LLM responses in behavior tests.** Use the record/replay harness.
-- **No new abstractions** (interfaces, factories, options, generics) that the spec or a decision record does not require.
-- **Comments explain why, never what.** No emoji, no `FIXED:`/changelog comments, no `TODO` without a step ID.
+- **Small** (bugfix, local UI polish, copy): implement → add/update regression test → run verification → update `CHANGELOG.md` (`[Unreleased]`) → commit.
+- **Medium** (cross-process/IPC changes, behavior or UX flow changes, build/packaging config): align on design & edge cases with the user first → implement + tests → update affected living docs (`docs/SPEC.md`, `docs/CONTRACTS.md`) → run verification → update `CHANGELOG.md` → commit.
+- **Large** (schema changes, new core modules, LLM/retrieval architecture changes): write a short ADR in `docs/adr/` (context, decision, trade-offs) before implementing, then execute in focused commits.
 
-## 3. Escalate instead of improvising
+## 3. Engineering Guardrails
 
-Stop and report `ESCALATION` (do not work around it) when:
-- the brief is ambiguous, contradicts a decision record, or the task cannot be done within `allowed_paths`/`diff_budget`;
-- a contract, schema, prompt, or locked file appears to need changing;
-- a bug's root cause lies in a contract or decision record rather than in the code you are touching.
+- **Never relax automated checks**: no `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `.skip`/`.only`, or loosening `governance/thresholds.json` without explicit user approval.
+- **Validate at boundaries, trust inside**: external/IPC/DB/LLM inputs are validated in `**/boundary/**`; avoid defensive `|| []` or catch-and-default fallbacks in domain/service code.
+- **No silent fallbacks**: every degradation must be explicitly typed (`Result.degraded`), surfaced to the user, and tested.
+- **Regression test every bugfix**: reproduce the bug in a test before or alongside fixing it.
+- **No hand-written fake LLM responses** in behavior tests; use the record/replay harness in `test/harness/`.
+- **Comments explain why, never what.** Keep code clean and readable; avoid unnecessary abstractions.
 
-## 4. Definition of done
+## 4. Verification & Documentation Sync
 
-A step is done only when **every command in the brief's `acceptance` list passes** and an independent verifier has signed off in an isolated fresh conversation (manual or via Orchestrator `invoke_subagent`). **`owner-waived` verification is prohibited.** Your own statement that it works counts for nothing.
-Report using the evidence format in `docs/process/WORKFLOW.md` §Reports: commands run + their real output. Never summarize results you did not observe.
+Before finishing any code change, run the relevant checks (and always run full checks before committing/pushing):
 
-## 5. Conversation handoff (end of turn)
+```powershell
+npm run typecheck
+npm run lint
+npm run format:check
+npm run depcruise
+npm run knip
+npm run jscpd
+npm test
+npm run build
+```
 
-At the end of every step, verification, audit, or orchestration turn that finishes a unit of work, append a **Next-Step Handoff** block telling the human:
-- the next ready step in `docs/ROADMAP.md` (ID, title, `kind`, `implementer`, `verifier`), or the pending verification/gate step;
-- whether the next step runs inside the current **Gemini 4 Neon (High) Orchestrator** session via isolated `invoke_subagent` calls, OR requires a **new conversation + model switch to `Claude Opus 5.5`** (mandatory for Phase Gates `G3`–`G7` and 3rd-rejection escalations; optional for `governance` step verification). When `Neon` verifies `Neon` (including substituting for `Opus` on `governance` steps), warn about same-model blind spots, require isolated fresh-conversation context, and flag any Neon-verified `governance` step for the upcoming `G<n>` Opus audit;
-- the exact prompt (or one-word reply) to trigger the next action.
+- **Commits**: use Conventional Commits (`feat(scope): ...`, `fix(scope): ...`, `refactor(scope): ...`, `chore(scope): ...`), one logical change per commit.
+- **Changelog**: record user-visible or behavior-changing edits under `## [Unreleased]` in `CHANGELOG.md` (Keep a Changelog format).
+- **Living docs**: keep `docs/SPEC.md`, `docs/ARCHITECTURE.md`, `docs/CONTRACTS.md`, and `docs/adr/` accurate at the boundary/contract level—do not document line-by-line implementation details.
 
-## 6. Where things are
+## 5. Release Flow
 
-| What | Where |
-|---|---|
-| Process, roles, step lifecycle | `docs/process/WORKFLOW.md` |
-| Code guardrails (Gemini-specific) | `docs/process/GUARDRAILS.md` |
-| Verifier checklist | `docs/process/VERIFIER_CHECKLIST.md` |
-| Product requirements | `docs/SPEC.md` |
-| Architecture decisions | `docs/adr/` |
-| Step ledger / project status | `docs/ROADMAP.md`, `docs/STATUS.md` |
+1. Move `CHANGELOG.md` entries from `[Unreleased]` into a dated `[X.Y.Z]` section.
+2. Bump `version` in `package.json`.
+3. Commit, tag `vX.Y.Z`, and push branch + tag to `origin` to trigger `.github/workflows/release.yml`.
