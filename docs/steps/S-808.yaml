@@ -134,6 +134,7 @@ allowed_paths:
   - "src/renderer/boundary/ipc-client/index.ts"
   - "src/renderer/App.tsx"
   - "src/renderer/pages/StartupUpgradeScreen.tsx"
+  - "src/renderer/settings/DataSettingsSections.tsx"
   - "src/renderer/settings/DataSettingsTab.tsx"
   - "src/renderer/settings/DataV2ImportSection.tsx"
   - "test/boundary/db.test.ts"
