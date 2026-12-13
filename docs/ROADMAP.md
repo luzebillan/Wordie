@@ -156,3 +156,4 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-804 | Replicate v2 UI style across Library workspace and shared card modals | build | Neon | Neon (subagent) | S-803 | done |
 | S-805 | Replicate v2 UI style across Revision and Practice workspaces | build | Neon | Neon (subagent) | S-804 | done |
 | S-806 | Replicate v2 UI style across Settings modal and remove obsolete legacy CSS files | build | Neon | Neon (subagent) | S-805 | done |
+| S-807 | Fix UAT UX bugs: toast auto-dismiss, modal outside-click guards, and SplashScreen auto-advance | build | Neon | Neon (subagent) | S-806 | ready |
