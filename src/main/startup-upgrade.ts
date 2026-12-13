@@ -9,6 +9,7 @@ import {
   prepareUpgradeStage,
 } from './boundary/fs-archive/v2-upgrade-fs';
 import { importV2Archive, type EmbedBatchFn } from './services/migration-service';
+import { seedDefaultTaxonomyIfNeeded } from './services/taxonomy-service';
 
 export type V2UserDataUpgradeResult = Readonly<{
   report: V2ImportReport;
@@ -47,6 +48,14 @@ export async function upgradeV2UserDataDir(
     imagesDir: stage.stagingImagesDir,
     embedBatch,
   });
+  if (imported.ok) {
+    const seeded = await seedDefaultTaxonomyIfNeeded(stagingDb);
+    if (!seeded.ok) {
+      await stagingDb.close();
+      await cleanupUpgradeStage(stage);
+      return seeded;
+    }
+  }
   const closed = await stagingDb.close();
   if (!imported.ok) {
     await cleanupUpgradeStage(stage);

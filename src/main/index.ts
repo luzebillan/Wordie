@@ -248,14 +248,7 @@ async function bootstrap(): Promise<void> {
       userDataDir,
       embedBatch: (texts) => defaultEmbedBatch(texts, embedder),
       onReady: (upgradedDb) => {
-        void seedDefaultTaxonomyIfNeeded(upgradedDb).then((seedRes) => {
-          if (!seedRes.ok) {
-            logger.warn('Failed to seed default taxonomy after v2 upgrade', {
-              error: seedRes.error,
-            });
-          }
-          mountFullIpc(userDataDir, upgradedDb, embedder, controller);
-        });
+        mountFullIpc(userDataDir, upgradedDb, embedder, controller);
       },
     });
     disposeIpc = registerStartupUpgradeHandlers(ipcMain, {
