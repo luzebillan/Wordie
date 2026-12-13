@@ -177,14 +177,20 @@ it('auto-dismisses info (3s) and error (5s) toasts, clears timers on dismiss/unm
   expect(vi.getTimerCount()).toBe(0);
 });
 
-it('ignores backdrop clicks on SettingsModal while preserving Escape and Close button', async () => {
+it('dismisses SettingsModal only on complete backdrop pointerdown+pointerup while preserving Escape and Close button', async () => {
   const h = createHarness();
   render(<App client={h.client} renderSettings={renderSettingsModal} />);
   await screen.findByRole('navigation', { name: 'Views' });
   clickBtn('Settings');
   const modal = await screen.findByTestId('settings-modal');
-  clickBackdrop(modal.parentElement as HTMLElement);
+  const backdrop = modal.parentElement as HTMLElement;
+  pointerTap(modal, backdrop);
+  fireEvent.click(backdrop);
   expect(screen.getByTestId('settings-modal')).toBeTruthy();
+  pointerTap(backdrop, backdrop);
+  expect(screen.queryByTestId('settings-modal')).toBeNull();
+  clickBtn('Settings');
+  await screen.findByTestId('settings-modal');
   fireEvent.keyDown(window, { key: 'Escape' });
   expect(screen.queryByTestId('settings-modal')).toBeNull();
   clickBtn('Settings');
@@ -193,7 +199,7 @@ it('ignores backdrop clicks on SettingsModal while preserving Escape and Close b
   expect(screen.queryByTestId('settings-modal')).toBeNull();
 });
 
-it('ignores backdrop clicks on NewCardModal and CardEditForm while preserving Close and Escape', () => {
+it('allows backdrop dismiss on pristine NewCardModal and CardEditForm but blocks it when dirty', () => {
   const h = createHarness();
   const [onCloseNew, onCloseEdit, noopAsync] = [vi.fn(), vi.fn(), vi.fn(() => Promise.resolve())];
   render(
@@ -205,11 +211,21 @@ it('ignores backdrop clicks on NewCardModal and CardEditForm while preserving Cl
       onRefreshStats={noopAsync}
     />,
   );
-  clickBackdrop(screen.getByRole('dialog', { name: 'New expression card' }));
+  const newBack = screen.getByRole('dialog', { name: 'New expression card' });
+  const exprInput = screen.getByPlaceholderText('Enter target word or phrase');
+  pointerTap(exprInput, newBack);
   expect(onCloseNew).not.toHaveBeenCalled();
+  clickBackdrop(newBack);
+  expect(onCloseNew).toHaveBeenCalledTimes(1);
+  fireEvent.change(exprInput, { target: { value: 'break the ice' } });
+  clickBackdrop(newBack);
+  expect(onCloseNew).toHaveBeenCalledTimes(1);
+  fireEvent.change(exprInput, { target: { value: '' } });
+  clickBackdrop(newBack);
+  expect(onCloseNew).toHaveBeenCalledTimes(2);
   clickBtn('Close');
   fireEvent.keyDown(window, { key: 'Escape' });
-  expect(onCloseNew).toHaveBeenCalledTimes(2);
+  expect(onCloseNew).toHaveBeenCalledTimes(4);
   cleanup();
 
   render(
@@ -222,11 +238,21 @@ it('ignores backdrop clicks on NewCardModal and CardEditForm while preserving Cl
       onClose={onCloseEdit}
     />,
   );
-  clickBackdrop(screen.getByTestId('card-edit-dialog'));
+  const editBack = screen.getByTestId('card-edit-dialog');
+  const editExpr = screen.getByDisplayValue('in the nick of time');
+  pointerTap(editExpr, editBack);
   expect(onCloseEdit).not.toHaveBeenCalled();
+  clickBackdrop(editBack);
+  expect(onCloseEdit).toHaveBeenCalledTimes(1);
+  fireEvent.change(editExpr, { target: { value: 'in the nick of time!' } });
+  clickBackdrop(editBack);
+  expect(onCloseEdit).toHaveBeenCalledTimes(1);
+  fireEvent.change(editExpr, { target: { value: 'in the nick of time' } });
+  clickBackdrop(editBack);
+  expect(onCloseEdit).toHaveBeenCalledTimes(2);
   clickBtn('Close');
   fireEvent.keyDown(window, { key: 'Escape' });
-  expect(onCloseEdit).toHaveBeenCalledTimes(2);
+  expect(onCloseEdit).toHaveBeenCalledTimes(4);
 });
 
 it('requires complete backdrop pointerdown+pointerup on CardPreviewModal and ConfirmDialog', () => {

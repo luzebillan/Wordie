@@ -194,3 +194,59 @@ export function formatEditError(error: DomainError): string {
   }
   return `[${error.code}] ${error.message}`;
 }
+
+type DraftOf<K extends CardEditDraft['kind']> = Extract<CardEditDraft, { kind: K }>;
+
+const sameEntries = (a: readonly IndexedEntry[], b: readonly IndexedEntry[]): boolean =>
+  a.length === b.length && a.every((item, i) => item.value === b[i]?.value);
+
+const sameTags = (a: readonly TaxonomyTag[], b: readonly TaxonomyTag[]): boolean =>
+  a.length === b.length &&
+  a.every((tag, i) => {
+    const other = b[i];
+    return other !== undefined && tag.domain === other.domain && tag.field === other.field;
+  });
+
+const isExpressionDirty = (
+  a: DraftOf<'useful_expression'>,
+  b: DraftOf<'useful_expression'>,
+): boolean =>
+  a.expression !== b.expression ||
+  a.definition !== b.definition ||
+  a.nuance !== b.nuance ||
+  a.examplesText !== b.examplesText ||
+  a.style !== b.style;
+
+const isDailyWordDirty = (a: DraftOf<'daily_word'>, b: DraftOf<'daily_word'>): boolean =>
+  a.promptZh !== b.promptZh ||
+  a.imageFilename !== b.imageFilename ||
+  !sameEntries(a.candidates, b.candidates);
+
+const isGlossaryDirty = (a: DraftOf<'glossary'>, b: DraftOf<'glossary'>): boolean =>
+  a.termCn !== b.termCn ||
+  a.termEn !== b.termEn ||
+  a.defCn !== b.defCn ||
+  a.defEn !== b.defEn ||
+  !sameTags(a.tags, b.tags);
+
+const isReadyVersionDirty = (a: DraftOf<'ready_version'>, b: DraftOf<'ready_version'>): boolean =>
+  a.sourceZh !== b.sourceZh ||
+  a.syntacticCategory !== b.syntacticCategory ||
+  !sameEntries(a.translationsEn, b.translationsEn);
+
+export function isEditDraftDirty(initial: CardEditDraft, current: CardEditDraft): boolean {
+  if (initial.kind !== current.kind) return true;
+  if (initial.kind === 'useful_expression' && current.kind === 'useful_expression') {
+    return isExpressionDirty(initial, current);
+  }
+  if (initial.kind === 'daily_word' && current.kind === 'daily_word') {
+    return isDailyWordDirty(initial, current);
+  }
+  if (initial.kind === 'glossary' && current.kind === 'glossary') {
+    return isGlossaryDirty(initial, current);
+  }
+  if (initial.kind === 'ready_version' && current.kind === 'ready_version') {
+    return isReadyVersionDirty(initial, current);
+  }
+  return true;
+}

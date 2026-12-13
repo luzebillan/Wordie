@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Unified modal backdrop dismissal with a shared `useBackdropDismiss` hook (requiring both `pointerdown` and `pointerup` on the backdrop to prevent text-selection drags from closing dialogs): enabled backdrop dismissal on `SettingsModal`, and enabled it on `NewCardModal` and `CardEditForm` when pristine while blocking it once unsaved edits exist.
 - Replaced all native browser `<select>` dropdowns across Settings, Library filters, New Cards, and Card Edit dialogs with a unified portal-positioned `CustomSelect` popover matching Wordie's light/dark/monochrome desktop theme, and polished `AiModelCombobox` to share the same visual system.
 - Changed the default OpenAI-compatible AI API base URL (`aiUrl`) from `https://bboluo.com/v1` to `https://bak.cabo.lol/v1`.
 

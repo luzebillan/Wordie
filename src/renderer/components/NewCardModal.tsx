@@ -9,6 +9,7 @@ import {
   MODAL_PRIMARY_BTN_CLS,
   MODAL_SURFACE_CLS,
 } from '../library/modalStyles';
+import { useBackdropDismiss } from '../library/useBackdropDismiss';
 import { useNewCardModalForm, type NewCardModalProps } from '../library/useNewCardModalForm';
 import {
   AiAssistButton,
@@ -111,6 +112,7 @@ function NewCardForm({ f }: Readonly<{ f: FormModel }>): ReactElement {
 export function NewCardModal(props: NewCardModalProps): ReactElement {
   const f = useNewCardModalForm(props);
   const { onClose } = props;
+  const backdropHandlers = useBackdropDismiss(onClose, !f.isDirty && f.busy === null);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -129,6 +131,7 @@ export function NewCardModal(props: NewCardModalProps): ReactElement {
       role="dialog"
       aria-modal="true"
       aria-label="New expression card"
+      {...backdropHandlers}
     >
       <div className={MODAL_SURFACE_CLS}>
         <header className={MODAL_HEADER_CLS}>

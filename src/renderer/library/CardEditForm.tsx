@@ -13,6 +13,7 @@ import {
   createEditDraft,
   formatEditError,
   initialEntryNextId,
+  isEditDraftDirty,
   type CardEditDraft,
 } from './cardEditModel';
 import { CARD_KIND_LABELS } from './libraryFilters';
@@ -26,6 +27,7 @@ import {
   MODAL_PRIMARY_BTN_CLS,
   MODAL_SURFACE_CLS,
 } from './modalStyles';
+import { useBackdropDismiss } from './useBackdropDismiss';
 
 type CardEditFormProps = Readonly<{
   card: CardEntity;
@@ -66,9 +68,11 @@ function useEditKeyboard(
 
 function useCardEditController(props: CardEditFormProps) {
   const { card, client, onReportResult, onSaved } = props;
+  const [initialDraft] = useState<CardEditDraft>(() => createEditDraft(card));
   const [draft, setDraft] = useState<CardEditDraft>(() => createEditDraft(card));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const isDirty = isEditDraftDirty(initialDraft, draft);
   const nextIdRef = useRef(initialEntryNextId(draft));
   const mountedRef = useRef(true);
   const isMounted = () => mountedRef.current;
@@ -107,7 +111,7 @@ function useCardEditController(props: CardEditFormProps) {
     if (isMounted()) setSaving(false);
   }, [saving, card.id, draft, client, onReportResult, onSaved]);
 
-  return { draft, setDraft, saving, error, allocId, submit };
+  return { draft, setDraft, saving, error, isDirty, allocId, submit };
 }
 
 function EditHeader(
@@ -174,6 +178,7 @@ export function CardEditForm(props: CardEditFormProps): ReactElement {
   }, [ctrl.submit]);
 
   useEditKeyboard(submitHint, ctrl.saving, triggerSubmit, onClose);
+  const backdropHandlers = useBackdropDismiss(onClose, !ctrl.isDirty && !ctrl.saving);
 
   return (
     <div
@@ -182,6 +187,7 @@ export function CardEditForm(props: CardEditFormProps): ReactElement {
       aria-modal="true"
       aria-labelledby={titleId}
       data-testid="card-edit-dialog"
+      {...backdropHandlers}
     >
       <div className={MODAL_SURFACE_CLS}>
         <EditHeader

@@ -15,6 +15,7 @@
 
 ### Changed
 
+- 抽取公共 `useBackdropDismiss` Hook 统一弹窗遮罩关闭行为（仅当 `pointerdown` 与 `pointerup` 均落在遮罩层时才关闭，彻底避免拖选文本误触）：为设置弹窗（`SettingsModal`）开启点击外部关闭，并为新建词卡（`NewCardModal`）与词卡编辑弹窗（`CardEditForm`）按是否修改（`isDirty`）分流——未输入/未改动时支持点击外部关闭，有未保存改动时自动锁定防止误丢草稿。
 - 将设置页、词库筛选栏、新建词卡及词卡编辑弹窗中的所有原生 `<select>` 下拉框统一替换为基于 Portal 定位的 `CustomSelect` 浮层组件（自动适配浅色/深色/Monochrome 主题、防容器裁切与键盘导航），并同步打磨 `AiModelCombobox` 使其视觉体系完全一致。
 - 默认 OpenAI 兼容 AI API 地址（`aiUrl`）从 `https://bboluo.com/v1` 更改为 `https://bak.cabo.lol/v1`。
 - 将右上角常驻的「检查更新」按钮与浮动更新横幅替换为按需出现的标题栏胶囊按钮（仅在检测到新版本时显示：`vX.X.X available` → 下载进度条 → `Restart & Update`）。

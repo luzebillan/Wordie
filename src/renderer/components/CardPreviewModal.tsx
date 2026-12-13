@@ -1,5 +1,5 @@
 import { Loader2, Volume2, X } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import type { CardEntity } from '../../shared/contracts/cards';
 import type { DomainError } from '../../shared/contracts/errors';
 import type { IpcChannelMap } from '../../shared/contracts/ipc';
@@ -13,6 +13,7 @@ import {
   MODAL_HEADER_CLS,
   MODAL_SURFACE_CLS,
 } from '../library/modalStyles';
+import { useBackdropDismiss } from '../library/useBackdropDismiss';
 import { FORM_ALERT_CLS } from '../new-cards/formHelpers';
 
 type SimilarItem = IpcChannelMap['find-similar-cards']['res'][number];
@@ -173,7 +174,7 @@ export function CardPreviewModal(props: CardPreviewModalProps): ReactElement {
   const { client, cardId, card, onClose, onReportResult } = props;
   const { activeCard, loadError, similar } = useLoadedCard(client, card, cardId, onReportResult);
   const [speechNotice, setSpeechNotice] = useState<string | null>(null);
-  const backdropPressedRef = useRef(false);
+  const backdropHandlers = useBackdropDismiss(onClose);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -199,17 +200,7 @@ export function CardPreviewModal(props: CardPreviewModalProps): ReactElement {
       role="dialog"
       aria-modal="true"
       aria-label="Card preview"
-      onPointerDown={(event) => {
-        backdropPressedRef.current = event.target === event.currentTarget;
-      }}
-      onPointerUp={(event) => {
-        const shouldClose = backdropPressedRef.current && event.target === event.currentTarget;
-        backdropPressedRef.current = false;
-        if (shouldClose) onClose();
-      }}
-      onPointerCancel={() => {
-        backdropPressedRef.current = false;
-      }}
+      {...backdropHandlers}
     >
       <div className={MODAL_SURFACE_CLS}>
         <PreviewHeader card={activeCard} onSpeak={handleSpeak} onClose={onClose} />

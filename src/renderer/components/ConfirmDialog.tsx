@@ -1,5 +1,5 @@
 import { AlertTriangle, X } from 'lucide-react';
-import { useEffect, useId, useRef, type ReactElement } from 'react';
+import { useEffect, useId, type ReactElement } from 'react';
 import {
   MODAL_ALERT_BACKDROP_CLS,
   MODAL_CANCEL_BTN_CLS,
@@ -9,6 +9,7 @@ import {
   MODAL_FOOTER_CLS,
   MODAL_HEADER_CLS,
 } from '../library/modalStyles';
+import { useBackdropDismiss } from '../library/useBackdropDismiss';
 
 type ConfirmDialogProps = Readonly<{
   title: string;
@@ -79,7 +80,7 @@ export function ConfirmDialog(p: ConfirmDialogProps): ReactElement {
   const { confirmLabel = 'Confirm', cancelLabel = 'Cancel', busy = false, onCancel } = p;
   const titleId = useId();
   const descId = useId();
-  const backdropPressedRef = useRef(false);
+  const backdropHandlers = useBackdropDismiss(onCancel, !busy);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -99,18 +100,7 @@ export function ConfirmDialog(p: ConfirmDialogProps): ReactElement {
       aria-modal="true"
       aria-labelledby={titleId}
       aria-describedby={descId}
-      onPointerDown={(event) => {
-        backdropPressedRef.current = event.target === event.currentTarget && !busy;
-      }}
-      onPointerUp={(event) => {
-        const shouldClose =
-          backdropPressedRef.current && event.target === event.currentTarget && !busy;
-        backdropPressedRef.current = false;
-        if (shouldClose) onCancel();
-      }}
-      onPointerCancel={() => {
-        backdropPressedRef.current = false;
-      }}
+      {...backdropHandlers}
     >
       <div className={MODAL_COMPACT_CLS}>
         <DialogHeader titleId={titleId} title={p.title} busy={busy} onCancel={onCancel} />

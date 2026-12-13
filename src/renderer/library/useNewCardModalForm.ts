@@ -76,8 +76,8 @@ export function useNewCardModalForm(props: NewCardModalProps) {
     (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>): void => {
       setValues((prev) => ({ ...prev, [field]: e.target.value }));
     };
-  const onStyle = (e: ChangeEvent<HTMLSelectElement>): void => {
-    const next = parseRegisterStyle(e.target.value);
+  const onStyle = (raw: string): void => {
+    const next = parseRegisterStyle(raw);
     if (next !== null) setValues((prev) => ({ ...prev, style: next }));
   };
   const onAiFill = async (): Promise<void> => {
@@ -109,5 +109,13 @@ export function useNewCardModalForm(props: NewCardModalProps) {
     setBusy(null);
     if (errText !== null) setFormError(errText);
   };
-  return { values, busy, formError, onText, onStyle, onAiFill, onSubmit };
+  const isDirty =
+    values.expression !== INITIAL.expression ||
+    values.context !== INITIAL.context ||
+    values.definition !== INITIAL.definition ||
+    values.nuance !== INITIAL.nuance ||
+    values.examplesText !== INITIAL.examplesText ||
+    values.style !== INITIAL.style;
+
+  return { values, busy, formError, isDirty, onText, onStyle, onAiFill, onSubmit };
 }
