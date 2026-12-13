@@ -37,6 +37,7 @@ const LEGACY_AND_UNKNOWN = [
   'open-win',
   'get-card-entity',
   'get-card-entities',
+  'import-v2-archive',
   'shell-exec',
   '',
 ] as const;
@@ -165,7 +166,7 @@ describe('renderer createIpcClient forwarding and getWordieApi', () => {
       };
       return Promise.resolve(err(netErr));
     });
-    const api = createWordieApi(fake.renderer);
+    const api = createWordieApi(fake.renderer, (file) => `/resolved/${file.name}`);
     expect([getWordieApi({ wordieApi: api }), getWordieApi({}), getWordieApi()]).toEqual([
       api,
       undefined,
@@ -173,6 +174,9 @@ describe('renderer createIpcClient forwarding and getWordieApi', () => {
     ]);
     const client: IpcClient = createIpcClient(api);
     const typedClient: WordieApi = client;
+    expect(typedClient.getPathForFile?.({ name: 'sample.zip' } as File)).toBe(
+      '/resolved/sample.zip',
+    );
     expect(await typedClient.invoke('ping')).toStrictEqual(ok('pong'));
     const deg = await typedClient.invoke('find-similar-cards', { text: 'early morning walk' });
     expect(deg).toStrictEqual(ok([], ['embedder_unavailable']));

@@ -84,9 +84,11 @@ if (Test-Path "$env:APPDATA\wordie") {
 }
 ```
 
-*(Optional dry run: set `$env:WORDIE_USER_DATA_DIR = "$env:TEMP\wordie-v3-dryrun"` to keep `%APPDATA%\wordie` untouched, per `src/main/index.ts:25-30`. To reuse a pre-downloaded local `M1` Hugging Face cache offline, set `$env:WORDIE_EMBEDDER_CACHE_DIR` and `$env:WORDIE_EMBEDDER_LOCAL_ONLY = '1'`, per `src/main/index.ts:32-39`.)*
+*(Optional dry run: set `$env:WORDIE_USER_DATA_DIR = "$env:TEMP\wordie-v3-dryrun"` to keep `%APPDATA%\wordie` untouched, per `src/main/index.ts:29-34`. To reuse a pre-downloaded local `M1` Hugging Face cache offline, set `$env:WORDIE_EMBEDDER_CACHE_DIR` and `$env:WORDIE_EMBEDDER_LOCAL_ONLY = '1'`, per `src/main/index.ts:36-43`.)*
 
-### Step 2 — Clean Production Build & Launch v3
+### Step 2 — Clean Production Build & Seamless v2 -> v3 Startup Upgrade
+
+Wordie v3 detects an existing v2 `wordie.sqlite` in `%APPDATA%\wordie` (or `$env:WORDIE_USER_DATA_DIR`) automatically when `db_meta.data_version` is absent:
 
 ```powershell
 Set-Location C:\Users\luzeb\Dev\AntigravityProjects\Wordie
@@ -95,40 +97,30 @@ npm run build
 npx electron .
 ```
 
-Confirm the frameless window opens, the Splash Screen renders (`0` due, `0` reviewed today), and clicking through opens the Dashboard.
-
-### Step 3 — Import the Legacy v2 Archive
-
-1. Press `Ctrl+,` to open **Settings** -> **Data** tab -> **Import Legacy v2 Archive**.
-2. Enter **v2 SQLite database path**:
-   `C:\Users\luzeb\Documents\wordie-archive-2026-10-27\appdata-wordie\wordie.sqlite`
-3. Enter **v2 config.json path (optional)**:
-   `C:\Users\luzeb\Documents\wordie-archive-2026-10-27\appdata-wordie\config.json`
-4. Click **Import v2 Archive** and **keep the Settings modal open** until the report renders (regeneration of `1,064` `M1` `q8` embeddings runs locally; see `PARITY_AUDIT.md` §4.2 `N9`).
-5. Verify the rendered `V2ImportReport` matches `ADR-0009` §5 exactly:
+1. On launch, the frameless window opens immediately onto **Upgrading Wordie v2 Data...** while local `M1` `q8` embeddings are computed for all valid cards.
+2. When complete, Wordie archives the original v2 files into `%APPDATA%\wordie\v2-backup-<timestamp>\`, swaps the new v3 database (`db_meta.data_version = 3`) into `%APPDATA%\wordie\wordie.sqlite`, and displays the migration report:
    - **Source cards:** `1,066` -> **Imported cards:** `1,064` (`360` Useful Expressions, `246` Daily Words, `394` Glossary, `64` Ready Versions)
    - **Skipped cards:** `2` — Card `#11` (`image_only_missing_asset`) and Card `#725` (`reversed_language_fields`)
    - **Cleared image refs:** `187` (missing files in empty v2 `images/` directory, including `#11`)
    - **Imported tags:** `598` across `112` distinct `(domain, field)` taxonomy pairs (`10` domains)
    - **Imported review logs:** `2` (log `#3` referencing skipped card `#11` is skipped)
    - **Other audited report entries (`ADR-0009`):** Card `#413` mid-sentence newline normalized; Card `#867` imported as an untagged Glossary card (`0` tags).
-6. Re-run `Get-FileHash -Algorithm SHA256` from Step 1 to verify zero mutation of the immutable archive.
+3. Click **Continue to Wordie** to enter the upgraded library.
 
-### Step 4 — Re-enter Secret API Keys & Validate
+### Step 3 — Verify Migrated API Settings
 
-Per `ADR-0005` and `ADR-0009`, secret keys (`aiKey`, `sketchEngineKey`) are never migrated from v2 or stored in backups:
+Local in-place v2 -> v3 startup upgrade retains local `aiKey` and `sketchEngineKey` from `wordie.sqlite` / `config.json` (exported `.wordie-backup.zip` backups still strip secrets):
 
-1. Open **Settings** -> **API** tab.
-2. Under **OpenAI-Compatible AI API**, verify `AI API Base URL` (`https://bboluo.com/v1`) and `AI Model` (`gemini-3.8-flash`), enter your `AI API Key`, click **Validate AI API**, and click **Save API Settings**.
-3. Under **Sketch Engine** (if used), enter `Sketch Engine URL` and `Sketch Engine API Key` and click **Validate Sketch Engine** (saves `sketchEngineValidUntil` automatically on success).
+1. Open **Settings** -> **API** tab (`Ctrl+,`).
+2. Verify `AI API Base URL` (`https://bboluo.com/v1`), `AI Model` (`gemini-3.8-flash`), and preserved credentials, and click **Validate AI API** if desired.
 
-### Step 5 — Export Baseline Self-Contained v3 Backup
+### Step 4 — Export Baseline Self-Contained v3 Backup
 
 1. Open **Settings** -> **Data** tab -> **Export Self-Contained Backup**.
-2. Leave **Destination archive path (optional)** blank (writes to `%APPDATA%\wordie\backups\`) or enter a custom `.wordie-backup.zip` path, then click **Export Backup**.
-3. Verify the status report displays `Cards exported: 1064` and copy the resulting `.wordie-backup.zip` to a safe off-repo backup folder.
+2. Leave **Destination archive path (optional)** blank (writes to `%APPDATA%\wordie\backups\`) or choose a custom `.wordie-backup.zip` path, then click **Export Backup**.
+3. Verify the status report displays `Cards exported: 1064` (archive `manifest.json` records `dataVersion: 3`) and copy the resulting `.wordie-backup.zip` to a safe off-repo backup folder.
 
-### Step 6 — Post-Cutover Smoke Checks
+### Step 5 — Post-Cutover Smoke Checks
 
 - **Library:** Confirm `1,064` cards render in both Grid and Table views and filter cleanly by kind, SRS stage (`New`/`Learning`/`Review`/`Relearning`), and Glossary `Domain/Field` badges.
 - **Search (`Ctrl+K`):** Verify instant popup results (capped at `15`), plus full Search Results filtering with `type:glossary`, `is:due`, and a CJK query.

@@ -164,17 +164,23 @@ describe('PKZIP pack and unpack (DATA-1)', () => {
 });
 
 describe('verified backup archive write and read (DATA-1)', () => {
-  it('round-trips a full backup archive and rejects tampered or invalid manifests/payloads', async () => {
+  it('round-trips a full backup archive with dataVersion=3 and rejects non-zip, version mismatch, or tampered payloads', async () => {
     const dir = mkDir();
     const { data, images, r1, r2 } = buildSample();
     const okPath = join(dir, 'ok.wordie-backup.zip');
-    const arg = { exportedAt: T4, data, images };
+    const arg = { exportedAt: T4, appVersion: '3.0.1', data, images };
     const man: A.BackupManifest = okVal(await A.writeBackupArchive(okPath, arg));
-    const mA = { formatVersion: 1, exportedAt: T4, cardCount: 2, tagCount: 1, reviewLogCount: 1 };
+    const mA = { dataVersion: A.CURRENT_BACKUP_DATA_VERSION, appVersion: '3.0.1', exportedAt: T4 };
+    const mB = { cardCount: 2, tagCount: 1, reviewLogCount: 1 };
     const imgRef = { filename: IMG_A, sha256: I.sha256Hex(PNG) };
-    expect(man).toStrictEqual({ ...mA, imageFiles: [imgRef] });
+    expect(man).toStrictEqual({ ...mA, ...mB, imageFiles: [imgRef] });
     const loaded: A.BackupArchivePayload = okVal(await A.readBackupArchive(okPath));
     expect(loaded).toStrictEqual({ manifest: man, data, images });
+    const legacyJson = join(dir, 'cards_backup.json');
+    writeFileSync(legacyJson, JSON.stringify([{ front: 'hello', back: 'world' }]));
+    const legRes = await A.readBackupArchive(legacyJson);
+    errIs(legRes, { code: 'FS_ARCHIVE_ERROR', action: 'backup_import' });
+    if (!legRes.ok) expect(legRes.error.message).toContain('.wordie-backup.zip');
     const badRow = { card: r1.card, embeddingBase64: Buffer.alloc(16).toString('base64') };
     const badEmb: A.BackupData = { ...data, cards: [badRow, r2] };
     const mk = (m: unknown, d: unknown, img?: Buffer) => [
@@ -182,12 +188,25 @@ describe('verified backup archive write and read (DATA-1)', () => {
       { name: 'data.json', data: jBuf(d) },
       ...(img === undefined ? [] : [{ name: `images/${IMG_A}`, data: img }]),
     ];
+    const futurePath = join(dir, 'future.wordie-backup.zip');
+    writeFileSync(futurePath, A.packZip(mk({ ...man, dataVersion: 4 }, data, PNG)));
+    const futRes = await A.readBackupArchive(futurePath);
+    errIs(futRes, { code: 'FS_ARCHIVE_ERROR', action: 'backup_import' });
+    if (!futRes.ok) {
+      expect(futRes.error.message).toContain('dataVersion 4');
+      expect(futRes.error.message).toContain('Update Wordie');
+    }
+    const oldPath = join(dir, 'old.wordie-backup.zip');
+    writeFileSync(oldPath, A.packZip(mk({ ...man, dataVersion: 2 }, data, PNG)));
+    const oldRes = await A.readBackupArchive(oldPath);
+    errIs(oldRes, { code: 'FS_ARCHIVE_ERROR', action: 'backup_import' });
+    if (!oldRes.ok) expect(oldRes.error.message).toContain('dataVersion 2');
     const bads = [
       mk(man, data, PNG_ALT),
       mk(man, data),
       mk({ ...man, imageFiles: [] }, data),
       mk({ ...man, cardCount: 99 }, data, PNG),
-      mk({ ...man, formatVersion: 2 }, data, PNG),
+      mk({ formatVersion: 1, exportedAt: T4 }, data, PNG),
       mk(man, badEmb, PNG),
     ];
     for (const [i, entries] of bads.entries()) {

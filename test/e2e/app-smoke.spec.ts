@@ -10,18 +10,19 @@ import {
   verifyRevisionFlow,
   verifySearchFlow,
   verifySettingsAndDataRoundTrip,
-  verifySplashAndBoot,
+  verifyStartupUpgradeAndSplash,
 } from './helpers/smoke-steps';
 import { seedSyntheticV2Archive } from './helpers/v2-seed';
 
-test('Electron 6-page E2E smoke suite and live UI Settings/Data round-trip', async () => {
+test('Electron 6-page E2E smoke suite with seamless v2->v3 startup upgrade and Data round-trip', async () => {
   test.setTimeout(120_000);
   const workDir = mkdtempSync(join(tmpdir(), 'wordie-e2e-work-'));
-  const seeded = seedSyntheticV2Archive(join(workDir, 'v2-seed'));
-  const session = await launchWordieApp();
+  const userDataDir = join(workDir, 'userdata');
+  seedSyntheticV2Archive(userDataDir, { aiKey: '' });
+  const session = await launchWordieApp({ userDataDir });
   try {
-    await verifySplashAndBoot(session.page);
-    await verifySettingsAndDataRoundTrip(session.page, seeded, workDir);
+    await verifyStartupUpgradeAndSplash(session.page);
+    await verifySettingsAndDataRoundTrip(session.page, workDir);
     await verifyNewCardsFlow(session.page);
     await verifyLibraryFlow(session.page);
     await verifySearchFlow(session.page);

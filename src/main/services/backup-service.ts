@@ -164,6 +164,7 @@ export const exportBackup = async (
   imagesDir: string,
   archivePath: string,
   exportedAt = new Date().toISOString(),
+  appVersion?: string,
 ): Res<ExportBackupResult> => {
   const [cardsR, embR, taxR, logsR, setR] = await Promise.all([
     Cards.listCards(db),
@@ -197,7 +198,12 @@ export const exportBackup = async (
     reviewLogs: logsR.value,
     settings: stripSecrets(setR.value),
   };
-  const arg = { exportedAt, data, images: images.value };
+  const arg = {
+    exportedAt,
+    ...(appVersion !== undefined ? { appVersion } : {}),
+    data,
+    images: images.value,
+  };
   const written = await Archive.writeBackupArchive(archivePath, arg);
   if (!written.ok) return written;
   const { cardCount, imageFiles } = written.value;

@@ -15,7 +15,7 @@
 |---|---|
 | Shell / UI | Electron + React + TypeScript (strict) + Vite |
 | Database | SQLite via `better-sqlite3`, one database file in a single store |
-| Query layer | Kysely (typed SQL builder) + numbered plain-SQL migrations tracked by `user_version` |
+| Query layer | Kysely (typed SQL builder) + numbered plain-SQL migrations tracked by `db_meta.data_version` (starting at `3`; amended in `S-808`) |
 | Validation | zod at every boundary (IPC, LLM gateway, DB row mapping, file I/O) |
 | Full-text search | SQLite FTS5; the tokenizer must handle CJK and Latin diacritics (exact tokenizer decided in the schema step) |
 | Vectors | Float32 BLOB column in SQLite; brute-force cosine search in memory. **No LanceDB, no separate vector store.** |

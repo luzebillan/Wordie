@@ -13,11 +13,18 @@ import {
   type EmbedderOptions,
 } from '../embedder';
 import { resetUpdaterState, type UpdaterDriver, type UpdaterOptions } from '../updater';
-import { buildHandlerMap, type HandlerContext, type WindowControlTarget } from './handlers';
+import type { FilePickerFn } from './file-picker';
+import {
+  buildHandlerMap,
+  runWindowControl,
+  type HandlerContext,
+  type StartupUpgradeBridge,
+  type WindowControlTarget,
+} from './handlers';
 import { IPC_CHANNELS, parseChannelPayload } from './schemas';
 
 export { IPC_CHANNELS };
-export type { WindowControlTarget };
+export type { FilePickerFn, StartupUpgradeBridge, WindowControlTarget };
 
 export const PUSH_CHANNELS = {
   windowMaximized: 'window-maximized',
@@ -32,6 +39,9 @@ export type IpcHandlerDeps = Readonly<{
   imagesDir: string;
   defaultBackupDir: string;
   windowControl: WindowControlTarget;
+  filePicker?: FilePickerFn;
+  startupUpgrade?: StartupUpgradeBridge;
+  appVersion?: string;
   updater?: UpdaterDriver;
   sendEvent: (channel: PushChannelName, payload: unknown) => void;
   embedBatch?: EmbedBatchFn;
@@ -158,11 +168,13 @@ export function registerIpcHandlers(ipcMain: IpcMainLike, deps: IpcHandlerDeps):
     imagesDir: deps.imagesDir,
     defaultBackupDir: deps.defaultBackupDir,
     windowControl: deps.windowControl,
+    ...(deps.filePicker !== undefined ? { filePicker: deps.filePicker } : {}),
+    ...(deps.startupUpgrade !== undefined ? { startupUpgrade: deps.startupUpgrade } : {}),
+    ...(deps.appVersion !== undefined ? { appVersion: deps.appVersion } : {}),
     updaterOptions,
     onWindowMaximized: (isMaximized) => {
       emit(PUSH_CHANNELS.windowMaximized, { isMaximized });
     },
-    embedBatch,
     ...buildOptions(deps, embedBatch, (event) => {
       emit(PUSH_CHANNELS.revisionClozeEvent, event);
     }),
@@ -178,5 +190,42 @@ export function registerIpcHandlers(ipcMain: IpcMainLike, deps: IpcHandlerDeps):
     for (const ch of IPC_CHANNELS) ipcMain.removeHandler(ch);
     updaterUnsub?.();
     if (usedDefaultUpdater) resetUpdaterState();
+  };
+}
+
+export type StartupUpgradeIpcDeps = Readonly<{
+  windowControl: WindowControlTarget;
+  sendEvent: (channel: PushChannelName, payload: unknown) => void;
+  startupUpgrade: StartupUpgradeBridge;
+}>;
+
+export function registerStartupUpgradeHandlers(
+  ipcMain: IpcMainLike,
+  deps: StartupUpgradeIpcDeps,
+): () => void {
+  let disposed = false;
+  const winCtx = {
+    windowControl: deps.windowControl,
+    onWindowMaximized: (isMaximized: boolean): void => {
+      if (!disposed) deps.sendEvent(PUSH_CHANNELS.windowMaximized, { isMaximized });
+    },
+  };
+  const startupMap = {
+    ping: () => Promise.resolve(ok('pong' as const)),
+    'window-control': (
+      p: Readonly<{ action: 'minimize' | 'toggle-maximize' | 'close' | 'is-maximized' }>,
+    ) => Promise.resolve(runWindowControl(winCtx, p.action)),
+    'get-startup-upgrade-status': () => Promise.resolve(ok(deps.startupUpgrade.getStatus())),
+    'retry-startup-upgrade': () => Promise.resolve(ok(deps.startupUpgrade.retry())),
+  } as const;
+  const channels = Object.keys(startupMap) as Array<keyof typeof startupMap>;
+  for (const ch of channels) {
+    const fn = startupMap[ch] as (payload: never) => Promise<Result<unknown>>;
+    ipcMain.handle(ch, (_event, payload) => dispatchChannel(ch, payload, fn));
+  }
+  return () => {
+    if (disposed) return;
+    disposed = true;
+    for (const ch of channels) ipcMain.removeHandler(ch);
   };
 }

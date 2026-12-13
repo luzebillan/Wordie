@@ -9,6 +9,7 @@ import { createLogger } from '../../../shared/logger';
 import { detectImageExtension, sha256Hex, type ImageAsset } from './images';
 
 const log = createLogger('boundary/fs-archive/backup-archive');
+export const CURRENT_BACKUP_DATA_VERSION = 3;
 const [SIG_L, SIG_C, SIG_E, MAX_IMG] = [0x04034b50, 0x02014b50, 0x06054b50, 10 * 1024 * 1024];
 const [str, pos, nn] = [z.string().min(1), z.number().int().positive(), z.number().int().min(0)];
 const srs = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
@@ -28,7 +29,8 @@ const imgRefS = obj({
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
 }).readonly();
 const manifestS = obj({
-  formatVersion: z.literal(1),
+  dataVersion: z.literal(CURRENT_BACKUP_DATA_VERSION),
+  appVersion: str.optional(),
   exportedAt: str,
   cardCount: nn,
   tagCount: nn,
@@ -64,22 +66,22 @@ const dataS = obj({
   reviewLogs: z.array(logS).readonly(),
   settings: z.record(z.unknown()).readonly(),
 });
-
-type RawData = z.infer<typeof dataS>;
 export type BackupManifest = z.infer<typeof manifestS>;
 export type BackupCardRow = Readonly<{ card: CardEntity; embeddingBase64: string }>;
 export type BackupTaxonomyRow = z.infer<typeof taxS>;
 export type BackupCardTagRow = z.infer<typeof tagS>;
+type RawData = z.infer<typeof dataS>;
 export type BackupData = Readonly<Omit<RawData, 'cards'> & { cards: readonly BackupCardRow[] }>;
 export type BackupArchivePayload = Readonly<{
   manifest: BackupManifest;
   data: BackupData;
   images: readonly ImageAsset[];
 }>;
-type WriteArg = Omit<BackupArchivePayload, 'manifest'> & Readonly<{ exportedAt: string }>;
+type WriteArg = Omit<BackupArchivePayload, 'manifest'> & {
+  exportedAt: string;
+  appVersion?: string;
+};
 type BufMap = Map<string, Buffer>;
-type ManRes = Promise<Result<BackupManifest>>;
-
 const r16 = (b: Buffer, o: number) => b.readUInt16LE(o);
 const r32 = (b: Buffer, o: number) => b.readUInt32LE(o);
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -152,8 +154,8 @@ const readEntry = (b: Buffer, o: number, cdStart: number, cdEnd: number) => {
   const name = b.subarray(o + 46, o + 46 + nLen).toString('utf8');
   if (!safeName(name)) return imp(`Unsafe ZIP path: ${name}`);
   const [lnLen, dStart] = [r16(b, lOff + 26), lOff + 30 + r16(b, lOff + 26) + r16(b, lOff + 28)];
-  const lName = b.subarray(lOff + 30, lOff + 30 + lnLen).toString('utf8');
-  if (dStart + cSz > cdStart || lName !== name) return imp('Bad ZIP local');
+  if (dStart + cSz > cdStart || b.subarray(lOff + 30, lOff + 30 + lnLen).toString('utf8') !== name)
+    return imp('Bad ZIP local');
   const raw = inflateSlice(m, b.subarray(dStart, dStart + cSz));
   if (!raw.ok) return raw;
   return raw.value.length === uSz && crc32(raw.value) >>> 0 === crc
@@ -230,23 +232,32 @@ const verifyImages = (man: BackupManifest, data: BackupData, map: BufMap, p: str
     c.kind !== 'daily_word' || c.imageFilename === undefined || listed.has(c.imageFilename);
   return data.cards.every(okC) ? ok(images) : valErr('cards', 'Missing card image in manifest');
 };
-export const writeBackupArchive = async (file: string, arg: WriteArg): ManRes => {
+const parseManifest = (raw: unknown, file: string): Result<BackupManifest> => {
+  const rec = z.object({ dataVersion: z.number().int() }).safeParse(raw);
+  if (!rec.success) return valErr('manifest.dataVersion', 'Invalid backup manifest: dataVersion');
+  const [v, m] = [rec.data.dataVersion, CURRENT_BACKUP_DATA_VERSION];
+  if (v > m) return imp(`Backup dataVersion ${String(v)} > ${String(m)}. Update Wordie.`, file);
+  if (v < m) return imp(`Unsupported backup dataVersion ${String(v)} (min ${String(m)}).`, file);
+  const man = manifestS.safeParse(raw);
+  return man.success ? ok(man.data) : zodErr('Invalid manifest.json', man.error);
+};
+export const writeBackupArchive = async (file: string, arg: WriteArg) => {
   const seen = new Set<string>();
   for (const { filename: f, bytes, sha256 } of arg.images) {
     if (!isValidImageFilename(f) || seen.has(f) || !extOk(f, bytes) || sha256Hex(bytes) !== sha256)
       return valErr('images', `Invalid image: ${f}`);
     seen.add(f);
   }
-  const { exportedAt, data, images } = arg;
+  const { exportedAt, appVersion, data, images } = arg;
+  const imgRefs = [...images].sort((a, b) => cmp(a.filename, b.filename));
   const manifest: BackupManifest = {
-    formatVersion: 1,
+    dataVersion: CURRENT_BACKUP_DATA_VERSION,
+    ...(appVersion !== undefined ? { appVersion } : {}),
     exportedAt,
     cardCount: data.cards.length,
     tagCount: data.cardTags.length,
     reviewLogCount: data.reviewLogs.length,
-    imageFiles: [...images]
-      .sort((a, b) => cmp(a.filename, b.filename))
-      .map(({ filename, sha256 }) => ({ filename, sha256 })),
+    imageFiles: imgRefs.map(({ filename, sha256 }) => ({ filename, sha256 })),
   };
   const zip = packZip([
     { name: 'manifest.json', data: jBuf(manifest) },
@@ -261,25 +272,29 @@ export const writeBackupArchive = async (file: string, arg: WriteArg): ManRes =>
     return arcErr('backup_export', errMsg(e, 'Write failed'), file);
   }
 };
+const parseArchive = (map: BufMap, file: string): Result<BackupArchivePayload> => {
+  const rawMan = parseJson(map, 'manifest.json', file);
+  if (!rawMan.ok) return rawMan;
+  const rawData = parseJson(map, 'data.json', file);
+  if (!rawData.ok) return rawData;
+  const man = parseManifest(rawMan.value, file);
+  if (!man.ok) return man;
+  const data = parseData(rawData.value);
+  if (!data.ok) return data;
+  const [m, d] = [man.value, data.value];
+  const bad = m.cardCount !== d.cards.length || m.tagCount !== d.cardTags.length;
+  if (bad || m.reviewLogCount !== d.reviewLogs.length) return valErr('manifest', 'Count mismatch');
+  const imgs = verifyImages(m, d, map, file);
+  return imgs.ok ? ok({ manifest: m, data: d, images: imgs.value }) : imgs;
+};
 export const readBackupArchive = async (file: string): Promise<Result<BackupArchivePayload>> => {
-  let map: Result<BufMap>;
   try {
-    map = unpackZip(await readFile(file));
+    const raw = await readFile(file);
+    const badMsg = 'Unsupported backup format: Wordie v3 only imports .wordie-backup.zip archives.';
+    if (raw.length < 4 || r32(raw, 0) !== SIG_L) return imp(badMsg, file);
+    const map = unpackZip(raw);
+    return map.ok ? parseArchive(map.value, file) : map;
   } catch (e: unknown) {
     return imp(errMsg(e, 'Read failed'), file);
   }
-  if (!map.ok) return map;
-  const rawMan = parseJson(map.value, 'manifest.json', file);
-  if (!rawMan.ok) return rawMan;
-  const rawData = parseJson(map.value, 'data.json', file);
-  if (!rawData.ok) return rawData;
-  const man = manifestS.safeParse(rawMan.value);
-  if (!man.success) return zodErr('Invalid manifest.json', man.error);
-  const data = parseData(rawData.value);
-  if (!data.ok) return data;
-  const [m, d] = [man.data, data.value];
-  const bad = m.cardCount !== d.cards.length || m.tagCount !== d.cardTags.length;
-  if (bad || m.reviewLogCount !== d.reviewLogs.length) return valErr('manifest', 'Count mismatch');
-  const imgs = verifyImages(m, d, map.value, file);
-  return imgs.ok ? ok({ manifest: m, data: d, images: imgs.value }) : imgs;
 };

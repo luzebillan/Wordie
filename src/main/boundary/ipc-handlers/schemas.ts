@@ -24,6 +24,7 @@ const taxItem = obj({ domain: req, field: req, sortOrder: nn });
 const counters = z.enum(['encounterCount', 'useCount', 'manualReviewCount']);
 const ratings = z.enum(['forgot', 'hard', 'good', 'easy']);
 const winActions = z.enum(['minimize', 'toggle-maximize', 'close', 'is-maximized']);
+const pickModes = z.enum(['save-backup', 'open-backup', 'open-image']);
 const updActions = z.enum([
   'get-version',
   'check',
@@ -102,7 +103,9 @@ const CHANNEL_SCHEMAS = {
   'batch-migrate-glossary-tags': obj({ mappings: z.array(obj({ from: tag, to: tag.nullable() })) }),
   'export-data': obj({ destinationPath: optReq }).optional(),
   'import-data': obj({ archivePath: req }),
-  'import-v2-archive': obj({ sqlitePath: req, configJsonPath: optReq }),
+  'pick-file': obj({ mode: pickModes, defaultPath: optReq }),
+  'get-startup-upgrade-status': empty,
+  'retry-startup-upgrade': empty,
   'clear-data': obj({ confirm: z.literal(true) }),
   'window-control': obj({ action: winActions }),
   'updater-control': obj({ action: updActions }),

@@ -51,6 +51,12 @@ export type RevisionClozeEvent =
   | Readonly<{ type: 'circuit-paused'; error: DomainError }>
   | Readonly<{ type: 'circuit-resumed' }>;
 export type WindowMaximizedEvent = Readonly<{ isMaximized: boolean }>;
+export type PickFileMode = 'save-backup' | 'open-backup' | 'open-image';
+export type StartupUpgradeStatus =
+  | Readonly<{ status: 'idle' }>
+  | Readonly<{ status: 'upgrading' }>
+  | Readonly<{ status: 'completed'; report: V2ImportReport; backupDir: string }>
+  | Readonly<{ status: 'failed'; error: DomainError }>;
 export type UpdaterEvent = Readonly<{
   type: 'update-available' | 'download-progress' | 'update-downloaded' | 'update-error';
   version?: string;
@@ -149,7 +155,9 @@ export type IpcChannelMap = Readonly<{
     { archivePath: string },
     { cardCount: number; tagCount: number; reviewLogCount: number; imageCount: number }
   >;
-  'import-v2-archive': Ipc<{ sqlitePath: string; configJsonPath?: string }, V2ImportReport>;
+  'pick-file': Ipc<{ mode: PickFileMode; defaultPath?: string }, { filePath: string | null }>;
+  'get-startup-upgrade-status': Ipc<void, StartupUpgradeStatus>;
+  'retry-startup-upgrade': Ipc<void, StartupUpgradeStatus>;
   'clear-data': Ipc<{ confirm: true }, { cleared: true }>;
   'window-control': Ipc<
     { action: 'minimize' | 'toggle-maximize' | 'close' | 'is-maximized' },
@@ -170,4 +178,5 @@ export type WordieApi = Readonly<{
   onWindowMaximized: (listener: (event: WindowMaximizedEvent) => void) => () => void;
   onUpdaterEvent: (listener: (event: UpdaterEvent) => void) => () => void;
   onRevisionClozeEvent: (listener: (event: RevisionClozeEvent) => void) => () => void;
+  getPathForFile?: (file: File) => string;
 }>;

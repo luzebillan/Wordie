@@ -1,9 +1,12 @@
 import { join } from 'node:path';
-import type { IpcChannel, IpcChannelMap } from '../../../shared/contracts/ipc';
-import { ok, type Result } from '../../../shared/contracts/result';
+import type {
+  IpcChannel,
+  IpcChannelMap,
+  StartupUpgradeStatus,
+} from '../../../shared/contracts/ipc';
+import { err, ok, type Result } from '../../../shared/contracts/result';
 import * as Backup from '../../services/backup-service';
 import * as Card from '../../services/card-service';
-import * as Mig from '../../services/migration-service';
 import * as Rev from '../../services/revision-service';
 import * as Rewrite from '../../services/rewrite-service';
 import * as Search from '../../services/search-service';
@@ -11,7 +14,13 @@ import * as Settings from '../../services/settings-service';
 import * as Tax from '../../services/taxonomy-service';
 import type { DbHandle } from '../db/connection';
 import { handleUpdaterControl, type UpdaterAction, type UpdaterOptions } from '../updater';
+import type { FilePickerFn } from './file-picker';
 import type { ParsedPayloads as P } from './schemas';
+
+export type StartupUpgradeBridge = Readonly<{
+  getStatus: () => StartupUpgradeStatus;
+  retry: () => StartupUpgradeStatus;
+}>;
 
 export type WindowControlTarget = Readonly<{
   minimize: () => void;
@@ -26,9 +35,11 @@ export type HandlerContext = Readonly<{
   imagesDir: string;
   defaultBackupDir: string;
   windowControl: WindowControlTarget;
+  filePicker?: FilePickerFn;
+  startupUpgrade?: StartupUpgradeBridge;
+  appVersion?: string;
   updaterOptions: () => UpdaterOptions;
   onWindowMaximized: (isMaximized: boolean) => void;
-  embedBatch: Mig.EmbedBatchFn;
   cardOptions: Card.CardServiceOptions;
   searchOptions: Search.SearchServiceOptions;
   revisionOptions: Rev.RevisionServiceOptions;
@@ -148,8 +159,8 @@ const buildSettingsAndTaxonomyHandlers = (c: HandlerContext) => ({
     Tax.batchMigrateGlossaryTags(c.db, p),
 });
 
-function runWindowControl(
-  c: HandlerContext,
+export function runWindowControl(
+  c: Pick<HandlerContext, 'windowControl' | 'onWindowMaximized'>,
   action: P['window-control']['action'],
 ): Result<IpcChannelMap['window-control']['res']> {
   const w = c.windowControl;
@@ -177,20 +188,34 @@ async function runUpdaterAction(
   return handleUpdaterControl({ action }, { ...opts, autoDownload });
 }
 
+const IDLE_UPGRADE: StartupUpgradeStatus = { status: 'idle' };
+
+const pickFileNotReady = (): Promise<Result<Readonly<{ filePath: string | null }>>> =>
+  Promise.resolve(
+    err({
+      code: 'FS_ARCHIVE_ERROR',
+      action: 'read',
+      message: 'Native file dialog is unavailable in this environment',
+    }),
+  );
+
 const buildSystemHandlers = (c: HandlerContext) => ({
   'export-data': (p: P['export-data']) => {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const path = p?.destinationPath ?? join(c.defaultBackupDir, `${stamp}.wordie-backup.zip`);
-    return Backup.exportBackup(c.db, c.imagesDir, path);
+    return Backup.exportBackup(c.db, c.imagesDir, path, undefined, c.appVersion);
   },
   'import-data': (p: P['import-data']) => Backup.importBackup(c.db, c.imagesDir, p.archivePath),
-  'import-v2-archive': (p: P['import-v2-archive']) =>
-    Mig.importV2Archive(c.db, {
-      sqlitePath: p.sqlitePath,
-      ...opt('configJsonPath', p.configJsonPath),
-      imagesDir: c.imagesDir,
-      embedBatch: c.embedBatch,
-    }),
+  'pick-file': (p: P['pick-file']) =>
+    c.filePicker !== undefined
+      ? c.filePicker({ mode: p.mode, ...opt('defaultPath', p.defaultPath) })
+      : pickFileNotReady(),
+  'get-startup-upgrade-status': () =>
+    Promise.resolve(
+      ok(c.startupUpgrade !== undefined ? c.startupUpgrade.getStatus() : IDLE_UPGRADE),
+    ),
+  'retry-startup-upgrade': () =>
+    Promise.resolve(ok(c.startupUpgrade !== undefined ? c.startupUpgrade.retry() : IDLE_UPGRADE)),
   'clear-data': (p: P['clear-data']) => Backup.clearData(c.db, c.imagesDir, p),
   'window-control': (p: P['window-control']) => Promise.resolve(runWindowControl(c, p.action)),
   'updater-control': (p: P['updater-control']) => runUpdaterAction(c, p.action),

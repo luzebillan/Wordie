@@ -8,12 +8,12 @@
 ## Context
 
 - In Wordie v2 (`docs/DATA_INVENTORY.md` §3), all four card kinds were overloaded into two free-text columns (`front`, `back`), forcing runtime code to split strings on `\n` or `/` and guess language with regexes (`GUARDRAILS.md` W4).
-- `ADR-0003` selected SQLite (`better-sqlite3` + Kysely) with numbered SQL schema upgrades (`PRAGMA user_version`), a `1,536`-byte `Float32` embedding `BLOB` column (`ADR-0007`), and SQLite FTS5 handling CJK unigrams and Latin diacritics.
+- `ADR-0003` selected SQLite (`better-sqlite3` + Kysely) with numbered SQL schema upgrades tracked by `db_meta.data_version` (starting at `3`, amended in `S-808` to eliminate collision with v2's `PRAGMA user_version`), a `1,536`-byte `Float32` embedding `BLOB` column (`ADR-0007`), and SQLite FTS5 handling CJK unigrams and Latin diacritics.
 - `ADR-0005` established that v3 backups (`DATA-1`) bundle all tables plus `images/*` into a self-contained archive, and that v2→v3 data import reads `appdata-wordie/wordie.sqlite` (`1,066` cards, `598` `card_tags`, `3` `review_logs`, `9` `settings` rows; `DATA_INVENTORY.md:29-32`) and `appdata-wordie/config.json` (`11` keys; `DATA_INVENTORY.md:19`) directly without one-off workarounds for v2 backup bugs.
 
 ## Decision
 
-### 1. SQLite Schema (`PRAGMA user_version = 1`, `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`)
+### 1. SQLite Schema (`db_meta.data_version = 3`, `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`)
 
 Every card's kind-specific payload is stored in a `zod`-validated JSON column `payload_json` alongside shared relational columns and canonical `expression` / `meaning` columns used to build the `C3` embedding string (`${expression} — ${meaning}`, `ADR-0007` §1) and `contentLemmas(expression)` without splitting strings on read:
 
@@ -79,6 +79,11 @@ CREATE TABLE settings (
   value TEXT NOT NULL -- JSON-encoded value per setting key (SET-1..5)
 );
 
+CREATE TABLE db_meta (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL -- Tracks explicit `data_version` (starting at '3'; untouched by clear/import)
+);
+
 CREATE VIRTUAL TABLE cards_fts USING fts5 (
   segmented_text,
   tokenize = 'unicode61 remove_diacritics 2'
@@ -104,15 +109,15 @@ CREATE VIRTUAL TABLE cards_fts USING fts5 (
 
 ### 4. Self-Contained v3 Backup Archive Format (`DATA-1`, `ADR-0005`)
 
-- `export-data` writes a `.wordie-backup.zip` (or deterministic tar/zip container handled in `boundary/fs-archive`) containing:
-  1. `manifest.json`: `{ formatVersion: 1, exportedAt: string, cardCount: number, tagCount: number, reviewLogCount: number, imageFiles: Array<{ filename: string; sha256: string }> }`.
+- `export-data` writes a `.wordie-backup.zip` (handled in `boundary/fs-archive`) containing:
+  1. `manifest.json`: `{ dataVersion: 3, appVersion?: string, exportedAt: string, cardCount: number, tagCount: number, reviewLogCount: number, imageFiles: Array<{ filename: string; sha256: string }> }`.
   2. `data.json`: `{ cards: CardBackupRow[], taxonomyFields: TaxonomyFieldRow[], cardTags: CardTagRow[], reviewLogs: ReviewLogRow[], settings: NonSecretSettings }` (preserving `state`, `lapses`, `repetitions`, `interval_days`, `ease_factor`, and base64-encoded `embedding_blob`; omitting `aiKey` and `sketchEngineKey`).
   3. `images/img_<13-digit-ts>_<8-hex>.<ext>`: every referenced image file verified against its SHA-256 in `manifest.json`.
-- `import-data` validates `manifest.json`, `data.json`, and all `images/*` hashes before replacing database tables and copying images atomically.
+- `import-data` explicitly checks ZIP format and `manifest.dataVersion` (rejecting non-v3/legacy v2 backup files and incompatible future/unsupported versions with actionable messages) before validating `data.json` and all `images/*` hashes and replacing database tables and images atomically (leaving `db_meta` intact).
 
-### 5. Deterministic v2→v3 Data Import Mapping (`MIG-1..3`, `DATA_INVENTORY.md`)
+### 5. Seamless Startup v2→v3 Auto-Upgrade & Deterministic Data Mapping (`MIG-1..3`, `DATA_INVENTORY.md`)
 
-When importing from a read-only copy of `appdata-wordie/wordie.sqlite` (`1,066` `cards`, `598` `card_tags`, `3` `review_logs`) and `appdata-wordie/config.json`:
+When Wordie v3 launches against a `userData` directory whose `wordie.sqlite` contains legacy v2 tables without `db_meta.data_version`, main opens the window into `StartupUpgradeScreen` and atomically upgrades `wordie.sqlite` (`1,066` `cards`, `598` `card_tags`, `3` `review_logs`), `config.json`, and `images/` into a temporary v3 database before archiving legacy v2 files to `<userData>/v2-backup-<timestamp>/` and swapping the v3 database into place:
 
 1. **Timestamps:** v2 `createdAt` / `updatedAt` strings (`'YYYY-MM-DD HH:MM:SS'`, `DATA_INVENTORY.md:234-235`) are converted to UTC ISO-8601 (`'YYYY-MM-DDTHH:MM:SS.000Z'`); `nextReviewDate` (`DATA_INVENTORY.md:233`) is already ISO-8601 UTC.
 2. **Cards (`1,066` source rows $\rightarrow$ `1,064` imported cards + `2` skipped anomalies in `V2ImportReport`):**
@@ -126,7 +131,7 @@ When importing from a read-only copy of `appdata-wordie/wordie.sqlite` (`1,066` 
    - **`Ready Versions` (`64` source $\rightarrow$ `64` imported; `DATA_INVENTORY.md:70,170-172`):** `front` $\rightarrow$ `sourceZh`, `[back.trim()]` $\rightarrow$ `translationsEn`, `label` $\rightarrow$ `syntactic_category`.
 3. **Taxonomy & Tags (`598` `card_tags` across `112` distinct `(domain, field)` pairs in `10` domains; `DATA_INVENTORY.md:178-184`):** Populate `taxonomy_fields` with all `112` distinct pairs and copy all `598` `card_tags` rows 1-to-1.
 4. **Review Logs (`3` source rows $\rightarrow$ `2` imported + `1` skipped; `DATA_INVENTORY.md:186-190`):** `review_logs` rows `id = 1` (`cardId = 7`) and `id = 2` (`cardId = 10`) copy into v3 (mapping any v2 `'again'` rating to `'forgot'`, and intentionally dropping obsolete v2 `elapsedTime` per `ADR-0005` and `ADR-0010`); `id = 3` (`cardId = 11`, referencing skipped placeholder card `11`) is skipped and recorded in `V2ImportReport.skippedReviewLogIds = [3]`.
-5. **Settings (`DATA_INVENTORY.md:192-209`):** Merge `wordie.sqlite` `settings` and `config.json` (with `config.json` taking precedence on overlapping keys `sketchEngineValidUntil` and `aiModel`), omitting legacy `semantic_model_version` and redacting/excluding secrets from backups.
+5. **Settings (`DATA_INVENTORY.md:192-209`):** Merge `wordie.sqlite` `settings` and `config.json` (with `config.json` taking precedence on overlapping keys `sketchEngineValidUntil` and `aiModel`), omitting legacy `semantic_model_version` and legacy timer/multiplier SRS knobs (`easyThreshold`, `goodThreshold`, `srsReward`, `srsPenalty`). Local in-place v2→v3 startup upgrade retains local `aiKey` and `sketchEngineKey` so upgrading users do not need to re-enter credentials, whereas exported `.wordie-backup.zip` archives continue stripping secrets.
 6. **Embeddings & FTS5:** Regenerate `embedding_blob` (`1,536` bytes) for all `1,064` imported cards using `M1` on `C3` (`ADR-0007`) and populate `cards_fts`.
 
 ## Consequences

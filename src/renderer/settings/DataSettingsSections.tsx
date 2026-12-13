@@ -16,7 +16,7 @@ import {
 export type ExportBackupSummary = IpcChannelMap['export-data']['res'];
 export type ImportBackupSummary = IpcChannelMap['import-data']['res'];
 
-export function PathField(
+function PathField(
   p: Readonly<{
     label: string;
     placeholder: string;

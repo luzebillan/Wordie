@@ -20,9 +20,11 @@ const EXPECTED_CHANNELS = (
   'get-settings save-settings validate-sketch-engine validate-ai-api get-taxonomy-counts ' +
   'upsert-taxonomy-field delete-taxonomy-field reorder-taxonomy-fields migrate-glossary-domain ' +
   'migrate-glossary-field get-orphaned-glossary-tags batch-migrate-glossary-tags export-data ' +
-  'import-data import-v2-archive clear-data window-control updater-control ping'
+  'import-data pick-file get-startup-upgrade-status retry-startup-upgrade clear-data ' +
+  'window-control updater-control ping'
 ).split(' ') as readonly IpcChannel[];
-const LEGACY = ['ai-rewrite-practice', 'open-win', 'get-card-entity', 'get-card-entities'] as const;
+const LEGACY =
+  'ai-rewrite-practice open-win get-card-entity get-card-entities import-v2-archive'.split(' ');
 const UE_A = { kind: 'useful_expression', expression: 'break new ground', definition: 'pioneer' };
 const UE_CARD = { ...UE_A, examples: ['Break new ground.'], style: 'Formal' } as CreateCardInput;
 const GL_A = { kind: 'glossary', termCn: '量子退火', termEn: 'quantum annealing', defCn: '量子' };
@@ -30,14 +32,12 @@ const GL_TAG = { domain: 'Physics', field: 'Computing' };
 const GLOSS_CARD = { ...GL_A, defEn: 'quantum opt', tags: [GL_TAG] } as CreateCardInput;
 const PNG_BYTES = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
 const cleanupFns: Array<() => Promise<void> | void> = [];
-
 afterEach(async () => {
   await Rev.flushRevisionPrefetch();
   Rev.resetRevisionState();
   resetUpdaterState();
   for (const fn of cleanupFns.splice(0).reverse()) await fn();
 });
-
 const okVal = <T>(r: Result<T>): T => {
   if (!r.ok) throw new Error(`${r.error.code}: ${r.error.message}`);
   return r.value;
@@ -69,7 +69,7 @@ const makeDrivers = () => {
   const fire = (ev: UpdaterEvent) => emit?.(ev);
   return { winState, windowControl, updater, fire, unsubs: () => unsubs };
 };
-function createHarness(embedBatch?: H.IpcHandlerDeps['embedBatch']) {
+function createHarness(embedBatch?: H.IpcHandlerDeps['embedBatch'], filePicker?: H.FilePickerFn) {
   const [db, tempDir] = [okVal(openDatabase(':memory:')), mkdtempSync(join(tmpdir(), 'w-ipc-'))];
   const handlers = new Map<string, (e: unknown, p: unknown) => Promise<unknown>>();
   const drv = makeDrivers();
@@ -83,6 +83,7 @@ function createHarness(embedBatch?: H.IpcHandlerDeps['embedBatch']) {
       imagesDir: join(tempDir, 'images'),
       defaultBackupDir: join(tempDir, 'backups'),
       windowControl: drv.windowControl,
+      ...(filePicker !== undefined ? { filePicker } : {}),
       updater: drv.updater,
       sendEvent: (channel, payload) => void pushed.push({ channel, payload }),
       embedBatch: embedBatch ?? defEmb,
@@ -104,11 +105,10 @@ function createHarness(embedBatch?: H.IpcHandlerDeps['embedBatch']) {
   const fail = async (ch: string, p?: unknown) => errCode(await callRaw(ch, p));
   return { db, handlers, call, run, fail, winState: drv.winState, pushed, tempDir, dispose, drv };
 }
-
 describe('IPC registration, ping, window, and updater controls', () => {
-  it('registers all 44 channels verbatim, omits legacy channels, and disposes cleanly', () => {
+  it('registers all 46 channels verbatim, omits legacy channels, and disposes cleanly', () => {
     const h = createHarness();
-    expect([H.IPC_CHANNELS.length, h.handlers.size]).toEqual([44, 44]);
+    expect([H.IPC_CHANNELS.length, h.handlers.size]).toEqual([46, 46]);
     expect([...H.IPC_CHANNELS].sort()).toStrictEqual([...EXPECTED_CHANNELS].sort());
     const p0 = { windowMaximized: 'window-maximized', updaterEvent: 'updater-event' };
     expect(H.PUSH_CHANNELS).toStrictEqual({ ...p0, revisionClozeEvent: 'revision-cloze-event' });
@@ -117,10 +117,16 @@ describe('IPC registration, ping, window, and updater controls', () => {
     h.dispose();
     expect(h.handlers.size).toBe(0);
   });
-
-  it('handles ping, window-control, updater-control, and updater push forwarding', async () => {
-    const h = createHarness();
-    expect(await h.run('ping')).toBe('pong');
+  it('handles ping, pick-file, startup-upgrade, window-control, updater-control, and push forwarding', async () => {
+    const h = createHarness(undefined, (req) =>
+      Promise.resolve(ok({ filePath: req.mode === 'open-image' ? '/tmp/a.png' : null })),
+    );
+    const p1 = (await h.run('pick-file', { mode: 'open-image' })).filePath;
+    const p2 = (await h.run('pick-file', { mode: 'save-backup' })).filePath;
+    const s1 = (await h.run('get-startup-upgrade-status')).status;
+    const s2 = (await h.run('retry-startup-upgrade')).status;
+    const sys = [await h.run('ping'), p1, p2, s1, s2];
+    expect(sys).toEqual(['pong', '/tmp/a.png', null, 'idle', 'idle']);
     const flags: boolean[] = [];
     for (const action of ['is-maximized', 'toggle-maximize', 'toggle-maximize'] as const)
       flags.push((await h.run('window-control', { action })).isMaximized);
@@ -139,7 +145,6 @@ describe('IPC registration, ping, window, and updater controls', () => {
     expect(h.drv.unsubs()).toBeGreaterThanOrEqual(1);
   });
 });
-
 describe('card CRUD, search, similarity, counters, and images', () => {
   it('runs card CRUD, counters, search, similarity, random, reset, and delete', async () => {
     const h = createHarness();
@@ -165,16 +170,10 @@ describe('card CRUD, search, similarity, counters, and images', () => {
 
   it('preserves embedder_unavailable degraded flag, uploads images, and maps bad paths', async () => {
     let offline = false;
-    const eErr: Result<never> = err({
-      code: 'EMBEDDER_ERROR',
-      modelId: 'M1',
-      cause: 'o',
-      message: 'o',
-    });
+    const eErr = err({ code: 'EMBEDDER_ERROR' as const, modelId: 'M1', cause: 'o', message: 'o' });
     const h = createHarness((xs) =>
       Promise.resolve(offline ? eErr : ok(xs.map((_, i) => unitVec(i)))),
     );
-    const v2Err = await h.fail('import-v2-archive', { sqlitePath: join(h.tempDir, 'no.sqlite') });
     await h.run('create-card', UE_CARD);
     offline = true;
     const deg = await h.call('find-similar-cards', { text: 'ground', limit: 5 });
@@ -184,10 +183,9 @@ describe('card CRUD, search, similarity, counters, and images', () => {
     const up = await h.run('upload-local-image', { sourcePath: imgSrc });
     expect(up.imageFilename).toMatch(/^img_\d{13}_[0-9a-f]{8}\.png$/);
     const dlErr = await h.fail('download-image', { url: 'ftp://bad.test/a.png' });
-    expect([dlErr, v2Err]).toEqual(['VALIDATION_ERROR', 'FS_ARCHIVE_ERROR']);
+    expect(dlErr).toBe('VALIDATION_ERROR');
   });
 });
-
 describe('revision, cloze prefetch push events, and dashboard stats', () => {
   it('runs due queue, review-card, undo-review, stats, and prefetch push events', async () => {
     const h = createHarness();
@@ -198,8 +196,8 @@ describe('revision, cloze prefetch push events, and dashboard stats', () => {
     expect(init).toEqual([1, 1, 1, 0]);
     const rev = await h.run('review-card', { id: card.id, rating: 'good' });
     const st1 = await h.run('get-dashboard-stats');
-    const revSummary = [rev.rating, rev.requeueInSession, rev.card.state, st1.reviewedTodayCount];
-    expect(revSummary).toEqual(['good', false, 2, 1]);
+    const sum = [rev.rating, rev.requeueInSession, rev.card.state, st1.reviewedTodayCount];
+    expect(sum).toEqual(['good', false, 2, 1]);
     const undone = await h.run('undo-review', { reviewLogId: rev.reviewLogId });
     expect([undone.state, (await h.run('get-dashboard-stats')).reviewedTodayCount]).toEqual([0, 0]);
     const pf = { upcomingCardIds: [card.id], activeCardId: card.id };
@@ -210,7 +208,6 @@ describe('revision, cloze prefetch push events, and dashboard stats', () => {
     expect([Array.isArray(snap.entries), hasEv, cErr]).toEqual([true, true, 'LLM_UNCONFIGURED']);
   });
 });
-
 describe('taxonomy, settings, and backup round-trip', () => {
   it('handles full taxonomy lifecycle, settings, and export/clear/import round-trip', async () => {
     const h = createHarness();
@@ -232,8 +229,8 @@ describe('taxonomy, settings, and backup round-trip', () => {
       (await h.run('delete-taxonomy-field', del)).deletedCount,
     ];
     h.db.sqlite.pragma('foreign_keys = OFF');
-    const sql = 'INSERT INTO card_tags(card_id,domain,field) VALUES(?,?,?)';
-    h.db.sqlite.prepare(sql).run(gl.id, 'Legacy', 'Orphan');
+    const ins = 'INSERT INTO card_tags(card_id,domain,field) VALUES(?,?,?)';
+    h.db.sqlite.prepare(ins).run(gl.id, 'Legacy', 'Orphan');
     h.db.sqlite.pragma('foreign_keys = ON');
     const orph = { domain: 'Legacy', field: 'Orphan' };
     const mappings = [{ from: orph, to: { domain: 'Science', field: 'Quantum' } }];
@@ -251,49 +248,53 @@ describe('taxonomy, settings, and backup round-trip', () => {
     expect([clr.cleared, empty.length, imp.cardCount]).toEqual([true, 0, 1]);
   });
 });
-
 describe('AI unconfigured errors and zod boundary payload validation', () => {
   it('returns typed errors for AI channels and VALIDATION_ERROR for malformed payloads', async () => {
     const h = createHarness();
     const draft = { draft: 'A brief draft sentence.' };
     const aiApi = { url: 'https://bboluo.com/v1', apiKey: '', model: 'gemini-3.8-flash' };
-    for (const ch of ['practice-pure-listener', 'practice-ai-version', 'practice-rewrite'])
-      expect(await h.fail(ch, draft)).toBe('LLM_UNCONFIGURED');
-    const u: readonly [string, unknown][] = [
-      ['generate-expression', { expression: 'silver lining' }],
-      ['generate-daily-word', { promptZh: '海风' }],
-      ['generate-glossary', { term: 'quantum annealing' }],
-      ['generate-ready-version', { text: '清晨漫步' }],
-      ['validate-ai-api', aiApi],
-    ];
-    for (const [ch, p] of u) expect(await h.fail(ch, p)).toBe('LLM_UNCONFIGURED');
+    const u = {
+      'practice-pure-listener': draft,
+      'practice-ai-version': draft,
+      'practice-rewrite': draft,
+      'generate-expression': { expression: 'silver lining' },
+      'generate-daily-word': { promptZh: '海风' },
+      'generate-glossary': { term: 'quantum annealing' },
+      'generate-ready-version': { text: '清晨漫步' },
+      'validate-ai-api': aiApi,
+    };
+    const sk = { url: 'https://api.sketchengine.eu/bonito/run.cgi', apiKey: '' };
+    const bad = {
+      'validate-sketch-engine': sk,
+      'create-card': { kind: 'unknown' },
+      'get-card': { id: -1 },
+      'get-random-cards': { limit: -5 },
+      'increment-card-counter': { id: 1, counter: 'bad' },
+      'review-card': { id: 1, rating: 'excellent' },
+      'clear-data': { confirm: false },
+      'import-data': {},
+      'save-settings': { rewriteDivider: 999 },
+      'practice-rewrite': { draft: '   ' },
+      'pick-file': { mode: 'bad' },
+    };
+    for (const [ch, p] of Object.entries(u)) expect(await h.fail(ch, p)).toBe('LLM_UNCONFIGURED');
+    for (const [ch, p] of Object.entries(bad)) expect(await h.fail(ch, p)).toBe('VALIDATION_ERROR');
     for (const ch of ['delete-cards', 'reset-cards-progress'])
       expect(await h.fail(ch, { ids: [] })).toBe('VALIDATION_ERROR');
     for (const ch of ['window-control', 'updater-control'])
       expect(await h.fail(ch, { action: 'bad' })).toBe('VALIDATION_ERROR');
-    const sk = { url: 'https://api.sketchengine.eu/bonito/run.cgi', apiKey: '' };
-    const bad: readonly [string, unknown][] = [
-      ['validate-sketch-engine', sk],
-      ['create-card', { kind: 'unknown' }],
-      ['get-card', { id: -1 }],
-      ['get-random-cards', { limit: -5 }],
-      ['increment-card-counter', { id: 1, counter: 'bad' }],
-      ['review-card', { id: 1, rating: 'excellent' }],
-      ['clear-data', { confirm: false }],
-      ['import-data', {}],
-      ['save-settings', { rewriteDivider: 999 }],
-      ['practice-rewrite', { draft: '   ' }],
-    ];
-    for (const [ch, p] of bad) expect(await h.fail(ch, p)).toBe('VALIDATION_ERROR');
   });
-
   it('sanitizes unexpected throws in dispatchChannel', async () => {
     const h = createHarness(() => {
       throw new Error('secret C:\\private\\leak.db');
     });
     const res = await h.call('create-card', UE_CARD);
-    expect([res.ok, res.ok ? '' : res.error.code]).toEqual([false, 'VALIDATION_ERROR']);
     const dump = res.ok ? '' : `${res.error.message} ${JSON.stringify(res.error)}`;
-    expect([dump.includes('secret'), dump.includes('leak.db')]).toEqual([false, false]);
+    const leaked = dump.includes('secret') || dump.includes('leak.db');
+    expect([res.ok, res.ok ? '' : res.error.code, leaked]).toEqual([
+      false,
+      'VALIDATION_ERROR',
+      false,
+    ]);
   });
 });

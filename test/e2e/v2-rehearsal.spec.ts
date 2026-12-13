@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import * as fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { openDatabase, type DbHandle } from '../../src/main/boundary/db/connection';
+import { readDataVersion } from '../../src/main/boundary/db/migrations';
 import { listCardEmbeddings, listCards } from '../../src/main/boundary/db/repos/cards-repo';
 import { listReviewLogs } from '../../src/main/boundary/db/repos/review-logs-repo';
 import { getAllSettings } from '../../src/main/boundary/db/repos/settings-repo';
@@ -13,25 +14,19 @@ import {
   embedBatch as realEmbedBatch,
   type EmbedderOptions,
 } from '../../src/main/boundary/embedder';
+import {
+  CURRENT_BACKUP_DATA_VERSION,
+  readBackupArchive,
+} from '../../src/main/boundary/fs-archive/backup-archive';
 import { clearData, exportBackup, importBackup } from '../../src/main/services/backup-service';
 import { createCard, uploadLocalImage } from '../../src/main/services/card-service';
-import { importV2Archive, type EmbedBatchFn } from '../../src/main/services/migration-service';
+import type { EmbedBatchFn } from '../../src/main/services/migration-service';
 import { findSimilarCards, searchCards } from '../../src/main/services/search-service';
+import { upgradeV2UserDataDir } from '../../src/main/startup-upgrade';
 import type { CardEntity, CardKind } from '../../src/shared/contracts/cards';
 import { ok, type Result } from '../../src/shared/contracts/result';
 import type { V2ImportReport } from '../../src/shared/contracts/settings';
-import {
-  LOCAL_ARCHIVE_CONFIG,
-  LOCAL_ARCHIVE_SQLITE,
-  LOCAL_HF_CACHE,
-  SYNTHETIC_IMAGE_FILENAME,
-  createValidPngBuffer,
-  hasRealArchiveAndModel,
-  makeSyntheticUnitVec,
-  seedSyntheticV2Archive,
-  sha256File,
-  syntheticEmbedBatch,
-} from './helpers/v2-seed';
+import * as Seed from './helpers/v2-seed';
 
 const CARD_KINDS: readonly CardKind[] = [
   'useful_expression',
@@ -39,7 +34,7 @@ const CARD_KINDS: readonly CardKind[] = [
   'glossary',
   'ready_version',
 ];
-const REAL_M1_OPTS: EmbedderOptions = { cacheDir: LOCAL_HF_CACHE, localFilesOnly: true };
+const REAL_M1_OPTS: EmbedderOptions = { cacheDir: Seed.LOCAL_HF_CACHE, localFilesOnly: true };
 
 type RehearsalSnapshot = Readonly<{
   cards: readonly CardEntity[];
@@ -79,10 +74,11 @@ async function verifyAllEmbeddings(db: DbHandle, expectedCount: number): Promise
 }
 
 function readImageHashes(imagesDir: string): Readonly<Record<string, string>> {
-  const files = readdirSync(imagesDir)
+  const files = fs
+    .readdirSync(imagesDir)
     .filter((name) => name.startsWith('img_'))
     .sort();
-  return Object.fromEntries(files.map((name) => [name, sha256File(join(imagesDir, name))]));
+  return Object.fromEntries(files.map((name) => [name, Seed.sha256File(join(imagesDir, name))]));
 }
 
 async function captureSnapshot(db: DbHandle, imagesDir: string): Promise<RehearsalSnapshot> {
@@ -147,7 +143,7 @@ async function verifySearchQueries(db: DbHandle, useRealModel: boolean): Promise
 
   const opts = useRealModel
     ? { embedder: REAL_M1_OPTS }
-    : { embedQuery: (t: string) => Promise.resolve(ok(makeSyntheticUnitVec(t))) };
+    : { embedQuery: (t: string) => Promise.resolve(ok(Seed.makeSyntheticUnitVec(t))) };
   const semanticRes = await findSimilarCards(
     db,
     { text: 'soft warm amber lamp illumination', limit: 5 },
@@ -167,8 +163,8 @@ async function addDailyWordWithPng(
   useRealModel: boolean,
 ): Promise<Readonly<{ filename: string; sha256: string }>> {
   const sourcePath = join(workDir, 'rehearsal-pixel.png');
-  writeFileSync(sourcePath, createValidPngBuffer());
-  const expectedSha = sha256File(sourcePath);
+  fs.writeFileSync(sourcePath, Seed.createValidPngBuffer());
+  const expectedSha = Seed.sha256File(sourcePath);
   const uploaded = unwrap(await uploadLocalImage(imagesDir, { sourcePath }));
   const input = {
     kind: 'daily_word' as const,
@@ -178,7 +174,7 @@ async function addDailyWordWithPng(
   };
   const opts = useRealModel
     ? { embedder: REAL_M1_OPTS }
-    : { embedText: (t: string) => Promise.resolve(ok(makeSyntheticUnitVec(t))) };
+    : { embedText: (t: string) => Promise.resolve(ok(Seed.makeSyntheticUnitVec(t))) };
   expect(unwrap(await createCard(db, input, opts)).kind).toBe('daily_word');
   return { filename: uploaded.imageFilename, sha256: expectedSha };
 }
@@ -191,57 +187,60 @@ async function runBackupClearRestore(
 ): Promise<void> {
   const before = await captureSnapshot(db, imagesDir);
   const archivePath = join(workDir, 'roundtrip.wordie-backup.zip');
-  expect(unwrap(await exportBackup(db, imagesDir, archivePath))).toStrictEqual({
-    archivePath,
-    cardCount: want.cardCount,
-    imageCount: want.imgs,
-  });
-
+  const exp = unwrap(await exportBackup(db, imagesDir, archivePath));
+  expect(exp).toStrictEqual({ archivePath, cardCount: want.cardCount, imageCount: want.imgs });
+  const arc = unwrap(await readBackupArchive(archivePath));
+  expect([
+    arc.manifest.dataVersion,
+    'aiKey' in arc.data.settings,
+    'sketchEngineKey' in arc.data.settings,
+  ]).toStrictEqual([CURRENT_BACKUP_DATA_VERSION, false, false]);
   expect(unwrap(await clearData(db, imagesDir, { confirm: true }))).toStrictEqual({
     cleared: true,
   });
-  expect(unwrap(await listCards(db))).toStrictEqual([]);
-  expect(unwrap(await listReviewLogs(db))).toStrictEqual([]);
+  expect(unwrap(readDataVersion(db.sqlite))).toBe(3);
+  expect([
+    unwrap(await listCards(db)),
+    unwrap(await listReviewLogs(db)),
+    readImageHashes(imagesDir),
+  ]).toStrictEqual([[], [], {}]);
   expect(unwrap(await listTaxonomyCounts(db)).every((t) => t.cardCount === 0)).toBe(true);
-  expect(readImageHashes(imagesDir)).toStrictEqual({});
-
-  expect(unwrap(await importBackup(db, imagesDir, archivePath))).toStrictEqual({
+  const imp = unwrap(await importBackup(db, imagesDir, archivePath));
+  expect(imp).toStrictEqual({
     cardCount: want.cardCount,
     tagCount: want.tagCount,
     reviewLogCount: want.reviewLogCount,
     imageCount: want.imgs,
   });
-
-  const after = await captureSnapshot(db, imagesDir);
-  expect(after).toStrictEqual(before);
-  expect('aiKey' in after.settings).toBe(false);
-  expect('sketchEngineKey' in after.settings).toBe(false);
+  expect(unwrap(readDataVersion(db.sqlite))).toBe(3);
+  expect(await captureSnapshot(db, imagesDir)).toStrictEqual(before);
 }
 
-async function runRealArchiveRehearsal(workDir: string, imagesDir: string, db: DbHandle) {
-  const [beforeSqliteHash, beforeConfigHash] = [
-    sha256File(LOCAL_ARCHIVE_SQLITE),
-    sha256File(LOCAL_ARCHIVE_CONFIG),
+async function runRealArchiveRehearsal(workDir: string): Promise<DbHandle> {
+  const beforeHashes = [
+    Seed.sha256File(Seed.LOCAL_ARCHIVE_SQLITE),
+    Seed.sha256File(Seed.LOCAL_ARCHIVE_CONFIG),
   ];
-  const stageDir = mkdtempSync(join(workDir, 'v2-stage-'));
-  const [copiedSqlite, copiedConfig] = [
-    join(stageDir, 'wordie.sqlite'),
-    join(stageDir, 'config.json'),
-  ];
-  copyFileSync(LOCAL_ARCHIVE_SQLITE, copiedSqlite);
-  copyFileSync(LOCAL_ARCHIVE_CONFIG, copiedConfig);
+  const userDir = join(workDir, 'v2-real-userdata');
+  fs.mkdirSync(userDir, { recursive: true });
+  fs.copyFileSync(Seed.LOCAL_ARCHIVE_SQLITE, join(userDir, 'wordie.sqlite'));
+  fs.copyFileSync(Seed.LOCAL_ARCHIVE_CONFIG, join(userDir, 'config.json'));
   const embedBatch: EmbedBatchFn = (texts) => realEmbedBatch(texts, REAL_M1_OPTS);
-  const opts = { sqlitePath: copiedSqlite, configJsonPath: copiedConfig, imagesDir, embedBatch };
-  const report = unwrap(await importV2Archive(db, opts));
-  expect(sha256File(LOCAL_ARCHIVE_SQLITE)).toBe(beforeSqliteHash);
-  expect(sha256File(LOCAL_ARCHIVE_CONFIG)).toBe(beforeConfigHash);
-  assertRealMigrationReport(report);
-
+  const upgraded = unwrap(await upgradeV2UserDataDir(userDir, embedBatch));
+  if (upgraded === null) throw new Error('Expected v2 upgrade');
+  expect([
+    Seed.sha256File(Seed.LOCAL_ARCHIVE_SQLITE),
+    Seed.sha256File(Seed.LOCAL_ARCHIVE_CONFIG),
+  ]).toEqual(beforeHashes);
+  expect(fs.existsSync(join(upgraded.backupDir, 'wordie.sqlite'))).toBe(true);
+  assertRealMigrationReport(upgraded.report);
+  const db = unwrap(openDatabase(join(userDir, 'wordie.sqlite')));
+  expect(unwrap(readDataVersion(db.sqlite))).toBe(3);
+  const imagesDir = join(userDir, 'images');
   const cards = unwrap(await listCards(db));
   const byKind = CARD_KINDS.map((kind) => cards.filter((card) => card.kind === kind).length);
   expect([cards.length, byKind]).toStrictEqual([1064, [360, 246, 394, 64]]);
   expect(unwrap(await listTaxonomyCounts(db))).toHaveLength(112);
-
   await verifyAllEmbeddings(db, 1064);
   await verifySearchQueries(db, true);
   const png = await addDailyWordWithPng(db, workDir, imagesDir, true);
@@ -252,42 +251,48 @@ async function runRealArchiveRehearsal(workDir: string, imagesDir: string, db: D
     reviewLogCount: 2,
     imgs: 1,
   });
+  return db;
 }
 
-async function runSyntheticFallbackRehearsal(workDir: string, imagesDir: string, db: DbHandle) {
-  const seeded = seedSyntheticV2Archive(join(workDir, 'synthetic-v2'));
-  const opts = {
-    sqlitePath: seeded.sqlitePath,
-    configJsonPath: seeded.configJsonPath,
-    imagesDir,
-    embedBatch: syntheticEmbedBatch,
-  };
-  assertSyntheticMigrationReport(unwrap(await importV2Archive(db, opts)));
+async function runSyntheticFallbackRehearsal(workDir: string): Promise<DbHandle> {
+  const userDir = join(workDir, 'synthetic-v2');
+  const seeded = Seed.seedSyntheticV2Archive(userDir);
+  const seededImgHash = Seed.sha256File(seeded.imagePath);
+  const upgraded = unwrap(await upgradeV2UserDataDir(userDir, Seed.syntheticEmbedBatch));
+  if (upgraded === null) throw new Error('Expected synthetic v2 upgrade');
+  assertSyntheticMigrationReport(upgraded.report);
+  const db = unwrap(openDatabase(join(userDir, 'wordie.sqlite')));
+  expect(unwrap(readDataVersion(db.sqlite))).toBe(3);
+  const set = unwrap(await getAllSettings(db));
+  expect(set).toMatchObject({ aiKey: 'sk-secret', sketchEngineKey: 'se-secret' });
+  const imagesDir = join(userDir, 'images');
   await verifyAllEmbeddings(db, 7);
   await verifySearchQueries(db, false);
   const png = await addDailyWordWithPng(db, workDir, imagesDir, false);
   const hashes = readImageHashes(imagesDir);
-  expect(hashes[SYNTHETIC_IMAGE_FILENAME]).toBe(sha256File(seeded.imagePath));
-  expect(hashes[png.filename]).toBe(png.sha256);
+  expect([hashes[Seed.SYNTHETIC_IMAGE_FILENAME], hashes[png.filename]]).toEqual([
+    seededImgHash,
+    png.sha256,
+  ]);
   await runBackupClearRestore(db, workDir, imagesDir, {
     cardCount: 8,
     tagCount: 2,
     reviewLogCount: 2,
     imgs: 2,
   });
+  return db;
 }
 
-test('full v2->v3 import with M1 embeddings and self-contained backup round-trip', async () => {
+test('full v2->v3 startup upgrade with M1 embeddings and self-contained backup round-trip', async () => {
   test.setTimeout(180_000);
-  const workDir = mkdtempSync(join(tmpdir(), 'wordie-rehearsal-'));
-  const imagesDir = join(workDir, 'images');
+  const workDir = fs.mkdtempSync(join(tmpdir(), 'wordie-rehearsal-'));
   let db: DbHandle | null = null;
   try {
-    db = unwrap(openDatabase(join(workDir, 'wordie-v3.sqlite')));
-    if (hasRealArchiveAndModel()) await runRealArchiveRehearsal(workDir, imagesDir, db);
-    else await runSyntheticFallbackRehearsal(workDir, imagesDir, db);
+    db = Seed.hasRealArchiveAndModel()
+      ? await runRealArchiveRehearsal(workDir)
+      : await runSyntheticFallbackRehearsal(workDir);
   } finally {
     if (db !== null && db.sqlite.open) await db.close();
-    rmSync(workDir, { recursive: true, force: true });
+    fs.rmSync(workDir, { recursive: true, force: true });
   }
 });

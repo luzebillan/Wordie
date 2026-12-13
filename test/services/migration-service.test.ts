@@ -1,16 +1,18 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openDatabase, type DbHandle } from '../../src/main/boundary/db/connection';
+import { readDataVersion } from '../../src/main/boundary/db/migrations';
 import * as C from '../../src/main/boundary/db/repos/cards-repo';
 import * as R from '../../src/main/boundary/db/repos/review-logs-repo';
 import * as S from '../../src/main/boundary/db/repos/settings-repo';
 import * as T from '../../src/main/boundary/db/repos/taxonomy-repo';
 import * as M from '../../src/main/services/migration-service';
 import type { EmbedBatchFn, MigrateV2Options } from '../../src/main/services/migration-service';
+import { upgradeV2UserDataDir } from '../../src/main/startup-upgrade';
 import type { CardKind } from '../../src/shared/contracts/cards';
 import { err, ok, type Result } from '../../src/shared/contracts/result';
 import type { V2ImportReport } from '../../src/shared/contracts/settings';
@@ -21,6 +23,7 @@ CREATE TABLE review_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, cardId INTEGER N
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);`;
 
 const PRESENT_IMG = 'img_1700000001003_12345678.png';
+const PNG_BYTES = Buffer.from('89504e470d0a1a0a0000000d494844520102', 'hex');
 const V2_SEED_SQL = `INSERT INTO cards (id,type,front,back,style,label,imageUrl) VALUES (10,'Useful Expressions','lantern glow','Soft amber lamp light.','Formal',NULL,NULL),(11,'Daily Words','[Image Only]','ceramic ladle',NULL,NULL,'img_1700000001001_deadbeef.png'),(20,'Useful Expressions','velvet hush','Quiet across'||char(10)||'  the whole hall.','General',NULL,NULL),(30,'Daily Words','打开开关','put on / turn on',NULL,NULL,'img_1700000001002_cafebabe.webp'),(31,'Daily Words','木质书架','oak bookcase',NULL,NULL,'img_1700000001003_12345678.png'),(32,'Daily Words','teapot','茶壶',NULL,NULL,NULL),(40,'Glossary','光子谐振'||char(10)||'photon resonance','光波共振'||char(10)||'Light wave resonance.',NULL,'Optics/Lasers, Physics/Waves',NULL),(41,'Glossary','磁通密度'||char(10)||'magnetic flux density','磁力线密度'||char(10)||'Magnetic field density.',NULL,NULL,NULL),(50,'Ready Versions','清晨微风','morning breeze',NULL,'Noun Phrase',NULL);
 UPDATE cards SET useCount=3,encounterCount=5,manualReviewCount=2,repetitions=4,interval=12,easeFactor=2.65,state=2,lapses=1 WHERE id=10;
 INSERT INTO card_tags (cardId,domain,field) VALUES (40,'Optics','Lasers'),(40,'Physics','Waves');
@@ -65,7 +68,7 @@ const seedSyntheticArchive = (): { sqlitePath: string; configJsonPath: string } 
   const dir = mkDir();
   const [sqlitePath, configJsonPath] = [join(dir, 'wordie.sqlite'), join(dir, 'config.json')];
   mkdirSync(join(dir, 'images'));
-  writeFileSync(join(dir, 'images', PRESENT_IMG), Buffer.from('png-stub'));
+  writeFileSync(join(dir, 'images', PRESENT_IMG), PNG_BYTES);
   const db = new Database(sqlitePath);
   dbs.push(db);
   db.exec(`${V2_DDL}\n${V2_SEED_SQL}`);
@@ -130,16 +133,22 @@ const assertSyntheticExtras = async (db: DbHandle): Promise<void> => {
   ];
   expect(gotL).toStrictEqual([l1, l2]);
   const setA = { aiModel: 'gemini-3.8-flash', practiceUsageCount: 4, semanticMatchDistance: 1.4 };
-  const wantSet = { ...setA, skipSplashScreen: true, theme: 'light' };
-  expect(okVal(await S.getAllSettings(db))).toStrictEqual(wantSet);
+  const setB = {
+    aiKey: 'sk-secret',
+    sketchEngineKey: 'se',
+    skipSplashScreen: true,
+    theme: 'light',
+  };
+  expect(okVal(await S.getAllSettings(db))).toStrictEqual({ ...setA, ...setB });
 };
 
 describe('migration-service pure helpers', () => {
   it('normalizes timestamps and merges settings with coercion, precedence, and omissions', () => {
     expect(M.normalizeV2Timestamp('2026-10-15 10:38:07')).toBe('2026-10-15T10:38:07.000Z');
     expect(M.normalizeV2Timestamp('2026-10-20T05:48:09.630Z')).toBe('2026-10-20T05:48:09.630Z');
-    const dropA = { aiKey: 'sk', sketchEngineKey: 'se', easyThreshold: '3', goodThreshold: '7' };
+    const dropA = { easyThreshold: '3', goodThreshold: '7' };
     const dropB = { srsReward: '1.2', srsPenalty: '0.8', semantic_model_version: 'minilm_v1' };
+    const keys = { aiKey: 'sk', sketchEngineKey: 'se' };
     const sqlA = { theme: 'light', aiUrl: 'https://bboluo.com/v1', aiModel: '[L]gemini-3.5-flash' };
     const skUrl = 'https://api.sketchengine.eu/bonito/run.cgi';
     const sqlB = { sketchEngineUrl: skUrl, sketchEngineValidUntil: '2026-09-18' };
@@ -148,10 +157,10 @@ describe('migration-service pure helpers', () => {
     const cfgB = { themeColor: 'monochrome', skipSplashScreen: 'true' };
     const cfgC = { autoDownloadUpdates: 'false', practiceUsageCount: '4' };
     const got = M.mergeV2Settings(
-      { ...sqlA, ...sqlB, ...sqlC, ...dropA, ...dropB },
-      { ...cfgA, ...cfgB, ...cfgC, ...dropA },
+      { ...sqlA, ...sqlB, ...sqlC, ...keys, ...dropA, ...dropB },
+      { ...cfgA, ...cfgB, ...cfgC, ...keys, ...dropA },
     );
-    const wA = { theme: 'light', themeColor: 'monochrome', aiUrl: sqlA.aiUrl };
+    const wA = { theme: 'light', themeColor: 'monochrome', aiUrl: sqlA.aiUrl, ...keys };
     const wB = { aiModel: cfgA.aiModel, sketchEngineUrl: skUrl };
     const wC = { sketchEngineValidUntil: '2026-09-20', semanticMatchDistance: 1.4 };
     const wD = { rewriteDivider: 18, skipSplashScreen: true, autoDownloadUpdates: false };
@@ -248,7 +257,37 @@ describe('importV2Archive real archived dataset', () => {
     const sB = { sketchEngineValidUntil: '2026-09-20', skipSplashScreen: true };
     const sC = { practiceUsageCount: 4, semanticMatchDistance: 1.4 };
     expect(set).toMatchObject({ ...sA, ...sB, ...sC });
-    const has = ['aiKey' in set, 'sketchEngineKey' in set, 'semantic_model_version' in set];
-    expect(has).toStrictEqual([false, false, false]);
+    const has = ['semantic_model_version' in set, typeof set['aiKey'] === 'string'];
+    expect(has).toStrictEqual([false, true]);
+  });
+});
+
+describe('upgradeV2UserDataDir atomic startup upgrade', () => {
+  it('upgrades in place with data_version=3, archives v2 files, preserves keys, and rolls back on failure', async () => {
+    const { sqlitePath } = seedSyntheticArchive();
+    const userDir = dirname(sqlitePath);
+    const beforeHash = sha256File(sqlitePath);
+    const failEmb: EmbedBatchFn = () =>
+      Promise.resolve(
+        err({ code: 'EMBEDDER_ERROR', modelId: 'm1', cause: 'net', message: 'fail' }),
+      );
+    expect(errCode(await upgradeV2UserDataDir(userDir, failEmb))).toBe('EMBEDDER_ERROR');
+    expect(sha256File(sqlitePath)).toBe(beforeHash);
+    expect(existsSync(join(userDir, 'wordie.v3-migrating.sqlite'))).toBe(false);
+    const okEmb: EmbedBatchFn = (ts) => Promise.resolve(ok(ts.map((_, i) => makeVec(i + 1))));
+    const upgraded = okVal(await upgradeV2UserDataDir(userDir, okEmb));
+    expect(upgraded).not.toBeNull();
+    if (upgraded === null) return;
+    expect([upgraded.report.importedCardCount, existsSync(upgraded.backupDir)]).toEqual([7, true]);
+    expect(existsSync(join(upgraded.backupDir, 'wordie.sqlite'))).toBe(true);
+    expect(existsSync(join(userDir, 'images', PRESENT_IMG))).toBe(true);
+    const liveDb = okVal(openDatabase(sqlitePath));
+    handles.push(liveDb);
+    expect(okVal(readDataVersion(liveDb.sqlite))).toBe(3);
+    expect(okVal(await S.getAllSettings(liveDb))).toMatchObject({
+      aiKey: 'sk-secret',
+      sketchEngineKey: 'se',
+    });
+    expect(okVal(await upgradeV2UserDataDir(userDir, okEmb))).toBeNull();
   });
 });

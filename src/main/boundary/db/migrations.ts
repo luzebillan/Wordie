@@ -3,30 +3,46 @@ import { err, ok, type Result } from '../../../shared/contracts/result';
 import { createLogger } from '../../../shared/logger';
 
 const logger = createLogger('boundary/db');
+const DB_META_VERSION_KEY = 'data_version';
+export const LATEST_DATA_VERSION = 3;
+
 export interface SqlMigration {
   readonly version: number;
   readonly name: string;
   readonly sql: string;
 }
-interface MigrationReport {
+
+export interface MigrationReport {
   readonly fromVersion: number;
   readonly toVersion: number;
   readonly applied: readonly string[];
 }
 
+export type DatabaseInspection =
+  | Readonly<{ kind: 'fresh' }>
+  | Readonly<{ kind: 'v3'; dataVersion: number }>
+  | Readonly<{ kind: 'v3-unstamped' }>
+  | Readonly<{ kind: 'legacy-v2' }>
+  | Readonly<{ kind: 'future'; dataVersion: number }>;
+
+const DB_META_DDL =
+  'CREATE TABLE IF NOT EXISTS db_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);';
 const INIT_SQL = [
   "CREATE TABLE cards (id INTEGER PRIMARY KEY AUTOINCREMENT, language_pair TEXT NOT NULL DEFAULT 'zh-en', kind TEXT NOT NULL CHECK (kind IN ('useful_expression', 'daily_word', 'glossary', 'ready_version')), expression TEXT NOT NULL, meaning TEXT NOT NULL, payload_json TEXT NOT NULL, style TEXT CHECK (style IS NULL OR style IN ('General', 'Formal', 'Informal', 'Academic', 'Spoken', 'Written')), syntactic_category TEXT CHECK (syntactic_category IS NULL OR syntactic_category IN ('Noun Phrase', 'Verb Phrase', 'Adjective Phrase', 'Sentence')), image_filename TEXT CHECK (image_filename IS NULL OR image_filename GLOB 'img_[0-9]*_*.*'), encounter_count INTEGER NOT NULL DEFAULT 0 CHECK (encounter_count >= 0), use_count INTEGER NOT NULL DEFAULT 0 CHECK (use_count >= 0), manual_review_count INTEGER NOT NULL DEFAULT 0 CHECK (manual_review_count >= 0), state INTEGER NOT NULL DEFAULT 0 CHECK (state IN (0, 1, 2, 3)), repetitions INTEGER NOT NULL DEFAULT 0 CHECK (repetitions >= 0), interval_days INTEGER NOT NULL DEFAULT 0 CHECK (interval_days >= 0), ease_factor REAL NOT NULL DEFAULT 2.5 CHECK (ease_factor >= 1.3), lapses INTEGER NOT NULL DEFAULT 0 CHECK (lapses >= 0), next_review_date TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, embedding_blob BLOB NOT NULL CHECK (length(embedding_blob) = 1536));",
   'CREATE INDEX idx_cards_kind_state_due ON cards (kind, state, next_review_date); CREATE INDEX idx_cards_next_review ON cards (next_review_date);',
   'CREATE TABLE taxonomy_fields (domain TEXT NOT NULL, field TEXT NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (domain, field));',
   'CREATE TABLE card_tags (card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE, domain TEXT NOT NULL, field TEXT NOT NULL, PRIMARY KEY (card_id, domain, field), FOREIGN KEY (domain, field) REFERENCES taxonomy_fields(domain, field) ON UPDATE CASCADE ON DELETE CASCADE); CREATE INDEX idx_card_tags_domain_field ON card_tags (domain, field);',
   "CREATE TABLE review_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE, rating TEXT NOT NULL CHECK (rating IN ('forgot', 'hard', 'good', 'easy')), is_correct INTEGER NOT NULL CHECK (is_correct IN (0, 1)), is_first_try INTEGER NOT NULL CHECK (is_first_try IN (0, 1)), reviewed_at TEXT NOT NULL, previous_state_json TEXT NOT NULL); CREATE INDEX idx_review_logs_card_date ON review_logs (card_id, reviewed_at DESC);",
-  "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE VIRTUAL TABLE cards_fts USING fts5 (segmented_text, tokenize = 'unicode61 remove_diacritics 2');",
+  'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);',
+  DB_META_DDL,
+  "CREATE VIRTUAL TABLE cards_fts USING fts5 (segmented_text, tokenize = 'unicode61 remove_diacritics 2');",
 ].join('\n');
 
 export const MIGRATIONS: readonly SqlMigration[] = [
-  { version: 1, name: '001_init.sql', sql: INIT_SQL },
+  { version: LATEST_DATA_VERSION, name: '003_init.sql', sql: INIT_SQL },
 ];
-export const LATEST_SCHEMA_VERSION = 1;
+
+const VERSION_INT_RE = /^[1-9]\d*$/;
 
 export const toDbError = (
   action: string,
@@ -44,30 +60,113 @@ export const toDbError = (
   return err({ code: 'DB_ERROR', action, ...extra, message });
 };
 
-export const runMigrations = (sqlite: Database.Database): Result<MigrationReport> => {
+const tableExists = (sqlite: Database.Database, name: string): boolean => {
+  const row = sqlite
+    .prepare<[string], { name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+    )
+    .get(name);
+  return row !== undefined;
+};
+
+const hasColumn = (sqlite: Database.Database, table: string, col: string): boolean => {
+  const rows = sqlite.prepare<[], { name: string }>(`PRAGMA table_info(${table})`).all();
+  return rows.some((r) => r.name === col);
+};
+
+export const readDataVersion = (sqlite: Database.Database): Result<number | null> => {
   try {
-    const raw: unknown = sqlite.pragma('user_version', { simple: true });
-    if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 0) {
-      return toDbError('migrate', 'Invalid SQLite user_version pragma value');
+    if (!tableExists(sqlite, 'db_meta')) return ok(null);
+    const row = sqlite
+      .prepare<[string], { value: string }>('SELECT value FROM db_meta WHERE key = ?')
+      .get(DB_META_VERSION_KEY);
+    if (row === undefined) return ok(null);
+    if (!VERSION_INT_RE.test(row.value)) {
+      return toDbError('migrate', `Invalid db_meta data_version value: ${row.value}`);
     }
-    if (raw > LATEST_SCHEMA_VERSION) {
+    return ok(Number(row.value));
+  } catch (cause: unknown) {
+    return toDbError('migrate', cause, 'Failed to read db_meta data_version');
+  }
+};
+
+const writeDataVersion = (sqlite: Database.Database, version: number): void => {
+  sqlite.exec(DB_META_DDL);
+  sqlite
+    .prepare('INSERT OR REPLACE INTO db_meta (key, value) VALUES (?, ?)')
+    .run(DB_META_VERSION_KEY, String(version));
+};
+
+export const inspectSqlite = (sqlite: Database.Database): Result<DatabaseInspection> => {
+  const verRes = readDataVersion(sqlite);
+  if (!verRes.ok) return verRes;
+  if (verRes.value !== null) {
+    if (verRes.value > LATEST_DATA_VERSION) {
+      return ok({ kind: 'future', dataVersion: verRes.value });
+    }
+    if (verRes.value < LATEST_DATA_VERSION) {
       return toDbError(
         'migrate',
-        `Schema version ${String(raw)} exceeds ${String(LATEST_SCHEMA_VERSION)}`,
+        `Unsupported database data_version ${String(verRes.value)} (minimum is ${String(LATEST_DATA_VERSION)})`,
       );
     }
-    const applied: string[] = [];
-    let toVersion = raw;
-    for (const m of MIGRATIONS) {
-      if (m.version <= raw) continue;
+    return ok({ kind: 'v3', dataVersion: verRes.value });
+  }
+  try {
+    if (!tableExists(sqlite, 'cards')) return ok({ kind: 'fresh' });
+    return hasColumn(sqlite, 'cards', 'payload_json')
+      ? ok({ kind: 'v3-unstamped' })
+      : ok({ kind: 'legacy-v2' });
+  } catch (cause: unknown) {
+    return toDbError('migrate', cause, 'Failed to inspect SQLite schema');
+  }
+};
+
+const applyPendingMigrations = (
+  sqlite: Database.Database,
+  fromVersion: number,
+): MigrationReport => {
+  const applied: string[] = [];
+  let toVersion = fromVersion;
+  for (const m of MIGRATIONS) {
+    if (m.version <= fromVersion) continue;
+    sqlite.transaction(() => {
+      sqlite.exec(m.sql);
+      writeDataVersion(sqlite, m.version);
+    })();
+    applied.push(m.name);
+    toVersion = m.version;
+  }
+  return { fromVersion, toVersion, applied };
+};
+
+export const runMigrations = (sqlite: Database.Database): Result<MigrationReport> => {
+  const inspected = inspectSqlite(sqlite);
+  if (!inspected.ok) return inspected;
+  const info = inspected.value;
+  if (info.kind === 'future') {
+    const msg = `Database data_version ${String(info.dataVersion)} exceeds supported version ${String(LATEST_DATA_VERSION)}. Please update Wordie.`;
+    return toDbError('migrate', msg);
+  }
+  if (info.kind === 'legacy-v2') {
+    return toDbError(
+      'migrate',
+      'Legacy v2 database detected without data_version; automatic startup upgrade is required.',
+    );
+  }
+  try {
+    if (info.kind === 'v3-unstamped') {
       sqlite.transaction(() => {
-        sqlite.exec(m.sql);
-        sqlite.pragma(`user_version = ${String(m.version)}`);
+        writeDataVersion(sqlite, LATEST_DATA_VERSION);
       })();
-      applied.push(m.name);
-      toVersion = m.version;
+      return ok({
+        fromVersion: LATEST_DATA_VERSION,
+        toVersion: LATEST_DATA_VERSION,
+        applied: ['stamp_data_version_3'],
+      });
     }
-    return ok({ fromVersion: raw, toVersion, applied });
+    const startVer = info.kind === 'fresh' ? 0 : info.dataVersion;
+    return ok(applyPendingMigrations(sqlite, startVer));
   } catch (cause: unknown) {
     return toDbError('migrate', cause, 'Migration failed');
   }

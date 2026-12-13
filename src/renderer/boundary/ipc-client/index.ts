@@ -95,6 +95,7 @@ export function createIpcClient(...initArgs: [] | [api: WordieApi | undefined]):
     return () => undefined;
   };
 
+  const getPathForFile = api?.getPathForFile;
   return Object.freeze({
     invoke,
     onWindowMaximized: (listener) =>
@@ -103,5 +104,8 @@ export function createIpcClient(...initArgs: [] | [api: WordieApi | undefined]):
       api !== undefined ? api.onUpdaterEvent(listener) : noopUnsub('updater-event'),
     onRevisionClozeEvent: (listener) =>
       api !== undefined ? api.onRevisionClozeEvent(listener) : noopUnsub('revision-cloze-event'),
+    ...(getPathForFile !== undefined
+      ? { getPathForFile: (file: File) => getPathForFile(file) }
+      : {}),
   });
 }

@@ -6,12 +6,7 @@ import { renderSettingsModal } from '../../src/renderer/components/SettingsModal
 import type { DashboardStats } from '../../src/renderer/shell/types';
 import type * as ipc from '../../src/shared/contracts/ipc';
 import { err, ok, type Result } from '../../src/shared/contracts/result';
-import type {
-  AppSettings,
-  PromptId,
-  ShortcutId,
-  V2ImportReport,
-} from '../../src/shared/contracts/settings';
+import type { AppSettings, PromptId, ShortcutId } from '../../src/shared/contracts/settings';
 
 type CallRecord = { channel: ipc.IpcChannel; payload: unknown };
 
@@ -58,21 +53,6 @@ const BASE_SETTINGS: AppSettings = {
   customShortcuts: { ...DEFAULT_SHORTCUTS },
 };
 
-const SAMPLE_V2_REPORT: V2ImportReport = {
-  sourceCardCount: 1066,
-  importedCardCount: 1064,
-  skippedCards: [
-    { id: 11, reason: 'image_only_missing_asset' },
-    { id: 725, reason: 'reversed_language_fields' },
-  ],
-  normalizedNewlineCardIds: [413],
-  untaggedGlossaryIds: [867],
-  clearedImageRefs: [12, 13, 14],
-  importedTagCount: 598,
-  importedReviewLogCount: 3,
-  skippedReviewLogIds: [],
-};
-
 function createDataHarness() {
   const calls: CallRecord[] = [];
   const state = { failExport: false, failClear: false };
@@ -104,7 +84,6 @@ function createDataHarness() {
       });
     },
     'import-data': () => ok({ cardCount: 42, tagCount: 18, reviewLogCount: 9, imageCount: 5 }),
-    'import-v2-archive': () => ok(SAMPLE_V2_REPORT),
     'clear-data': () =>
       state.failClear
         ? err({ code: 'DB_ERROR', action: 'clear_data', message: 'Database busy' })
@@ -206,43 +185,9 @@ it('DATA-1: validates archivePath, imports backup archive, renders restored coun
   });
 });
 
-it('DATA-1: validates sqlitePath, imports v2 archive, displays V2ImportReport, and refreshes stats', async () => {
-  const h = await openDataTab();
-  const statsBefore = countCalls(h.calls, 'get-dashboard-stats');
-
-  fireEvent.click(screen.getByRole('button', { name: 'Import v2 Archive' }));
-  expect(screen.getByTestId('data-settings-error').textContent).toContain('required');
-  expect(payloadsFor(h.calls, 'import-v2-archive')).toHaveLength(0);
-
-  fireEvent.change(screen.getByLabelText('v2 SQLite database path'), {
-    target: { value: 'C:\\archive\\wordie.sqlite' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Import v2 Archive' }));
-
-  const reportEl = await screen.findByTestId('v2-import-report');
-  expect(reportEl.textContent).toContain('1066');
-  expect(reportEl.textContent).toContain('1064');
-  expect(reportEl.textContent).toContain('598');
-  expect(reportEl.textContent).toContain('Card #11: image_only_missing_asset');
-  expect(reportEl.textContent).toContain('Card #725: reversed_language_fields');
-  expect(payloadsFor(h.calls, 'import-v2-archive')[0]).toEqual({
-    sqlitePath: 'C:\\archive\\wordie.sqlite',
-  });
-  await waitFor(() => {
-    expect(countCalls(h.calls, 'get-dashboard-stats')).toBeGreaterThan(statsBefore);
-  });
-
-  fireEvent.change(screen.getByLabelText('v2 config.json path (optional)'), {
-    target: { value: 'C:\\archive\\config.json' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Import v2 Archive' }));
-  await waitFor(() => {
-    expect(payloadsFor(h.calls, 'import-v2-archive')).toHaveLength(2);
-  });
-  expect(payloadsFor(h.calls, 'import-v2-archive')[1]).toEqual({
-    sqlitePath: 'C:\\archive\\wordie.sqlite',
-    configJsonPath: 'C:\\archive\\config.json',
-  });
+it('DATA-1: omits manual legacy v2 archive import UI from Settings Data tab', async () => {
+  await openDataTab();
+  expect(screen.queryByRole('button', { name: 'Import v2 Archive' })).toBeNull();
 });
 
 it('DATA-1: clears data strictly behind ConfirmDialog, retains dialog on error, and refreshes stats', async () => {

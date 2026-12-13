@@ -3,14 +3,18 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BrowserWindow, app, ipcMain } from 'electron';
 import { createLogger } from '../shared/logger/index';
-import { openDatabase, type DbHandle } from './boundary/db/connection';
-import type { EmbedderOptions } from './boundary/embedder';
+import { inspectDatabaseFile, openDatabase, type DbHandle } from './boundary/db/connection';
+import { embedBatch as defaultEmbedBatch, type EmbedderOptions } from './boundary/embedder';
 import {
   PUSH_CHANNELS,
   registerIpcHandlers,
+  registerStartupUpgradeHandlers,
   type PushChannelName,
+  type StartupUpgradeBridge,
   type WindowControlTarget,
 } from './boundary/ipc-handlers';
+import { createElectronFilePicker } from './boundary/ipc-handlers/file-picker';
+import { createStartupUpgradeController } from './startup-upgrade';
 
 const logger = createLogger('main');
 const currentDir = dirname(fileURLToPath(import.meta.url));
@@ -44,33 +48,33 @@ function resolvePromptsDir(): string {
     : resolve(currentDir, '../../prompts');
 }
 
+function activeMainWindow(): BrowserWindow | null {
+  return mainWindow !== null && !mainWindow.isDestroyed() ? mainWindow : null;
+}
+
 function sendWindowEvent(channel: PushChannelName, payload: unknown): void {
-  if (mainWindow !== null && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send(channel, payload);
-  }
+  activeMainWindow()?.webContents.send(channel, payload);
 }
 
 function createWindowControl(): WindowControlTarget {
-  const activeWindow = (): BrowserWindow | null =>
-    mainWindow !== null && !mainWindow.isDestroyed() ? mainWindow : null;
   return {
     minimize: () => {
-      activeWindow()?.minimize();
+      activeMainWindow()?.minimize();
     },
-    isMaximized: () => activeWindow()?.isMaximized() ?? false,
+    isMaximized: () => activeMainWindow()?.isMaximized() ?? false,
     maximize: () => {
-      activeWindow()?.maximize();
+      activeMainWindow()?.maximize();
     },
     unmaximize: () => {
-      activeWindow()?.unmaximize();
+      activeMainWindow()?.unmaximize();
     },
     close: () => {
-      activeWindow()?.close();
+      activeMainWindow()?.close();
     },
   };
 }
 
-async function createMainWindow(): Promise<BrowserWindow> {
+async function createMainWindow(startupMode?: 'upgrade-v2'): Promise<BrowserWindow> {
   const win = new BrowserWindow({
     frame: false,
     width: 1200,
@@ -97,9 +101,11 @@ async function createMainWindow(): Promise<BrowserWindow> {
 
   const devServerUrl = process.env['VITE_DEV_SERVER_URL'];
   if (devServerUrl !== undefined && devServerUrl.length > 0) {
-    await win.loadURL(devServerUrl);
+    const suffix = startupMode !== undefined ? `?startup=${startupMode}` : '';
+    await win.loadURL(`${devServerUrl}${suffix}`);
   } else {
-    await win.loadFile(rendererHtmlPath);
+    const opts = startupMode !== undefined ? { query: { startup: startupMode } } : undefined;
+    await win.loadFile(rendererHtmlPath, opts);
   }
   return win;
 }
@@ -135,28 +141,69 @@ app.on('will-quit', (event) => {
   });
 });
 
+function mountFullIpc(
+  userDataDir: string,
+  db: DbHandle,
+  embedder: EmbedderOptions | undefined,
+  startupUpgrade?: StartupUpgradeBridge,
+): void {
+  disposeIpc?.();
+  dbHandle = db;
+  const defaultBackupDir = join(userDataDir, 'backups');
+  disposeIpc = registerIpcHandlers(ipcMain, {
+    db,
+    imagesDir: join(userDataDir, 'images'),
+    defaultBackupDir,
+    windowControl: createWindowControl(),
+    filePicker: createElectronFilePicker(activeMainWindow, defaultBackupDir),
+    ...(startupUpgrade !== undefined ? { startupUpgrade } : {}),
+    appVersion: app.getVersion(),
+    sendEvent: sendWindowEvent,
+    promptsDir: resolvePromptsDir(),
+    ...(embedder !== undefined ? { embedder } : {}),
+  });
+}
+
 async function bootstrap(): Promise<void> {
   await app.whenReady();
   const userDataDir = app.getPath('userData');
   mkdirSync(userDataDir, { recursive: true });
   const dbPath = join(userDataDir, 'wordie.sqlite');
+  const embedder = buildEmbedderOptions();
+  const inspected = inspectDatabaseFile(dbPath);
+  if (!inspected.ok) {
+    logger.error('Failed to inspect SQLite database on startup', {
+      dbPath,
+      error: inspected.error,
+    });
+    app.exit(1);
+    return;
+  }
+  if (inspected.value.kind === 'legacy-v2') {
+    const controller = createStartupUpgradeController({
+      userDataDir,
+      embedBatch: (texts) => defaultEmbedBatch(texts, embedder),
+      onReady: (upgradedDb) => {
+        mountFullIpc(userDataDir, upgradedDb, embedder, controller);
+      },
+    });
+    disposeIpc = registerStartupUpgradeHandlers(ipcMain, {
+      windowControl: createWindowControl(),
+      sendEvent: sendWindowEvent,
+      startupUpgrade: controller,
+    });
+    logger.info('Legacy v2 database detected; starting automatic v2->v3 upgrade', { userDataDir });
+    controller.start();
+    await createMainWindow('upgrade-v2');
+    return;
+  }
   const dbRes = openDatabase(dbPath);
   if (!dbRes.ok) {
     logger.error('Failed to open SQLite database on startup', { dbPath, error: dbRes.error });
     app.exit(1);
     return;
   }
-  dbHandle = dbRes.value;
-  const embedder = buildEmbedderOptions();
-  disposeIpc = registerIpcHandlers(ipcMain, {
-    db: dbHandle,
-    imagesDir: join(userDataDir, 'images'),
-    defaultBackupDir: join(userDataDir, 'backups'),
-    windowControl: createWindowControl(),
-    sendEvent: sendWindowEvent,
-    promptsDir: resolvePromptsDir(),
-    ...(embedder !== undefined ? { embedder } : {}),
-  });
+  mountFullIpc(userDataDir, dbRes.value, embedder);
   logger.info('Main process initialized', { userDataDir });
   await createMainWindow();
 }

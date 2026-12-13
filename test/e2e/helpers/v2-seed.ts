@@ -152,7 +152,46 @@ export type SeededV2Archive = Readonly<{
   imagePath: string;
 }>;
 
-export function seedSyntheticV2Archive(targetDir: string): SeededV2Archive {
+function insertSyntheticReviewLogs(db: Database.Database): void {
+  const insertLog = db.prepare(
+    'INSERT INTO review_logs (id,cardId,isCorrect,rating,elapsedTime,isFirstTry,previousState,reviewDate) VALUES (?,?,?,?,?,?,?,?)',
+  );
+  insertLog.run(
+    1,
+    10,
+    0,
+    'again',
+    1.9,
+    1,
+    buildPreviousStateJson(2, 3, 8, 4),
+    '2025-01-20T05:48:09.630Z',
+  );
+  insertLog.run(
+    2,
+    30,
+    1,
+    'easy',
+    1.1,
+    1,
+    buildPreviousStateJson(0, 1, 1, 1),
+    '2025-01-20T05:49:27.232Z',
+  );
+  insertLog.run(
+    3,
+    11,
+    1,
+    'good',
+    2.2,
+    1,
+    buildPreviousStateJson(0, 1, 1, 1),
+    '2025-01-20T05:49:30.478Z',
+  );
+}
+
+export function seedSyntheticV2Archive(
+  targetDir: string,
+  opts?: Readonly<{ aiKey?: string }>,
+): SeededV2Archive {
   mkdirSync(join(targetDir, 'images'), { recursive: true });
   const sqlitePath = join(targetDir, 'wordie.sqlite');
   const configJsonPath = join(targetDir, 'config.json');
@@ -162,39 +201,10 @@ export function seedSyntheticV2Archive(targetDir: string): SeededV2Archive {
   const db = new Database(sqlitePath);
   try {
     db.exec(`${V2_DDL}\n${V2_SEED_SQL}`);
-    const insertLog = db.prepare(
-      'INSERT INTO review_logs (id,cardId,isCorrect,rating,elapsedTime,isFirstTry,previousState,reviewDate) VALUES (?,?,?,?,?,?,?,?)',
-    );
-    insertLog.run(
-      1,
-      10,
-      0,
-      'again',
-      1.9,
-      1,
-      buildPreviousStateJson(2, 3, 8, 4),
-      '2025-01-20T05:48:09.630Z',
-    );
-    insertLog.run(
-      2,
-      30,
-      1,
-      'easy',
-      1.1,
-      1,
-      buildPreviousStateJson(0, 1, 1, 1),
-      '2025-01-20T05:49:27.232Z',
-    );
-    insertLog.run(
-      3,
-      11,
-      1,
-      'good',
-      2.2,
-      1,
-      buildPreviousStateJson(0, 1, 1, 1),
-      '2025-01-20T05:49:30.478Z',
-    );
+    if (opts?.aiKey !== undefined) {
+      db.prepare('UPDATE settings SET value = ? WHERE key = ?').run(opts.aiKey, 'aiKey');
+    }
+    insertSyntheticReviewLogs(db);
   } finally {
     db.close();
   }

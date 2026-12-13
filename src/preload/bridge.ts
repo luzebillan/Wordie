@@ -54,7 +54,9 @@ const ALLOWED_CHANNEL_MAP: Readonly<Record<IpcChannel, true>> = {
   'batch-migrate-glossary-tags': true,
   'export-data': true,
   'import-data': true,
-  'import-v2-archive': true,
+  'pick-file': true,
+  'get-startup-upgrade-status': true,
+  'retry-startup-upgrade': true,
   'clear-data': true,
   'window-control': true,
   'updater-control': true,
@@ -83,7 +85,10 @@ function subscribe<K extends keyof PushEventMap>(
   };
 }
 
-export function createWordieApi(renderer: IpcRendererLike): WordieApi {
+export function createWordieApi(
+  renderer: IpcRendererLike,
+  getPathForFile?: (file: File) => string,
+): WordieApi {
   const invoke: WordieApi['invoke'] = <C extends IpcChannel>(
     channel: C,
     ...args: [undefined] extends [IpcChannelMap[C]['req']] ? [] : [payload: IpcChannelMap[C]['req']]
@@ -105,5 +110,6 @@ export function createWordieApi(renderer: IpcRendererLike): WordieApi {
       subscribe(renderer, 'updater-event', listener),
     onRevisionClozeEvent: (listener: (event: RevisionClozeEvent) => void) =>
       subscribe(renderer, 'revision-cloze-event', listener),
+    ...(getPathForFile !== undefined ? { getPathForFile } : {}),
   });
 }

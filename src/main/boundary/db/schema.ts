@@ -29,6 +29,7 @@ export interface DatabaseSchema {
   card_tags: { card_id: number; domain: string; field: string };
   review_logs: ReviewLogsTable;
   settings: { key: string; value: string };
+  db_meta: { key: string; value: string };
   cards_fts: { rowid: number; segmented_text: string };
 }
 

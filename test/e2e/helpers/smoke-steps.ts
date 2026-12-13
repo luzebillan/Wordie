@@ -1,15 +1,20 @@
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
-import type { SeededV2Archive } from './v2-seed';
 
-export async function verifySplashAndBoot(page: Page): Promise<void> {
+export async function verifyStartupUpgradeAndSplash(page: Page): Promise<void> {
   await expect(page.getByTestId('titlebar')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Minimize window' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Maximize window' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Close window' })).toBeVisible();
 
+  const report = page.getByTestId('startup-upgrade-report');
+  await expect(report).toBeVisible({ timeout: 45_000 });
+  await expect(report).toContainText('Imported cards');
+  await expect(report).toContainText('Card #11: image_only_missing_asset');
+  await page.getByRole('button', { name: 'Continue to Wordie' }).click();
+
   await expect(page.getByTestId('splash-date')).not.toHaveText('');
-  await expect(page.getByTestId('splash-due-count')).toHaveText('0');
+  await expect(page.getByTestId('splash-due-count')).toHaveText('7');
   await expect(page.getByTestId('splash-reviewed-count')).toHaveText('0');
 
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -17,11 +22,7 @@ export async function verifySplashAndBoot(page: Page): Promise<void> {
   await expect(page.locator('[aria-label="Notifications"] [role="alert"]')).toHaveCount(0);
 }
 
-export async function verifySettingsAndDataRoundTrip(
-  page: Page,
-  seeded: SeededV2Archive,
-  workDir: string,
-): Promise<void> {
+export async function verifySettingsAndDataRoundTrip(page: Page, workDir: string): Promise<void> {
   await page.keyboard.press('Control+,');
   const modal = page.getByTestId('settings-modal');
   await expect(modal).toBeVisible();
@@ -34,19 +35,12 @@ export async function verifySettingsAndDataRoundTrip(
     }
   }
   await expect(page.getByTestId('data-settings-tab')).toBeVisible();
+  await expect(modal.getByRole('button', { name: 'Import v2 Archive' })).toHaveCount(0);
 
   await modal.getByRole('button', { name: 'Import Backup' }).click();
   await expect(page.getByTestId('data-settings-error')).toHaveText(
     'Backup archive path is required.',
   );
-
-  await modal.getByLabel('v2 SQLite database path').fill(seeded.sqlitePath);
-  await modal.getByLabel('v2 config.json path (optional)').fill(seeded.configJsonPath);
-  await modal.getByRole('button', { name: 'Import v2 Archive' }).click();
-  const report = page.getByTestId('v2-import-report');
-  await expect(report).toBeVisible({ timeout: 45_000 });
-  await expect(report).toContainText('Imported cards');
-  await expect(report).toContainText('Card #11: image_only_missing_asset');
 
   const backupZipPath = join(workDir, 'ui-roundtrip.wordie-backup.zip');
   await modal.getByLabel('Destination archive path (optional)').fill(backupZipPath);

@@ -33,8 +33,7 @@ type ReportAcc = {
 const MODEL_ID = 'Xenova/paraphrase-multilingual-MiniLM-L12-v2';
 const EMBEDDING_DIM = 384;
 const SQLITE_DT_RE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
-const DROPPED_KEYS =
-  'semantic_model_version aiKey sketchEngineKey easyThreshold goodThreshold srsReward srsPenalty';
+const DROPPED_KEYS = 'semantic_model_version easyThreshold goodThreshold srsReward srsPenalty';
 const DROPPED = new Set(DROPPED_KEYS.split(' '));
 const BOOL_KEYS = new Set(['skipSplashScreen', 'autoDownloadUpdates']);
 const NUM_KEYS = new Set(['semanticMatchDistance', 'rewriteDivider', 'practiceUsageCount']);

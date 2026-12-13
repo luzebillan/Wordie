@@ -4,30 +4,10 @@ import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import type { Kysely } from 'kysely';
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  createNewCardDefaults,
-  validateCreateCardInput,
-  type NormalizedCardDraft,
-} from '../../src/domain/cards';
-import {
-  openDatabase,
-  type DbHandle,
-  type DbTransaction,
-} from '../../src/main/boundary/db/connection';
-import {
-  mapCardRowToEntity,
-  mapReviewLogRow,
-  serializeCardPayload,
-  serializePreviousState,
-  type PreviousSrsState,
-  type ReviewLogRecord,
-} from '../../src/main/boundary/db/mappers';
-import {
-  LATEST_SCHEMA_VERSION,
-  MIGRATIONS,
-  runMigrations,
-  type SqlMigration,
-} from '../../src/main/boundary/db/migrations';
+import * as Cards from '../../src/domain/cards';
+import * as Conn from '../../src/main/boundary/db/connection';
+import * as Mappers from '../../src/main/boundary/db/mappers';
+import * as Mig from '../../src/main/boundary/db/migrations';
 import type { CardRow, DatabaseSchema, ReviewLogRow } from '../../src/main/boundary/db/schema';
 import type { CardEntity, SrsState, TaxonomyTag } from '../../src/shared/contracts/cards';
 import type { DomainError } from '../../src/shared/contracts/errors';
@@ -41,13 +21,13 @@ const [IMG, IMG2] = ['img_1700000000000_0123abcd.png', 'img_1700000000000_deadbe
 const EMB = Buffer.alloc(1536);
 const TAG: TaxonomyTag = { domain: 'DomA', field: 'Fld1' };
 const RATINGS: readonly ReviewRating[] = ['forgot', 'hard', 'good', 'easy'];
-const NOOP = { fromVersion: 1, toVersion: 1, applied: [] };
-const D0 = createNewCardDefaults(NOW);
+const NOOP = { fromVersion: 3, toVersion: 3, applied: [] };
+const D0 = Cards.createNewCardDefaults(NOW);
 const S2: SrsState = 2;
 const SNAP_BASE = { state: S2, repetitions: 3, intervalDays: 7, easeFactor: 2.35, lapses: 1 };
-const SNAP: PreviousSrsState = { ...SNAP_BASE, nextReviewDate: NEXT };
+const SNAP: Mappers.PreviousSrsState = { ...SNAP_BASE, nextReviewDate: NEXT };
 const USEFUL = { kind: 'useful_expression', expression: 'a', definition: 'b', style: 'General' };
-const [handles, rawDbs, tempDirs]: [DbHandle[], Database.Database[], string[]] = [[], [], []];
+const [handles, rawDbs, tempDirs]: [Conn.DbHandle[], Database.Database[], string[]] = [[], [], []];
 
 afterEach(async () => {
   for (const h of handles.splice(0)) if (h.sqlite.open) await h.close();
@@ -57,13 +37,11 @@ afterEach(async () => {
 
 const tempFile = (name = 'wordie.sqlite'): string => {
   const dir = mkdtempSync(join(tmpdir(), 'wordie-db-'));
-  tempDirs.push(dir);
-  return join(dir, name);
+  return (tempDirs.push(dir), join(dir, name));
 };
 const memDb = (): Database.Database => {
   const s = new Database(':memory:');
-  rawDbs.push(s);
-  return s;
+  return (rawDbs.push(s), s);
 };
 const expectOk = <T>(res: Result<T>): T => {
   expect(res.ok).toBe(true);
@@ -73,62 +51,75 @@ const expectOk = <T>(res: Result<T>): T => {
 const expectDbErr = (res: Result<unknown>, action: string) => {
   expect(res.ok).toBe(false);
   if (res.ok || res.error.code !== 'DB_ERROR') throw new Error('Expected DB_ERROR');
-  expect(res.error.action).toBe(action);
-  expect(res.error.message.trim().length).toBeGreaterThan(0);
+  expect([res.error.action, res.error.message.trim().length > 0]).toEqual([action, true]);
   return res.error;
 };
 const allDbErr = <T>(xs: readonly T[], fn: (x: T) => Result<unknown>, act: string): boolean =>
   xs.every((x) => expectDbErr(fn(x), act).action === act);
-const openTracked = (dbPath: string): DbHandle => {
-  const h = expectOk(openDatabase(dbPath));
-  handles.push(h);
-  return h;
+const openTracked = (dbPath: string): Conn.DbHandle => {
+  const h = expectOk(Conn.openDatabase(dbPath));
+  return (handles.push(h), h);
 };
-const draftOf = (input: unknown): NormalizedCardDraft => expectOk(validateCreateCardInput(input));
+const draftOf = (input: unknown): Cards.NormalizedCardDraft =>
+  expectOk(Cards.validateCreateCardInput(input));
 const C0 = { encounter_count: D0.encounterCount, use_count: D0.useCount, state: D0.state };
 const C1 = { manual_review_count: D0.manualReviewCount, repetitions: D0.repetitions };
 const C2 = { interval_days: D0.intervalDays, ease_factor: D0.easeFactor, lapses: D0.lapses };
 const { nextReviewDate: nrd, createdAt: ca, updatedAt: ua } = D0;
 const BASE_COLS = { ...C0, ...C1, ...C2, next_review_date: nrd, created_at: ca, updated_at: ua };
-const cardInsert = (draft: NormalizedCardDraft, blob: Buffer = EMB) => ({
+const cardInsert = (draft: Cards.NormalizedCardDraft, blob: Buffer = EMB) => ({
   ...BASE_COLS,
   language_pair: draft.languagePair,
   kind: draft.kind,
   expression: draft.expression,
   meaning: draft.meaning,
-  payload_json: serializeCardPayload(draft),
+  payload_json: Mappers.serializeCardPayload(draft),
   style: draft.kind === 'useful_expression' ? draft.style : null,
   syntactic_category: draft.kind === 'ready_version' ? draft.syntacticCategory : null,
   image_filename: draft.kind === 'daily_word' ? (draft.imageFilename ?? null) : null,
   embedding_blob: blob,
 });
-const insertCard = (ky: Ky, draft: NormalizedCardDraft, blob: Buffer = EMB): Promise<CardRow> =>
+const insertCard = (
+  ky: Ky,
+  draft: Cards.NormalizedCardDraft,
+  blob: Buffer = EMB,
+): Promise<CardRow> =>
   ky.insertInto('cards').values(cardInsert(draft, blob)).returningAll().executeTakeFirstOrThrow();
 const putSet = (ky: Ky, key: string, value: string) =>
   ky.insertInto('settings').values({ key, value }).execute();
 const seedTag = async (ky: Ky, card_id: number) => {
-  const tax = { ...TAG, sort_order: 0 };
-  const tag = { card_id, ...TAG };
-  await ky.insertInto('taxonomy_fields').values(tax).execute();
-  await ky.insertInto('card_tags').values(tag).execute();
+  await ky
+    .insertInto('taxonomy_fields')
+    .values({ ...TAG, sort_order: 0 })
+    .execute();
+  await ky
+    .insertInto('card_tags')
+    .values({ card_id, ...TAG })
+    .execute();
 };
 const insertLog = (ky: Ky, card_id: number, rating: string, is_correct = 1, is_first_try = 1) => {
-  const previous_state_json = serializePreviousState(SNAP);
+  const previous_state_json = Mappers.serializePreviousState(SNAP);
   const v = { card_id, rating, is_correct, is_first_try, reviewed_at: NOW, previous_state_json };
   return ky.insertInto('review_logs').values(v).returningAll().executeTakeFirstOrThrow();
 };
 
 describe('openDatabase and connection lifecycle', () => {
-  it('sets WAL, foreign_keys, user_version=1, schema objects, and drops elapsed_seconds', () => {
-    const db = openTracked(tempFile());
+  it('sets WAL, foreign_keys, db_meta data_version=3, schema objects, and drops elapsed_seconds', () => {
+    const filePath = tempFile();
+    expect(expectOk(Conn.inspectDatabaseFile(filePath))).toStrictEqual({ kind: 'fresh' });
+    const db = openTracked(filePath);
     const p = (k: string) => db.sqlite.pragma(k, { simple: true });
     const mode = String(p('journal_mode')).toLowerCase();
-    expect([p('user_version'), p('foreign_keys'), mode]).toEqual([1, 1, 'wal']);
+    expect([expectOk(Mig.readDataVersion(db.sqlite)), p('foreign_keys'), mode]).toEqual([
+      3,
+      1,
+      'wal',
+    ]);
     const rowsOf = (s: string) => db.sqlite.prepare<[], { name: string }>(s).all();
     const q = (s: string) => rowsOf(s).map((r) => r.name);
     const hasAll = (got: string[], names: string) => names.split(' ').every((n) => got.includes(n));
     const tbl = q("SELECT name FROM sqlite_master WHERE type = 'table'");
-    const wantT = 'cards taxonomy_fields card_tags review_logs settings cards_fts';
+    const wantT = 'cards taxonomy_fields card_tags review_logs settings db_meta cards_fts';
     expect(hasAll(tbl, wantT)).toBe(true);
     const idx = q("SELECT name FROM sqlite_master WHERE type = 'index'");
     const i1 = 'idx_cards_kind_state_due idx_cards_next_review';
@@ -145,29 +136,42 @@ describe('openDatabase and connection lifecycle', () => {
     const first = openTracked(filePath);
     expect(await first.close()).toStrictEqual(ok(undefined));
     expect(first.sqlite.open).toBe(false);
+    expect(expectOk(Conn.inspectDatabaseFile(filePath))).toStrictEqual({
+      kind: 'v3',
+      dataVersion: 3,
+    });
     const second = openTracked(filePath);
-    expect(expectOk(runMigrations(second.sqlite))).toStrictEqual(NOOP);
+    expect(expectOk(Mig.runMigrations(second.sqlite))).toStrictEqual(NOOP);
     const badPath = join(tempFile('missing'), 'nested', 'wordie.sqlite');
-    expect(expectDbErr(openDatabase(badPath), 'open_database').action).toBe('open_database');
+    expect(expectDbErr(Conn.openDatabase(badPath), 'open_database').action).toBe('open_database');
   });
 });
 
-describe('runMigrations', () => {
-  it('exposes 001_init.sql, migrates idempotently, and refuses future user_version', () => {
-    const first: SqlMigration | undefined = MIGRATIONS[0];
-    expect([LATEST_SCHEMA_VERSION, first?.version, first?.name]).toEqual([1, 1, '001_init.sql']);
-    expect((first?.sql.trim().length ?? 0) > 0).toBe(true);
+describe('runMigrations and data_version detection', () => {
+  it('applies 003_init.sql, stamps v3 preview DBs, detects legacy v2, and refuses future data_version', () => {
+    const first: Mig.SqlMigration | undefined = Mig.MIGRATIONS[0];
+    expect([Mig.LATEST_DATA_VERSION, first?.version, first?.name]).toEqual([3, 3, '003_init.sql']);
     const sqlite = memDb();
-    const res = expectOk(runMigrations(sqlite));
-    expect(res).toStrictEqual({ fromVersion: 0, toVersion: 1, applied: ['001_init.sql'] });
-    expect(sqlite.pragma('user_version', { simple: true })).toBe(1);
-    expect(expectOk(runMigrations(sqlite))).toStrictEqual(NOOP);
+    const init = { fromVersion: 0, toVersion: 3, applied: ['003_init.sql'] };
+    expect(expectOk(Mig.runMigrations(sqlite))).toStrictEqual(init);
+    expect(expectOk(Mig.readDataVersion(sqlite))).toBe(3);
+    expect(expectOk(Mig.runMigrations(sqlite))).toStrictEqual(NOOP);
+    sqlite.exec('DROP TABLE db_meta');
+    expect(expectOk(Mig.inspectSqlite(sqlite))).toStrictEqual({ kind: 'v3-unstamped' });
+    const stamped = expectOk(Mig.runMigrations(sqlite)).applied;
+    const gotStamp = [stamped, expectOk(Mig.readDataVersion(sqlite))];
+    expect(gotStamp).toStrictEqual([['stamp_data_version_3'], 3]);
     const future = memDb();
-    future.pragma('user_version = 99');
-    expect(expectDbErr(runMigrations(future), 'migrate').action).toBe('migrate');
+    future.exec('CREATE TABLE db_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    future.exec("INSERT INTO db_meta VALUES ('data_version','99')");
+    expect(expectOk(Mig.inspectSqlite(future))).toStrictEqual({ kind: 'future', dataVersion: 99 });
+    expect(expectDbErr(Mig.runMigrations(future), 'migrate').message).toContain('99');
+    const legacy = memDb();
+    legacy.exec('CREATE TABLE cards (id INTEGER PRIMARY KEY, type TEXT, front TEXT, back TEXT)');
+    expect(expectOk(Mig.inspectSqlite(legacy))).toStrictEqual({ kind: 'legacy-v2' });
+    expect(expectDbErr(Mig.runMigrations(legacy), 'migrate').message).toContain('Legacy v2');
   });
 });
-
 describe('SQLite schema constraints, cascades, and FTS5', () => {
   it('accepts valid inserts across all six tables and rejects CHECK violations', async () => {
     const ky: Ky = openTracked(':memory:').kysely;
@@ -211,23 +215,21 @@ describe('SQLite schema constraints, cascades, and FTS5', () => {
 describe('runTransaction atomicity', () => {
   it('commits on ok and rolls back on err(DomainError) or SQLite constraint throw', async () => {
     const db = openTracked(':memory:');
-    const saved = await db.runTransaction('save_both', async (trx: DbTransaction) => {
+    const saved = await db.runTransaction('save_both', async (trx: Conn.DbTransaction) => {
       const card = await insertCard(trx, draftOf(USEFUL));
-      await putSet(trx, 'k0', '"ok"');
-      return ok(card.id);
+      return (await putSet(trx, 'k0', '"ok"'), ok(card.id));
     });
-    const savedId = expectOk(saved);
-    expect(await db.kysely.selectFrom('cards').select('id').execute()).toEqual([{ id: savedId }]);
+    expect(await db.kysely.selectFrom('cards').select('id').execute()).toEqual([
+      { id: expectOk(saved) },
+    ]);
     const conflict: DomainError = { code: 'CONFLICT_ERROR', reason: 'dup', message: 'Duplicate' };
-    const domRes = await db.runTransaction('conflict_tx', async (trx: DbTransaction) => {
-      await putSet(trx, 'k1', '"v1"');
-      return err(conflict);
+    const domRes = await db.runTransaction('conflict_tx', async (trx: Conn.DbTransaction) => {
+      return (await putSet(trx, 'k1', '"v1"'), err(conflict));
     });
     expect(domRes).toStrictEqual(err(conflict));
-    const throwRes = await db.runTransaction('bad_blob_tx', async (trx: DbTransaction) => {
+    const throwRes = await db.runTransaction('bad_blob_tx', async (trx: Conn.DbTransaction) => {
       await putSet(trx, 'k2', '"v2"');
-      await insertCard(trx, draftOf(USEFUL), Buffer.alloc(100));
-      return ok(undefined);
+      return (await insertCard(trx, draftOf(USEFUL), Buffer.alloc(100)), ok(undefined));
     });
     expect(expectDbErr(throwRes, 'bad_blob_tx').sqliteCode).toMatch(/^SQLITE_CONSTRAINT/);
     expect(await db.kysely.selectFrom('settings').select('key').execute()).toEqual([{ key: 'k0' }]);
@@ -252,10 +254,10 @@ describe('card row mappers', () => {
       const row = await insertCard(ky, draft);
       rows.push(row);
       const tags = draft.kind === 'glossary' ? [TAG] : undefined;
-      const entity: CardEntity = expectOk(mapCardRowToEntity(row, tags));
+      const entity: CardEntity = expectOk(Mappers.mapCardRowToEntity(row, tags));
       expect(entity).toStrictEqual({ id: row.id, ...D0, ...draft });
       if (draft.kind === 'glossary') {
-        const untagged = expectOk(mapCardRowToEntity(row));
+        const untagged = expectOk(Mappers.mapCardRowToEntity(row));
         expect(untagged).toStrictEqual({ id: row.id, ...D0, ...draft, tags: [] });
       }
     }
@@ -268,7 +270,7 @@ describe('card row mappers', () => {
       { ...d, image_filename: 'x.png' },
       { ...u, state: 4 },
     ];
-    expect(allDbErr(bad, mapCardRowToEntity, 'map_card_row')).toBe(true);
+    expect(allDbErr(bad, Mappers.mapCardRowToEntity, 'map_card_row')).toBe(true);
   });
 });
 
@@ -279,8 +281,8 @@ describe('review log row mappers', () => {
     const fRow = await insertLog(ky, card.id, 'forgot', 0, 1);
     const gRow = await insertLog(ky, card.id, 'good', 1, 0);
     const base = { cardId: card.id, reviewedAt: NOW, previousState: SNAP };
-    const mapL = (r: ReviewLogRow) => expectOk(mapReviewLogRow(r));
-    const mapped: readonly ReviewLogRecord[] = [mapL(fRow), mapL(gRow)];
+    const mapL = (r: ReviewLogRow) => expectOk(Mappers.mapReviewLogRow(r));
+    const mapped: readonly Mappers.ReviewLogRecord[] = [mapL(fRow), mapL(gRow)];
     expect(mapped).toStrictEqual([
       { ...base, id: fRow.id, rating: 'forgot', isCorrect: false, isFirstTry: true },
       { ...base, id: gRow.id, rating: 'good', isCorrect: true, isFirstTry: false },
@@ -290,6 +292,6 @@ describe('review log row mappers', () => {
       { ...fRow, previous_state_json: JSON.stringify({ ...SNAP, state: 9 }) },
       { ...fRow, rating: 'again' },
     ];
-    expect(allDbErr(bad, mapReviewLogRow, 'map_review_log_row')).toBe(true);
+    expect(allDbErr(bad, Mappers.mapReviewLogRow, 'map_review_log_row')).toBe(true);
   });
 });

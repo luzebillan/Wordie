@@ -35,8 +35,11 @@ export type WordieAppSession = Readonly<{
   cleanup: () => Promise<void>;
 }>;
 
-export async function launchWordieApp(): Promise<WordieAppSession> {
-  const userDataDir = mkdtempSync(join(tmpdir(), 'wordie-e2e-userdata-'));
+export async function launchWordieApp(
+  opts?: Readonly<{ userDataDir?: string }>,
+): Promise<WordieAppSession> {
+  const ownsDir = opts?.userDataDir === undefined;
+  const userDataDir = opts?.userDataDir ?? mkdtempSync(join(tmpdir(), 'wordie-e2e-userdata-'));
   const app = await electron.launch({
     args: ['.'],
     cwd: process.cwd(),
@@ -52,7 +55,7 @@ export async function launchWordieApp(): Promise<WordieAppSession> {
     try {
       await app.close();
     } finally {
-      rmSync(userDataDir, { recursive: true, force: true });
+      if (ownsDir) rmSync(userDataDir, { recursive: true, force: true });
     }
   };
 
