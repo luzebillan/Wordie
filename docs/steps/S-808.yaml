@@ -122,6 +122,8 @@ allowed_paths:
   - "src/main/boundary/db/migrations.ts"
   - "src/main/boundary/db/connection.ts"
   - "src/main/boundary/fs-archive/backup-archive.ts"
+  - "src/main/boundary/fs-archive/v2-upgrade-fs.ts"
+  - "src/main/boundary/ipc-handlers/file-picker.ts"
   - "src/main/boundary/ipc-handlers/schemas.ts"
   - "src/main/boundary/ipc-handlers/handlers.ts"
   - "src/main/boundary/ipc-handlers/index.ts"
