@@ -1,12 +1,15 @@
 {
   "name": "wordie",
+  "productName": "Wordie",
   "version": "3.0.0",
   "private": true,
   "type": "module",
   "main": "dist-electron/main/index.js",
   "scripts": {
     "dev": "vite",
+    "prefetch:model": "node scripts/prefetch-model.mjs",
     "build": "vite build && vite build --config vite.main.config.ts && vite build --config vite.preload.config.ts",
+    "package": "npm run build && electron-builder",
     "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.preload.json --noEmit && tsc -p tsconfig.renderer.json --noEmit && tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "depcruise": "depcruise src --config .dependency-cruiser.cjs",
@@ -44,6 +47,7 @@
     "@vitest/eslint-plugin": "1.6.27",
     "dependency-cruiser": "18.8.0",
     "electron": "45.4.1",
+    "electron-builder": "26.18.0",
     "eslint": "10.15.0",
     "happy-dom": "21.0.4",
     "jscpd": "5.4.3",

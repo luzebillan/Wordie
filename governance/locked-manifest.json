@@ -74,6 +74,7 @@
   "files": {
     ".dependency-cruiser.cjs": "849b2e793b85ddfd8c28d0bd2fddae00b1542f3b3f3f5d8390118dff54c4f98b",
     ".github/workflows/ci.yml": "4c1aeeb9b8161b9424e082ab77fab282c8e0e3eb8926ed79c9f050a0b901e664",
+    ".github/workflows/release.yml": "6006037987b245bb0d771fd59a989af5d93e1c4143703d672c9f95dda1e99f66",
     ".jscpd.json": "f1a5e3ba8d15563184738406ba96d7a08e8578ca88521a153aa7f98cca989bcc",
     ".prettierrc.json": "38e2553a06391cbc2da61b7271265858158999b7ba9d56a74cb6e77ecc7822d1",
     "AGENTS.md": "39b9c95ca1c459827f8c24dfdc1801c22b082693175bedaeade411756b4bc819",
@@ -103,8 +104,8 @@
     "governance/boundary-allowlist.json": "238c577ad363ee2718ca8be5aabeaec848cf066fb454097414b49fe5c1b7ba24",
     "governance/thresholds.json": "da3818792ff048f35c94f1c4838bd78502cd5005fd080d1d579a97941bd5be9e",
     "knip.json": "023e6bddbbab96f72ddf2b697e598a8e8cc49fb828807bdbd2c0784200f10149",
-    "package-lock.json": "0860f3f803ebf1c12848063bd27c1921aa2393611b5ac231b0e1742f75648547",
-    "package.json": "d03a5575eb89ae1f0d8e07f56aaaafdbccc11d89f9598048751136fbfa233d10",
+    "package-lock.json": "b30bec91ea2f2f7c45282b1255addd10a9dadd9f8fd656d328dc64cc964b89b5",
+    "package.json": "1e46aabac155fe7d3948c50c53ce8a9c291372c27b032c3b419ba3bd8762ccbb",
     "prompts/generate-daily-word.txt": "f971225f9b79f26bee7303ec4f543bc04346117f29f37c902f1d7576a77f41e3",
     "prompts/generate-expression.txt": "0778c68f66c1ae4d19807ddcaba389c5ee982b57602dbf3b88b5f3a4ef4df002",
     "prompts/generate-glossary.txt": "849ea7a012a0c5deb22367f3e7260a4841a0eba99e04c3afcc87669d71e0cd16",

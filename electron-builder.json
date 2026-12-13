@@ -1,0 +1,53 @@
+{
+  "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
+  "appId": "com.luzebillan.wordie",
+  "productName": "Wordie",
+  "asar": true,
+  "directories": {
+    "output": "release/${version}"
+  },
+  "files": ["dist-electron", "dist"],
+  "extraResources": [
+    {
+      "from": "prompts",
+      "to": "prompts"
+    },
+    {
+      "from": "resources/models",
+      "to": "models"
+    }
+  ],
+  "asarUnpack": ["**/node_modules/better-sqlite3/**", "**/node_modules/onnxruntime-node/**"],
+  "mac": {
+    "artifactName": "${productName}_${version}.${ext}",
+    "target": ["dmg", "zip"]
+  },
+  "linux": {
+    "target": ["AppImage"],
+    "artifactName": "${productName}_${version}.${ext}"
+  },
+  "appImage": {
+    "compression": "gzip"
+  },
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      }
+    ],
+    "artifactName": "${productName}_${version}.${ext}"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "deleteAppDataOnUninstall": false
+  },
+  "publish": {
+    "provider": "github",
+    "owner": "luzebillan",
+    "repo": "Wordie",
+    "releaseType": "release"
+  }
+}

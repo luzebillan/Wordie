@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BrowserWindow, app, ipcMain } from 'electron';
@@ -33,13 +33,20 @@ function configureUserDataDir(): void {
   }
 }
 
-function buildEmbedderOptions(): EmbedderOptions | undefined {
+function buildEmbedderOptions(userDataDir: string): EmbedderOptions {
   const cacheDir = process.env['WORDIE_EMBEDDER_CACHE_DIR']?.trim();
   const localOnly = process.env['WORDIE_EMBEDDER_LOCAL_ONLY']?.trim() === '1';
   if (cacheDir !== undefined && cacheDir.length > 0) {
     return localOnly ? { cacheDir, localFilesOnly: true } : { cacheDir };
   }
-  return localOnly ? { localFilesOnly: true } : undefined;
+  const bundledModelsDir = join(process.resourcesPath, 'models');
+  if (app.isPackaged && existsSync(bundledModelsDir)) {
+    return { cacheDir: bundledModelsDir, localFilesOnly: true };
+  }
+  const fallbackCacheDir = join(userDataDir, 'models');
+  return localOnly
+    ? { cacheDir: fallbackCacheDir, localFilesOnly: true }
+    : { cacheDir: fallbackCacheDir };
 }
 
 function resolvePromptsDir(): string {
@@ -169,7 +176,7 @@ async function bootstrap(): Promise<void> {
   const userDataDir = app.getPath('userData');
   mkdirSync(userDataDir, { recursive: true });
   const dbPath = join(userDataDir, 'wordie.sqlite');
-  const embedder = buildEmbedderOptions();
+  const embedder = buildEmbedderOptions(userDataDir);
   const inspected = inspectDatabaseFile(dbPath);
   if (!inspected.ok) {
     logger.error('Failed to inspect SQLite database on startup', {

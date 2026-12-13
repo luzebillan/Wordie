@@ -5,6 +5,7 @@ out/
 release/
 coverage/
 reports/
+resources/models/
 .userData/
 *.log
 *.tsbuildinfo
