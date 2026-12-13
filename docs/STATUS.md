@@ -2,10 +2,10 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-12-13 (`S-808` closed at `c17e343`; `S-809` opened and marked `ready`)
-- **Phase:** 8 — Post-`v3.0.0` Maintenance (`S-801`–`S-808` complete; `S-809` ready)
-- **Last completed step:** `S-808` (`c17e343`, verified by isolated subagent; `test/renderer/startup-upgrade.test.tsx` locked).
-- **Ready steps:** `S-809` (`governance`, native `Browse…`, drag-and-drop, and Import `ConfirmDialog` for Data Settings & Daily Words; Neon-verified `governance` steps `S-801`, `S-802`, `S-808`, `S-809` pinned for mandatory `Claude Opus 5.5` inspection if Phase 8 is gated).
+- **Last updated:** 2026-12-13 (`S-808g` closed; `S-809` ready for Browse + drag-and-drop + Import ConfirmDialog UI)
+- **Phase:** 8 — Post-`v3.0.0` Maintenance (`S-801`–`S-808g` complete; `S-809` ready)
+- **Last completed step:** `S-808g` (Option A line-cap policy & `backup-archive.ts` message clarity, verified by isolated subagent).
+- **Ready steps:** `S-809` (`governance`, native `Browse…`, drag-and-drop, and Import `ConfirmDialog` for Data Settings & Daily Words; Neon-verified `governance` steps `S-801`, `S-802`, `S-808`, `S-808g`, `S-809` pinned for mandatory `Claude Opus 5.5` inspection if Phase 8 is gated).
 - **Guardrail enforcement:** Full Phase 3 local + GitHub Actions CI governance suite + Phase 4 locked single-command gate runner (`scripts/check_gate.py`) + `S-507`/`S-608g` brief budget ceiling (`5000`, acknowledged by owner at `G6`) & orchestrator unlocked-test guards (`scripts/check_scope.py`) active, with monotonic test-file locking (`104` locked files, including `44` locked test files and `9` locked `prompts/*.txt` templates).
 - **G7 Opus Audit Pin List:** Closed (`S-609g` `3e643bd`, `S-703` `b81ebb4`, and `100%` sample `S-609`, `S-701`, `S-702` all passed in `docs/gates/G7.md` §4 with `0` blocking defects).
 - **Post-`v3.0.0` cutover notes:** (1) `%APPDATA%\wordie` already exists on this machine — move it aside per `docs/CUTOVER_RUNBOOK.md` §3 Step 1 before first live launch/v2 import, or test safely with `$env:WORDIE_USER_DATA_DIR="$env:TEMP\wordie-v3-preview"; npx electron .`. (2) Rollback to frozen `v2.3.0` (`09df22d`) is documented in `docs/CUTOVER_RUNBOOK.md` §4. (3) `v3.0.0` is tagged locally only (not pushed to remote unless requested).
