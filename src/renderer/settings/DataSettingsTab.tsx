@@ -1,3 +1,4 @@
+import { AlertTriangle, Database } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { Result } from '../../shared/contracts/result';
 import type { V2ImportReport } from '../../shared/contracts/settings';
@@ -8,10 +9,11 @@ import {
   ClearDataSection,
   ExportBackupSection,
   ImportBackupSection,
-  ImportV2ArchiveSection,
   type ExportBackupSummary,
   type ImportBackupSummary,
 } from './DataSettingsSections';
+import { ImportV2ArchiveSection } from './DataV2ImportSection';
+import { SETTINGS_ALERT_CLS } from './settingsStyles';
 
 export type DataSettingsTabProps = Pick<
   SettingsSlotProps,
@@ -190,11 +192,15 @@ export function DataSettingsTab(props: DataSettingsTabProps): ReactElement {
   const busy = actions.busyAction !== null;
 
   return (
-    <div className="col-gap" data-testid="data-settings-tab">
-      <h3>Data &amp; Backup</h3>
+    <div className="space-y-4" data-testid="data-settings-tab">
+      <div className="flex items-center gap-2 pb-3 border-b border-gray-200/70 dark:border-gray-800">
+        <Database className="w-4 h-4 text-purple-600 dark:text-purple-400" aria-hidden="true" />
+        <h3 className="text-sm font-bold text-gray-900 dark:text-white m-0">Data &amp; Backup</h3>
+      </div>
       {actions.errorText !== null ? (
-        <div className="modal-alert" role="alert" data-testid="data-settings-error">
-          {actions.errorText}
+        <div className={SETTINGS_ALERT_CLS} role="alert" data-testid="data-settings-error">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>{actions.errorText}</span>
         </div>
       ) : null}
       <ExportBackupSection

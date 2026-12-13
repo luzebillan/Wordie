@@ -1,5 +1,15 @@
+import { AlertTriangle, FolderTree, Plus, RotateCcw } from 'lucide-react';
 import { useId, useState, type ReactElement, type SyntheticEvent } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import {
+  SETTINGS_ALERT_CLS,
+  SETTINGS_CARD_CLS,
+  SETTINGS_COMPACT_INPUT_CLS,
+  SETTINGS_LABEL_CLS,
+  SETTINGS_PRIMARY_BTN_CLS,
+  SETTINGS_SECONDARY_BTN_CLS,
+  SETTINGS_SECTION_HEADER_CLS,
+} from './settingsStyles';
 import { TaxonomyDomainList } from './TaxonomyDomainList';
 import { TaxonomyOrphanSection } from './TaxonomyOrphanSection';
 import type { TaxonomyDeleteTarget } from './taxonomyHelpers';
@@ -10,6 +20,38 @@ type AddFieldFormProps = Readonly<{
   disabled: boolean;
   onAdd: (domain: string, field: string) => Promise<boolean>;
 }>;
+
+function TaxonomyTextInput(
+  p: Readonly<{
+    label: string;
+    placeholder: string;
+    value: string;
+    disabled: boolean;
+    listId?: string;
+    onChange: (value: string) => void;
+  }>,
+): ReactElement {
+  const id = useId();
+  return (
+    <div className="flex-1 min-w-[160px]">
+      <label htmlFor={id} className={SETTINGS_LABEL_CLS}>
+        {p.label}
+      </label>
+      <input
+        id={id}
+        type="text"
+        list={p.listId}
+        placeholder={p.placeholder}
+        value={p.value}
+        disabled={p.disabled}
+        onChange={(event) => {
+          p.onChange(event.target.value);
+        }}
+        className={SETTINGS_COMPACT_INPUT_CLS}
+      />
+    </div>
+  );
+}
 
 function AddTaxonomyFieldForm(props: AddFieldFormProps): ReactElement {
   const [domain, setDomain] = useState('');
@@ -27,41 +69,36 @@ function AddTaxonomyFieldForm(props: AddFieldFormProps): ReactElement {
   };
 
   return (
-    <fieldset className="settings-group col-gap">
-      <legend>Add Domain / Field</legend>
-      <form className="settings-inline-form row-gap" onSubmit={handleSubmit}>
-        <label className="settings-grow">
-          Domain
-          <input
-            type="text"
-            list={listId}
-            placeholder="e.g. Technology"
-            value={domain}
-            disabled={props.disabled}
-            onChange={(event) => {
-              setDomain(event.target.value);
-            }}
-          />
-        </label>
+    <fieldset className={SETTINGS_CARD_CLS}>
+      <legend className="sr-only">Add Domain / Field</legend>
+      <div className={SETTINGS_SECTION_HEADER_CLS} aria-hidden="true">
+        <span className="w-2 h-2 rounded-full bg-purple-500" />
+        <span>Add Domain / Field</span>
+      </div>
+      <form className="flex flex-wrap items-end gap-3" onSubmit={handleSubmit}>
+        <TaxonomyTextInput
+          label="Domain"
+          placeholder="e.g. Technology"
+          value={domain}
+          disabled={props.disabled}
+          listId={listId}
+          onChange={setDomain}
+        />
         <datalist id={listId}>
           {props.domains.map((existingDomain) => (
             <option key={existingDomain} value={existingDomain} />
           ))}
         </datalist>
-        <label className="settings-grow">
-          Field
-          <input
-            type="text"
-            placeholder="e.g. Machine Learning"
-            value={field}
-            disabled={props.disabled}
-            onChange={(event) => {
-              setField(event.target.value);
-            }}
-          />
-        </label>
-        <button type="submit" className="btn-primary" disabled={props.disabled}>
-          Add Field
+        <TaxonomyTextInput
+          label="Field"
+          placeholder="e.g. Machine Learning"
+          value={field}
+          disabled={props.disabled}
+          onChange={setField}
+        />
+        <button type="submit" className={SETTINGS_PRIMARY_BTN_CLS} disabled={props.disabled}>
+          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Add Field</span>
         </button>
       </form>
     </fieldset>
@@ -88,7 +125,13 @@ function TaxonomyContent({
   manager,
   disabled,
 }: Readonly<{ manager: ReturnType<typeof useTaxonomyManager>; disabled: boolean }>): ReactElement {
-  if (manager.loading) return <p role="status">Loading taxonomy...</p>;
+  if (manager.loading) {
+    return (
+      <p role="status" className="text-xs text-gray-500 dark:text-gray-400 py-4 text-center">
+        Loading taxonomy...
+      </p>
+    );
+  }
   return (
     <>
       <TaxonomyDomainList
@@ -119,22 +162,28 @@ export function GlossaryTaxonomyManager(props: TaxonomyManagerProps): ReactEleme
     manager.deleteTarget !== null ? describeDeleteTarget(manager.deleteTarget) : null;
 
   return (
-    <div className="col-gap" data-testid="glossary-taxonomy-manager">
-      <div className="row-between">
-        <h3>Glossary Taxonomy</h3>
+    <div className="space-y-4" data-testid="glossary-taxonomy-manager">
+      <div className="flex items-center justify-between gap-3 pb-3 border-b border-gray-200/70 dark:border-gray-800">
+        <div className="flex items-center gap-2">
+          <FolderTree className="w-4 h-4 text-purple-600 dark:text-purple-400" aria-hidden="true" />
+          <h3 className="text-sm font-bold text-gray-900 dark:text-white m-0">Glossary Taxonomy</h3>
+        </div>
         <button
           type="button"
           disabled={disabled}
           onClick={() => {
             void manager.refresh();
           }}
+          className={SETTINGS_SECONDARY_BTN_CLS}
         >
-          {manager.loading ? 'Loading...' : 'Refresh'}
+          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>{manager.loading ? 'Loading...' : 'Refresh'}</span>
         </button>
       </div>
       {manager.errorText !== null ? (
-        <div className="modal-alert" role="alert" data-testid="taxonomy-error">
-          {manager.errorText}
+        <div className={SETTINGS_ALERT_CLS} role="alert" data-testid="taxonomy-error">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>{manager.errorText}</span>
         </div>
       ) : null}
       <AddTaxonomyFieldForm domains={domains} disabled={disabled} onAdd={manager.addField} />

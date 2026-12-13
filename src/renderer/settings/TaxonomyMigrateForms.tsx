@@ -1,4 +1,10 @@
 import { useId, useState, type ReactElement, type SyntheticEvent } from 'react';
+import {
+  SETTINGS_COMPACT_INPUT_CLS,
+  SETTINGS_LABEL_CLS,
+  SETTINGS_PRIMARY_BTN_CLS,
+  SETTINGS_SECONDARY_BTN_CLS,
+} from './settingsStyles';
 import type { TaxonomyCountItem } from './taxonomyHelpers';
 
 export type DomainMigrateHandler = (fromDomain: string, toDomain: string) => Promise<boolean>;
@@ -8,6 +14,9 @@ export type FieldMigrateHandler = (
   toField: string,
   targetDomain: string,
 ) => Promise<boolean>;
+
+const MIGRATE_FORM_CLS =
+  'flex flex-wrap items-end gap-2.5 p-3 rounded-xl bg-purple-50/60 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-800/50';
 
 type DomainInputProps = Readonly<{
   label: string;
@@ -19,26 +28,29 @@ type DomainInputProps = Readonly<{
 
 function DomainDatalistInput(props: DomainInputProps): ReactElement {
   const listId = useId();
+  const inputId = useId();
   return (
-    <>
-      <label className="settings-grow">
+    <div className="flex-1 min-w-[150px]">
+      <label htmlFor={inputId} className={SETTINGS_LABEL_CLS}>
         {props.label}
-        <input
-          type="text"
-          list={listId}
-          value={props.value}
-          disabled={props.disabled}
-          onChange={(event) => {
-            props.onChange(event.target.value);
-          }}
-        />
       </label>
+      <input
+        id={inputId}
+        type="text"
+        list={listId}
+        value={props.value}
+        disabled={props.disabled}
+        onChange={(event) => {
+          props.onChange(event.target.value);
+        }}
+        className={SETTINGS_COMPACT_INPUT_CLS}
+      />
       <datalist id={listId}>
         {props.domains.map((domain) => (
           <option key={domain} value={domain} />
         ))}
       </datalist>
-    </>
+    </div>
   );
 }
 
@@ -61,7 +73,7 @@ export function DomainMigrateForm(props: DomainMigrateFormProps): ReactElement {
   };
 
   return (
-    <form className="settings-inline-form row-gap" onSubmit={handleSubmit}>
+    <form className={MIGRATE_FORM_CLS} onSubmit={handleSubmit}>
       <DomainDatalistInput
         label={`Target domain for ${props.fromDomain}`}
         value={targetDomain}
@@ -69,10 +81,15 @@ export function DomainMigrateForm(props: DomainMigrateFormProps): ReactElement {
         disabled={props.disabled}
         onChange={setTargetDomain}
       />
-      <button type="submit" className="btn-primary" disabled={props.disabled}>
+      <button type="submit" className={SETTINGS_PRIMARY_BTN_CLS} disabled={props.disabled}>
         Apply Domain Migration
       </button>
-      <button type="button" disabled={props.disabled} onClick={props.onCancel}>
+      <button
+        type="button"
+        className={SETTINGS_SECONDARY_BTN_CLS}
+        disabled={props.disabled}
+        onClick={props.onCancel}
+      >
         Cancel
       </button>
     </form>
@@ -90,6 +107,7 @@ type FieldMigrateFormProps = Readonly<{
 export function FieldMigrateForm(props: FieldMigrateFormProps): ReactElement {
   const [targetDomain, setTargetDomain] = useState(props.item.domain);
   const [targetField, setTargetField] = useState(props.item.field);
+  const fieldId = useId();
 
   const handleSubmit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -101,7 +119,7 @@ export function FieldMigrateForm(props: FieldMigrateFormProps): ReactElement {
   };
 
   return (
-    <form className="settings-inline-form row-gap" onSubmit={handleSubmit}>
+    <form className={MIGRATE_FORM_CLS} onSubmit={handleSubmit}>
       <DomainDatalistInput
         label="Target domain"
         value={targetDomain}
@@ -109,21 +127,30 @@ export function FieldMigrateForm(props: FieldMigrateFormProps): ReactElement {
         disabled={props.disabled}
         onChange={setTargetDomain}
       />
-      <label className="settings-grow">
-        Target field
+      <div className="flex-1 min-w-[150px]">
+        <label htmlFor={fieldId} className={SETTINGS_LABEL_CLS}>
+          Target field
+        </label>
         <input
+          id={fieldId}
           type="text"
           value={targetField}
           disabled={props.disabled}
           onChange={(event) => {
             setTargetField(event.target.value);
           }}
+          className={SETTINGS_COMPACT_INPUT_CLS}
         />
-      </label>
-      <button type="submit" className="btn-primary" disabled={props.disabled}>
+      </div>
+      <button type="submit" className={SETTINGS_PRIMARY_BTN_CLS} disabled={props.disabled}>
         Apply Field Migration
       </button>
-      <button type="button" disabled={props.disabled} onClick={props.onCancel}>
+      <button
+        type="button"
+        className={SETTINGS_SECONDARY_BTN_CLS}
+        disabled={props.disabled}
+        onClick={props.onCancel}
+      >
         Cancel
       </button>
     </form>

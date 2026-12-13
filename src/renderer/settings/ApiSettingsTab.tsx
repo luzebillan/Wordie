@@ -1,5 +1,7 @@
+import { AlertTriangle, Check } from 'lucide-react';
 import {
   useEffect,
+  useId,
   useState,
   type ChangeEvent,
   type ReactElement,
@@ -7,6 +9,16 @@ import {
 } from 'react';
 import type { AppSettings } from '../../shared/contracts/settings';
 import { saveSettingsPatch, type SettingsTabBaseProps } from './constants';
+import {
+  SETTINGS_ACCENT_BTN_CLS,
+  SETTINGS_ALERT_CLS,
+  SETTINGS_CARD_CLS,
+  SETTINGS_INPUT_CLS,
+  SETTINGS_LABEL_CLS,
+  SETTINGS_MONO_INPUT_CLS,
+  SETTINGS_PRIMARY_BTN_CLS,
+  SETTINGS_SECTION_HEADER_CLS,
+} from './settingsStyles';
 
 type ApiDraft = Pick<
   AppSettings,
@@ -14,16 +26,16 @@ type ApiDraft = Pick<
 >;
 type ApiBusy = 'save' | 'sketch' | 'ai' | null;
 type Outcome = Readonly<{ ok: true; status: string } | { ok: false; error: string }>;
-type FieldDef = readonly [keyof ApiDraft, string, 'text' | 'password'];
+type FieldDef = readonly [keyof ApiDraft, string, 'text' | 'password', string, boolean];
 
 const SKETCH_FIELDS: readonly FieldDef[] = [
-  ['sketchEngineUrl', 'Sketch Engine URL', 'text'],
-  ['sketchEngineKey', 'Sketch Engine API Key', 'password'],
+  ['sketchEngineUrl', 'Sketch Engine URL', 'text', 'https://api.sketchengine.eu/...', true],
+  ['sketchEngineKey', 'Sketch Engine API Key', 'password', 'Enter Sketch Engine API key', false],
 ];
 const AI_FIELDS: readonly FieldDef[] = [
-  ['aiUrl', 'AI API Base URL', 'text'],
-  ['aiKey', 'AI API Key', 'password'],
-  ['aiModel', 'AI Model', 'text'],
+  ['aiUrl', 'AI API Base URL', 'text', 'https://api.openai.com/v1', true],
+  ['aiKey', 'AI API Key', 'password', 'sk-...', false],
+  ['aiModel', 'AI Model', 'text', 'gemini-3.8-flash', true],
 ];
 const toDraft = (s: AppSettings): ApiDraft => ({
   sketchEngineUrl: s.sketchEngineUrl,
@@ -72,35 +84,61 @@ async function runApiCheck(
   };
 }
 
-function ApiGroup(
-  p: Readonly<{
-    legend: string;
-    fields: readonly FieldDef[];
-    draft: ApiDraft;
-    bind: (k: keyof ApiDraft) => (e: ChangeEvent<HTMLInputElement>) => void;
-    btnLabel: string;
-    disabled: boolean;
-    onValidate: () => void;
-    status: string | null;
-    testId: string;
-  }>,
-): ReactElement {
+type ApiGroupProps = Readonly<{
+  legend: string;
+  dotCls: string;
+  fields: readonly FieldDef[];
+  draft: ApiDraft;
+  bind: (k: keyof ApiDraft) => (e: ChangeEvent<HTMLInputElement>) => void;
+  btnLabel: string;
+  disabled: boolean;
+  onValidate: () => void;
+  status: string | null;
+  testId: string;
+}>;
+
+const STATUS_PILL_CLS =
+  'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60';
+
+function ApiGroup(p: ApiGroupProps): ReactElement {
+  const prefix = useId();
   return (
-    <fieldset className="settings-group col-gap">
-      <legend>{p.legend}</legend>
-      {p.fields.map(([k, label, type]) => (
-        <label key={k}>
-          {label}
-          <input type={type} value={p.draft[k]} onChange={p.bind(k)} />
-        </label>
-      ))}
-      <div className="row-gap">
-        <button type="button" disabled={p.disabled} onClick={p.onValidate}>
+    <fieldset className={SETTINGS_CARD_CLS}>
+      <legend className="sr-only">{p.legend}</legend>
+      <div className={SETTINGS_SECTION_HEADER_CLS} aria-hidden="true">
+        <span className={`w-2 h-2 rounded-full ${p.dotCls}`} />
+        <span>{p.legend}</span>
+      </div>
+      <div className="space-y-3">
+        {p.fields.map(([k, label, type, placeholder, isMono]) => (
+          <div key={k}>
+            <label htmlFor={`${prefix}-${k}`} className={SETTINGS_LABEL_CLS}>
+              {label}
+            </label>
+            <input
+              id={`${prefix}-${k}`}
+              type={type}
+              value={p.draft[k]}
+              placeholder={placeholder}
+              onChange={p.bind(k)}
+              className={isMono ? SETTINGS_MONO_INPUT_CLS : SETTINGS_INPUT_CLS}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-3 pt-1">
+        <button
+          type="button"
+          disabled={p.disabled}
+          onClick={p.onValidate}
+          className={SETTINGS_ACCENT_BTN_CLS}
+        >
           {p.btnLabel}
         </button>
         {p.status !== null ? (
-          <span role="status" data-testid={p.testId}>
-            {p.status}
+          <span role="status" data-testid={p.testId} className={STATUS_PILL_CLS}>
+            <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>{p.status}</span>
           </span>
         ) : null}
       </div>
@@ -168,14 +206,16 @@ export function ApiSettingsTab(props: SettingsTabBaseProps): ReactElement {
   const saved = props.settings.sketchEngineValidUntil;
   const sketchNote = api.status.sketch ?? (saved.length > 0 ? `Valid until: ${saved}` : null);
   return (
-    <form className="modal-form settings-form" onSubmit={api.onSave}>
+    <form className="space-y-5" onSubmit={api.onSave}>
       {api.errorText !== null ? (
-        <div className="modal-alert" role="alert">
-          {api.errorText}
+        <div className={SETTINGS_ALERT_CLS} role="alert">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>{api.errorText}</span>
         </div>
       ) : null}
       <ApiGroup
         legend="Sketch Engine"
+        dotCls="bg-purple-500"
         fields={SKETCH_FIELDS}
         draft={api.draft}
         bind={api.bind}
@@ -187,6 +227,7 @@ export function ApiSettingsTab(props: SettingsTabBaseProps): ReactElement {
       />
       <ApiGroup
         legend="OpenAI-Compatible AI API"
+        dotCls="bg-blue-500"
         fields={AI_FIELDS}
         draft={api.draft}
         bind={api.bind}
@@ -196,9 +237,10 @@ export function ApiSettingsTab(props: SettingsTabBaseProps): ReactElement {
         status={api.status.ai}
         testId="ai-api-status"
       />
-      <div className="modal-actions">
-        <button type="submit" className="btn-primary" disabled={api.busy !== null}>
-          {api.busy === 'save' ? 'Saving...' : 'Save API Settings'}
+      <div className="flex justify-end pt-1">
+        <button type="submit" className={SETTINGS_PRIMARY_BTN_CLS} disabled={api.busy !== null}>
+          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>{api.busy === 'save' ? 'Saving...' : 'Save API Settings'}</span>
         </button>
       </div>
     </form>

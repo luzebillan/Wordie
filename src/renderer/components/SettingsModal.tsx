@@ -1,5 +1,17 @@
+import {
+  AlertTriangle,
+  Database,
+  FolderTree,
+  Key,
+  Keyboard,
+  MessageSquareCode,
+  Settings,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 import type { PromptId, ShortcutId } from '../../shared/contracts/settings';
+import { MODAL_BACKDROP_CLS, MODAL_CLOSE_BTN_CLS } from '../library/modalStyles';
 import { ApiSettingsTab } from '../settings/ApiSettingsTab';
 import {
   SETTINGS_TABS,
@@ -10,6 +22,7 @@ import { DataSettingsTab } from '../settings/DataSettingsTab';
 import { GeneralSettingsTab } from '../settings/GeneralSettingsTab';
 import { GlossaryTaxonomyManager } from '../settings/GlossaryTaxonomyManager';
 import { PromptsSettingsTab } from '../settings/PromptsSettingsTab';
+import { SETTINGS_ALERT_CLS } from '../settings/settingsStyles';
 import { ShortcutsSettingsTab } from '../settings/ShortcutsSettingsTab';
 import type { SettingsSlotProps } from '../shell/types';
 
@@ -19,6 +32,20 @@ type Defaults = Readonly<{
   loadError: string | null;
 }>;
 const EMPTY: Defaults = { prompts: null, shortcuts: null, loadError: null };
+
+const TAB_ICONS: Readonly<Record<SettingsTabId, LucideIcon>> = {
+  general: Settings,
+  api: Key,
+  prompts: MessageSquareCode,
+  shortcuts: Keyboard,
+  taxonomy: FolderTree,
+  data: Database,
+};
+
+const TAB_ACTIVE_CLS =
+  'bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 shadow-2xs';
+const TAB_IDLE_CLS =
+  'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800/60 hover:text-gray-900 dark:hover:text-gray-200';
 
 function useSettingsDefaults(props: SettingsSlotProps): Defaults {
   const { client, onReportResult } = props;
@@ -82,54 +109,105 @@ function ActivePanel({
   );
 }
 
-function SettingsModal(props: SettingsSlotProps): ReactElement {
-  const [activeTab, setActiveTab] = useState<SettingsTabId>('general');
-  const defaults = useSettingsDefaults(props);
-  const { onClose, onRefreshStats, ...base } = props;
+function SettingsNavRail({
+  activeTab,
+  onSelect,
+}: Readonly<{
+  activeTab: SettingsTabId;
+  onSelect: (tab: SettingsTabId) => void;
+}>): ReactElement {
   return (
-    <div className="modal-backdrop">
-      <div className="modal-card settings-modal col-gap" data-testid="settings-modal">
-        <header className="modal-header row-between">
-          <h2>Settings</h2>
-          <button type="button" onClick={onClose}>
-            Close
-          </button>
-        </header>
-        <div role="tablist" aria-label="Settings sections" className="settings-tabs row-gap">
-          {SETTINGS_TABS.map(([id, label]) => (
+    <aside className="w-52 bg-gray-50/80 dark:bg-black/20 border-r border-gray-200 dark:border-gray-800 p-4 flex flex-col gap-4 shrink-0">
+      <div className="flex items-center gap-2.5 px-2 pt-1">
+        <div className="p-1.5 rounded-lg bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-400">
+          <Settings className="w-4 h-4" aria-hidden="true" />
+        </div>
+        <h2 className="text-base font-bold tracking-normal text-gray-900 dark:text-white m-0">
+          Settings
+        </h2>
+      </div>
+      <div
+        role="tablist"
+        aria-label="Settings sections"
+        className="flex flex-col gap-1 flex-1 overflow-y-auto"
+      >
+        {SETTINGS_TABS.map(([id, label]) => {
+          const Icon = TAB_ICONS[id];
+          const isActive = activeTab === id;
+          return (
             <button
               key={id}
               type="button"
               role="tab"
               id={`settings-tab-${id}`}
-              aria-selected={activeTab === id}
+              aria-selected={isActive}
               aria-controls={`settings-panel-${id}`}
-              className={activeTab === id ? 'btn-primary' : ''}
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-all cursor-pointer text-left ${isActive ? TAB_ACTIVE_CLS : TAB_IDLE_CLS}`}
               onClick={() => {
-                setActiveTab(id);
+                onSelect(id);
               }}
             >
-              {label}
+              <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{label}</span>
             </button>
-          ))}
-        </div>
-        {defaults.loadError !== null ? (
-          <div className="modal-alert" role="alert">
-            {defaults.loadError}
+          );
+        })}
+      </div>
+    </aside>
+  );
+}
+
+function SettingsModal(props: SettingsSlotProps): ReactElement {
+  const [activeTab, setActiveTab] = useState<SettingsTabId>('general');
+  const defaults = useSettingsDefaults(props);
+  const { onClose, onRefreshStats, ...base } = props;
+  const activeLabel = SETTINGS_TABS.find(([id]) => id === activeTab)?.[1] ?? 'Settings';
+
+  return (
+    <div
+      className={MODAL_BACKDROP_CLS}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div
+        className="w-[860px] max-w-[92vw] h-[640px] max-h-[86vh] bg-white dark:bg-[#1a1b23] border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl overflow-hidden flex animate-in zoom-in-95 duration-200"
+        data-testid="settings-modal"
+      >
+        <SettingsNavRail activeTab={activeTab} onSelect={setActiveTab} />
+        <div className="flex-1 flex flex-col min-w-0 min-h-0">
+          <header className="px-6 py-3.5 border-b border-gray-100 dark:border-gray-800/80 flex items-center justify-between gap-3 shrink-0 bg-gray-50/30 dark:bg-white/[0.02]">
+            <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">
+              {activeLabel}
+            </span>
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={onClose}
+              className={MODAL_CLOSE_BTN_CLS}
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </header>
+          <div
+            role="tabpanel"
+            id={`settings-panel-${activeTab}`}
+            aria-labelledby={`settings-tab-${activeTab}`}
+            className="flex-1 overflow-y-auto p-6 space-y-5"
+          >
+            {defaults.loadError !== null ? (
+              <div className={SETTINGS_ALERT_CLS} role="alert">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{defaults.loadError}</span>
+              </div>
+            ) : null}
+            <ActivePanel
+              activeTab={activeTab}
+              base={base}
+              defaults={defaults}
+              onRefreshStats={onRefreshStats}
+            />
           </div>
-        ) : null}
-        <div
-          role="tabpanel"
-          id={`settings-panel-${activeTab}`}
-          aria-labelledby={`settings-tab-${activeTab}`}
-          className="settings-panel col-gap"
-        >
-          <ActivePanel
-            activeTab={activeTab}
-            base={base}
-            defaults={defaults}
-            onRefreshStats={onRefreshStats}
-          />
         </div>
       </div>
     </div>

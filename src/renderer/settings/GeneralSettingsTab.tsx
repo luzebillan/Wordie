@@ -1,3 +1,4 @@
+import { AlertTriangle, Check } from 'lucide-react';
 import {
   useEffect,
   useState,
@@ -13,6 +14,13 @@ import {
   THEME_OPTIONS,
   type SettingsTabBaseProps,
 } from './constants';
+import { NumberField, SelectRow, ToggleRow } from './GeneralSettingsFields';
+import {
+  SETTINGS_ALERT_CLS,
+  SETTINGS_CARD_CLS,
+  SETTINGS_PRIMARY_BTN_CLS,
+  SETTINGS_SECTION_HEADER_CLS,
+} from './settingsStyles';
 
 type GeneralDraft = Pick<
   AppSettings,
@@ -81,87 +89,105 @@ function useGeneralForm(props: SettingsTabBaseProps) {
   return { draft, saving, errorText, bindBool, bindStr, onTheme, onSubmit };
 }
 
-function GeneralGrid({ f }: Readonly<{ f: ReturnType<typeof useGeneralForm> }>): ReactElement {
+function AppearanceSection({
+  f,
+}: Readonly<{ f: ReturnType<typeof useGeneralForm> }>): ReactElement {
   const colors = THEME_COLOR_OPTIONS.some(([v]) => v === f.draft.themeColor)
     ? THEME_COLOR_OPTIONS
     : [...THEME_COLOR_OPTIONS, [f.draft.themeColor, f.draft.themeColor] as const];
+
   return (
-    <div className="settings-grid">
-      <label>
-        Theme
-        <select value={f.draft.theme} onChange={f.onTheme}>
-          {THEME_OPTIONS.map(([v, l]) => (
-            <option key={v} value={v}>
-              {l}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Accent color
-        <select value={f.draft.themeColor} onChange={f.bindStr('themeColor')}>
-          {colors.map(([v, l]) => (
-            <option key={v} value={v}>
-              {l}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Semantic match distance (0.1 - 2.0)
-        <input
-          type="number"
+    <section className={SETTINGS_CARD_CLS}>
+      <div className={SETTINGS_SECTION_HEADER_CLS}>
+        <span className="w-2 h-2 rounded-full bg-purple-500" aria-hidden="true" />
+        <span>Appearance</span>
+      </div>
+      <SelectRow
+        label="Theme"
+        description="Light, dark, or system preference."
+        value={f.draft.theme}
+        options={THEME_OPTIONS}
+        onChange={f.onTheme}
+      />
+      <SelectRow
+        label="Accent color"
+        description="Monochrome minimal palette or colorful accents."
+        value={f.draft.themeColor}
+        options={colors}
+        onChange={f.bindStr('themeColor')}
+        bordered
+      />
+    </section>
+  );
+}
+
+function AlgorithmSection({ f }: Readonly<{ f: ReturnType<typeof useGeneralForm> }>): ReactElement {
+  return (
+    <section className={SETTINGS_CARD_CLS}>
+      <div className={SETTINGS_SECTION_HEADER_CLS}>
+        <span className="w-2 h-2 rounded-full bg-blue-500" aria-hidden="true" />
+        <span>Algorithm Parameters</span>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <NumberField
+          label="Semantic match distance (0.1 - 2.0)"
+          hint="Strictness for fuzzy vector matching (default 1.4)."
+          value={f.draft.semanticMatchDistance}
           step="0.1"
           min="0.1"
           max="2.0"
-          value={f.draft.semanticMatchDistance}
           onChange={f.bindStr('semanticMatchDistance')}
         />
-      </label>
-      <label>
-        Rewrite divider (5 - 30)
-        <input
-          type="number"
+        <NumberField
+          label="Rewrite divider (5 - 30)"
+          hint="Controls Practice rewrite candidate budget (default 20)."
+          value={f.draft.rewriteDivider}
           step="1"
           min="5"
           max="30"
-          value={f.draft.rewriteDivider}
           onChange={f.bindStr('rewriteDivider')}
         />
-      </label>
-    </div>
+      </div>
+    </section>
   );
 }
 
 export function GeneralSettingsTab(props: SettingsTabBaseProps): ReactElement {
   const f = useGeneralForm(props);
   return (
-    <form className="modal-form settings-form" noValidate onSubmit={f.onSubmit}>
+    <form className="space-y-5" noValidate onSubmit={f.onSubmit}>
       {f.errorText !== null ? (
-        <div className="modal-alert" role="alert">
-          {f.errorText}
+        <div className={SETTINGS_ALERT_CLS} role="alert">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>{f.errorText}</span>
         </div>
       ) : null}
-      <label className="settings-checkbox">
-        <input
-          type="checkbox"
+      <AppearanceSection f={f} />
+      <section className={SETTINGS_CARD_CLS}>
+        <div className={SETTINGS_SECTION_HEADER_CLS}>
+          <span className="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true" />
+          <span>Startup &amp; Updates</span>
+        </div>
+        <ToggleRow
+          label="Skip startup splash screen"
+          description="Go straight to the workspace without showing the daily welcome screen."
           checked={f.draft.skipSplashScreen}
           onChange={f.bindBool('skipSplashScreen')}
         />
-        Skip startup splash screen
-      </label>
-      <label className="settings-checkbox">
-        <input
-          type="checkbox"
-          checked={f.draft.autoDownloadUpdates}
-          onChange={f.bindBool('autoDownloadUpdates')}
-        />
-        Automatically download updates
-      </label>
-      <GeneralGrid f={f} />
-      <div className="modal-actions">
-        <button type="submit" className="btn-primary" disabled={f.saving}>
-          {f.saving ? 'Saving...' : 'Save General Settings'}
+        <div className="pt-3 border-t border-gray-200/60 dark:border-gray-800/80">
+          <ToggleRow
+            label="Automatically download updates"
+            description="Download new Wordie releases in the background when available."
+            checked={f.draft.autoDownloadUpdates}
+            onChange={f.bindBool('autoDownloadUpdates')}
+          />
+        </div>
+      </section>
+      <AlgorithmSection f={f} />
+      <div className="flex justify-end pt-1">
+        <button type="submit" className={SETTINGS_PRIMARY_BTN_CLS} disabled={f.saving}>
+          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>{f.saving ? 'Saving...' : 'Save General Settings'}</span>
         </button>
       </div>
     </form>

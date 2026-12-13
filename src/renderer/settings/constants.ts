@@ -27,6 +27,7 @@ export const THEME_OPTIONS: readonly (readonly [AppSettings['theme'], string])[]
 ];
 export const THEME_COLOR_OPTIONS: readonly (readonly [string, string])[] = [
   ['monochrome', 'Monochrome'],
+  ['colorful', 'Colorful'],
   ['indigo', 'Indigo'],
   ['emerald', 'Emerald'],
 ];
