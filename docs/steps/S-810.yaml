@@ -1,0 +1,105 @@
+id: S-810
+title: "Configure electron-builder packaging, bundled offline q8 model prefetch, packaged embedder cache path, and GitHub Release workflow"
+phase: 8
+kind: governance
+implementer: neon
+verifier: neon # Isolated invoke_subagent; pinned for next Opus audit if gated
+depends_on: [S-809]
+uses_holdout: false
+
+goal: >
+  Make Wordie v3 ready for automated GitHub Releases and seamless v2 -> v3 auto-update via
+  electron-updater:
+  (1) Packaged embedder path resolution (`src/main/index.ts`):
+      - Preserve `WORDIE_EMBEDDER_CACHE_DIR` / `WORDIE_EMBEDDER_LOCAL_ONLY` env overrides (for E2E
+        and custom deployments).
+      - When `app.isPackaged` is true and bundled `join(process.resourcesPath, 'models')` exists,
+        default to `{ cacheDir: join(process.resourcesPath, 'models'), localFilesOnly: true }` so
+        packaged builds run 100% offline with zero writes into read-only `app.asar`.
+      - Otherwise fall back to `{ cacheDir: join(userDataDir, 'models') }` (always writable,
+        never defaulting into `app.asar`).
+  (2) CI model prefetch script (`scripts/prefetch-model.mjs`):
+      - Downloads `Xenova/paraphrase-multilingual-MiniLM-L12-v2` (`dtype: 'q8'`) into
+        `resources/models/` during GitHub Actions release builds so the 136 MB model is bundled in
+        the installer without bloating Git history.
+      - Ignore `resources/models/` in `.gitignore`.
+  (3) Electron packaging & GitHub Release pipeline (`package.json`, `package-lock.json`,
+      `knip.json`, `electron-builder.json`, `build/icon.png`, `.github/workflows/release.yml`):
+      - Add `productName: "Wordie"`, `electron-builder` pinned devDependency, and `package` /
+        `prefetch:model` scripts in `package.json`.
+      - Add `electron-builder.json` matching v2's `appId` (`com.luzebillan.wordie`), `publish`
+        (`github: luzebillan/Wordie`), `nsis` (`oneClick: false`, `deleteAppDataOnUninstall: false`),
+        `extraResources` (`prompts` and `resources/models` -> `models`), and `asarUnpack` for
+        native modules (`better-sqlite3`, `onnxruntime-node`).
+      - Copy `src/renderer/assets/icon.png` -> `build/icon.png`.
+      - Add `.github/workflows/release.yml` triggered on `v*` tags across Windows, macOS, and
+        Linux: caches npm + Electron + model files, runs `prefetch:model`, builds Vite +
+        electron-builder (`--publish always`), and generates GitHub Release notes.
+      - Refresh `governance/locked-manifest.json`.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - package.json
+  - knip.json
+  - src/main/index.ts
+  - src/main/boundary/embedder/index.ts
+  - ../Wordie-legacy/electron-builder.json
+  - ../Wordie-legacy/.github/workflows/release.yml
+
+reuse:
+  - "../Wordie-legacy/electron-builder.json: v2 appId, publish, NSIS/mac/linux targets"
+  - "../Wordie-legacy/.github/workflows/release.yml: v2 multi-OS tag release workflow"
+  - "src/renderer/assets/icon.png: app icon for build/icon.png"
+  - "scripts/check_locked_manifest.py: --update refreshes SHA-256 hashes"
+
+allowed_paths:
+  - ".gitignore"
+  - ".github/workflows/release.yml"
+  - "build/icon.png"
+  - "electron-builder.json"
+  - "governance/locked-manifest.json"
+  - "knip.json"
+  - "package.json"
+  - "package-lock.json"
+  - "scripts/prefetch-model.mjs"
+  - "src/main/index.ts"
+
+diff_budget: 2500
+
+out_of_scope:
+  - "Committing downloaded ONNX model weights into Git (keep resources/models/ gitignored)"
+  - "Running full local NSIS installer packaging per owner instruction"
+  - "Modifying any locked test file, src/shared/**, src/domain/**, src/preload/**, or src/renderer/**"
+  - "Using eslint-disable, @ts-ignore, @ts-expect-error, or silent catch blocks"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across all 4 tsconfigs"
+  - cmd: "npm run lint"
+    expect: "exit 0"
+  - cmd: "npm run depcruise"
+    expect: "exit 0"
+  - cmd: "npm run knip"
+    expect: "exit 0"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (44/44 Vitest suites passing, 0 failures)"
+  - cmd: "npm run build"
+    expect: "exit 0"
+  - cmd: "npm run format:check"
+    expect: "exit 0"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-810.yaml --working-tree"
+    expect: "exit 0 (errors=0)"
+  - cmd: "python -B scripts/check_adr_citations.py"
+    expect: "exit 0"
+  - cmd: "python -B spike/check_no_card_text.py"
+    expect: "exit 0 (hits=0)"
+
+escalate_if:
+  - "electron-builder installation introduces peer dependency or knip conflicts that cannot be resolved cleanly"
+  - "Any existing Vitest suite or Vite build fails"
