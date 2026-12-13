@@ -3,6 +3,7 @@ import type { CardKind } from '../../shared/contracts/cards';
 import type { AppSettings, ShortcutId } from '../../shared/contracts/settings';
 import { FuzzyMatchList } from '../components/FuzzyMatchList';
 import { DailyWordsForm } from '../new-cards/DailyWordsForm';
+import { useNewCardDrafts } from '../new-cards/draftStore';
 import type { NewCardFormProps } from '../new-cards/formHelpers';
 import { GlossaryForm } from '../new-cards/GlossaryForm';
 import { ReadyVersionsForm } from '../new-cards/ReadyVersionsForm';
@@ -103,13 +104,19 @@ function ProgressHeader(
 }
 
 function TabBar(
-  p: Readonly<{ active: CardKind; stats: DashboardStats | null; onSelect: (k: CardKind) => void }>,
+  p: Readonly<{
+    active: CardKind;
+    stats: DashboardStats | null;
+    dirtyByKind: Readonly<Record<CardKind, boolean>>;
+    onSelect: (k: CardKind) => void;
+  }>,
 ): ReactElement {
   return (
     <div className="flex flex-wrap items-center gap-2 pb-1" role="tablist" aria-label="Card kinds">
       {TABS.map(([kind, label]) => {
         const c = p.stats !== null ? p.stats.byKind[kind] : null;
         const selected = p.active === kind;
+        const dirty = p.dirtyByKind[kind];
         return (
           <button
             key={kind}
@@ -121,7 +128,17 @@ function TabBar(
               p.onSelect(kind);
             }}
           >
-            <span>{label}</span>
+            <span className="inline-flex items-center gap-1.5">
+              <span>{label}</span>
+              {dirty ? (
+                <span
+                  className="w-1.5 h-1.5 rounded-full bg-purple-500 dark:bg-purple-400 monochrome:bg-gray-700 dark:monochrome:bg-gray-200 shrink-0"
+                  title="Unsaved draft"
+                  aria-hidden="true"
+                  data-testid={`tab-draft-dot-${kind}`}
+                />
+              ) : null}
+            </span>
             {c !== null ? (
               <small
                 className="text-[11px] font-normal opacity-75"
@@ -151,13 +168,16 @@ function renderActiveForm(active: CardKind, formProps: NewCardFormProps): ReactE
 }
 
 export function NewCardsPage(props: PageSlotProps): ReactElement {
-  const [active, setActive] = useState<CardKind>('useful_expression');
+  const { activeTab: active, setActiveTab, dirtyByKind } = useNewCardDrafts();
   const [queryText, setQueryText] = useState('');
   const [signals, setSignals] = useState({ submit: 0, clear: 0 });
-  const selectTab = useCallback((kind: CardKind) => {
-    setActive(kind);
-    setQueryText('');
-  }, []);
+  const selectTab = useCallback(
+    (kind: CardKind) => {
+      setActiveTab(kind);
+      setQueryText('');
+    },
+    [setActiveTab],
+  );
   const onSubmit = useCallback(() => {
     setSignals((s) => ({ ...s, submit: s.submit + 1 }));
   }, []);
@@ -179,7 +199,7 @@ export function NewCardsPage(props: PageSlotProps): ReactElement {
     >
       <h1 className="sr-only">New Cards</h1>
       <ProgressHeader active={active} stats={props.stats} />
-      <TabBar active={active} stats={props.stats} onSelect={selectTab} />
+      <TabBar active={active} stats={props.stats} dirtyByKind={dirtyByKind} onSelect={selectTab} />
       <div className="flex flex-col lg:flex-row gap-8 flex-1 min-h-0 items-start">
         <div className="flex-1 min-w-0 w-full" role="tabpanel">
           {renderActiveForm(active, formProps)}

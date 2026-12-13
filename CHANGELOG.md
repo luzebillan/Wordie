@@ -24,6 +24,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Enabled Windows NSIS one-click silent update installation with automatic relaunch (`electron-builder.json`, `quitAndInstall(true, true)`).
 - Switched repository workflow from rewrite-phase step briefs (`S-xxx`) and locked-file manifests to lightweight maintenance mode (`AGENTS.md`, `CHANGELOG.md`, and streamlined CI).
 
+### Fixed
+
+- Preserved in-progress New Cards drafts, active card-kind tab, and in-flight AI Assist / image upload state across view and tab switches within the session (`NewCardDraftsProvider`), with unsaved-draft dot indicators on card-kind tabs and the New Cards sidebar entry.
+
 ## [3.0.0] - 2026-12-14
 
 ### Added

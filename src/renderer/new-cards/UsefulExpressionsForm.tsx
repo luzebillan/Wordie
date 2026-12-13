@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import type { ChangeEvent, ReactElement } from 'react';
 import type { CreateCardInput, RegisterStyle } from '../../shared/contracts/cards';
+import { useNewCardDrafts, type UsefulExpressionDraft } from './draftStore';
 import {
   AiAssistButton,
   CardFormShell,
@@ -21,25 +22,9 @@ const STYLES: readonly RegisterStyle[] = [
   'Spoken',
   'Written',
 ];
-type Draft = Readonly<{
-  expression: string;
-  context: string;
-  definition: string;
-  nuance: string;
-  examplesText: string;
-  style: RegisterStyle;
-}>;
-const EMPTY: Draft = {
-  expression: '',
-  context: '',
-  definition: '',
-  nuance: '',
-  examplesText: '',
-  style: 'General',
-};
 const toStyle = (raw: string): RegisterStyle | null => STYLES.find((s) => s === raw) ?? null;
 
-function buildPayload(d: Draft): CreateCardInput {
+function buildPayload(d: UsefulExpressionDraft): CreateCardInput {
   const examples = d.examplesText
     .split('\n')
     .map((l) => l.trim())
@@ -56,13 +41,19 @@ function buildPayload(d: Draft): CreateCardInput {
 }
 
 function useExpressionForm(props: NewCardFormProps) {
-  const [draft, setDraft] = useState<Draft>(EMPTY);
-  const { busy, error, setError, run, saveCard } = useCardFormRunner<'ai'>(props);
+  const { drafts, setDraft: setStoreDraft, resetDraft } = useNewCardDrafts();
+  const draft = drafts.useful_expression;
+  const setDraft = (
+    next: UsefulExpressionDraft | ((prev: UsefulExpressionDraft) => UsefulExpressionDraft),
+  ) => {
+    setStoreDraft('useful_expression', next);
+  };
+  const { busy, error, setError, run, saveCard } = useCardFormRunner('useful_expression', props);
   useEffect(() => {
     props.onQueryChange(joinQuery([draft.expression, draft.definition]));
   }, [draft.expression, draft.definition, props.onQueryChange]);
   const onText =
-    (f: Exclude<keyof Draft, 'style'>) =>
+    (f: Exclude<keyof UsefulExpressionDraft, 'style'>) =>
     (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       setDraft((p) => ({ ...p, [f]: e.target.value }));
     };
@@ -71,9 +62,8 @@ function useExpressionForm(props: NewCardFormProps) {
     if (parsed !== null) setDraft((p) => ({ ...p, style: parsed }));
   };
   const reset = () => {
-    setDraft(EMPTY);
+    resetDraft('useful_expression');
     setError(null);
-    props.onQueryChange('');
   };
   const runAi = () => {
     const expression = draft.expression.trim();

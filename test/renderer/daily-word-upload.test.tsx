@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, it } from 'vitest';
 import type { IpcClient } from '../../src/renderer/boundary/ipc-client';
 import { DailyWordsForm } from '../../src/renderer/new-cards/DailyWordsForm';
+import { NewCardDraftsProvider } from '../../src/renderer/new-cards/draftStore';
 import type * as ipc from '../../src/shared/contracts/ipc';
 import { err, ok, type Result } from '../../src/shared/contracts/result';
 
@@ -36,15 +37,17 @@ function createDailyWordHarness() {
   };
 
   render(
-    <DailyWordsForm
-      client={client}
-      submitSignal={0}
-      clearSignal={0}
-      onQueryChange={() => undefined}
-      onReportResult={() => undefined}
-      onNotify={() => undefined}
-      onRefreshStats={() => Promise.resolve()}
-    />,
+    <NewCardDraftsProvider>
+      <DailyWordsForm
+        client={client}
+        submitSignal={0}
+        clearSignal={0}
+        onQueryChange={() => undefined}
+        onReportResult={() => undefined}
+        onNotify={() => undefined}
+        onRefreshStats={() => Promise.resolve()}
+      />
+    </NewCardDraftsProvider>,
   );
 
   return { calls, state };

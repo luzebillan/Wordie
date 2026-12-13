@@ -1,7 +1,8 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import type { ChangeEvent, ReactElement } from 'react';
 import type { CreateCardInput, SyntacticCategory } from '../../shared/contracts/cards';
+import { useNewCardDrafts, type ReadyDraft } from './draftStore';
 import {
   AiAssistButton,
   CardFormShell,
@@ -24,21 +25,10 @@ const CATEGORIES: readonly SyntacticCategory[] = [
   'Adjective Phrase',
   'Sentence',
 ];
-type TranslationRow = Readonly<{ id: number; text: string }>;
-type ReadyDraft = Readonly<{
-  sourceZh: string;
-  rows: readonly TranslationRow[];
-  syntacticCategory: SyntacticCategory | '';
-}>;
 type Validated =
   Readonly<{ ok: true; input: CreateCardInput }> | Readonly<{ ok: false; error: string }>;
 
 const toCategory = (raw: string): SyntacticCategory | '' => CATEGORIES.find((c) => c === raw) ?? '';
-const emptyDraft = (id: number): ReadyDraft => ({
-  sourceZh: '',
-  rows: [{ id, text: '' }],
-  syntacticCategory: '',
-});
 
 function validateReadyVersion(d: ReadyDraft): Validated {
   const sourceZh = d.sourceZh.trim();
@@ -66,22 +56,23 @@ function validateReadyVersion(d: ReadyDraft): Validated {
 }
 
 function useReadyVersionForm(props: NewCardFormProps) {
-  const nextId = useRef(2);
-  const [draft, setDraft] = useState<ReadyDraft>(() => emptyDraft(1));
-  const { busy, error, setError, run, saveCard } = useCardFormRunner<'ai'>(props);
+  const { drafts, setDraft: setStoreDraft, resetDraft, allocRowId: allocId } = useNewCardDrafts();
+  const draft = drafts.ready_version;
+  const setDraft = (next: ReadyDraft | ((prev: ReadyDraft) => ReadyDraft)) => {
+    setStoreDraft('ready_version', next);
+  };
+  const { busy, error, setError, run, saveCard } = useCardFormRunner('ready_version', props);
 
   useEffect(() => {
     props.onQueryChange(joinQuery([draft.sourceZh, ...draft.rows.map((r) => r.text)]));
   }, [draft.sourceZh, draft.rows, props.onQueryChange]);
 
-  const allocId = () => (nextId.current += 1) - 1;
   const patch = (p: Partial<ReadyDraft>) => {
     setDraft((prev) => ({ ...prev, ...p }));
   };
   const reset = () => {
-    setDraft(emptyDraft(allocId()));
+    resetDraft('ready_version');
     setError(null);
-    props.onQueryChange('');
   };
   const firstEn = draft.rows.map((r) => r.text.trim()).find((s) => s.length > 0) ?? '';
   const aiText = draft.sourceZh.trim().length > 0 ? draft.sourceZh.trim() : firstEn;

@@ -1,5 +1,6 @@
 import { Download, FolderOpen, Image, Plus, Trash2, Upload, X } from 'lucide-react';
 import { useState, type ChangeEvent, type DragEvent, type ReactElement } from 'react';
+import type { DailyDraft, DailyRow } from './draftStore';
 import {
   FORM_ADD_BTN_CLS,
   FORM_INPUT_CLS,
@@ -8,15 +9,6 @@ import {
   FORM_SECTION_CLS,
 } from './formHelpers';
 
-type DailyRow = Readonly<{ id: number; expression: string; nuance: string }>;
-export type DailyDraft = Readonly<{
-  promptZh: string;
-  context: string;
-  rows: readonly DailyRow[];
-  localPath: string;
-  imageUrl: string;
-  imageFilename: string | null;
-}>;
 export type DailyStrField = 'promptZh' | 'context' | 'localPath' | 'imageUrl';
 type ImageMode = 'upload' | 'download';
 

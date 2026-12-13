@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import type { ChangeEvent, ReactElement } from 'react';
 import type { CreateCardInput, TaxonomyTag } from '../../shared/contracts/cards';
 import { GlossaryTaxonomySelector } from '../components/GlossaryTaxonomySelector';
 import { taxonomyTagKey } from '../components/TaxonomyTagBadge';
+import { useNewCardDrafts, type GlossaryDraft } from './draftStore';
 import {
   AiAssistButton,
   CardFormShell,
@@ -14,26 +15,9 @@ import {
 } from './formHelpers';
 import type { NewCardFormProps } from './formHelpers';
 
-type GlossaryDraft = Readonly<{
-  termCn: string;
-  termEn: string;
-  context: string;
-  defCn: string;
-  defEn: string;
-  tags: readonly TaxonomyTag[];
-}>;
 type StrField = 'termCn' | 'termEn' | 'context' | 'defCn' | 'defEn';
 type Validated =
   Readonly<{ ok: true; input: CreateCardInput }> | Readonly<{ ok: false; error: string }>;
-
-const EMPTY: GlossaryDraft = {
-  termCn: '',
-  termEn: '',
-  context: '',
-  defCn: '',
-  defEn: '',
-  tags: [],
-};
 
 function dedupeTags(tags: readonly TaxonomyTag[]): readonly TaxonomyTag[] {
   const seen = new Set<string>();
@@ -66,8 +50,12 @@ function validateGlossary(d: GlossaryDraft): Validated {
 }
 
 function useGlossaryForm(props: NewCardFormProps) {
-  const [draft, setDraft] = useState<GlossaryDraft>(EMPTY);
-  const { busy, error, setError, run, saveCard } = useCardFormRunner<'ai'>(props);
+  const { drafts, setDraft: setStoreDraft, resetDraft } = useNewCardDrafts();
+  const draft = drafts.glossary;
+  const setDraft = (next: GlossaryDraft | ((prev: GlossaryDraft) => GlossaryDraft)) => {
+    setStoreDraft('glossary', next);
+  };
+  const { busy, error, setError, run, saveCard } = useCardFormRunner('glossary', props);
 
   useEffect(() => {
     props.onQueryChange(joinQuery([draft.termEn, draft.termCn, draft.defEn]));
@@ -80,9 +68,8 @@ function useGlossaryForm(props: NewCardFormProps) {
     setDraft((p) => ({ ...p, tags }));
   };
   const reset = () => {
-    setDraft(EMPTY);
+    resetDraft('glossary');
     setError(null);
-    props.onQueryChange('');
   };
   const aiTerm = draft.termEn.trim().length > 0 ? draft.termEn.trim() : draft.termCn.trim();
   const runAi = () => {

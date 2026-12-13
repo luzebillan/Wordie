@@ -23,6 +23,10 @@
 - 启用 Windows NSIS 一键静默更新安装并在完成后自动重启（`electron-builder.json`、`quitAndInstall(true, true)`）。
 - 仓库维护流程从重写期分步简报（`S-xxx`）与文件锁清单切换为轻量维护模式（`AGENTS.md`、`CHANGELOG.md` 与精简 CI）。
 
+### Fixed
+
+- 修复离开 New Cards 页面或切换卡片类型 Tab 时未保存制卡草稿丢失的问题：在会话内通过 `NewCardDraftsProvider` 保留 4 种卡片草稿、当前选中 Tab 及进行中的 AI Assist / 图片上传状态，并在有未保存草稿的卡片类型 Tab 与侧边栏 New Cards 入口显示圆点提示。
+
 ## [3.0.0] - 2026-12-14
 
 ### Added

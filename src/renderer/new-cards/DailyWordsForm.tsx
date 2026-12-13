@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import type { ChangeEvent, ReactElement } from 'react';
 import type { CreateCardInput } from '../../shared/contracts/cards';
 import { CandidatesSection, ImageSection } from './DailyWordsSections';
-import type { DailyDraft, DailyStrField } from './DailyWordsSections';
+import type { DailyStrField } from './DailyWordsSections';
+import { useNewCardDrafts, type DailyDraft } from './draftStore';
 import {
   AiAssistButton,
   CardFormShell,
@@ -24,15 +25,6 @@ const hasSupportedImageExt = (filePath: string): boolean => {
   return SUPPORTED_IMAGE_EXTS.some((ext) => lower.endsWith(ext));
 };
 
-const emptyDraft = (id: number): DailyDraft => ({
-  promptZh: '',
-  context: '',
-  rows: [{ id, expression: '', nuance: '' }],
-  localPath: '',
-  imageUrl: '',
-  imageFilename: null,
-});
-
 function validateDailyWord(d: DailyDraft): Validated {
   const cleaned = d.rows.map((r) => r.expression.trim()).filter(Boolean);
   const [first, ...rest] = cleaned;
@@ -53,7 +45,7 @@ function validateDailyWord(d: DailyDraft): Validated {
   return { ok: true, input };
 }
 
-type DailyRunner = ReturnType<typeof useCardFormRunner<'ai' | 'upload' | 'download'>>;
+type DailyRunner = ReturnType<typeof useCardFormRunner>;
 
 function useDailyWordImageActions(
   props: NewCardFormProps,
@@ -115,25 +107,23 @@ function useDailyWordImageActions(
 }
 
 function useDailyWordForm(props: NewCardFormProps) {
-  const nextId = useRef(2);
-  const [draft, setDraft] = useState<DailyDraft>(() => emptyDraft(1));
-  const runner = useCardFormRunner<'ai' | 'upload' | 'download'>(props);
+  const { drafts, setDraft, resetDraft, allocRowId: allocId } = useNewCardDrafts();
+  const draft = drafts.daily_word;
+  const runner = useCardFormRunner('daily_word', props);
   const { busy, error, setError, run, saveCard } = runner;
   useEffect(() => {
     props.onQueryChange(joinQuery([draft.promptZh, ...draft.rows.map((r) => r.expression)]));
   }, [draft.promptZh, draft.rows, props.onQueryChange]);
 
-  const allocId = () => (nextId.current += 1) - 1;
   const patch = (p: Partial<DailyDraft>) => {
-    setDraft((prev) => ({ ...prev, ...p }));
+    setDraft('daily_word', (prev) => ({ ...prev, ...p }));
   };
   const onField = (f: DailyStrField) => (e: ChangeEvent<HTMLInputElement>) => {
     patch({ [f]: e.target.value });
   };
   const reset = () => {
-    setDraft(emptyDraft(allocId()));
+    resetDraft('daily_word');
     setError(null);
-    props.onQueryChange('');
   };
   const runAi = () => {
     const promptZh = draft.promptZh.trim();

@@ -1,12 +1,13 @@
 import { Eraser, Loader2, Save, Sparkles } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { ReactElement, ReactNode, SyntheticEvent } from 'react';
-import type { CreateCardInput } from '../../shared/contracts/cards';
+import type { CardKind, CreateCardInput } from '../../shared/contracts/cards';
 import type { DomainError } from '../../shared/contracts/errors';
 import type { Result } from '../../shared/contracts/result';
 import type { IpcClient } from '../boundary/ipc-client';
 import { CustomSelect, type SelectOption } from '../components/CustomSelect';
 import type { ToastKind } from '../shell/types';
+import { useNewCardDrafts } from './draftStore';
 
 export type NewCardFormProps = Readonly<{
   client: IpcClient;
@@ -116,16 +117,19 @@ export function AiAssistButton(
   );
 }
 
-export function useCardFormRunner<M extends string>(props: NewCardFormProps) {
-  const [busy, setBusy] = useState<M | 'save' | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const run = async <T,>(mode: M | 'save', fn: () => Promise<Result<T>>, onOk: (v: T) => void) => {
-    setBusy(mode);
-    setError(null);
+export function useCardFormRunner(kind: CardKind, props: NewCardFormProps) {
+  const { statusByKind, setBusy: setStoreBusy, setError: setStoreError } = useNewCardDrafts();
+  const { busy, error } = statusByKind[kind];
+  const setError = (msg: string | null) => {
+    setStoreError(kind, msg);
+  };
+  const run = async <T,>(mode: string, fn: () => Promise<Result<T>>, onOk: (v: T) => void) => {
+    setStoreBusy(kind, mode);
+    setStoreError(kind, null);
     const res = await fn();
     props.onReportResult(res);
-    setBusy(null);
-    if (!res.ok) setError(formatError(res.error));
+    setStoreBusy(kind, null);
+    if (!res.ok) setStoreError(kind, formatError(res.error));
     else onOk(res.value);
   };
   const saveCard = (input: CreateCardInput, onSaved: () => void) => {

@@ -18,6 +18,7 @@ import { QuickSearchPopup } from './QuickSearchPopup';
 type SidebarProps = Readonly<{
   client: IpcClient;
   shell: AppShellState;
+  hasNewCardDraft?: boolean;
   onPreviewCard: (card: CardEntity) => void;
 }>;
 
@@ -210,6 +211,14 @@ export function Sidebar(props: SidebarProps): ReactElement {
                 ? ` (${String(shell.stats.dueCount)})`
                 : ''}
             </span>
+            {id === 'new-cards' && props.hasNewCardDraft === true ? (
+              <span
+                className="ml-auto w-2 h-2 rounded-full bg-purple-500 dark:bg-purple-400 monochrome:bg-gray-700 dark:monochrome:bg-gray-200 shrink-0"
+                title="Unsaved card draft"
+                aria-hidden="true"
+                data-testid="nav-new-cards-draft-dot"
+              />
+            ) : null}
           </button>
         ))}
       </nav>

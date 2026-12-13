@@ -3,6 +3,7 @@ import type { CardEntity } from '../../shared/contracts/cards';
 import type { IpcClient } from '../boundary/ipc-client';
 import { CardPreviewModal } from '../components/CardPreviewModal';
 import { Sidebar } from '../components/Sidebar';
+import { NewCardDraftsProvider, useNewCardDrafts } from '../new-cards/draftStore';
 import type { DashboardView, PageSlotProps, SettingsSlotProps } from '../shell/types';
 import type { AppShellState } from '../shell/useAppShell';
 
@@ -51,8 +52,9 @@ function SettingsPane({ client, shell, renderSettings }: DashboardProps): ReactE
   );
 }
 
-export function Dashboard(props: DashboardProps): ReactElement {
+function DashboardBody(props: DashboardProps): ReactElement {
   const { client, shell, renderPage } = props;
+  const { hasAnyDraft } = useNewCardDrafts();
   const [quickPreviewCard, setQuickPreviewCard] = useState<CardEntity | null>(null);
   const pageProps: PageSlotProps = {
     view: shell.activeView,
@@ -73,7 +75,12 @@ export function Dashboard(props: DashboardProps): ReactElement {
   };
   return (
     <div className="flex h-screen w-full bg-gray-50 dark:bg-[#111216] overflow-hidden text-left">
-      <Sidebar client={client} shell={shell} onPreviewCard={setQuickPreviewCard} />
+      <Sidebar
+        client={client}
+        shell={shell}
+        hasNewCardDraft={hasAnyDraft}
+        onPreviewCard={setQuickPreviewCard}
+      />
       <main
         className="flex-1 overflow-hidden flex flex-col relative bg-white dark:bg-[#16171d]"
         data-view={shell.activeView}
@@ -107,5 +114,13 @@ export function Dashboard(props: DashboardProps): ReactElement {
         ) : null}
       </main>
     </div>
+  );
+}
+
+export function Dashboard(props: DashboardProps): ReactElement {
+  return (
+    <NewCardDraftsProvider>
+      <DashboardBody {...props} />
+    </NewCardDraftsProvider>
   );
 }

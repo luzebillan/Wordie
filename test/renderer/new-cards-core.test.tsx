@@ -115,6 +115,7 @@ const STATIC: Partial<Record<IpcChannel, Result<unknown>>> = {
   'get-taxonomy-counts': ok([]),
   'window-control': ok({ isMaximized: false }),
   'get-random-cards': ok([RANDOM_CARD]),
+  'get-cards': ok([]),
   'generate-expression': ok({
     definition: 'Do something innovative',
     nuance: 'Positive',
@@ -134,6 +135,7 @@ const STATIC: Partial<Record<IpcChannel, Result<unknown>>> = {
 
 type Opts = Readonly<{
   genExpr?: Result<IpcChannelMap['generate-expression']['res']>;
+  genExprPromise?: Promise<Result<IpcChannelMap['generate-expression']['res']>>;
   degraded?: boolean;
 }>;
 type Call = Readonly<{ channel: IpcChannel; payload: unknown }>;
@@ -156,6 +158,9 @@ function createHarness(opts?: Opts) {
   };
   const invoke: IpcClient['invoke'] = (ch, ...args) => {
     calls.push({ channel: ch, payload: args[0] });
+    if (ch === 'generate-expression' && opts?.genExprPromise !== undefined) {
+      return opts.genExprPromise;
+    }
     return Promise.resolve(resolve(ch, args[0]) as Result<IpcChannelMap[typeof ch]['res']>);
   };
   return {
@@ -286,5 +291,96 @@ describe('DW-1..2 & NEW-3..4: DailyWordsForm and FuzzyMatchList', () => {
       imageFilename: 'img_1730000000001_cafebabe.webp',
     };
     await expectCreated(calls, dailyCard);
+  });
+});
+
+describe('NEW-5: draft persistence across tabs, views, and in-flight AI requests', () => {
+  it('preserves drafts and active tab across view/tab switches, shows draft dots, and resets per tab', async () => {
+    const { calls } = await openNewCards();
+    expect(screen.queryByTestId('nav-new-cards-draft-dot')).toBeNull();
+    expect(screen.queryByTestId('tab-draft-dot-useful_expression')).toBeNull();
+
+    fill('Expression', 'on the same page');
+    fill('Definition', 'Sharing the same understanding');
+    expect(byId('tab-draft-dot-useful_expression')).toBeTruthy();
+    expect(byId('nav-new-cards-draft-dot')).toBeTruthy();
+
+    altTab('2');
+    fill('Chinese concept prompt', '通勤');
+    fill('Candidate 1', 'commute');
+    click('Add Candidate');
+    fill('Candidate 2', 'daily trip');
+    expect(byId('tab-draft-dot-useful_expression')).toBeTruthy();
+    expect(byId('tab-draft-dot-daily_word')).toBeTruthy();
+
+    click('Library');
+    expect(screen.queryByLabelText('Chinese concept prompt')).toBeNull();
+    expect(byId('nav-new-cards-draft-dot')).toBeTruthy();
+
+    click('New Cards');
+    expect(screen.getByRole('tab', { name: /Daily Words/ }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    expect(screen.getByLabelText<HTMLInputElement>('Chinese concept prompt').value).toBe('通勤');
+    expect(screen.getByLabelText<HTMLInputElement>('Candidate 1').value).toBe('commute');
+    expect(screen.getByLabelText<HTMLInputElement>('Candidate 2').value).toBe('daily trip');
+    click('Add Candidate');
+    fill('Candidate 3', 'work run');
+
+    altTab('1');
+    expect(screen.getByLabelText<HTMLInputElement>('Expression').value).toBe('on the same page');
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Definition').value).toBe(
+      'Sharing the same understanding',
+    );
+
+    click('Clear');
+    expect(screen.queryByTestId('tab-draft-dot-useful_expression')).toBeNull();
+    expect(byId('tab-draft-dot-daily_word')).toBeTruthy();
+    expect(byId('nav-new-cards-draft-dot')).toBeTruthy();
+
+    altTab('2');
+    click('Save Card');
+    await expectCreated(calls, {
+      kind: 'daily_word',
+      promptZh: '通勤',
+      candidates: ['commute', 'daily trip', 'work run'],
+    });
+    expect(screen.queryByTestId('tab-draft-dot-daily_word')).toBeNull();
+    expect(screen.queryByTestId('nav-new-cards-draft-dot')).toBeNull();
+  });
+
+  it('keeps in-flight AI Assist state and populates draft if resolved while away', async () => {
+    let resolveAi!: (res: Result<IpcChannelMap['generate-expression']['res']>) => void;
+    const genExprPromise = new Promise<Result<IpcChannelMap['generate-expression']['res']>>(
+      (resolve) => {
+        resolveAi = resolve;
+      },
+    );
+    await openNewCards({ genExprPromise });
+    fill('Expression', 'break new ground');
+    click('AI Assist');
+    expect(screen.getByRole('button', { name: 'Generating...' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+
+    click('Library');
+    click('New Cards');
+    expect(screen.getByRole('button', { name: 'Generating...' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+
+    click('Library');
+    resolveAi(
+      ok({
+        definition: 'Innovate meaningfully',
+        nuance: 'Positive',
+        examples: ['They broke new ground.'],
+        style: 'Formal',
+      }),
+    );
+    await Promise.resolve();
+    click('New Cards');
+    expect(await screen.findByDisplayValue('Innovate meaningfully')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'AI Assist' })).toBeTruthy();
   });
 });
