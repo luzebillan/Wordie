@@ -2,13 +2,13 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-12-13 (`S-809` closed; Phase 8 `S-801`–`S-809` complete)
-- **Phase:** 8 — Post-`v3.0.0` Maintenance (`S-801`–`S-809` complete; awaiting owner UAT / optional Phase 8 Opus audit)
-- **Last completed step:** `S-809` (native `Browse…`, drag-and-drop, and Import `ConfirmDialog` for Data Settings & Daily Words, verified by isolated subagent).
-- **Ready steps:** None (all planned Phase 8 steps `S-801`–`S-809` are `done`; Neon-verified `governance` steps `S-801`, `S-802`, `S-808`, `S-808g`, `S-809` are pinned for `Claude Opus 5.5` inspection if Phase 8 is gated).
-- **Guardrail enforcement:** Full Phase 3 local + GitHub Actions CI governance suite + Phase 4 locked single-command gate runner (`scripts/check_gate.py`) + `S-507`/`S-608g` brief budget ceiling (`5000`, acknowledged by owner at `G6`) & orchestrator unlocked-test guards (`scripts/check_scope.py`) active, with monotonic test-file locking (`106` locked files, including `46` locked test files and `9` locked `prompts/*.txt` templates).
+- **Last updated:** 2026-12-14 (`S-810` closed; `v3` and tag `v3.0.0` pushed to `origin` to trigger GitHub Release)
+- **Phase:** 8 — Post-`v3.0.0` Maintenance (`S-801`–`S-810` complete)
+- **Last completed step:** `S-810` (`electron-builder` packaging, bundled offline `q8` model prefetch, packaged embedder `cacheDir` fix, and `.github/workflows/release.yml`, verified by isolated subagent).
+- **Ready steps:** None (all planned Phase 8 steps `S-801`–`S-810` are `done`; `S-801`, `S-802`, `S-808`, `S-808g`, `S-809` passed governance audit; `S-810` is pinned for Opus inspection if gated).
+- **Guardrail enforcement:** Full Phase 3 local + GitHub Actions CI governance suite + Phase 4 locked single-command gate runner (`scripts/check_gate.py`) + `S-507`/`S-608g` brief budget ceiling (`5000`, acknowledged by owner at `G6`) & orchestrator unlocked-test guards (`scripts/check_scope.py`) active, with monotonic test-file locking (`107` locked files, including `46` locked test files and `9` locked `prompts/*.txt` templates).
 - **G7 Opus Audit Pin List:** Closed (`S-609g` `3e643bd`, `S-703` `b81ebb4`, and `100%` sample `S-609`, `S-701`, `S-702` all passed in `docs/gates/G7.md` §4 with `0` blocking defects).
-- **Post-`v3.0.0` cutover notes:** (1) `%APPDATA%\wordie` already exists on this machine — move it aside per `docs/CUTOVER_RUNBOOK.md` §3 Step 1 before first live launch/v2 import, or test safely with `$env:WORDIE_USER_DATA_DIR="$env:TEMP\wordie-v3-preview"; npx electron .`. (2) Rollback to frozen `v2.3.0` (`09df22d`) is documented in `docs/CUTOVER_RUNBOOK.md` §4. (3) `v3.0.0` is tagged locally only (not pushed to remote unless requested).
+- **Post-`v3.0.0` release notes:** (1) `v3.0.0` tag pushed to `origin` triggers `.github/workflows/release.yml` across Windows, macOS, and Linux, bundling `prompts/` and the offline `q8` embedding model for seamless `v2 -> v3` `electron-updater` upgrades. (2) Rollback to frozen `v2.3.0` (`09df22d`) is documented in `docs/CUTOVER_RUNBOOK.md` §4.
 
 ## Key facts (don't re-derive)
 - Branch `v3` = rewrite. `legacy/v2` + tag `v2.3.0` = frozen v2, checked out at `../Wordie-legacy`.
