@@ -22,9 +22,6 @@ export const SETTINGS_MONO_INPUT_CLS =
 export const SETTINGS_COMPACT_INPUT_CLS =
   'w-full px-3 py-1.5 bg-white dark:bg-[#1f2028] border border-gray-200 dark:border-gray-700 rounded-lg text-xs text-gray-900 dark:text-gray-100 placeholder:text-gray-400 outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all disabled:opacity-50';
 
-export const SETTINGS_SELECT_CLS =
-  'px-3 py-1.5 bg-white dark:bg-[#1f2028] border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all cursor-pointer disabled:opacity-50';
-
 export const SETTINGS_PRIMARY_BTN_CLS =
   'inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 monochrome:bg-gray-900 monochrome:hover:bg-black dark:monochrome:bg-gray-100 dark:monochrome:hover:bg-white text-white dark:monochrome:text-gray-900 shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
 

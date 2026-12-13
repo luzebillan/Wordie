@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Replaced all native browser `<select>` dropdowns across Settings, Library filters, New Cards, and Card Edit dialogs with a unified portal-positioned `CustomSelect` popover matching Wordie's light/dark/monochrome desktop theme, and polished `AiModelCombobox` to share the same visual system.
 - Changed the default OpenAI-compatible AI API base URL (`aiUrl`) from `https://bboluo.com/v1` to `https://bak.cabo.lol/v1`.
 
 - Replaced the permanent top-right `Check Updates` button and floating updater banner with a contextual titlebar pill that appears only when an update is detected (`vX.X.X available` → downloading progress bar → `Restart & Update`).

@@ -65,12 +65,15 @@ function useGeneralForm(props: SettingsTabBaseProps) {
   const bindBool = (k: BoolKey) => (e: ChangeEvent<HTMLInputElement>) => {
     setDraft((p) => ({ ...p, [k]: e.target.checked }));
   };
-  const bindStr = (k: StrKey) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const bindStr = (k: StrKey) => (e: ChangeEvent<HTMLInputElement>) => {
     setDraft((p) => ({ ...p, [k]: e.target.value }));
   };
-  const onTheme = (e: ChangeEvent<HTMLSelectElement>) => {
-    const next = parseTheme(e.target.value);
+  const onTheme = (raw: string) => {
+    const next = parseTheme(raw);
     if (next !== null) setDraft((p) => ({ ...p, theme: next }));
+  };
+  const onThemeColor = (themeColor: string) => {
+    setDraft((p) => ({ ...p, themeColor }));
   };
   const onSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -87,7 +90,7 @@ function useGeneralForm(props: SettingsTabBaseProps) {
       setErrorText(err);
     });
   };
-  return { draft, saving, errorText, bindBool, bindStr, onTheme, onSubmit };
+  return { draft, saving, errorText, bindBool, bindStr, onTheme, onThemeColor, onSubmit };
 }
 
 function AppearanceSection({
@@ -115,7 +118,7 @@ function AppearanceSection({
         description="Monochrome minimal palette or colorful accents."
         value={f.draft.themeColor}
         options={colors}
-        onChange={f.bindStr('themeColor')}
+        onChange={f.onThemeColor}
         bordered
       />
     </section>

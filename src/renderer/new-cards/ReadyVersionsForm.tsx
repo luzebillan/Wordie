@@ -176,17 +176,15 @@ export function ReadyVersionsForm(props: NewCardFormProps): ReactElement {
       <SelectField
         label="Syntactic category"
         value={f.draft.syntacticCategory}
-        onChange={(e) => {
-          f.patch({ syntacticCategory: toCategory(e.target.value) });
+        placeholder="Select category..."
+        options={[
+          { value: '', label: 'Select category...' },
+          ...CATEGORIES.map((category) => ({ value: category, label: category })),
+        ]}
+        onChange={(raw) => {
+          f.patch({ syntacticCategory: toCategory(raw) });
         }}
-      >
-        <option value="">Select category...</option>
-        {CATEGORIES.map((category) => (
-          <option key={category} value={category}>
-            {category}
-          </option>
-        ))}
-      </SelectField>
+      />
       <FormField label="Chinese source">
         <textarea
           rows={2}

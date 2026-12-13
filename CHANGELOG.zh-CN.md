@@ -15,6 +15,7 @@
 
 ### Changed
 
+- 将设置页、词库筛选栏、新建词卡及词卡编辑弹窗中的所有原生 `<select>` 下拉框统一替换为基于 Portal 定位的 `CustomSelect` 浮层组件（自动适配浅色/深色/Monochrome 主题、防容器裁切与键盘导航），并同步打磨 `AiModelCombobox` 使其视觉体系完全一致。
 - 默认 OpenAI 兼容 AI API 地址（`aiUrl`）从 `https://bboluo.com/v1` 更改为 `https://bak.cabo.lol/v1`。
 - 将右上角常驻的「检查更新」按钮与浮动更新横幅替换为按需出现的标题栏胶囊按钮（仅在检测到新版本时显示：`vX.X.X available` → 下载进度条 → `Restart & Update`）。
 - 打包版本启动时自动静默检查更新（`src/main/index.ts`），并将手动检查更新与当前版本号展示移至「设置 → General → Startup & Updates」。

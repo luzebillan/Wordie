@@ -1,10 +1,11 @@
-import { ChevronDown, Eraser, Loader2, Save, Sparkles } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import type { ChangeEvent, ReactElement, ReactNode, SyntheticEvent } from 'react';
+import { Eraser, Loader2, Save, Sparkles } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { ReactElement, ReactNode, SyntheticEvent } from 'react';
 import type { CreateCardInput } from '../../shared/contracts/cards';
 import type { DomainError } from '../../shared/contracts/errors';
 import type { Result } from '../../shared/contracts/result';
 import type { IpcClient } from '../boundary/ipc-client';
+import { CustomSelect, type SelectOption } from '../components/CustomSelect';
 import type { ToastKind } from '../shell/types';
 
 export type NewCardFormProps = Readonly<{
@@ -41,8 +42,8 @@ export const FORM_ADD_BTN_CLS =
 export const FORM_REMOVE_BTN_CLS =
   'inline-flex items-center justify-center p-2 rounded-xl text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed shrink-0';
 
-const SELECT_CLS =
-  'w-full appearance-none pl-4 pr-10 py-2.5 bg-gray-50 dark:bg-[#1f2028] border border-gray-200 dark:border-gray-700 rounded-full text-sm font-medium text-gray-800 dark:text-gray-200 focus:bg-white dark:focus:bg-[#1f2028] focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 outline-none transition-all shadow-2xs cursor-pointer disabled:opacity-50';
+const SELECT_TRIGGER_CLS =
+  'w-full inline-flex items-center justify-between gap-2 px-4 py-2.5 bg-gray-50 dark:bg-[#1f2028] border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-medium text-gray-800 dark:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600 focus:bg-white dark:focus:bg-[#1f2028] focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 outline-none transition-all shadow-2xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
 const AI_BTN_CLS =
   'inline-flex items-center gap-2 px-5 py-2.5 bg-purple-600 hover:bg-purple-700 dark:bg-purple-500 dark:hover:bg-purple-400 monochrome:bg-gray-800 monochrome:hover:bg-black dark:monochrome:bg-gray-100 dark:monochrome:hover:bg-white text-white dark:monochrome:text-gray-900 rounded-xl text-sm font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-md cursor-pointer shrink-0';
 const SAVE_BTN_CLS =
@@ -70,22 +71,27 @@ export function SelectField(
   p: Readonly<{
     label: string;
     value: string;
-    onChange: (e: ChangeEvent<HTMLSelectElement>) => void;
-    children: ReactNode;
+    options: readonly SelectOption[];
+    placeholder?: string;
+    onChange: (value: string) => void;
   }>,
 ): ReactElement {
+  const id = useId();
   return (
-    <FormField label={p.label}>
-      <div className="relative">
-        <select className={SELECT_CLS} value={p.value} onChange={p.onChange}>
-          {p.children}
-        </select>
-        <ChevronDown
-          className="w-4 h-4 text-gray-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
-          aria-hidden="true"
-        />
-      </div>
-    </FormField>
+    <div className="block space-y-1.5">
+      <label htmlFor={id} className={FORM_LABEL_CLS}>
+        {p.label}
+      </label>
+      <CustomSelect
+        id={id}
+        ariaLabel={p.label}
+        value={p.value}
+        options={p.options}
+        {...(p.placeholder !== undefined ? { placeholder: p.placeholder } : {})}
+        triggerClassName={SELECT_TRIGGER_CLS}
+        onChange={p.onChange}
+      />
+    </div>
   );
 }
 

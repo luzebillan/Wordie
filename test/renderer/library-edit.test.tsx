@@ -150,6 +150,10 @@ const fill = (el: HTMLElement, entries: Record<string, string>) => {
   for (const [k, v] of Object.entries(entries))
     fireEvent.change(within(el).getByLabelText(k), { target: { value: v } });
 };
+const pick = (el: HTMLElement, label: string, option: string) => {
+  fireEvent.click(within(el).getByLabelText(label));
+  fireEvent.click(screen.getByRole('option', { name: option }));
+};
 const hit = (el: HTMLElement, name: string) =>
   fireEvent.click(within(el).getByRole('button', { name }));
 const openEdit = (expr: string) => {
@@ -195,8 +199,8 @@ describe('LIB-5: UsefulExpression & DailyWord editing', () => {
       Definition: 'Ease tension',
       'Nuance (optional)': 'Warm',
       'Examples (one per line)': 'First.\n\nSecond.',
-      'Register style': 'Academic',
     });
+    pick(dlg, 'Register style', 'Academic');
     fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
     await waitClosed();
     expect(patchOf(h.calls, 1)).toEqual({
@@ -264,7 +268,8 @@ describe('LIB-5: Glossary & ReadyVersion editing', () => {
     await waitClosed();
     const rDlg = openEdit('step by step');
     hit(rDlg, 'Add Translation');
-    fill(rDlg, { 'Translation 2': 'bit by bit', 'Syntactic category': 'Sentence' });
+    fill(rDlg, { 'Translation 2': 'bit by bit' });
+    pick(rDlg, 'Syntactic category', 'Sentence');
     fireEvent.keyDown(window, { key: 's', altKey: true });
     await waitClosed();
     expect(patchOf(h.calls, 3)).toEqual({

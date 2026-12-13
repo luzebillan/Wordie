@@ -89,13 +89,12 @@ function NewCardForm({ f }: Readonly<{ f: FormModel }>): ReactElement {
           }}
         />
         <div className="min-w-[180px] flex-1 max-w-xs">
-          <SelectField label="Register style" value={f.values.style} onChange={f.onStyle}>
-            {REGISTER_STYLES.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </SelectField>
+          <SelectField
+            label="Register style"
+            value={f.values.style}
+            options={REGISTER_STYLES.map((item) => ({ value: item, label: item }))}
+            onChange={f.onStyle}
+          />
         </div>
       </div>
       <BackFields f={f} />

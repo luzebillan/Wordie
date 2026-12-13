@@ -1,7 +1,8 @@
-import { ChevronDown, Clock, RotateCcw, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { Clock, RotateCcw, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { ReactElement, SyntheticEvent } from 'react';
 import type { CardKind, SrsState, TaxonomyTag } from '../../shared/contracts/cards';
 import type { IpcChannelMap } from '../../shared/contracts/ipc';
+import { CustomSelect } from '../components/CustomSelect';
 import { TaxonomyTagBadge, taxonomyTagKey } from '../components/TaxonomyTagBadge';
 import {
   CARD_KIND_OPTIONS,
@@ -116,35 +117,28 @@ function TaxonomyFilterGroup(
   );
 }
 
+const KIND_TRIGGER_CLS =
+  'inline-flex items-center justify-between gap-2 px-3 py-2 bg-gray-50 dark:bg-[#16171d] border border-gray-200 dark:border-gray-800 rounded-xl text-xs font-medium text-gray-700 dark:text-gray-200 hover:border-gray-300 dark:hover:border-gray-700 outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition-all cursor-pointer min-w-[152px]';
+
 function KindFilterSelect(
   p: Readonly<{ value: CardKind | 'all'; onChange: (kind: CardKind | 'all') => void }>,
 ): ReactElement {
+  const options = [
+    { value: 'all', label: 'All kinds' },
+    ...CARD_KIND_OPTIONS.map(([value, label]) => ({ value, label })),
+  ];
   return (
-    <div className="relative shrink-0">
-      <SlidersHorizontal
-        className="w-3.5 h-3.5 text-gray-400 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
-        aria-hidden="true"
-      />
-      <select
-        aria-label="Filter by card kind"
-        value={p.value}
-        onChange={(e) => {
-          p.onChange(parseKind(e.target.value));
-        }}
-        className="appearance-none pl-8 pr-8 py-2 bg-gray-50 dark:bg-[#16171d] border border-gray-200 dark:border-gray-800 rounded-xl text-xs font-medium text-gray-700 dark:text-gray-200 outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition-all cursor-pointer"
-      >
-        <option value="all">All kinds</option>
-        {CARD_KIND_OPTIONS.map(([kind, label]) => (
-          <option key={kind} value={kind}>
-            {label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown
-        className="w-3.5 h-3.5 text-gray-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"
-        aria-hidden="true"
-      />
-    </div>
+    <CustomSelect
+      ariaLabel="Filter by card kind"
+      value={p.value}
+      options={options}
+      leadingIcon={<SlidersHorizontal className="w-3.5 h-3.5 text-gray-400 shrink-0" />}
+      triggerClassName={KIND_TRIGGER_CLS}
+      className="relative shrink-0"
+      onChange={(raw) => {
+        p.onChange(parseKind(raw));
+      }}
+    />
   );
 }
 

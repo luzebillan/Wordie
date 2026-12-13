@@ -1,5 +1,6 @@
-import { ChevronDown, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import type { ReactElement } from 'react';
+import { CustomSelect } from '../components/CustomSelect';
 import {
   FORM_ADD_BTN_CLS,
   FORM_INPUT_CLS,
@@ -13,8 +14,8 @@ import type { IndexedEntry } from './cardEditModel';
 
 export type SelectSpec<T extends string> = readonly [readonly T[], (raw: string) => T | null];
 
-const SELECT_CLS =
-  'w-full appearance-none pl-4 pr-10 py-2.5 bg-gray-50 dark:bg-[#1f2028] border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-medium text-gray-800 dark:text-gray-200 focus:bg-white dark:focus:bg-[#1f2028] focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 outline-none transition-all shadow-2xs cursor-pointer disabled:opacity-50';
+const SELECT_TRIGGER_CLS =
+  'w-full inline-flex items-center justify-between gap-2 px-4 py-2.5 bg-gray-50 dark:bg-[#1f2028] border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-medium text-gray-800 dark:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600 focus:bg-white dark:focus:bg-[#1f2028] focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 outline-none transition-all shadow-2xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
 
 export function renderEditText(
   label: string,
@@ -49,29 +50,20 @@ export function renderEditSelect<T extends string>(
   onSelect: (next: T) => void,
 ): ReactElement {
   return (
-    <FormField label={label}>
-      <div className="relative">
-        <select
-          className={SELECT_CLS}
-          value={value}
-          disabled={disabled}
-          onChange={(e) => {
-            const parsed = parse(e.target.value);
-            if (parsed !== null) onSelect(parsed);
-          }}
-        >
-          {options.map((opt) => (
-            <option key={opt} value={opt}>
-              {opt}
-            </option>
-          ))}
-        </select>
-        <ChevronDown
-          className="w-4 h-4 text-gray-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
-          aria-hidden="true"
-        />
-      </div>
-    </FormField>
+    <div className="block space-y-1.5">
+      <span className={FORM_LABEL_CLS}>{label}</span>
+      <CustomSelect
+        ariaLabel={label}
+        value={value}
+        options={options.map((opt) => ({ value: opt, label: opt }))}
+        disabled={disabled}
+        triggerClassName={SELECT_TRIGGER_CLS}
+        onChange={(raw) => {
+          const parsed = parse(raw);
+          if (parsed !== null) onSelect(parsed);
+        }}
+      />
+    </div>
   );
 }
 

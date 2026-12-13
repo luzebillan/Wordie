@@ -1,12 +1,12 @@
 import { AlertTriangle, Check } from 'lucide-react';
 import { useState, type ReactElement, type SyntheticEvent } from 'react';
+import { CustomSelect, type SelectOption } from '../components/CustomSelect';
 import { TaxonomyTagBadge, taxonomyTagKey } from '../components/TaxonomyTagBadge';
 import {
   SETTINGS_CARD_CLS,
   SETTINGS_COMPACT_INPUT_CLS,
   SETTINGS_PRIMARY_BTN_CLS,
   SETTINGS_SECTION_HEADER_CLS,
-  SETTINGS_SELECT_CLS,
 } from './settingsStyles';
 import {
   buildOrphanMappings,
@@ -69,6 +69,15 @@ function OrphanCustomInputs(
 function OrphanRow(props: OrphanRowProps): ReactElement {
   const { orphan, draft, availableItems, disabled, onChange } = props;
   const label = `${orphan.domain} / ${orphan.field}`;
+  const options: readonly SelectOption[] = [
+    { value: '', label: 'Keep (skip)' },
+    { value: ORPHAN_REMOVE_VALUE, label: 'Remove tag from cards' },
+    ...availableItems.map((item) => ({
+      value: taxonomyTagKey(item),
+      label: `Remap to ${item.domain} / ${item.field}`,
+    })),
+    { value: ORPHAN_CUSTOM_VALUE, label: 'Remap to custom tag...' },
+  ];
 
   return (
     <li className="p-2.5 rounded-xl bg-white dark:bg-[#1f2028] border border-amber-200/70 dark:border-amber-800/50 space-y-2.5">
@@ -77,27 +86,16 @@ function OrphanRow(props: OrphanRowProps): ReactElement {
           tag={{ domain: orphan.domain, field: orphan.field }}
           count={orphan.cardCount}
         />
-        <select
-          aria-label={`Action for orphan ${label}`}
+        <CustomSelect
+          ariaLabel={`Action for orphan ${label}`}
           value={draft.selection}
+          options={options}
           disabled={disabled}
-          onChange={(event) => {
-            onChange({ ...draft, selection: event.target.value });
+          onChange={(selection) => {
+            onChange({ ...draft, selection });
           }}
-          className={SETTINGS_SELECT_CLS}
-        >
-          <option value="">Keep (skip)</option>
-          <option value={ORPHAN_REMOVE_VALUE}>Remove tag from cards</option>
-          {availableItems.map((item) => {
-            const key = taxonomyTagKey(item);
-            return (
-              <option key={key} value={key}>
-                Remap to {item.domain} / {item.field}
-              </option>
-            );
-          })}
-          <option value={ORPHAN_CUSTOM_VALUE}>Remap to custom tag...</option>
-        </select>
+          className="min-w-[210px]"
+        />
       </div>
       {draft.selection === ORPHAN_CUSTOM_VALUE ? (
         <OrphanCustomInputs label={label} draft={draft} disabled={disabled} onChange={onChange} />

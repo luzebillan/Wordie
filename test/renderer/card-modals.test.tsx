@@ -237,7 +237,7 @@ describe('NewCardModal: validation, AI fill, and close', () => {
       expect(getField('Definition')).toBe('assess carefully');
     });
     expect(getField('Nuance (optional)')).toBe('careful');
-    expect(getField('Register style')).toBe('Formal');
+    expect(screen.getByLabelText('Register style').textContent).toBe('Formal');
     expect(h.calls[0]).toEqual({
       channel: 'generate-expression',
       payload: { expression: 'take stock of', context: 'review' },
@@ -256,7 +256,8 @@ describe('NewCardModal: create-card submit and error handling', () => {
     });
     const { onClose, onNotify, onRefreshStats, onReportResult } = openNewCard(h.client);
     setField('Expression', ' in the nick of time ');
-    setField('Register style', 'Spoken');
+    fireEvent.click(screen.getByLabelText('Register style'));
+    fireEvent.click(screen.getByRole('option', { name: 'Spoken' }));
     setField('Definition', ' just before it is too late ');
     setField('Nuance (optional)', ' conveys relief ');
     setField('Examples (one per line)', 'First line.\n\n  Second line.  ');

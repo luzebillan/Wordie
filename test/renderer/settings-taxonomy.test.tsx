@@ -275,8 +275,10 @@ it('SET-6: batch remaps/removes orphans and cancels pending load on unmount', as
   expect(screen.getByTestId('taxonomy-error').textContent).toContain('at least one');
   expect(payloadsFor(h.calls, 'batch-migrate-glossary-tags')).toHaveLength(0);
 
-  setInput('Action for orphan Legacy / OldA', 'Tech\0AI');
-  setInput('Action for orphan Legacy / DropMe', '__remove__');
+  fireEvent.click(screen.getByLabelText('Action for orphan Legacy / OldA'));
+  fireEvent.click(screen.getByRole('option', { name: 'Remap to Tech / AI' }));
+  fireEvent.click(screen.getByLabelText('Action for orphan Legacy / DropMe'));
+  fireEvent.click(screen.getByRole('option', { name: 'Remove tag from cards' }));
   clickBtn('Apply Orphan Changes');
   await screen.findByTestId('taxonomy-orphans-empty');
   expect(payloadsFor(h.calls, 'batch-migrate-glossary-tags')).toEqual([

@@ -66,8 +66,8 @@ function useExpressionForm(props: NewCardFormProps) {
     (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       setDraft((p) => ({ ...p, [f]: e.target.value }));
     };
-  const onStyle = (e: ChangeEvent<HTMLSelectElement>) => {
-    const parsed = toStyle(e.target.value);
+  const onStyle = (raw: string) => {
+    const parsed = toStyle(raw);
     if (parsed !== null) setDraft((p) => ({ ...p, style: parsed }));
   };
   const reset = () => {
@@ -174,13 +174,12 @@ export function UsefulExpressionsForm(props: NewCardFormProps): ReactElement {
           onClick={f.runAi}
         />
         <div className="min-w-[180px] flex-1 max-w-xs">
-          <SelectField label="Register style" value={f.draft.style} onChange={f.onStyle}>
-            {STYLES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </SelectField>
+          <SelectField
+            label="Register style"
+            value={f.draft.style}
+            options={STYLES.map((s) => ({ value: s, label: s }))}
+            onChange={f.onStyle}
+          />
         </div>
       </div>
       <ExpressionBackFields f={f} />

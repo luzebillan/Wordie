@@ -1,8 +1,8 @@
 import { useId, type ChangeEvent, type ReactElement } from 'react';
+import { CustomSelect } from '../components/CustomSelect';
 import {
   SETTINGS_INPUT_CLS,
   SETTINGS_LABEL_CLS,
-  SETTINGS_SELECT_CLS,
   SETTINGS_TOGGLE_TRACK_CLS,
 } from './settingsStyles';
 
@@ -46,7 +46,7 @@ export function SelectRow(
     description: string;
     value: string;
     options: readonly (readonly [string, string])[];
-    onChange: (e: ChangeEvent<HTMLSelectElement>) => void;
+    onChange: (value: string) => void;
     bordered?: boolean;
   }>,
 ): ReactElement {
@@ -61,13 +61,14 @@ export function SelectRow(
         </label>
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{p.description}</p>
       </div>
-      <select id={id} value={p.value} onChange={p.onChange} className={SETTINGS_SELECT_CLS}>
-        {p.options.map(([v, l]) => (
-          <option key={v} value={v}>
-            {l}
-          </option>
-        ))}
-      </select>
+      <CustomSelect
+        id={id}
+        ariaLabel={p.label}
+        value={p.value}
+        options={p.options.map(([value, label]) => ({ value, label }))}
+        onChange={p.onChange}
+        className="w-44 shrink-0"
+      />
     </div>
   );
 }

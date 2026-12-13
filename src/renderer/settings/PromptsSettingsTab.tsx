@@ -8,6 +8,7 @@ import {
   type SyntheticEvent,
 } from 'react';
 import type { PromptId } from '../../shared/contracts/settings';
+import { CustomSelect } from '../components/CustomSelect';
 import {
   parsePromptId,
   PROMPT_ITEMS,
@@ -21,7 +22,6 @@ import {
   SETTINGS_PRIMARY_BTN_CLS,
   SETTINGS_SECONDARY_BTN_CLS,
   SETTINGS_SECTION_HEADER_CLS,
-  SETTINGS_SELECT_CLS,
 } from './settingsStyles';
 
 type PromptsTabProps = SettingsTabBaseProps &
@@ -58,8 +58,8 @@ function usePromptEditor(props: PromptsTabProps) {
       if (err === null && kind === 'reset') setDraftText(defaultTemplate);
     });
   };
-  const onSelect = (e: ChangeEvent<HTMLSelectElement>) => {
-    const next = parsePromptId(e.target.value);
+  const onSelect = (raw: string) => {
+    const next = parsePromptId(raw);
     if (next !== null) setSelectedId(next);
   };
   const onDraftChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
@@ -163,18 +163,13 @@ function PromptEditorCard(
         <label htmlFor={selectId} className={SETTINGS_LABEL_CLS}>
           Prompt template selector
         </label>
-        <select
+        <CustomSelect
           id={selectId}
+          ariaLabel="Prompt template selector"
           value={ed.selectedId}
+          options={PROMPT_ITEMS.map(([value, label]) => ({ value, label }))}
           onChange={ed.onSelect}
-          className={`w-full ${SETTINGS_SELECT_CLS}`}
-        >
-          {PROMPT_ITEMS.map(([id, label]) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
-        </select>
+        />
       </div>
       <div>
         <label htmlFor={editorId} className={SETTINGS_LABEL_CLS}>

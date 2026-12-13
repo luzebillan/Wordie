@@ -207,9 +207,8 @@ describe('LIB-1, LIB-2 & LIB-4: Grid/Table, filters, and CardPreviewModal', () =
     expect(screen.queryByRole('dialog', { name: 'Card preview' })).toBeNull();
     for (const b of ['New (1)', 'Learning (1)', 'Review (1)', 'Relearning (1)'])
       expect(screen.getByRole('button', { name: b })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Filter by card kind'), {
-      target: { value: 'glossary' },
-    });
+    fireEvent.click(screen.getByLabelText('Filter by card kind'));
+    fireEvent.click(screen.getByRole('option', { name: 'Glossary' }));
     expect([hasCard(1), hasCard(3)]).toEqual([false, true]);
     expect(screen.getByRole('button', { name: 'New (0)' })).toBeTruthy();
     click('Clear Filters');

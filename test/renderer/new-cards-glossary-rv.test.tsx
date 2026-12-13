@@ -159,6 +159,10 @@ function createHarness(opts?: Opts) {
 
 const fill = (l: string, v: string) =>
   fireEvent.change(screen.getByLabelText(l), { target: { value: v } });
+const pick = (l: string, option: string) => {
+  fireEvent.click(screen.getByLabelText(l));
+  fireEvent.click(screen.getByRole('option', { name: option }));
+};
 const click = (n: string) => fireEvent.click(screen.getByRole('button', { name: n }));
 const btn = (n: string) => screen.findByRole('button', { name: n });
 const pressed = (el: HTMLElement) => el.getAttribute('aria-pressed');
@@ -254,13 +258,12 @@ describe('RV-1 & RV-2: ReadyVersionsForm and FuzzyMatchList sync', () => {
     fill('Chinese source', '循序渐进');
     click('AI Pair Draft');
     expect(await screen.findByDisplayValue('step by step')).toBeTruthy();
-    const cat = screen.getByLabelText<HTMLSelectElement>('Syntactic category');
-    expect(cat.value).toBe('Verb Phrase');
+    expect(screen.getByLabelText('Syntactic category').textContent).toBe('Verb Phrase');
     expect(await screen.findByText('match')).toBeTruthy();
     click('Add Translation');
     fill('Translation 3', 'bit by bit');
     click('Remove translation 2');
-    fill('Syntactic category', 'Adjective Phrase');
+    pick('Syntactic category', 'Adjective Phrase');
     ctrl(src, 'Enter');
     await created(calls, rv('循序渐进', ['step by step', 'bit by bit'], 'Adjective Phrase'));
     expect(src.value).toBe('');
@@ -281,7 +284,7 @@ describe('RV-1 & RV-2: ReadyVersionsForm and FuzzyMatchList sync', () => {
     click('AI Pair Draft');
     expect(await findErr()).toContain('LLM_UNREACHABLE');
     fill('Translation 1', 'clear at a glance');
-    fill('Syntactic category', 'Sentence');
+    pick('Syntactic category', 'Sentence');
     click('Save Card');
     await created(h2.calls, rv('一目了然', ['clear at a glance'], 'Sentence'));
   });

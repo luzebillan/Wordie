@@ -125,6 +125,10 @@ const btn = (name: string) => fireEvent.click(screen.getByRole('button', { name 
 const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
 const setVal = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const pickOpt = (label: string | RegExp, option: string) => {
+  fireEvent.click(screen.getByLabelText(label));
+  fireEvent.click(screen.getByRole('option', { name: option }));
+};
 const payloads = (h: ReturnType<typeof createHarness>, ch: ipc.IpcChannel) =>
   h.calls.filter((c) => c.channel === ch).map((c) => c.payload);
 const waitText = (id: string, text: string) =>
@@ -166,8 +170,8 @@ it('SET-1 & SET-3: switches all 6 tabs, validates algorithm ranges, and saves ge
 
   fireEvent.click(screen.getByLabelText('Skip startup splash screen'));
   fireEvent.click(screen.getByLabelText('Automatically download updates'));
-  setVal('Theme', 'dark');
-  setVal('Accent color', 'emerald');
+  pickOpt('Theme', 'Dark');
+  pickOpt('Accent color', 'Emerald');
   setVal(/Semantic match distance/, '1.1');
   setVal(/Rewrite divider/, '15');
   btn('Save General Settings');
@@ -263,8 +267,9 @@ it('SET-4: shows zod warning banner, lists all 9 prompts, saves override, and re
   expect(banner).toContain('zod');
   expect(banner.toLowerCase()).toContain('edit with care');
   const select = screen.getByLabelText('Prompt template selector');
-  expect(select.querySelectorAll('option')).toHaveLength(9);
-  fireEvent.change(select, { target: { value: 'rewrite-pass-b' } });
+  fireEvent.click(select);
+  expect(screen.getAllByRole('option')).toHaveLength(9);
+  fireEvent.click(screen.getByRole('option', { name: 'Rewrite: Pass B (Vocabulary Polish)' }));
   const editor = screen.getByLabelText<HTMLTextAreaElement>('Prompt template');
   await waitFor(() => {
     expect(editor.value).toBe(DEFAULT_PROMPTS['rewrite-pass-b']);

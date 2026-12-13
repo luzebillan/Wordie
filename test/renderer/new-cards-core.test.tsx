@@ -201,7 +201,7 @@ describe('NEW-1 & NEW-2: tabs, shortcuts, and UsefulExpressionsForm', () => {
     fill('Context (optional)', 'research');
     click('AI Assist');
     expect(await screen.findByDisplayValue('Do something innovative')).toBeTruthy();
-    expect(screen.getByLabelText<HTMLSelectElement>('Register style').value).toBe('Formal');
+    expect(screen.getByLabelText('Register style').textContent).toBe('Formal');
     fireEvent.keyDown(expr, { key: 'l', ctrlKey: true });
     expect(expr.value).toBe('');
     fill('Expression', 'cut corners');
@@ -229,7 +229,8 @@ describe('NEW-1 & NEW-2: tabs, shortcuts, and UsefulExpressionsForm', () => {
     click('AI Assist');
     expect((await findId('new-card-form-error')).textContent).toContain('LLM_UNREACHABLE');
     fill('Definition', 'Linked');
-    fill('Register style', 'Written');
+    fireEvent.click(screen.getByLabelText('Register style'));
+    fireEvent.click(screen.getByRole('option', { name: 'Written' }));
     click('Save Card');
     const manualCard = {
       kind: 'useful_expression',

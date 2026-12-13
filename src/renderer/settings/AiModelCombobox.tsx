@@ -1,4 +1,4 @@
-import { Check, ChevronDown, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, Loader2, RefreshCw, Search } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -8,11 +8,7 @@ import {
   type KeyboardEvent,
   type ReactElement,
 } from 'react';
-import {
-  SETTINGS_LABEL_CLS,
-  SETTINGS_MONO_INPUT_CLS,
-  SETTINGS_SECONDARY_BTN_CLS,
-} from './settingsStyles';
+import { SETTINGS_LABEL_CLS, SETTINGS_MONO_INPUT_CLS } from './settingsStyles';
 
 export type AiModelComboboxProps = Readonly<{
   id: string;
@@ -26,13 +22,21 @@ export type AiModelComboboxProps = Readonly<{
   onRefresh: () => void;
 }>;
 
-const LISTBOX_CLS =
-  'absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-lg bg-white dark:bg-[#1f2028] border border-gray-200 dark:border-gray-700 shadow-lg py-1';
+const POPOVER_CLS =
+  'absolute left-0 right-0 bottom-full mb-2 z-40 rounded-xl bg-white dark:bg-[#1a1b23] border border-gray-200/90 dark:border-gray-700/80 shadow-[0_12px_32px_-4px_rgba(0,0,0,0.14)] dark:shadow-[0_16px_40px_-6px_rgba(0,0,0,0.6)] ring-1 ring-black/[0.04] dark:ring-white/[0.06] overflow-hidden animate-in fade-in zoom-in-95 duration-150';
+const POPOVER_HEADER_CLS =
+  'px-3.5 py-2 border-b border-gray-100 dark:border-gray-800/80 bg-gray-50/70 dark:bg-white/[0.02] flex items-center justify-between gap-2 text-[11px] font-medium text-gray-500 dark:text-gray-400';
+const FETCH_BTN_CLS =
+  'inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-[#1f2028] border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 hover:border-gray-300 dark:hover:border-gray-600 transition-all shadow-2xs cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0';
 const OPTION_BASE_CLS =
-  'w-full flex items-center justify-between gap-2 px-3 py-1.5 text-left text-xs font-mono transition-colors cursor-pointer';
-const OPTION_ACTIVE_CLS = 'bg-purple-50 dark:bg-purple-900/40 text-purple-700 dark:text-purple-200';
+  'w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg text-left text-xs font-mono transition-colors cursor-pointer select-none';
+const OPTION_SELECTED_CLS =
+  'bg-purple-100/80 dark:bg-purple-900/40 text-purple-800 dark:text-purple-200 font-semibold';
+const OPTION_ACTIVE_CLS = 'bg-gray-100 dark:bg-gray-800/80 text-gray-900 dark:text-white';
 const OPTION_IDLE_CLS =
-  'text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800/80';
+  'text-gray-700 dark:text-gray-300 hover:bg-gray-100/80 dark:hover:bg-gray-800/60 hover:text-gray-900 dark:hover:text-white';
+const COUNT_PILL_CLS =
+  'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200/70 dark:border-gray-700/70';
 
 function filterModels(
   models: readonly string[],
@@ -45,6 +49,80 @@ function filterModels(
   return models.filter((m) => m.toLowerCase().includes(q));
 }
 
+function HighlightedModel(p: Readonly<{ model: string; query: string }>): ReactElement {
+  const q = p.query.trim();
+  if (q.length === 0) return <span className="truncate">{p.model}</span>;
+  const idx = p.model.toLowerCase().indexOf(q.toLowerCase());
+  if (idx < 0) return <span className="truncate">{p.model}</span>;
+  const end = idx + q.length;
+  return (
+    <span className="truncate">
+      {p.model.slice(0, idx)}
+      <mark className="bg-purple-200/70 dark:bg-purple-700/50 text-inherit rounded-xs px-0.5">
+        {p.model.slice(idx, end)}
+      </mark>
+      {p.model.slice(end)}
+    </span>
+  );
+}
+
+function ModelOptionRow(
+  p: Readonly<{
+    model: string;
+    query: string;
+    selected: boolean;
+    highlighted: boolean;
+    onSelect: (model: string) => void;
+    onHover: () => void;
+  }>,
+): ReactElement {
+  const stateCls = p.selected
+    ? OPTION_SELECTED_CLS
+    : p.highlighted
+      ? OPTION_ACTIVE_CLS
+      : OPTION_IDLE_CLS;
+  return (
+    <li
+      role="option"
+      aria-label={p.model}
+      aria-selected={p.selected}
+      onMouseEnter={p.onHover}
+      onClick={() => {
+        p.onSelect(p.model);
+      }}
+      className={`${OPTION_BASE_CLS} ${stateCls}`}
+    >
+      <HighlightedModel model={p.model} query={p.query} />
+      {p.selected ? (
+        <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-purple-600/15 dark:bg-purple-400/20 text-purple-700 dark:text-purple-200 shrink-0">
+          <Check className="w-3 h-3" aria-hidden="true" />
+        </span>
+      ) : null}
+    </li>
+  );
+}
+
+function EmptyListboxState(p: Readonly<{ loading: boolean; totalCount: number }>): ReactElement {
+  if (p.loading) {
+    return (
+      <div className="px-4 py-6 flex flex-col items-center justify-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+        <Loader2 className="w-4 h-4 animate-spin text-purple-500" aria-hidden="true" />
+        <span>Fetching models from API...</span>
+      </div>
+    );
+  }
+  return (
+    <div className="px-4 py-6 flex flex-col items-center justify-center gap-1.5 text-center text-xs text-gray-500 dark:text-gray-400">
+      <Search className="w-4 h-4 text-gray-400 dark:text-gray-500" aria-hidden="true" />
+      <span>
+        {p.totalCount === 0
+          ? 'No models loaded yet. Click Fetch or type a model ID manually.'
+          : 'No matching models — keep typing to use a custom model ID.'}
+      </span>
+    </div>
+  );
+}
+
 function ModelListbox(
   p: Readonly<{
     listId: string;
@@ -52,71 +130,62 @@ function ModelListbox(
     totalCount: number;
     loading: boolean;
     value: string;
+    query: string;
     activeIdx: number;
     onSelect: (model: string) => void;
     onHover: (idx: number) => void;
   }>,
 ): ReactElement {
+  const countLabel =
+    p.query.trim().length > 0 && p.totalCount > 0
+      ? `${String(p.visible.length)} / ${String(p.totalCount)}`
+      : `${String(p.totalCount)} models`;
   return (
-    <ul id={p.listId} role="listbox" aria-label="AI models" className={LISTBOX_CLS}>
-      {p.visible.length > 0 ? (
-        p.visible.map((model, idx) => {
-          const selected = model === p.value;
-          const highlighted = idx === p.activeIdx;
-          return (
-            <li
+    <div className={POPOVER_CLS}>
+      <div className={POPOVER_HEADER_CLS}>
+        <span>Available Models</span>
+        {p.totalCount > 0 ? <span className={COUNT_PILL_CLS}>{countLabel}</span> : null}
+      </div>
+      <ul
+        id={p.listId}
+        role="listbox"
+        aria-label="AI models"
+        className="max-h-60 overflow-y-auto p-1.5 space-y-0.5 list-none m-0"
+      >
+        {p.visible.length > 0 ? (
+          p.visible.map((model, idx) => (
+            <ModelOptionRow
               key={model}
-              role="option"
-              aria-selected={selected}
-              onMouseEnter={() => {
+              model={model}
+              query={p.query}
+              selected={model === p.value}
+              highlighted={idx === p.activeIdx}
+              onSelect={p.onSelect}
+              onHover={() => {
                 p.onHover(idx);
               }}
-              onClick={() => {
-                p.onSelect(model);
-              }}
-              className={`${OPTION_BASE_CLS} ${highlighted ? OPTION_ACTIVE_CLS : OPTION_IDLE_CLS}`}
-            >
-              <span className="truncate">{model}</span>
-              {selected ? (
-                <Check className="w-3.5 h-3.5 shrink-0 text-purple-600 dark:text-purple-300" />
-              ) : null}
-            </li>
-          );
-        })
-      ) : (
-        <li className="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">
-          {p.loading
-            ? 'Loading models...'
-            : p.totalCount === 0
-              ? 'No models loaded yet. Click Fetch or type a model ID manually.'
-              : 'No matching models — keep typing to use a custom model ID.'}
-        </li>
-      )}
-    </ul>
+            />
+          ))
+        ) : (
+          <li>
+            <EmptyListboxState loading={p.loading} totalCount={p.totalCount} />
+          </li>
+        )}
+      </ul>
+    </div>
   );
 }
 
-function ModelStatusNote(
-  p: Readonly<{ errorText: string | null; count: number }>,
-): ReactElement | null {
-  if (p.errorText !== null) {
-    return (
-      <p
-        data-testid="ai-models-error"
-        className="mt-1.5 text-[11px] text-amber-700 dark:text-amber-300"
-      >
-        Could not load models: {p.errorText} — you can still enter a model ID manually.
-      </p>
-    );
-  }
-  if (p.count === 0) return null;
+function ModelStatusNote(p: Readonly<{ errorText: string | null }>): ReactElement | null {
+  if (p.errorText === null) return null;
   return (
-    <p
-      data-testid="ai-models-count"
-      className="mt-1.5 text-[11px] text-gray-500 dark:text-gray-400"
+    <div
+      data-testid="ai-models-error"
+      className="mt-2 flex items-start gap-2 px-3 py-2 rounded-lg bg-amber-50/90 dark:bg-amber-950/35 border border-amber-200/80 dark:border-amber-800/60 text-[11px] text-amber-800 dark:text-amber-200"
     >
-      {String(p.count)} models available from API
-    </p>
+      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+      <span>Could not load models: {p.errorText} — you can still enter a model ID manually.</span>
+    </div>
   );
 }
 
@@ -184,6 +253,7 @@ function useComboboxController(
   return {
     containerRef,
     open,
+    filtering,
     activeIdx,
     visible,
     setActiveIdx,
@@ -201,9 +271,16 @@ export function AiModelCombobox(p: AiModelComboboxProps): ReactElement {
 
   return (
     <div>
-      <label htmlFor={p.id} className={SETTINGS_LABEL_CLS}>
-        AI Model
-      </label>
+      <div className="flex items-center justify-between gap-2 mb-1.5">
+        <label htmlFor={p.id} className={`${SETTINGS_LABEL_CLS} mb-0`}>
+          AI Model
+        </label>
+        {p.models.length > 0 && p.errorText === null ? (
+          <span data-testid="ai-models-count" className={COUNT_PILL_CLS}>
+            {String(p.models.length)} models available
+          </span>
+        ) : null}
+      </div>
       <div className="flex items-center gap-2">
         <div ref={c.containerRef} className="relative flex-1">
           <input
@@ -219,7 +296,7 @@ export function AiModelCombobox(p: AiModelComboboxProps): ReactElement {
             onFocus={c.onFocus}
             onChange={c.onInputChange}
             onKeyDown={c.onKeyDown}
-            className={`${SETTINGS_MONO_INPUT_CLS} pr-8`}
+            className={`${SETTINGS_MONO_INPUT_CLS} pr-9`}
           />
           <button
             type="button"
@@ -227,10 +304,10 @@ export function AiModelCombobox(p: AiModelComboboxProps): ReactElement {
             disabled={p.disabled}
             aria-label="Toggle model list"
             onClick={c.toggleOpen}
-            className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer disabled:opacity-40"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer disabled:opacity-40"
           >
             <ChevronDown
-              className={`w-3.5 h-3.5 transition-transform ${c.open ? 'rotate-180' : ''}`}
+              className={`w-3.5 h-3.5 transition-transform duration-150 ${c.open ? 'rotate-180' : ''}`}
               aria-hidden="true"
             />
           </button>
@@ -241,6 +318,7 @@ export function AiModelCombobox(p: AiModelComboboxProps): ReactElement {
               totalCount={p.models.length}
               loading={p.loading}
               value={p.value}
+              query={c.filtering ? p.value : ''}
               activeIdx={c.activeIdx}
               onSelect={c.selectModel}
               onHover={c.setActiveIdx}
@@ -253,7 +331,7 @@ export function AiModelCombobox(p: AiModelComboboxProps): ReactElement {
           disabled={p.disabled || p.loading || !p.canFetch}
           aria-label="Fetch AI models"
           title="Fetch available models from API"
-          className={`${SETTINGS_SECONDARY_BTN_CLS} shrink-0 py-2`}
+          className={FETCH_BTN_CLS}
         >
           <RefreshCw
             className={`w-3.5 h-3.5 ${p.loading ? 'animate-spin' : ''}`}
@@ -262,7 +340,7 @@ export function AiModelCombobox(p: AiModelComboboxProps): ReactElement {
           <span>{p.loading ? 'Loading...' : 'Fetch'}</span>
         </button>
       </div>
-      <ModelStatusNote errorText={p.errorText} count={p.models.length} />
+      <ModelStatusNote errorText={p.errorText} />
     </div>
   );
 }
