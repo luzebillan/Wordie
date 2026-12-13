@@ -164,12 +164,7 @@ function SettingsModal(props: SettingsSlotProps): ReactElement {
   const activeLabel = SETTINGS_TABS.find(([id]) => id === activeTab)?.[1] ?? 'Settings';
 
   return (
-    <div
-      className={MODAL_BACKDROP_CLS}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
+    <div className={MODAL_BACKDROP_CLS}>
       <div
         className="w-[860px] max-w-[92vw] h-[640px] max-h-[86vh] bg-white dark:bg-[#1a1b23] border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl overflow-hidden flex animate-in zoom-in-95 duration-200"
         data-testid="settings-modal"

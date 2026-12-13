@@ -182,9 +182,6 @@ export function CardEditForm(props: CardEditFormProps): ReactElement {
       aria-modal="true"
       aria-labelledby={titleId}
       data-testid="card-edit-dialog"
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !ctrl.saving) onClose();
-      }}
     >
       <div className={MODAL_SURFACE_CLS}>
         <EditHeader

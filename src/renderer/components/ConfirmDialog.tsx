@@ -1,5 +1,5 @@
 import { AlertTriangle, X } from 'lucide-react';
-import { useEffect, useId, type ReactElement } from 'react';
+import { useEffect, useId, useRef, type ReactElement } from 'react';
 import {
   MODAL_ALERT_BACKDROP_CLS,
   MODAL_CANCEL_BTN_CLS,
@@ -49,10 +49,37 @@ function DialogHeader(
   );
 }
 
+function DialogFooter(
+  p: Readonly<{
+    cancelLabel: string;
+    confirmLabel: string;
+    busy: boolean;
+    onCancel: () => void;
+    onConfirm: () => void;
+  }>,
+): ReactElement {
+  return (
+    <div className={MODAL_FOOTER_CLS}>
+      <button type="button" disabled={p.busy} onClick={p.onCancel} className={MODAL_CANCEL_BTN_CLS}>
+        {p.cancelLabel}
+      </button>
+      <button
+        type="button"
+        disabled={p.busy}
+        onClick={p.onConfirm}
+        className={MODAL_DANGER_BTN_CLS}
+      >
+        {p.busy ? 'Working...' : p.confirmLabel}
+      </button>
+    </div>
+  );
+}
+
 export function ConfirmDialog(p: ConfirmDialogProps): ReactElement {
   const { confirmLabel = 'Confirm', cancelLabel = 'Cancel', busy = false, onCancel } = p;
   const titleId = useId();
   const descId = useId();
+  const backdropPressedRef = useRef(false);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -72,8 +99,17 @@ export function ConfirmDialog(p: ConfirmDialogProps): ReactElement {
       aria-modal="true"
       aria-labelledby={titleId}
       aria-describedby={descId}
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !busy) onCancel();
+      onPointerDown={(event) => {
+        backdropPressedRef.current = event.target === event.currentTarget && !busy;
+      }}
+      onPointerUp={(event) => {
+        const shouldClose =
+          backdropPressedRef.current && event.target === event.currentTarget && !busy;
+        backdropPressedRef.current = false;
+        if (shouldClose) onCancel();
+      }}
+      onPointerCancel={() => {
+        backdropPressedRef.current = false;
       }}
     >
       <div className={MODAL_COMPACT_CLS}>
@@ -83,19 +119,13 @@ export function ConfirmDialog(p: ConfirmDialogProps): ReactElement {
             {p.description}
           </p>
         </div>
-        <div className={MODAL_FOOTER_CLS}>
-          <button type="button" disabled={busy} onClick={onCancel} className={MODAL_CANCEL_BTN_CLS}>
-            {cancelLabel}
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={p.onConfirm}
-            className={MODAL_DANGER_BTN_CLS}
-          >
-            {busy ? 'Working...' : confirmLabel}
-          </button>
-        </div>
+        <DialogFooter
+          cancelLabel={cancelLabel}
+          confirmLabel={confirmLabel}
+          busy={busy}
+          onCancel={onCancel}
+          onConfirm={p.onConfirm}
+        />
       </div>
     </div>
   );

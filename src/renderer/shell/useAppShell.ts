@@ -44,15 +44,43 @@ const SHORTCUT_VIEWS: Readonly<Partial<Record<GlobalShortcutId, DashboardView>>>
   'nav.practice': 'practice',
 };
 
+const TOAST_AUTO_DISMISS_MS: Readonly<Record<ToastKind, number>> = {
+  info: 3000,
+  error: 5000,
+};
+
 function useNotifications() {
   const [toasts, setToasts] = useState<readonly ToastItem[]>([]);
   const [degradedReasons, setDegradedReasons] = useState<readonly DegradedReason[]>([]);
   const nextId = useRef(1);
+  const timersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
+
+  const dismissToast = useCallback((id: number) => {
+    const timer = timersRef.current.get(id);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timersRef.current.delete(id);
+    }
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
 
   const notify = useCallback((kind: ToastKind, message: string, code?: DomainError['code']) => {
     const id = nextId.current;
     nextId.current += 1;
     setToasts((prev) => [...prev, { id, kind, message, ...(code !== undefined ? { code } : {}) }]);
+    const timer = setTimeout(() => {
+      timersRef.current.delete(id);
+      setToasts((prev) => prev.filter((item) => item.id !== id));
+    }, TOAST_AUTO_DISMISS_MS[kind]);
+    timersRef.current.set(id, timer);
+  }, []);
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      for (const timer of timers.values()) clearTimeout(timer);
+      timers.clear();
+    };
   }, []);
 
   const reportResult = useCallback(
@@ -71,18 +99,11 @@ function useNotifications() {
     [notify],
   );
 
-  return {
-    toasts,
-    degradedReasons,
-    notify,
-    reportResult,
-    dismissToast: (id: number) => {
-      setToasts((prev) => prev.filter((item) => item.id !== id));
-    },
-    dismissDegraded: (reason: DegradedReason) => {
-      setDegradedReasons((prev) => prev.filter((item) => item !== reason));
-    },
-  };
+  const dismissDegraded = useCallback((reason: DegradedReason) => {
+    setDegradedReasons((prev) => prev.filter((item) => item !== reason));
+  }, []);
+
+  return { toasts, degradedReasons, notify, reportResult, dismissToast, dismissDegraded };
 }
 
 function useBootAndEvents(client: IpcClient, reportResult: <T>(result: Result<T>) => void) {

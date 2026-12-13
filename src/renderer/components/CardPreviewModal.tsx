@@ -1,5 +1,5 @@
 import { Loader2, Volume2, X } from 'lucide-react';
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { CardEntity } from '../../shared/contracts/cards';
 import type { DomainError } from '../../shared/contracts/errors';
 import type { IpcChannelMap } from '../../shared/contracts/ipc';
@@ -140,10 +140,40 @@ function PreviewHeader(
   );
 }
 
+function PreviewContent(
+  p: Readonly<{
+    activeCard: CardEntity | null;
+    loadError: DomainError | null;
+    similar: readonly SimilarItem[];
+    speechNotice: string | null;
+  }>,
+): ReactElement {
+  if (p.loadError !== null) {
+    return (
+      <div className={FORM_ALERT_CLS} role="alert">
+        [{p.loadError.code}] {p.loadError.message}
+      </div>
+    );
+  }
+  if (p.activeCard === null) {
+    return (
+      <p
+        className="py-16 flex items-center justify-center gap-2 text-sm text-gray-400 dark:text-gray-500 m-0"
+        role="status"
+      >
+        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+        Loading card...
+      </p>
+    );
+  }
+  return <CardPreviewBody card={p.activeCard} similar={p.similar} speechNotice={p.speechNotice} />;
+}
+
 export function CardPreviewModal(props: CardPreviewModalProps): ReactElement {
   const { client, cardId, card, onClose, onReportResult } = props;
   const { activeCard, loadError, similar } = useLoadedCard(client, card, cardId, onReportResult);
   const [speechNotice, setSpeechNotice] = useState<string | null>(null);
+  const backdropPressedRef = useRef(false);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -169,28 +199,27 @@ export function CardPreviewModal(props: CardPreviewModalProps): ReactElement {
       role="dialog"
       aria-modal="true"
       aria-label="Card preview"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+      onPointerDown={(event) => {
+        backdropPressedRef.current = event.target === event.currentTarget;
+      }}
+      onPointerUp={(event) => {
+        const shouldClose = backdropPressedRef.current && event.target === event.currentTarget;
+        backdropPressedRef.current = false;
+        if (shouldClose) onClose();
+      }}
+      onPointerCancel={() => {
+        backdropPressedRef.current = false;
       }}
     >
       <div className={MODAL_SURFACE_CLS}>
         <PreviewHeader card={activeCard} onSpeak={handleSpeak} onClose={onClose} />
         <div className="flex-1 overflow-y-auto p-6">
-          {loadError !== null ? (
-            <div className={FORM_ALERT_CLS} role="alert">
-              [{loadError.code}] {loadError.message}
-            </div>
-          ) : activeCard === null ? (
-            <p
-              className="py-16 flex items-center justify-center gap-2 text-sm text-gray-400 dark:text-gray-500 m-0"
-              role="status"
-            >
-              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-              Loading card...
-            </p>
-          ) : (
-            <CardPreviewBody card={activeCard} similar={similar} speechNotice={speechNotice} />
-          )}
+          <PreviewContent
+            activeCard={activeCard}
+            loadError={loadError}
+            similar={similar}
+            speechNotice={speechNotice}
+          />
         </div>
       </div>
     </div>

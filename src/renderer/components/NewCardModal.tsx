@@ -130,9 +130,6 @@ export function NewCardModal(props: NewCardModalProps): ReactElement {
       role="dialog"
       aria-modal="true"
       aria-label="New expression card"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
     >
       <div className={MODAL_SURFACE_CLS}>
         <header className={MODAL_HEADER_CLS}>
