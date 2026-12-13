@@ -2,10 +2,10 @@
 
 _Updated by the orchestrator after every verified step. Keep this under one screen._
 
-- **Last updated:** 2026-12-07 (`S-805` closed at `4f63bf3`; `S-806` ready for v2 Settings UI replication & legacy CSS cleanup)
-- **Phase:** 8 — Post-`v3.0.0` Maintenance (`S-801`–`S-805` done; final step `S-806` ready)
-- **Last completed step:** `S-805` (`4f63bf3`, verified by isolated subagent).
-- **Ready steps:** `S-806` (`build`, Replicate v2 UI style across Settings modal and remove obsolete legacy CSS files).
+- **Last updated:** 2026-12-13 (`S-806` closed at `b3148a1`; Phase 8 `S-801`–`S-806` unified Library search + complete v2 UI replication done)
+- **Phase:** 8 — Post-`v3.0.0` Maintenance (`S-801`–`S-806` complete; awaiting owner visual inspection / release tagging)
+- **Last completed step:** `S-806` (`b3148a1`, verified by isolated subagent; `v2-theme.css` is now the single Tailwind v4 stylesheet).
+- **Ready steps:** None (`S-801`–`S-806` all `done`; note Neon-verified `governance` steps `S-801` and `S-802` are pinned for mandatory `Claude Opus 5.5` inspection if Phase 8 is gated).
 - **Guardrail enforcement:** Full Phase 3 local + GitHub Actions CI governance suite + Phase 4 locked single-command gate runner (`scripts/check_gate.py`) + `S-507`/`S-608g` brief budget ceiling (`5000`, acknowledged by owner at `G6`) & orchestrator unlocked-test guards (`scripts/check_scope.py`) active, with monotonic test-file locking (`103` locked files, including `43` locked test files and `9` locked `prompts/*.txt` templates).
 - **G7 Opus Audit Pin List:** Closed (`S-609g` `3e643bd`, `S-703` `b81ebb4`, and `100%` sample `S-609`, `S-701`, `S-702` all passed in `docs/gates/G7.md` §4 with `0` blocking defects).
 - **Post-`v3.0.0` cutover notes:** (1) `%APPDATA%\wordie` already exists on this machine — move it aside per `docs/CUTOVER_RUNBOOK.md` §3 Step 1 before first live launch/v2 import, or test safely with `$env:WORDIE_USER_DATA_DIR="$env:TEMP\wordie-v3-preview"; npx electron .`. (2) Rollback to frozen `v2.3.0` (`09df22d`) is documented in `docs/CUTOVER_RUNBOOK.md` §4. (3) `v3.0.0` is tagged locally only (not pushed to remote unless requested).

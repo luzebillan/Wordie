@@ -155,4 +155,4 @@ Only the orchestrator updates this file, and only after verification. Detailed s
 | S-803 | Replicate v2 UI style across New Cards workspace and taxonomy/fuzzy-match components | build | Neon | Neon (subagent) | S-802 | done |
 | S-804 | Replicate v2 UI style across Library workspace and shared card modals | build | Neon | Neon (subagent) | S-803 | done |
 | S-805 | Replicate v2 UI style across Revision and Practice workspaces | build | Neon | Neon (subagent) | S-804 | done |
-| S-806 | Replicate v2 UI style across Settings modal and remove obsolete legacy CSS files | build | Neon | Neon (subagent) | S-805 | ready |
+| S-806 | Replicate v2 UI style across Settings modal and remove obsolete legacy CSS files | build | Neon | Neon (subagent) | S-805 | done |
