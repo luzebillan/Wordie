@@ -1,0 +1,121 @@
+id: S-809
+title: "Add native Browse, drag-and-drop, and Import ConfirmDialog to Data Settings and Daily Words local image upload"
+phase: 8
+kind: governance
+implementer: neon
+verifier: neon # Isolated invoke_subagent; pinned for next Opus audit if gated
+depends_on: [S-808]
+uses_holdout: false
+
+goal: >
+  Deliver native file browsing (`pick-file`), drag-and-drop (`WordieApi.getPathForFile`), and
+  destructive-overwrite confirmation (`ConfirmDialog`) across Data Settings and Daily Words:
+  (1) Data Settings (`src/renderer/settings/DataSettingsTab.tsx`, `DataSettingsSections.tsx`):
+      - Add a `Browse...` button (`aria-label="Browse export path"`) next to the Export Backup path
+        input invoking `pick-file` with `{ mode: 'save-backup', defaultPath? }` and filling the
+        destination input when confirmed (no-op on `null` cancel).
+      - Add a `Browse...` button (`aria-label="Browse backup archive"`) next to the Import Backup
+        path input invoking `pick-file` with `{ mode: 'open-backup' }`.
+      - Enable drag-and-drop of `.wordie-backup.zip` files onto the Import Backup card using
+        `client.getPathForFile(file)`: shows drag-over highlight, validates `.zip` extension, fills
+        the archive path on valid drop, and shows a clear error alert on unsupported file types or
+        missing path resolution.
+      - Guard `import-data` behind `ConfirmDialog` (after validating non-empty `archivePath`), so
+        restoring a backup requires explicit confirmation before replacing local cards, tags,
+        review history, and cached images.
+  (2) Daily Words Local Image (`src/renderer/new-cards/DailyWordsForm.tsx`, `DailyWordsSections.tsx`):
+      - Add a `Browse...` button (`aria-label="Browse local image"`) on the local image row invoking
+        `pick-file` with `{ mode: 'open-image' }` and immediately uploading via `upload-local-image`
+        when a file is selected.
+      - Enable drag-and-drop of local `.png`/`.jpg`/`.jpeg`/`.webp` images onto the photo drop zone
+        (`data-testid="daily-word-image-dropzone"`): shows drag-over visual feedback, resolves the
+        file path via `client.getPathForFile(file)`, validates supported image extensions, and
+        immediately invokes `upload-local-image` (surfacing clear error feedback on unsupported files).
+      - Keep manual path typing + `Upload Local Image` button intact so existing workflows and
+        locked `new-cards-core.test.tsx` stay unchanged.
+  (3) Locked & New Tests + Manifest:
+      - Update locked `test/renderer/settings-data.test.tsx` to cover Export/Import `Browse...`,
+        Import drag-and-drop (valid & invalid), and Import `ConfirmDialog` (Cancel + Confirm).
+      - Update locked `test/e2e/helpers/smoke-steps.ts` to confirm the Import `ConfirmDialog`.
+      - Add `test/renderer/daily-word-upload.test.tsx` covering Daily Words `Browse...` and
+        drag-and-drop image upload (valid & invalid file types).
+      - Refresh `governance/locked-manifest.json`.
+
+read_first:
+  - AGENTS.md
+  - docs/process/WORKFLOW.md
+  - docs/process/GUARDRAILS.md
+  - docs/SPEC.md
+  - src/shared/contracts/ipc.ts
+  - src/renderer/settings/DataSettingsTab.tsx
+  - src/renderer/settings/DataSettingsSections.tsx
+  - src/renderer/new-cards/DailyWordsForm.tsx
+  - src/renderer/new-cards/DailyWordsSections.tsx
+  - src/renderer/components/ConfirmDialog.tsx
+  - test/renderer/settings-data.test.tsx
+  - test/renderer/new-cards-core.test.tsx
+  - test/e2e/helpers/smoke-steps.ts
+
+reuse:
+  - "src/renderer/components/ConfirmDialog.tsx: modal confirmation dialog"
+  - "src/shared/contracts/ipc.ts: pick-file IPC and WordieApi.getPathForFile"
+
+allowed_paths:
+  - "governance/locked-manifest.json"
+  - "src/renderer/settings/DataSettingsTab.tsx"
+  - "src/renderer/settings/DataSettingsSections.tsx"
+  - "src/renderer/new-cards/DailyWordsForm.tsx"
+  - "src/renderer/new-cards/DailyWordsSections.tsx"
+  - "test/renderer/settings-data.test.tsx"
+  - "test/renderer/daily-word-upload.test.tsx"
+  - "test/e2e/helpers/smoke-steps.ts"
+
+diff_budget: 1500
+
+out_of_scope:
+  - "Modifying main process, preload, contracts, or DB/backup services (completed in S-808)"
+  - "Modifying test/renderer/new-cards-core.test.tsx or any unrelated locked test"
+  - "Adding new npm dependencies or modifying package.json"
+  - "Using eslint-disable, @ts-ignore, @ts-expect-error, .skip, .only, or silent catch blocks"
+  - "Committing changes (orchestrator commits after isolated verification)"
+
+acceptance:
+  - cmd: "npm run typecheck"
+    expect: "exit 0 across all 4 tsconfigs"
+  - cmd: "npm run lint"
+    expect: "exit 0 (0 ESLint errors/warnings; UI files <= 250 lines, non-UI <= 300 lines, fns <= 60 lines)"
+  - cmd: "npm run depcruise"
+    expect: "exit 0"
+  - cmd: "npm run knip"
+    expect: "exit 0"
+  - cmd: "npm run jscpd"
+    expect: "exit 0 (<= 3% duplication)"
+  - cmd: "npm test"
+    expect: "exit 0 (44/44 Vitest suites passing, 0 failures)"
+  - cmd: "npm run build"
+    expect: "exit 0"
+  - cmd: "npx playwright test test/e2e --workers=1 --reporter=list --output=reports/playwright-results"
+    expect: "exit 0 (2/2 Playwright Electron E2E specs passing)"
+  - cmd: "npm run format:check"
+    expect: "exit 0"
+  - cmd: "python -B scripts/check_locked_manifest.py"
+    expect: "exit 0 (errors=0)"
+  - cmd: "python -B scripts/check_scope.py --brief docs/steps/S-809.yaml --working-tree"
+    expect: "exit 0 (errors=0)"
+
+escalate_if:
+  - "Any UI component exceeds 250 lines or function exceeds 60 lines"
+  - "Any unrelated locked test outside allowed_paths fails"
+
+notes: >
+  Keep every UI component file <= 250 lines, every non-UI source/test file <= 300 lines, every
+  function <= 60 lines, cyclomatic complexity <= 12, nesting depth <= 3.
+  - DataSettingsSections.tsx: keep ExportBackupSection and ImportBackupSection clean and under 250
+    lines total; support both path typing, Browse... button, and drag-and-drop on ImportBackupSection.
+  - DataSettingsTab.tsx: guard import-data with ConfirmDialog (reusing ConfirmDialog alongside
+    clearDialogOpen); keep dialog open on import error so user sees the error and can retry/cancel.
+  - DailyWordsForm.tsx / DailyWordsSections.tsx: Browse... and drag-and-drop immediately invoke
+    upload-local-image with the selected/dropped path while manual input + Upload Local Image button
+    continues working unchanged.
+  - Run Prettier, refresh `governance/locked-manifest.json`, and run all acceptance commands before
+    reporting.
