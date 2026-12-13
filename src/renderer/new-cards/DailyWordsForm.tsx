@@ -145,11 +145,31 @@ function useDailyWordForm(props: NewCardFormProps) {
     if (!checked.ok) setError(checked.error);
     else saveCard(checked.input, reset);
   };
-  return { draft, busy, error, allocId, patch, onField, reset, runAi, submit, ...imageActions };
+  const hasBack = draft.rows.some((r) => r.expression.trim().length > 0);
+  const shortcutSubmit = () => {
+    if (busy !== null) return;
+    if (!hasBack && draft.promptZh.trim().length > 0) runAi();
+    else submit();
+  };
+  return {
+    draft,
+    busy,
+    error,
+    hasBack,
+    allocId,
+    patch,
+    onField,
+    reset,
+    runAi,
+    submit,
+    shortcutSubmit,
+    ...imageActions,
+  };
 }
 
 export function DailyWordsForm(props: NewCardFormProps): ReactElement {
   const f = useDailyWordForm(props);
+  const hint = props.submitShortcutHint;
   return (
     <CardFormShell
       formProps={props}
@@ -157,6 +177,8 @@ export function DailyWordsForm(props: NewCardFormProps): ReactElement {
       error={f.error}
       busy={f.busy}
       onSubmit={f.submit}
+      onShortcutSubmit={f.shortcutSubmit}
+      saveShortcutHint={f.hasBack ? hint : undefined}
       onClear={f.reset}
     >
       <div className={`${FORM_SURFACE_CLS} grid grid-cols-1 sm:grid-cols-2 gap-4`}>
@@ -177,16 +199,6 @@ export function DailyWordsForm(props: NewCardFormProps): ReactElement {
           />
         </FormField>
       </div>
-      <div>
-        <AiAssistButton
-          busy={f.busy === 'ai'}
-          disabled={f.draft.promptZh.trim().length === 0 || f.busy !== null}
-          idleLabel="AI Assist"
-          busyLabel="Generating..."
-          onClick={f.runAi}
-        />
-      </div>
-      <CandidatesSection draft={f.draft} busy={f.busy} allocId={f.allocId} patch={f.patch} />
       <ImageSection
         draft={f.draft}
         busy={f.busy}
@@ -196,6 +208,17 @@ export function DailyWordsForm(props: NewCardFormProps): ReactElement {
         browseLocalImage={f.browseLocalImage}
         dropLocalImage={f.dropLocalImage}
       />
+      <div>
+        <AiAssistButton
+          busy={f.busy === 'ai'}
+          disabled={f.draft.promptZh.trim().length === 0 || f.busy !== null}
+          idleLabel="Back Side"
+          busyLabel="Generating..."
+          shortcutHint={!f.hasBack ? hint : undefined}
+          onClick={f.runAi}
+        />
+      </div>
+      <CandidatesSection draft={f.draft} busy={f.busy} allocId={f.allocId} patch={f.patch} />
     </CardFormShell>
   );
 }

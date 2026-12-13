@@ -182,7 +182,7 @@ describe('search-service real offline M1 q8 ONNX similarity', () => {
       const c3 = D.buildC3Text(okVal(D.validateCreateCardInput(input)));
       return seed(db, input, okVal(await E.embedText(c3, embedder)), id);
     };
-    await put(ue('wafer lithography', 'semiconductor etching step', 'Academic'), 1);
+    await put(ue('wafer lithography', 'semiconductor etching step', 'Formal'), 1);
     const rel: CardEntity = await put(
       ue('harbor sailboat', 'wooden boat on calm coastal water'),
       2,

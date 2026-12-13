@@ -97,20 +97,42 @@ function useGlossaryForm(props: NewCardFormProps) {
     if (!checked.ok) setError(checked.error);
     else saveCard(checked.input, reset);
   };
-  return { draft, busy, error, aiTerm, onText, onTags, reset, runAi, submit };
+  const hasBack = draft.defCn.trim().length > 0 || draft.defEn.trim().length > 0;
+  const shortcutSubmit = () => {
+    if (busy !== null) return;
+    if (!hasBack && aiTerm.length > 0) runAi();
+    else submit();
+  };
+  return {
+    draft,
+    busy,
+    error,
+    aiTerm,
+    hasBack,
+    onText,
+    onTags,
+    reset,
+    runAi,
+    submit,
+    shortcutSubmit,
+  };
 }
 
 type GlossaryModel = ReturnType<typeof useGlossaryForm>;
 
-function GlossaryDefinitionFields({ f }: Readonly<{ f: GlossaryModel }>): ReactElement {
+function GlossaryDefinitionFields({
+  f,
+  shortcutHint,
+}: Readonly<{ f: GlossaryModel; shortcutHint?: string | undefined }>): ReactElement {
   return (
     <>
       <div>
         <AiAssistButton
           busy={f.busy === 'ai'}
           disabled={f.aiTerm.length === 0 || f.busy !== null}
-          idleLabel="AI Assist"
+          idleLabel="Back Side"
           busyLabel="Generating..."
+          shortcutHint={!f.hasBack ? shortcutHint : undefined}
           onClick={f.runAi}
         />
       </div>
@@ -138,6 +160,13 @@ function GlossaryDefinitionFields({ f }: Readonly<{ f: GlossaryModel }>): ReactE
 
 export function GlossaryForm(props: NewCardFormProps): ReactElement {
   const f = useGlossaryForm(props);
+  const hint = props.submitShortcutHint;
+  const openTaxonomySettings =
+    props.onOpenSettings !== undefined
+      ? () => {
+          props.onOpenSettings?.('taxonomy');
+        }
+      : undefined;
   return (
     <CardFormShell
       formProps={props}
@@ -145,6 +174,8 @@ export function GlossaryForm(props: NewCardFormProps): ReactElement {
       error={f.error}
       busy={f.busy}
       onSubmit={f.submit}
+      onShortcutSubmit={f.shortcutSubmit}
+      saveShortcutHint={f.hasBack ? hint : undefined}
       onClear={f.reset}
     >
       <GlossaryTaxonomySelector
@@ -152,6 +183,7 @@ export function GlossaryForm(props: NewCardFormProps): ReactElement {
         selected={f.draft.tags}
         onChange={f.onTags}
         onReportResult={props.onReportResult}
+        onOpenSettings={openTaxonomySettings}
         disabled={f.busy !== null}
       />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -180,7 +212,7 @@ export function GlossaryForm(props: NewCardFormProps): ReactElement {
           onChange={f.onText('context')}
         />
       </FormField>
-      <GlossaryDefinitionFields f={f} />
+      <GlossaryDefinitionFields f={f} shortcutHint={hint} />
     </CardFormShell>
   );
 }

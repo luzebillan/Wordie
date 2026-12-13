@@ -7,7 +7,7 @@ import { createLogger } from '../../../shared/logger';
 import type { CardRow, ReviewLogRow } from './schema';
 
 const logger = createLogger('boundary/db/mappers');
-const STYLES = ['General', 'Formal', 'Informal', 'Academic', 'Spoken', 'Written'] as const;
+const STYLES = ['General', 'Formal', 'Informal'] as const;
 const CATEGORIES = ['Noun Phrase', 'Verb Phrase', 'Adjective Phrase', 'Sentence'] as const;
 const RATINGS = ['forgot', 'hard', 'good', 'easy'] as const;
 const str = z.string().min(1);

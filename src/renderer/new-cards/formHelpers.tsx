@@ -5,8 +5,7 @@ import type { CardKind, CreateCardInput } from '../../shared/contracts/cards';
 import type { DomainError } from '../../shared/contracts/errors';
 import type { Result } from '../../shared/contracts/result';
 import type { IpcClient } from '../boundary/ipc-client';
-import { CustomSelect, type SelectOption } from '../components/CustomSelect';
-import type { ToastKind } from '../shell/types';
+import type { SettingsTabId, ToastKind } from '../shell/types';
 import { useNewCardDrafts } from './draftStore';
 
 export type NewCardFormProps = Readonly<{
@@ -15,6 +14,8 @@ export type NewCardFormProps = Readonly<{
   onNotify: (kind: ToastKind, message: string) => void;
   onRefreshStats: () => Promise<void>;
   onQueryChange: (query: string) => void;
+  onOpenSettings?: ((tab?: SettingsTabId) => void) | undefined;
+  submitShortcutHint?: string;
   submitSignal: number;
   clearSignal: number;
 }>;
@@ -24,6 +25,8 @@ type ShellProps = Readonly<{
   error: string | null;
   busy: string | null;
   onSubmit: () => void;
+  onShortcutSubmit?: () => void;
+  saveShortcutHint?: string | undefined;
   onClear: () => void;
   children: ReactNode;
 }>;
@@ -43,8 +46,6 @@ export const FORM_ADD_BTN_CLS =
 export const FORM_REMOVE_BTN_CLS =
   'inline-flex items-center justify-center p-2 rounded-xl text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed shrink-0';
 
-const SELECT_TRIGGER_CLS =
-  'w-full inline-flex items-center justify-between gap-2 px-4 py-2.5 bg-gray-50 dark:bg-[#1f2028] border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-medium text-gray-800 dark:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600 focus:bg-white dark:focus:bg-[#1f2028] focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 outline-none transition-all shadow-2xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
 const AI_BTN_CLS =
   'inline-flex items-center gap-2 px-5 py-2.5 bg-purple-600 hover:bg-purple-700 dark:bg-purple-500 dark:hover:bg-purple-400 monochrome:bg-gray-800 monochrome:hover:bg-black dark:monochrome:bg-gray-100 dark:monochrome:hover:bg-white text-white dark:monochrome:text-gray-900 rounded-xl text-sm font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-md cursor-pointer shrink-0';
 const SAVE_BTN_CLS =
@@ -68,30 +69,50 @@ export function FormField(p: Readonly<{ label: string; children: ReactNode }>): 
   );
 }
 
-export function SelectField(
+const PILL_ACTIVE_CLS =
+  'bg-purple-600 text-white border-purple-600 shadow-xs monochrome:bg-gray-900 monochrome:border-gray-900 dark:monochrome:bg-gray-100 dark:monochrome:text-gray-900 dark:monochrome:border-gray-100';
+const PILL_IDLE_CLS =
+  'bg-white dark:bg-[#1f2028] text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-purple-300 dark:hover:border-purple-700 hover:text-purple-700 dark:hover:text-purple-300';
+
+export function PillRadioGroup<T extends string>(
   p: Readonly<{
     label: string;
-    value: string;
-    options: readonly SelectOption[];
-    placeholder?: string;
-    onChange: (value: string) => void;
+    value: T;
+    options: readonly T[];
+    disabled?: boolean;
+    onChange: (value: T) => void;
   }>,
 ): ReactElement {
-  const id = useId();
+  const labelId = useId();
   return (
-    <div className="block space-y-1.5">
-      <label htmlFor={id} className={FORM_LABEL_CLS}>
+    <div className="space-y-1.5">
+      <span id={labelId} className={FORM_LABEL_CLS}>
         {p.label}
-      </label>
-      <CustomSelect
-        id={id}
-        ariaLabel={p.label}
-        value={p.value}
-        options={p.options}
-        {...(p.placeholder !== undefined ? { placeholder: p.placeholder } : {})}
-        triggerClassName={SELECT_TRIGGER_CLS}
-        onChange={p.onChange}
-      />
+      </span>
+      <div
+        role="radiogroup"
+        aria-labelledby={labelId}
+        className="flex flex-wrap items-center gap-2"
+      >
+        {p.options.map((opt) => {
+          const checked = p.value === opt;
+          return (
+            <button
+              key={opt}
+              type="button"
+              role="radio"
+              aria-checked={checked}
+              disabled={p.disabled}
+              onClick={() => {
+                p.onChange(opt);
+              }}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${checked ? PILL_ACTIVE_CLS : PILL_IDLE_CLS}`}
+            >
+              {opt}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -100,11 +121,14 @@ export function AiAssistButton(
   p: Readonly<{
     busy: boolean;
     disabled: boolean;
-    idleLabel: string;
-    busyLabel: string;
+    idleLabel?: string;
+    busyLabel?: string;
+    shortcutHint?: string | undefined;
     onClick: () => void;
   }>,
 ): ReactElement {
+  const idle = p.idleLabel ?? 'Back Side';
+  const busyText = p.busyLabel ?? 'Generating...';
   return (
     <button type="button" className={AI_BTN_CLS} disabled={p.disabled} onClick={p.onClick}>
       {p.busy ? (
@@ -112,7 +136,10 @@ export function AiAssistButton(
       ) : (
         <Sparkles className="w-4 h-4" aria-hidden="true" />
       )}
-      {p.busy ? p.busyLabel : p.idleLabel}
+      <span>{p.busy ? busyText : idle}</span>
+      {!p.busy && p.shortcutHint !== undefined ? (
+        <span className="text-xs opacity-75 font-normal">({p.shortcutHint})</span>
+      ) : null}
     </button>
   );
 }
@@ -148,12 +175,13 @@ export function useCardFormRunner(kind: CardKind, props: NewCardFormProps) {
 
 export function CardFormShell(p: ShellProps): ReactElement {
   const { submitSignal: sub, clearSignal: clr } = p.formProps;
-  const ref = useRef({ onSubmit: p.onSubmit, onClear: p.onClear, s: sub, c: clr });
-  ref.current = { ...ref.current, onSubmit: p.onSubmit, onClear: p.onClear };
+  const shortcutSubmit = p.onShortcutSubmit ?? p.onSubmit;
+  const ref = useRef({ onShortcutSubmit: shortcutSubmit, onClear: p.onClear, s: sub, c: clr });
+  ref.current = { ...ref.current, onShortcutSubmit: shortcutSubmit, onClear: p.onClear };
   useEffect(() => {
     if (sub !== ref.current.s) {
       ref.current.s = sub;
-      ref.current.onSubmit();
+      ref.current.onShortcutSubmit();
     }
     if (clr !== ref.current.c) {
       ref.current.c = clr;
@@ -179,7 +207,10 @@ export function CardFormShell(p: ShellProps): ReactElement {
       <div className="flex items-center gap-3 pt-1">
         <button type="submit" className={SAVE_BTN_CLS} disabled={p.busy !== null}>
           <Save className="w-4 h-4" aria-hidden="true" />
-          {p.busy === 'save' ? 'Saving...' : 'Save Card'}
+          <span>{p.busy === 'save' ? 'Saving...' : 'Save Card'}</span>
+          {p.busy === null && p.saveShortcutHint !== undefined ? (
+            <span className="text-xs opacity-75 font-normal">({p.saveShortcutHint})</span>
+          ) : null}
         </button>
         <button
           type="button"

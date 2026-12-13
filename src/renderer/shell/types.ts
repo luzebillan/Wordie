@@ -5,6 +5,7 @@ import type { AppSettings } from '../../shared/contracts/settings';
 import type { IpcClient } from '../boundary/ipc-client';
 
 export type DashboardView = 'new-cards' | 'library' | 'revision' | 'practice';
+export type SettingsTabId = 'general' | 'api' | 'prompts' | 'shortcuts' | 'taxonomy' | 'data';
 export type SubmittedSearch = Readonly<{ query: string; seq: number }>;
 export type DashboardStats = IpcChannelMap['get-dashboard-stats']['res'];
 export type ToastKind = 'error' | 'info';
@@ -34,6 +35,7 @@ export type PageSlotProps = Readonly<{
   onNotify: (kind: ToastKind, message: string) => void;
   onRefreshStats: () => Promise<void>;
   onSettingsSaved?: (next: AppSettings) => void;
+  onOpenSettings?: (tab?: SettingsTabId) => void;
   drillCardId?: number | null;
   onStartDrill?: (cardId: number) => void;
   onClearDrill?: () => void;
@@ -47,6 +49,7 @@ export type SettingsSlotProps = Readonly<{
   onReportResult: <T>(result: Result<T>) => void;
   onNotify: (kind: ToastKind, message: string) => void;
   onRefreshStats?: () => Promise<void>;
+  initialTab?: SettingsTabId;
 }>;
 
 export const DEGRADED_MESSAGES: Readonly<Record<DegradedReason, string>> = {

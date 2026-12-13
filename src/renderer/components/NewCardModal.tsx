@@ -17,7 +17,7 @@ import {
   FORM_INPUT_CLS,
   FORM_TEXTAREA_CLS,
   FormField,
-  SelectField,
+  PillRadioGroup,
 } from '../new-cards/formHelpers';
 
 type FormModel = ReturnType<typeof useNewCardModalForm>;
@@ -79,24 +79,23 @@ function NewCardForm({ f }: Readonly<{ f: FormModel }>): ReactElement {
           onChange={f.onText('context')}
         />
       </FormField>
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <PillRadioGroup
+        label="Register style"
+        value={f.values.style}
+        options={REGISTER_STYLES}
+        disabled={f.busy !== null}
+        onChange={f.onStyle}
+      />
+      <div>
         <AiAssistButton
           busy={f.busy === 'ai'}
           disabled={f.values.expression.trim().length === 0 || f.busy !== null}
-          idleLabel="AI Fill"
+          idleLabel="Back Side"
           busyLabel="Generating..."
           onClick={() => {
             void f.onAiFill();
           }}
         />
-        <div className="min-w-[180px] flex-1 max-w-xs">
-          <SelectField
-            label="Register style"
-            value={f.values.style}
-            options={REGISTER_STYLES.map((item) => ({ value: item, label: item }))}
-            onChange={f.onStyle}
-          />
-        </div>
       </div>
       <BackFields f={f} />
       <div className="flex justify-end pt-3 border-t border-gray-100 dark:border-gray-800/80">

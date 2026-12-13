@@ -102,6 +102,7 @@ const CHANNEL_SCHEMAS = {
   }),
   'get-orphaned-glossary-tags': empty,
   'batch-migrate-glossary-tags': obj({ mappings: z.array(obj({ from: tag, to: tag.nullable() })) }),
+  'restore-default-taxonomy': empty,
   'export-data': obj({ destinationPath: optReq }).optional(),
   'import-data': obj({ archivePath: req }),
   'pick-file': obj({ mode: pickModes, defaultPath: optReq }),

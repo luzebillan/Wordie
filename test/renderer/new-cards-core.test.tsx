@@ -204,9 +204,9 @@ describe('NEW-1 & NEW-2: tabs, shortcuts, and UsefulExpressionsForm', () => {
     const expr = screen.getByLabelText<HTMLInputElement>('Expression');
     fill('Expression', 'break new ground');
     fill('Context (optional)', 'research');
-    click('AI Assist');
+    fireEvent.keyDown(expr, { key: 'Enter', ctrlKey: true });
     expect(await screen.findByDisplayValue('Do something innovative')).toBeTruthy();
-    expect(screen.getByLabelText('Register style').textContent).toBe('Formal');
+    expect(screen.getByRole('radio', { name: 'Formal' }).getAttribute('aria-checked')).toBe('true');
     fireEvent.keyDown(expr, { key: 'l', ctrlKey: true });
     expect(expr.value).toBe('');
     fill('Expression', 'cut corners');
@@ -231,17 +231,16 @@ describe('NEW-1 & NEW-2: tabs, shortcuts, and UsefulExpressionsForm', () => {
     });
     const h2 = await openNewCards({ genExpr: fail });
     fill('Expression', 'hand in hand');
-    click('AI Assist');
+    fireEvent.click(screen.getByRole('button', { name: /^Back Side/ }));
     expect((await findId('new-card-form-error')).textContent).toContain('LLM_UNREACHABLE');
     fill('Definition', 'Linked');
-    fireEvent.click(screen.getByLabelText('Register style'));
-    fireEvent.click(screen.getByRole('option', { name: 'Written' }));
-    click('Save Card');
+    fireEvent.click(screen.getByRole('radio', { name: 'Informal' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save Card/ }));
     const manualCard = {
       kind: 'useful_expression',
       expression: 'hand in hand',
       definition: 'Linked',
-      style: 'Written',
+      style: 'Informal',
     };
     await expectCreated(h2.calls, manualCard);
   });
@@ -269,7 +268,7 @@ describe('DW-1..2 & NEW-3..4: DailyWordsForm and FuzzyMatchList', () => {
     expect(bumped).toEqual([inc('encounterCount'), inc('manualReviewCount'), inc('useCount')]);
     altTab('2');
     fill('Chinese concept prompt', '通勤');
-    click('AI Assist');
+    fireEvent.click(screen.getByRole('button', { name: /^Back Side/ }));
     expect(await screen.findByDisplayValue('commute')).toBeTruthy();
     expect(screen.getByText('Daily trip')).toBeTruthy();
     click('Add Candidate');
@@ -278,12 +277,15 @@ describe('DW-1..2 & NEW-3..4: DailyWordsForm and FuzzyMatchList', () => {
     fill('Local image path', 'C:\\photos\\train.png');
     click('Upload Local Image');
     expect((await findId('daily-word-image')).textContent).toContain('deadbeef.png');
+    expect(
+      screen.getByAltText<HTMLImageElement>('Daily word visual').getAttribute('src'),
+    ).toContain('local-asset://');
     click('Clear Image');
     expect(screen.queryByTestId('daily-word-image')).toBeNull();
     fill('Remote image URL', 'https://example.com/train.webp');
     click('Download Image');
     expect((await findId('daily-word-image')).textContent).toContain('cafebabe.webp');
-    click('Save Card');
+    fireEvent.click(screen.getByRole('button', { name: /^Save Card/ }));
     const dailyCard = {
       kind: 'daily_word',
       promptZh: '通勤',
@@ -339,7 +341,7 @@ describe('NEW-5: draft persistence across tabs, views, and in-flight AI requests
     expect(byId('nav-new-cards-draft-dot')).toBeTruthy();
 
     altTab('2');
-    click('Save Card');
+    fireEvent.click(screen.getByRole('button', { name: /^Save Card/ }));
     await expectCreated(calls, {
       kind: 'daily_word',
       promptZh: '通勤',
@@ -358,7 +360,7 @@ describe('NEW-5: draft persistence across tabs, views, and in-flight AI requests
     );
     await openNewCards({ genExprPromise });
     fill('Expression', 'break new ground');
-    click('AI Assist');
+    fireEvent.click(screen.getByRole('button', { name: /^Back Side/ }));
     expect(screen.getByRole('button', { name: 'Generating...' }).hasAttribute('disabled')).toBe(
       true,
     );
@@ -381,6 +383,6 @@ describe('NEW-5: draft persistence across tabs, views, and in-flight AI requests
     await Promise.resolve();
     click('New Cards');
     expect(await screen.findByDisplayValue('Innovate meaningfully')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'AI Assist' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Back Side' })).toBeTruthy();
   });
 });

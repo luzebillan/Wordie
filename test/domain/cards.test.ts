@@ -21,7 +21,7 @@ import type { Result } from '../../src/shared/contracts/result';
 
 const IMG = 'img_1700000000000_0123abcd.png';
 const LP = 'zh-en' as const;
-const STYLES = ['General', 'Formal', 'Informal', 'Academic', 'Spoken', 'Written'] as const;
+const STYLES = ['General', 'Formal', 'Informal'] as const;
 const CATS = ['Noun Phrase', 'Verb Phrase', 'Adjective Phrase', 'Sentence'] as const;
 const USEFUL = {
   kind: 'useful_expression' as const,
@@ -106,12 +106,12 @@ describe('validateCreateCardInput common rules', () => {
 });
 
 describe('validateCreateCardInput useful_expression', () => {
-  it('trims fields, defaults examples, omits blank nuance, and accepts all six styles', () => {
+  it('trims fields, defaults examples, omits blank nuance, and accepts all three styles', () => {
     const empty: readonly string[] = [];
     const base = { ...USEFUL, languagePair: LP, meaning: 'glow', examples: empty };
     const pad = { expression: ' amber ', definition: ' glow ', nuance: ' note ' };
-    const full = parseOk({ ...USEFUL, ...pad, examples: [' A. ', ' B. '], style: 'Academic' });
-    const want = { ...base, nuance: 'note', examples: ['A.', 'B.'], style: 'Academic' };
+    const full = parseOk({ ...USEFUL, ...pad, examples: [' A. ', ' B. '], style: 'Formal' });
+    const want = { ...base, nuance: 'note', examples: ['A.', 'B.'], style: 'Formal' };
     expect(full).toStrictEqual(want);
     for (const style of STYLES) {
       const s: RegisterStyle = style;
@@ -124,7 +124,7 @@ describe('validateCreateCardInput useful_expression', () => {
     const bad = badFields(USEFUL, {
       expression: ['', '   ', 'a\nb', 'a\rb'],
       definition: ['', ' \t '],
-      style: ['Slang'],
+      style: ['Slang', 'Academic', 'Spoken', 'Written'],
       examples: [['ok', '   '], ['']],
     });
     expect(allInvalid(bad)).toBe(true);

@@ -89,3 +89,8 @@ export async function batchMigrateGlossaryTags(db: DbHandle, input: BatchIn): Re
   const p = parse(batchSch, input);
   return p.ok ? Repo.batchMigrateGlossaryTags(db, p.value.mappings) : p;
 }
+export const seedDefaultTaxonomyIfNeeded = (
+  db: DbHandle,
+): Res<Readonly<{ seeded: boolean; addedCount: number }>> => Repo.seedDefaultTaxonomyIfNeeded(db);
+export const restoreDefaultTaxonomy = (db: DbHandle): Res<Readonly<{ addedCount: number }>> =>
+  Repo.restoreDefaultTaxonomy(db);

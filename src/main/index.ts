@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BrowserWindow, app, ipcMain } from 'electron';
+import { BrowserWindow, app, ipcMain, protocol } from 'electron';
 import type { UpdaterEvent } from '../shared/contracts/ipc';
 import { createLogger } from '../shared/logger/index';
 import { inspectDatabaseFile, openDatabase, type DbHandle } from './boundary/db/connection';
@@ -15,9 +15,26 @@ import {
   type WindowControlTarget,
 } from './boundary/ipc-handlers';
 import { createElectronFilePicker } from './boundary/ipc-handlers/file-picker';
+import {
+  LOCAL_ASSET_SCHEME,
+  createLocalAssetResponse,
+} from './boundary/fs-archive/local-asset-protocol';
 import { handleUpdaterControl } from './boundary/updater';
 import { getSettings } from './services/settings-service';
+import { seedDefaultTaxonomyIfNeeded } from './services/taxonomy-service';
 import { createStartupUpgradeController } from './startup-upgrade';
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: LOCAL_ASSET_SCHEME,
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      bypassCSP: true,
+    },
+  },
+]);
 
 const logger = createLogger('main');
 const currentDir = dirname(fileURLToPath(import.meta.url));
@@ -211,6 +228,10 @@ async function bootstrap(): Promise<void> {
   await app.whenReady();
   const userDataDir = app.getPath('userData');
   mkdirSync(userDataDir, { recursive: true });
+  const imagesDir = join(userDataDir, 'images');
+  protocol.handle(LOCAL_ASSET_SCHEME, (request) =>
+    createLocalAssetResponse(imagesDir, request.url),
+  );
   const dbPath = join(userDataDir, 'wordie.sqlite');
   const embedder = buildEmbedderOptions(userDataDir);
   const inspected = inspectDatabaseFile(dbPath);
@@ -227,7 +248,14 @@ async function bootstrap(): Promise<void> {
       userDataDir,
       embedBatch: (texts) => defaultEmbedBatch(texts, embedder),
       onReady: (upgradedDb) => {
-        mountFullIpc(userDataDir, upgradedDb, embedder, controller);
+        void seedDefaultTaxonomyIfNeeded(upgradedDb).then((seedRes) => {
+          if (!seedRes.ok) {
+            logger.warn('Failed to seed default taxonomy after v2 upgrade', {
+              error: seedRes.error,
+            });
+          }
+          mountFullIpc(userDataDir, upgradedDb, embedder, controller);
+        });
       },
     });
     disposeIpc = registerStartupUpgradeHandlers(ipcMain, {
@@ -245,6 +273,10 @@ async function bootstrap(): Promise<void> {
     logger.error('Failed to open SQLite database on startup', { dbPath, error: dbRes.error });
     app.exit(1);
     return;
+  }
+  const seedRes = await seedDefaultTaxonomyIfNeeded(dbRes.value);
+  if (!seedRes.ok) {
+    logger.warn('Failed to seed default taxonomy on startup', { error: seedRes.error });
   }
   mountFullIpc(userDataDir, dbRes.value, embedder);
   logger.info('Main process initialized', { userDataDir });

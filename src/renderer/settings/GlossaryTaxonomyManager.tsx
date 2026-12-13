@@ -168,17 +168,30 @@ export function GlossaryTaxonomyManager(props: TaxonomyManagerProps): ReactEleme
           <FolderTree className="w-4 h-4 text-purple-600 dark:text-purple-400" aria-hidden="true" />
           <h3 className="text-sm font-bold text-gray-900 dark:text-white m-0">Glossary Taxonomy</h3>
         </div>
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => {
-            void manager.refresh();
-          }}
-          className={SETTINGS_SECONDARY_BTN_CLS}
-        >
-          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>{manager.loading ? 'Loading...' : 'Refresh'}</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => {
+              void manager.restoreDefaults();
+            }}
+            className={SETTINGS_SECONDARY_BTN_CLS}
+          >
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Restore Defaults</span>
+          </button>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => {
+              void manager.refresh();
+            }}
+            className={SETTINGS_SECONDARY_BTN_CLS}
+          >
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{manager.loading ? 'Loading...' : 'Refresh'}</span>
+          </button>
+        </div>
       </div>
       {manager.errorText !== null ? (
         <div className={SETTINGS_ALERT_CLS} role="alert" data-testid="taxonomy-error">

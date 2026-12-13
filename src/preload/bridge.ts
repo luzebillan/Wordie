@@ -53,6 +53,7 @@ const ALLOWED_CHANNEL_MAP: Readonly<Record<IpcChannel, true>> = {
   'migrate-glossary-field': true,
   'get-orphaned-glossary-tags': true,
   'batch-migrate-glossary-tags': true,
+  'restore-default-taxonomy': true,
   'export-data': true,
   'import-data': true,
   'pick-file': true,

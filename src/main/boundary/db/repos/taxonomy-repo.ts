@@ -1,6 +1,7 @@
 import { sql } from 'kysely';
 import type { TaxonomyTag } from '../../../../shared/contracts/cards';
 import { err, ok, type Result } from '../../../../shared/contracts/result';
+import { DEFAULT_TAXONOMY_ENTRIES } from '../../../../shared/contracts/taxonomy';
 import type { DbHandle, DbTransaction } from '../connection';
 import { toDbError } from '../migrations';
 import { syncCardsFts } from './cards-repo';
@@ -210,3 +211,56 @@ export const batchMigrateGlossaryTags = async (
     for (const m of normalized) await remapTagInTx(trx, m.from, m.to, affected);
   });
 };
+
+const TAXONOMY_SEEDED_KEY = 'taxonomy_seeded';
+
+const insertDefaultTaxonomyInTx = async (trx: DbTransaction): Promise<number> => {
+  const before = await trx
+    .selectFrom('taxonomy_fields')
+    .select(sql<number>`COUNT(*)`.as('count'))
+    .executeTakeFirstOrThrow();
+  await trx
+    .insertInto('taxonomy_fields')
+    .values(
+      DEFAULT_TAXONOMY_ENTRIES.map(({ domain, field, sortOrder }) => ({
+        domain,
+        field,
+        sort_order: sortOrder,
+      })),
+    )
+    .onConflict((o) => o.columns(['domain', 'field']).doNothing())
+    .execute();
+  await trx
+    .insertInto('db_meta')
+    .values({ key: TAXONOMY_SEEDED_KEY, value: '1' })
+    .onConflict((o) => o.column('key').doUpdateSet({ value: '1' }))
+    .execute();
+  const after = await trx
+    .selectFrom('taxonomy_fields')
+    .select(sql<number>`COUNT(*)`.as('count'))
+    .executeTakeFirstOrThrow();
+  return after.count - before.count;
+};
+
+export const seedDefaultTaxonomyIfNeeded = async (
+  db: DbHandle,
+): Res<Readonly<{ seeded: boolean; addedCount: number }>> =>
+  db.runTransaction<Readonly<{ seeded: boolean; addedCount: number }>>(
+    'seed_default_taxonomy',
+    async (trx) => {
+      const marker = await trx
+        .selectFrom('db_meta')
+        .select('value')
+        .where('key', '=', TAXONOMY_SEEDED_KEY)
+        .executeTakeFirst();
+      if (marker?.value === '1') return ok({ seeded: false, addedCount: 0 });
+      const addedCount = await insertDefaultTaxonomyInTx(trx);
+      return ok({ seeded: true, addedCount });
+    },
+  );
+
+export const restoreDefaultTaxonomy = async (db: DbHandle): Res<Readonly<{ addedCount: number }>> =>
+  db.runTransaction('restore_default_taxonomy', async (trx) => {
+    const addedCount = await insertDefaultTaxonomyInTx(trx);
+    return ok({ addedCount });
+  });

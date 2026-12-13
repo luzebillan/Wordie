@@ -7,7 +7,7 @@ Rules:
 1. "definition": write a concise, clear English definition for the expression as used in context. Do not define it circularly by reusing the expression itself.
 2. "nuance" (optional): add a brief note on register, tone, typical collocations, or subtle usage distinctions; omit if no extra note is needed.
 3. "examples": provide 1 to 3 natural, contemporary English example sentences demonstrating authentic usage (1 to 4 allowed).
-4. "style": choose exactly one register label from: General, Formal, Informal, Academic, Spoken, Written.
+4. "style": choose exactly one register label from: General, Formal, Informal.
 
 Output raw JSON only, starting with { and ending with }, with NO markdown code fences or backticks:
-{"definition":"...","nuance":"...","examples":["..."],"style":"General|Formal|Informal|Academic|Spoken|Written"}
+{"definition":"...","nuance":"...","examples":["..."],"style":"General|Formal|Informal"}

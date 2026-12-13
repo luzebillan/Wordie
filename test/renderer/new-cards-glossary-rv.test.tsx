@@ -192,21 +192,20 @@ describe('GLOS-2: TaxonomyTagBadge and GlossaryTaxonomySelector', () => {
     expect(screen.getByText('Tech / AI').tagName).toBe('SPAN');
     cleanup();
     const { calls } = await openTab('3', { failFirstUpsert: true });
-    const markets = await btn('Finance / Markets (3)');
+    const markets = await btn('Markets');
     expect(pressed(markets)).toBe('false');
     fireEvent.click(markets);
     expect(pressed(markets)).toBe('true');
-    fireEvent.click(markets);
+    expect(screen.getByText('Finance / Markets')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Finance / Markets' }));
     expect(pressed(markets)).toBe('false');
-    click('Add Tag');
-    expect(errText('taxonomy-selector-error')).toContain('required');
-    expect(calls.filter((c) => c.channel === 'upsert-taxonomy-field')).toHaveLength(0);
-    fill('New taxonomy domain', 'Finance');
-    fill('New taxonomy field', 'Credit');
-    click('Add Tag');
+    click('Field');
+    const newField = screen.getByLabelText('New taxonomy field');
+    fireEvent.change(newField, { target: { value: 'Credit' } });
+    fireEvent.keyDown(newField, { key: 'Enter' });
     expect(await findErr('taxonomy-selector-error')).toContain('[DB_ERROR] Failed');
-    click('Add Tag');
-    expect(pressed(await btn('Finance / Credit (0)'))).toBe('true');
+    fireEvent.keyDown(newField, { key: 'Enter' });
+    expect(pressed(await btn('Credit'))).toBe('true');
     const p = { domain: 'Finance', field: 'Credit' };
     expect(calls).toContainEqual({ channel: 'upsert-taxonomy-field', payload: p });
   });
@@ -215,16 +214,16 @@ describe('GLOS-2: TaxonomyTagBadge and GlossaryTaxonomySelector', () => {
 describe('GLOS-1: GlossaryForm AI assist, validation, shortcuts, and LLM error survival', () => {
   it('AI-fills, validates, syncs FuzzyMatchList, saves/clears, and survives LLM error', async () => {
     const { calls } = await openTab('3');
-    await btn('Finance / Markets (3)');
+    await btn('Markets');
     fill('Chinese term', '量化宽松');
     fill('Context (optional)', 'macro');
-    click('AI Assist');
+    fireEvent.click(screen.getByRole('button', { name: /^Back Side/ }));
     expect(await screen.findByDisplayValue('QE')).toBeTruthy();
-    const aiTag = screen.getByRole('button', { name: 'Finance / Policy' });
+    const aiTag = screen.getByRole('button', { name: 'Policy' });
     expect(pressed(aiTag)).toBe('true');
     expect(await screen.findByText('match')).toBeTruthy();
     fireEvent.click(aiTag);
-    click('Save Card');
+    fireEvent.click(screen.getByRole('button', { name: /^Save Card/ }));
     expect(errText()).toContain('taxonomy tag');
     fireEvent.click(aiTag);
     const termEn = screen.getByLabelText<HTMLInputElement>('English term');
@@ -236,15 +235,17 @@ describe('GLOS-1: GlossaryForm AI assist, validation, shortcuts, and LLM error s
     expect(termEn.value).toBe('');
     cleanup();
     const h2 = await openTab('3', { failLlm: true });
-    const law = await btn('Law / IP (1)');
+    await btn('Markets');
+    pick('Category', 'Law');
+    const law = await btn('IP');
     fill('English term', 'patent');
-    click('AI Assist');
+    fireEvent.click(screen.getByRole('button', { name: /^Back Side/ }));
     expect(await findErr()).toContain('LLM_UNREACHABLE');
     fill('Chinese term', '专利');
     fill('Chinese definition', '排他权');
     fill('English definition', 'Exclusive right');
     fireEvent.click(law);
-    click('Save Card');
+    fireEvent.click(screen.getByRole('button', { name: /^Save Card/ }));
     await created(h2.calls, glos('专利', 'patent', '排他权', 'Exclusive right', 'Law', 'IP'));
   });
 });
@@ -252,18 +253,23 @@ describe('GLOS-1: GlossaryForm AI assist, validation, shortcuts, and LLM error s
 describe('RV-1 & RV-2: ReadyVersionsForm and FuzzyMatchList sync', () => {
   it('AI-drafts pairs, edits discrete items, validates, syncs FuzzyMatchList, saves/clears', async () => {
     const { calls } = await openTab('4');
-    click('Save Card');
+    fireEvent.click(screen.getByRole('button', { name: /^Save Card/ }));
     expect(errText()).toContain('Chinese source');
+    expect(screen.getByRole('radio', { name: 'Noun Phrase' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
     const src = screen.getByLabelText<HTMLTextAreaElement>('Chinese source');
     fill('Chinese source', '循序渐进');
-    click('AI Pair Draft');
+    fireEvent.click(screen.getByRole('button', { name: /^Back Side/ }));
     expect(await screen.findByDisplayValue('step by step')).toBeTruthy();
-    expect(screen.getByLabelText('Syntactic category').textContent).toBe('Verb Phrase');
+    expect(screen.getByRole('radio', { name: 'Verb Phrase' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
     expect(await screen.findByText('match')).toBeTruthy();
     click('Add Translation');
     fill('Translation 3', 'bit by bit');
     click('Remove translation 2');
-    pick('Syntactic category', 'Adjective Phrase');
+    fireEvent.click(screen.getByRole('radio', { name: 'Adjective Phrase' }));
     ctrl(src, 'Enter');
     await created(calls, rv('循序渐进', ['step by step', 'bit by bit'], 'Adjective Phrase'));
     expect(src.value).toBe('');
@@ -271,21 +277,18 @@ describe('RV-1 & RV-2: ReadyVersionsForm and FuzzyMatchList sync', () => {
     fill('Translation 1', 'keep it up');
     click('Add Translation');
     fill('Translation 2', 'Keep It Up');
-    click('Save Card');
+    fireEvent.click(screen.getByRole('button', { name: /^Save Card/ }));
     expect(errText()).toContain('distinct');
-    click('Remove translation 2');
-    click('Save Card');
-    expect(errText()).toContain('Syntactic category');
     ctrl(src, 'l');
     expect(src.value).toBe('');
     cleanup();
     const h2 = await openTab('4', { failLlm: true });
     fill('Chinese source', '一目了然');
-    click('AI Pair Draft');
+    fireEvent.click(screen.getByRole('button', { name: /^Back Side/ }));
     expect(await findErr()).toContain('LLM_UNREACHABLE');
     fill('Translation 1', 'clear at a glance');
-    pick('Syntactic category', 'Sentence');
-    click('Save Card');
+    fireEvent.click(screen.getByRole('radio', { name: 'Sentence' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save Card/ }));
     await created(h2.calls, rv('一目了然', ['clear at a glance'], 'Sentence'));
   });
 });

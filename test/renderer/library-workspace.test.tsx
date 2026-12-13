@@ -57,7 +57,7 @@ const SEED: readonly CardEntity[] = [
     meaning: 'Open a dialogue',
     definition: 'Open a dialogue',
     examples: ['Sample.'],
-    style: 'Spoken' as const,
+    style: 'Informal' as const,
   }),
   CARD_DW,
   mk(3, 2, {

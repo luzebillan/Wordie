@@ -116,3 +116,20 @@ export async function invokeBatchMigrateOrphans(
   ctx.onNotify('info', `Processed orphan tags (${String(res.value.updatedCards)} cards updated).`);
   return null;
 }
+
+export async function invokeRestoreDefaultTaxonomy(
+  ctx: TaxonomyActionContext,
+): Promise<string | null> {
+  const res = await ctx.client.invoke('restore-default-taxonomy');
+  if (!ctx.isMounted()) return null;
+  ctx.onReportResult(res);
+  if (!res.ok) return formatSettingsError(res.error);
+  const count = res.value.addedCount;
+  ctx.onNotify(
+    'info',
+    count > 0
+      ? `Restored ${String(count)} default taxonomy fields.`
+      : 'All default taxonomy fields are already present.',
+  );
+  return null;
+}

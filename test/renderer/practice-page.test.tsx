@@ -87,7 +87,7 @@ const ALPHA_CARD: UsefulExpressionCard = {
   definition: 'To start talks smoothly',
   nuance: 'Friendly',
   examples: ['Sample usage.'],
-  style: 'Spoken',
+  style: 'Informal',
 };
 const K = { total: 1, due: 1, reviewedToday: 0 };
 const STATS: DashboardStats = {
@@ -276,7 +276,7 @@ describe('PRAC-1..4 & workspaceRouter: Companion modes, milestone, shortcuts, Ne
     expect(queryId('pure-listener-result')).toBeNull();
     fireEvent.keyDown(window, { key: 'n', ctrlKey: true });
     fireEvent.change(screen.getByLabelText('Expression'), { target: { value: 'alpha idiom' } });
-    clickBtn('AI Fill');
+    clickBtn('Back Side');
     expect(await screen.findByDisplayValue('Generated def')).toBeTruthy();
     clickBtn('Save Card');
     await waitFor(() => {

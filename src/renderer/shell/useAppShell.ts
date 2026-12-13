@@ -8,6 +8,7 @@ import { matchGlobalShortcut, type GlobalShortcutId } from './shortcuts';
 import type {
   DashboardStats,
   DashboardView,
+  SettingsTabId,
   SubmittedSearch,
   ToastItem,
   ToastKind,
@@ -242,6 +243,7 @@ export function useAppShell(client: IpcClient) {
   const { openSearchInLibrary, ...nav } = useViewNav();
   const [searchQuery, setSearchQuery] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTabId>('general');
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const notes = useNotifications();
   const boot = useBootAndEvents(client, notes.reportResult, notes.notify);
@@ -273,6 +275,7 @@ export function useAppShell(client: IpcClient) {
     ...nav,
     searchQuery,
     settingsOpen,
+    settingsInitialTab,
     searchInputRef,
     setSearchQuery,
     submitSearch: (q: string) => {
@@ -282,11 +285,17 @@ export function useAppShell(client: IpcClient) {
     dismissSplash: () => {
       boot.setShowSplash(false);
     },
+    openSettings: (tab: SettingsTabId = 'general') => {
+      setSettingsInitialTab(tab);
+      setSettingsOpen(true);
+    },
     toggleSettings: () => {
+      setSettingsInitialTab('general');
       setSettingsOpen((open) => !open);
     },
     closeSettings: () => {
       setSettingsOpen(false);
+      setSettingsInitialTab('general');
     },
   };
 }

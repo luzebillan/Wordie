@@ -9,20 +9,12 @@ import {
   FORM_TEXTAREA_CLS,
   FormField,
   joinQuery,
-  SelectField,
+  PillRadioGroup,
   useCardFormRunner,
 } from './formHelpers';
 import type { NewCardFormProps } from './formHelpers';
 
-const STYLES: readonly RegisterStyle[] = [
-  'General',
-  'Formal',
-  'Informal',
-  'Academic',
-  'Spoken',
-  'Written',
-];
-const toStyle = (raw: string): RegisterStyle | null => STYLES.find((s) => s === raw) ?? null;
+const STYLES: readonly RegisterStyle[] = ['General', 'Formal', 'Informal'];
 
 function buildPayload(d: UsefulExpressionDraft): CreateCardInput {
   const examples = d.examplesText
@@ -57,9 +49,8 @@ function useExpressionForm(props: NewCardFormProps) {
     (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       setDraft((p) => ({ ...p, [f]: e.target.value }));
     };
-  const onStyle = (raw: string) => {
-    const parsed = toStyle(raw);
-    if (parsed !== null) setDraft((p) => ({ ...p, style: parsed }));
+  const onStyle = (style: RegisterStyle) => {
+    setDraft((p) => ({ ...p, style }));
   };
   const reset = () => {
     resetDraft('useful_expression');
@@ -90,7 +81,13 @@ function useExpressionForm(props: NewCardFormProps) {
       setError('Expression and definition are required.');
     else saveCard(buildPayload(draft), reset);
   };
-  return { draft, busy, error, onText, onStyle, reset, runAi, submit };
+  const hasBack = draft.definition.trim().length > 0;
+  const shortcutSubmit = () => {
+    if (busy !== null) return;
+    if (!hasBack && draft.expression.trim().length > 0) runAi();
+    else submit();
+  };
+  return { draft, busy, error, hasBack, onText, onStyle, reset, runAi, submit, shortcutSubmit };
 }
 
 type ExpressionModel = ReturnType<typeof useExpressionForm>;
@@ -130,6 +127,7 @@ function ExpressionBackFields({ f }: Readonly<{ f: ExpressionModel }>): ReactEle
 
 export function UsefulExpressionsForm(props: NewCardFormProps): ReactElement {
   const f = useExpressionForm(props);
+  const hint = props.submitShortcutHint;
   return (
     <CardFormShell
       formProps={props}
@@ -137,6 +135,8 @@ export function UsefulExpressionsForm(props: NewCardFormProps): ReactElement {
       error={f.error}
       busy={f.busy}
       onSubmit={f.submit}
+      onShortcutSubmit={f.shortcutSubmit}
+      saveShortcutHint={f.hasBack ? hint : undefined}
       onClear={f.reset}
     >
       <FormField label="Expression">
@@ -155,22 +155,22 @@ export function UsefulExpressionsForm(props: NewCardFormProps): ReactElement {
           onChange={f.onText('context')}
         />
       </FormField>
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <PillRadioGroup
+        label="Register style"
+        value={f.draft.style}
+        options={STYLES}
+        disabled={f.busy !== null}
+        onChange={f.onStyle}
+      />
+      <div>
         <AiAssistButton
           busy={f.busy === 'ai'}
           disabled={f.draft.expression.trim().length === 0 || f.busy !== null}
-          idleLabel="AI Assist"
+          idleLabel="Back Side"
           busyLabel="Generating..."
+          shortcutHint={!f.hasBack ? hint : undefined}
           onClick={f.runAi}
         />
-        <div className="min-w-[180px] flex-1 max-w-xs">
-          <SelectField
-            label="Register style"
-            value={f.draft.style}
-            options={STYLES.map((s) => ({ value: s, label: s }))}
-            onChange={f.onStyle}
-          />
-        </div>
       </div>
       <ExpressionBackFields f={f} />
     </CardFormShell>

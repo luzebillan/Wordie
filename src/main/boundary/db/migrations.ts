@@ -28,7 +28,7 @@ export type DatabaseInspection =
 const DB_META_DDL =
   'CREATE TABLE IF NOT EXISTS db_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);';
 const INIT_SQL = [
-  "CREATE TABLE cards (id INTEGER PRIMARY KEY AUTOINCREMENT, language_pair TEXT NOT NULL DEFAULT 'zh-en', kind TEXT NOT NULL CHECK (kind IN ('useful_expression', 'daily_word', 'glossary', 'ready_version')), expression TEXT NOT NULL, meaning TEXT NOT NULL, payload_json TEXT NOT NULL, style TEXT CHECK (style IS NULL OR style IN ('General', 'Formal', 'Informal', 'Academic', 'Spoken', 'Written')), syntactic_category TEXT CHECK (syntactic_category IS NULL OR syntactic_category IN ('Noun Phrase', 'Verb Phrase', 'Adjective Phrase', 'Sentence')), image_filename TEXT CHECK (image_filename IS NULL OR image_filename GLOB 'img_[0-9]*_*.*'), encounter_count INTEGER NOT NULL DEFAULT 0 CHECK (encounter_count >= 0), use_count INTEGER NOT NULL DEFAULT 0 CHECK (use_count >= 0), manual_review_count INTEGER NOT NULL DEFAULT 0 CHECK (manual_review_count >= 0), state INTEGER NOT NULL DEFAULT 0 CHECK (state IN (0, 1, 2, 3)), repetitions INTEGER NOT NULL DEFAULT 0 CHECK (repetitions >= 0), interval_days INTEGER NOT NULL DEFAULT 0 CHECK (interval_days >= 0), ease_factor REAL NOT NULL DEFAULT 2.5 CHECK (ease_factor >= 1.3), lapses INTEGER NOT NULL DEFAULT 0 CHECK (lapses >= 0), next_review_date TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, embedding_blob BLOB NOT NULL CHECK (length(embedding_blob) = 1536));",
+  "CREATE TABLE cards (id INTEGER PRIMARY KEY AUTOINCREMENT, language_pair TEXT NOT NULL DEFAULT 'zh-en', kind TEXT NOT NULL CHECK (kind IN ('useful_expression', 'daily_word', 'glossary', 'ready_version')), expression TEXT NOT NULL, meaning TEXT NOT NULL, payload_json TEXT NOT NULL, style TEXT CHECK (style IS NULL OR style IN ('General', 'Formal', 'Informal')), syntactic_category TEXT CHECK (syntactic_category IS NULL OR syntactic_category IN ('Noun Phrase', 'Verb Phrase', 'Adjective Phrase', 'Sentence')), image_filename TEXT CHECK (image_filename IS NULL OR image_filename GLOB 'img_[0-9]*_*.*'), encounter_count INTEGER NOT NULL DEFAULT 0 CHECK (encounter_count >= 0), use_count INTEGER NOT NULL DEFAULT 0 CHECK (use_count >= 0), manual_review_count INTEGER NOT NULL DEFAULT 0 CHECK (manual_review_count >= 0), state INTEGER NOT NULL DEFAULT 0 CHECK (state IN (0, 1, 2, 3)), repetitions INTEGER NOT NULL DEFAULT 0 CHECK (repetitions >= 0), interval_days INTEGER NOT NULL DEFAULT 0 CHECK (interval_days >= 0), ease_factor REAL NOT NULL DEFAULT 2.5 CHECK (ease_factor >= 1.3), lapses INTEGER NOT NULL DEFAULT 0 CHECK (lapses >= 0), next_review_date TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, embedding_blob BLOB NOT NULL CHECK (length(embedding_blob) = 1536));",
   'CREATE INDEX idx_cards_kind_state_due ON cards (kind, state, next_review_date); CREATE INDEX idx_cards_next_review ON cards (next_review_date);',
   'CREATE TABLE taxonomy_fields (domain TEXT NOT NULL, field TEXT NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (domain, field));',
   'CREATE TABLE card_tags (card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE, domain TEXT NOT NULL, field TEXT NOT NULL, PRIMARY KEY (card_id, domain, field), FOREIGN KEY (domain, field) REFERENCES taxonomy_fields(domain, field) ON UPDATE CASCADE ON DELETE CASCADE); CREATE INDEX idx_card_tags_domain_field ON card_tags (domain, field);',
@@ -140,6 +140,43 @@ const applyPendingMigrations = (
   return { fromVersion, toVersion, applied };
 };
 
+const LEGACY_STYLE_MAP: Readonly<Record<string, 'Formal' | 'Informal'>> = {
+  Academic: 'Formal',
+  Written: 'Formal',
+  Spoken: 'Informal',
+};
+
+const normalizeLegacyRegisterStyles = (sqlite: Database.Database): void => {
+  const rows = sqlite
+    .prepare<[], { id: number; style: string; payload_json: string }>(
+      "SELECT id, style, payload_json FROM cards WHERE style IN ('Academic', 'Spoken', 'Written')",
+    )
+    .all();
+  if (rows.length === 0) return;
+  const update = sqlite.prepare('UPDATE cards SET style = ?, payload_json = ? WHERE id = ?');
+  sqlite.transaction(() => {
+    for (const row of rows) {
+      const nextStyle = LEGACY_STYLE_MAP[row.style] ?? 'General';
+      let nextPayload = row.payload_json;
+      try {
+        const parsed: unknown = JSON.parse(row.payload_json);
+        if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+          nextPayload = JSON.stringify({ ...parsed, style: nextStyle });
+        }
+      } catch (cause: unknown) {
+        logger.warn(
+          'Failed to parse legacy card payload_json during register style normalization',
+          {
+            cardId: row.id,
+            message: cause instanceof Error ? cause.message : String(cause),
+          },
+        );
+      }
+      update.run(nextStyle, nextPayload, row.id);
+    }
+  })();
+};
+
 export const runMigrations = (sqlite: Database.Database): Result<MigrationReport> => {
   const inspected = inspectSqlite(sqlite);
   if (!inspected.ok) return inspected;
@@ -159,6 +196,7 @@ export const runMigrations = (sqlite: Database.Database): Result<MigrationReport
       sqlite.transaction(() => {
         writeDataVersion(sqlite, LATEST_DATA_VERSION);
       })();
+      normalizeLegacyRegisterStyles(sqlite);
       return ok({
         fromVersion: LATEST_DATA_VERSION,
         toVersion: LATEST_DATA_VERSION,
@@ -166,7 +204,9 @@ export const runMigrations = (sqlite: Database.Database): Result<MigrationReport
       });
     }
     const startVer = info.kind === 'fresh' ? 0 : info.dataVersion;
-    return ok(applyPendingMigrations(sqlite, startVer));
+    const report = applyPendingMigrations(sqlite, startVer);
+    if (info.kind === 'v3') normalizeLegacyRegisterStyles(sqlite);
+    return ok(report);
   } catch (cause: unknown) {
     return toDbError('migrate', cause, 'Migration failed');
   }

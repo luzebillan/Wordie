@@ -148,6 +148,7 @@ export type IpcChannelMap = Readonly<{
     { mappings: readonly Readonly<{ from: TaxonomyTag; to: TaxonomyTag | null }>[] },
     Updated
   >;
+  'restore-default-taxonomy': Ipc<void, { addedCount: number }>;
   'export-data': Ipc<
     { destinationPath?: string },
     { archivePath: string; cardCount: number; imageCount: number }

@@ -7,6 +7,7 @@ import {
   invokeMigrateGlossaryDomain,
   invokeMigrateGlossaryField,
   invokeReorderTaxonomyFields,
+  invokeRestoreDefaultTaxonomy,
   invokeUpsertTaxonomyField,
   type TaxonomyActionContext,
 } from './taxonomyActions';
@@ -184,6 +185,7 @@ export function useTaxonomyManager(props: TaxonomyManagerProps) {
       return false;
     }
     await data.refresh();
+    window.dispatchEvent(new Event('wordie:taxonomy-updated'));
     return true;
   };
   const crud = createCrudMutators(
@@ -206,6 +208,8 @@ export function useTaxonomyManager(props: TaxonomyManagerProps) {
     deleteTarget,
     setDeleteTarget,
     refresh: data.refresh,
+    restoreDefaults: (): Promise<boolean> =>
+      runMutation(() => invokeRestoreDefaultTaxonomy(actionCtx)),
     addField: crud.addField,
     moveDomain: crud.moveDomain,
     moveField: crud.moveField,

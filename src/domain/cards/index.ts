@@ -48,7 +48,7 @@ const uniqueNonEmptyList = z
   .nonempty()
   .refine(hasUniqueCaseInsensitive, 'Entries must be distinct');
 
-const STYLES = ['General', 'Formal', 'Informal', 'Academic', 'Spoken', 'Written'] as const;
+const STYLES = ['General', 'Formal', 'Informal'] as const;
 const CATEGORIES = ['Noun Phrase', 'Verb Phrase', 'Adjective Phrase', 'Sentence'] as const;
 const taxonomyTagSchema = z.object({ domain: nonEmptyTrimmed, field: nonEmptyTrimmed }).strict();
 

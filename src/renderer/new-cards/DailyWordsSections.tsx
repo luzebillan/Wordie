@@ -153,25 +153,34 @@ function ImagePreviewBox(
       onDrop={handleDrop}
     >
       {p.filename !== null ? (
-        <div className="flex items-center justify-between gap-3" data-testid="daily-word-image">
-          <div className="flex items-center gap-2 min-w-0 text-xs text-gray-600 dark:text-gray-300">
-            <Image
-              className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0"
-              aria-hidden="true"
+        <div className="space-y-2.5" data-testid="daily-word-image">
+          <div className="flex items-center justify-center rounded-lg bg-gray-50 dark:bg-[#171820] border border-gray-100 dark:border-gray-800 p-2 min-h-[120px]">
+            <img
+              src={`local-asset://${p.filename}`}
+              alt="Daily word visual"
+              className="max-h-40 max-w-full rounded-md object-contain"
             />
-            <span className="truncate">
-              Attached image: <strong>{p.filename}</strong>
-            </span>
           </div>
-          <button
-            type="button"
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer disabled:opacity-40 shrink-0"
-            disabled={p.disabled}
-            onClick={p.onClear}
-          >
-            <X className="w-3.5 h-3.5" aria-hidden="true" />
-            Clear Image
-          </button>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 min-w-0 text-xs text-gray-600 dark:text-gray-300">
+              <Image
+                className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0"
+                aria-hidden="true"
+              />
+              <span className="truncate">
+                Attached image: <strong>{p.filename}</strong>
+              </span>
+            </div>
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer disabled:opacity-40 shrink-0"
+              disabled={p.disabled}
+              onClick={p.onClear}
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+              Clear Image
+            </button>
+          </div>
         </div>
       ) : (
         <div className="flex items-center justify-center gap-2 py-2 text-xs text-gray-400 dark:text-gray-500">

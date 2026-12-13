@@ -48,7 +48,7 @@ type ReadyTranslationRow = Readonly<{ id: number; text: string }>;
 export type ReadyDraft = Readonly<{
   sourceZh: string;
   rows: readonly ReadyTranslationRow[];
-  syntacticCategory: SyntacticCategory | '';
+  syntacticCategory: SyntacticCategory;
 }>;
 
 type DraftMap = Readonly<{
@@ -93,7 +93,7 @@ const emptyDailyDraft = (id: number): DailyDraft => ({
 const emptyReadyDraft = (id: number): ReadyDraft => ({
   sourceZh: '',
   rows: [{ id, text: '' }],
-  syntacticCategory: '',
+  syntacticCategory: 'Noun Phrase',
 });
 
 const INITIAL_STATUS: StatusMap = {
@@ -139,7 +139,11 @@ function isGlossaryDirty(d: GlossaryDraft): boolean {
 }
 
 function isReadyDirty(d: ReadyDraft): boolean {
-  return hasText(d.sourceZh) || d.syntacticCategory !== '' || d.rows.some((r) => hasText(r.text));
+  return (
+    hasText(d.sourceZh) ||
+    d.syntacticCategory !== 'Noun Phrase' ||
+    d.rows.some((r) => hasText(r.text))
+  );
 }
 
 function computeDirtyByKind(drafts: DraftMap): DirtyMap {

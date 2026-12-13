@@ -186,9 +186,12 @@ export function NewCardsPage(props: PageSlotProps): ReactElement {
   }, []);
   useNewCardsShortcuts(props.settings, selectTab, onSubmit, onClear);
 
+  const submitShortcutHint = props.settings?.customShortcuts['card.submit'] ?? 'Ctrl+Enter';
   const formProps: NewCardFormProps = {
     ...props,
     onQueryChange: setQueryText,
+    onOpenSettings: props.onOpenSettings,
+    submitShortcutHint,
     submitSignal: signals.submit,
     clearSignal: signals.clear,
   };

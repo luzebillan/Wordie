@@ -31,7 +31,7 @@ const USEFUL_CARD: UsefulExpressionCard = {
   definition: 'just before it is too late',
   nuance: 'conveys relief after a narrow escape',
   examples: ['She reached the station in the nick of time.'],
-  style: 'Spoken',
+  style: 'Informal',
 };
 const OTHER_CARDS: readonly [CardEntity, CardEntity, CardEntity] = [
   {
@@ -132,7 +132,7 @@ describe('CardPreviewModal: load, error, counters, similar cards, close', () => 
     const { onClose, onReportResult } = openPreview(h.client, { cardId: 10 });
     expect(screen.getByRole('status').textContent).toBe('Loading card...');
     expect(await screen.findByText('in the nick of time')).toBeTruthy();
-    expect(screen.getByText(/Spoken/)).toBeTruthy();
+    expect(screen.getByText(/Informal/)).toBeTruthy();
     expect(screen.getByText(/conveys relief/)).toBeTruthy();
     const counters = screen.getByTestId('card-preview-counters').textContent;
     expect(counters).toMatch(/Encounters: 5.*Uses: 2.*Manual reviews: 3/);
@@ -204,7 +204,9 @@ describe('NewCardModal: validation, AI fill, and close', () => {
   it('validates required fields and closes on Close button and Escape', () => {
     const h = createHarness();
     const { onClose } = openNewCard(h.client);
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'AI Fill' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Back Side' }).disabled).toBe(
+      true,
+    );
     clickBtn('Save Card');
     expect(screen.getByRole('alert').textContent).toBe('Expression and definition are required.');
     expect(h.calls).toHaveLength(0);
@@ -229,15 +231,15 @@ describe('NewCardModal: validation, AI fill, and close', () => {
     openNewCard(h.client);
     setField('Expression', ' take stock of ');
     setField('Context (optional)', 'review');
-    clickBtn('AI Fill');
+    clickBtn('Back Side');
     expect((await screen.findByRole('alert')).textContent).toBe('[LLM_UNREACHABLE] Offline');
     fail = false;
-    clickBtn('AI Fill');
+    clickBtn('Back Side');
     await waitFor(() => {
       expect(getField('Definition')).toBe('assess carefully');
     });
     expect(getField('Nuance (optional)')).toBe('careful');
-    expect(screen.getByLabelText('Register style').textContent).toBe('Formal');
+    expect(screen.getByRole('radio', { name: 'Formal' }).getAttribute('aria-checked')).toBe('true');
     expect(h.calls[0]).toEqual({
       channel: 'generate-expression',
       payload: { expression: 'take stock of', context: 'review' },
@@ -256,8 +258,7 @@ describe('NewCardModal: create-card submit and error handling', () => {
     });
     const { onClose, onNotify, onRefreshStats, onReportResult } = openNewCard(h.client);
     setField('Expression', ' in the nick of time ');
-    fireEvent.click(screen.getByLabelText('Register style'));
-    fireEvent.click(screen.getByRole('option', { name: 'Spoken' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Informal' }));
     setField('Definition', ' just before it is too late ');
     setField('Nuance (optional)', ' conveys relief ');
     setField('Examples (one per line)', 'First line.\n\n  Second line.  ');
@@ -277,7 +278,7 @@ describe('NewCardModal: create-card submit and error handling', () => {
         kind: 'useful_expression',
         expression: 'in the nick of time',
         definition: 'just before it is too late',
-        style: 'Spoken',
+        style: 'Informal',
         nuance: 'conveys relief',
         examples: ['First line.', 'Second line.'],
       },

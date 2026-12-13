@@ -33,6 +33,7 @@ function SettingsPane({ client, shell, renderSettings }: DashboardProps): ReactE
           onReportResult: shell.reportResult,
           onNotify: shell.notify,
           onRefreshStats: shell.refreshStats,
+          initialTab: shell.settingsInitialTab,
         })
       ) : (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
@@ -69,6 +70,7 @@ function DashboardBody(props: DashboardProps): ReactElement {
     onNotify: shell.notify,
     onRefreshStats: shell.refreshStats,
     onSettingsSaved: shell.setSettings,
+    onOpenSettings: shell.openSettings,
     drillCardId: shell.drillCardId,
     onStartDrill: shell.startDrill,
     onClearDrill: shell.clearDrill,

@@ -158,6 +158,7 @@ const buildSettingsAndTaxonomyHandlers = (c: HandlerContext) => ({
   'get-orphaned-glossary-tags': () => Tax.getOrphanedGlossaryTags(c.db),
   'batch-migrate-glossary-tags': (p: P['batch-migrate-glossary-tags']) =>
     Tax.batchMigrateGlossaryTags(c.db, p),
+  'restore-default-taxonomy': () => Tax.restoreDefaultTaxonomy(c.db),
 });
 
 export function runWindowControl(

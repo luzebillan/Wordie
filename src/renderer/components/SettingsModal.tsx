@@ -159,9 +159,12 @@ function SettingsNavRail({
 }
 
 function SettingsModal(props: SettingsSlotProps): ReactElement {
-  const [activeTab, setActiveTab] = useState<SettingsTabId>('general');
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(props.initialTab ?? 'general');
   const defaults = useSettingsDefaults(props);
-  const { onClose, onRefreshStats, ...base } = props;
+  const { onClose, onRefreshStats, initialTab, ...base } = props;
+  useEffect(() => {
+    if (initialTab !== undefined) setActiveTab(initialTab);
+  }, [initialTab]);
   const activeLabel = SETTINGS_TABS.find(([id]) => id === activeTab)?.[1] ?? 'Settings';
   const backdropHandlers = useBackdropDismiss(onClose);
 

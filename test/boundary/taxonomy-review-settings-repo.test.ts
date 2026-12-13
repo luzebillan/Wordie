@@ -89,6 +89,21 @@ describe('taxonomy CRUD, counts, reorder, and delete', () => {
     const d2 = okVal(await T.deleteTaxonomyField(db, { domain: 'Alpha' }));
     expect([d2.deletedCount, await fts(db, 'Alpha'), await fts(db, 'Two')]).toEqual([1, [], []]);
   });
+
+  it('seeds default taxonomy once, respects deletions, and restores defaults idempotently', async () => {
+    const db = openMem();
+    const first = okVal(await T.seedDefaultTaxonomyIfNeeded(db));
+    expect(first).toStrictEqual({ seeded: true, addedCount: 55 });
+    okVal(await T.deleteTaxonomyField(db, { domain: 'Entertainment' }));
+    const second = okVal(await T.seedDefaultTaxonomyIfNeeded(db));
+    expect(second).toStrictEqual({ seeded: false, addedCount: 0 });
+    const afterDelete = okVal(await T.listTaxonomyCounts(db));
+    expect(afterDelete.some((item) => item.domain === 'Entertainment')).toBe(false);
+    const restored = okVal(await T.restoreDefaultTaxonomy(db));
+    expect(restored.addedCount).toBe(6);
+    const restoredAgain = okVal(await T.restoreDefaultTaxonomy(db));
+    expect(restoredAgain.addedCount).toBe(0);
+  });
 });
 
 describe('taxonomy migrations and orphan detection', () => {

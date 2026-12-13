@@ -14,7 +14,7 @@ import {
   FORM_TEXTAREA_CLS,
   FormField,
   joinQuery,
-  SelectField,
+  PillRadioGroup,
   useCardFormRunner,
 } from './formHelpers';
 import type { NewCardFormProps } from './formHelpers';
@@ -28,8 +28,6 @@ const CATEGORIES: readonly SyntacticCategory[] = [
 type Validated =
   Readonly<{ ok: true; input: CreateCardInput }> | Readonly<{ ok: false; error: string }>;
 
-const toCategory = (raw: string): SyntacticCategory | '' => CATEGORIES.find((c) => c === raw) ?? '';
-
 function validateReadyVersion(d: ReadyDraft): Validated {
   const sourceZh = d.sourceZh.trim();
   if (sourceZh.length === 0) return { ok: false, error: 'Chinese source text is required.' };
@@ -40,9 +38,6 @@ function validateReadyVersion(d: ReadyDraft): Validated {
   }
   if (new Set(cleaned.map((s) => s.toLowerCase())).size !== cleaned.length) {
     return { ok: false, error: 'English translations must be distinct.' };
-  }
-  if (d.syntacticCategory === '') {
-    return { ok: false, error: 'Syntactic category is required.' };
   }
   return {
     ok: true,
@@ -96,7 +91,25 @@ function useReadyVersionForm(props: NewCardFormProps) {
     if (!checked.ok) setError(checked.error);
     else saveCard(checked.input, reset);
   };
-  return { draft, busy, error, aiText, allocId, patch, reset, runAi, submit };
+  const hasBack = draft.rows.some((r) => r.text.trim().length > 0);
+  const shortcutSubmit = () => {
+    if (busy !== null) return;
+    if (!hasBack && aiText.length > 0) runAi();
+    else submit();
+  };
+  return {
+    draft,
+    busy,
+    error,
+    aiText,
+    hasBack,
+    allocId,
+    patch,
+    reset,
+    runAi,
+    submit,
+    shortcutSubmit,
+  };
 }
 
 type ReadyModel = ReturnType<typeof useReadyVersionForm>;
@@ -155,6 +168,7 @@ function TranslationsList({ f }: Readonly<{ f: ReadyModel }>): ReactElement {
 
 export function ReadyVersionsForm(props: NewCardFormProps): ReactElement {
   const f = useReadyVersionForm(props);
+  const hint = props.submitShortcutHint;
   return (
     <CardFormShell
       formProps={props}
@@ -162,18 +176,17 @@ export function ReadyVersionsForm(props: NewCardFormProps): ReactElement {
       error={f.error}
       busy={f.busy}
       onSubmit={f.submit}
+      onShortcutSubmit={f.shortcutSubmit}
+      saveShortcutHint={f.hasBack ? hint : undefined}
       onClear={f.reset}
     >
-      <SelectField
+      <PillRadioGroup
         label="Syntactic category"
         value={f.draft.syntacticCategory}
-        placeholder="Select category..."
-        options={[
-          { value: '', label: 'Select category...' },
-          ...CATEGORIES.map((category) => ({ value: category, label: category })),
-        ]}
-        onChange={(raw) => {
-          f.patch({ syntacticCategory: toCategory(raw) });
+        options={CATEGORIES}
+        disabled={f.busy !== null}
+        onChange={(syntacticCategory) => {
+          f.patch({ syntacticCategory });
         }}
       />
       <FormField label="Chinese source">
@@ -191,8 +204,9 @@ export function ReadyVersionsForm(props: NewCardFormProps): ReactElement {
         <AiAssistButton
           busy={f.busy === 'ai'}
           disabled={f.aiText.length === 0 || f.busy !== null}
-          idleLabel="AI Pair Draft"
-          busyLabel="Drafting..."
+          idleLabel="Back Side"
+          busyLabel="Generating..."
+          shortcutHint={!f.hasBack ? hint : undefined}
           onClick={f.runAi}
         />
       </div>

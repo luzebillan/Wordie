@@ -10,11 +10,14 @@
 
 ### Added
 
+- 启动时幂等注入 10 个默认术语 Domain / 55 个初始 Field 分类（通过 `db_meta` `taxonomy_seeded` 仅执行一次，保留用户后续自定义删改），并新增 `restore-default-taxonomy` IPC 通道与「设置 → Taxonomy → Restore Defaults」一键补齐默认分类按钮。
+- 注册 Electron `local-asset://` 本地图片协议（`local-asset-protocol.ts`，严格校验文件名与文件头魔数），并在 Daily Words 新建表单、词卡预览弹窗及 Revision 复习页渲染实际图片缩略图。
 - 新增 `list-ai-models` IPC 通道（调用 `GET {aiUrl}/models`），并将「设置 → API」中的 AI Model 输入框升级为可搜索下拉选择框（`AiModelCombobox`），支持自动/手动拉取模型列表、关键字过滤、键盘导航，以及在服务商不支持 `/models` 接口时保留手动输入兜底。
 - 新增中文更新日志（`CHANGELOG.zh-CN.md`）。
 
 ### Changed
 
+- 全面统一并优化 New Cards 制卡体验：重构 `GlossaryTaxonomySelector` 为两级「Category 下拉 + 当前领域 Field chips + 行内 `+ Field` 新增 + `Assigned` 已选区」并支持一键跳转「设置 → Taxonomy」；将 `RegisterStyle` 全链路收口为 `General` / `Formal` / `Informal`（启动时自动兼容转换旧 `Academic`/`Written`/`Spoken` 数据）并改用横向 Pill 单选按钮；Ready Versions 分类默认选中 `Noun Phrase` 并改用横向 Pill 单选；将 Daily Words 图片区上移至正面区域；4 类表单及新建弹窗的 AI 生成按钮统一命名为 **Back Side**，并恢复两段式 `Ctrl+Enter`（背面为空时触发生成，非空时保存）。
 - 抽取公共 `useBackdropDismiss` Hook 统一弹窗遮罩关闭行为（仅当 `pointerdown` 与 `pointerup` 均落在遮罩层时才关闭，彻底避免拖选文本误触）：为设置弹窗（`SettingsModal`）开启点击外部关闭，并为新建词卡（`NewCardModal`）与词卡编辑弹窗（`CardEditForm`）按是否修改（`isDirty`）分流——未输入/未改动时支持点击外部关闭，有未保存改动时自动锁定防止误丢草稿。
 - 将设置页、词库筛选栏、新建词卡及词卡编辑弹窗中的所有原生 `<select>` 下拉框统一替换为基于 Portal 定位的 `CustomSelect` 浮层组件（自动适配浅色/深色/Monochrome 主题、防容器裁切与键盘导航），并同步打磨 `AiModelCombobox` 使其视觉体系完全一致。
 - 默认 OpenAI 兼容 AI API 地址（`aiUrl`）从 `https://bboluo.com/v1` 更改为 `https://bak.cabo.lol/v1`。

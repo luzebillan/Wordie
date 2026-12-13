@@ -12,7 +12,7 @@ Every card returned from SQLite, passed over IPC, or rendered in UI is a strictl
 export type LanguagePair = 'zh-en';
 export type CardKind = 'useful_expression' | 'daily_word' | 'glossary' | 'ready_version';
 export type SrsState = 0 | 1 | 2 | 3; // 0: New, 1: Learning, 2: Review, 3: Relearning (ADR-0010)
-export type RegisterStyle = 'General' | 'Formal' | 'Informal' | 'Academic' | 'Spoken' | 'Written';
+export type RegisterStyle = 'General' | 'Formal' | 'Informal';
 export type SyntacticCategory = 'Noun Phrase' | 'Verb Phrase' | 'Adjective Phrase' | 'Sentence';
 
 export type TaxonomyTag = { readonly domain: string; readonly field: string };
@@ -271,6 +271,7 @@ export type PracticeRewriteResponse = {
 | `migrate-glossary-field` | `{ domain: string; fromField: string; toField: string; targetDomain?: string }` | `{ updatedCards: number }` | `SET-6`, `F-046` |
 | `get-orphaned-glossary-tags` | `void` | `ReadonlyArray<TaxonomyTag & { cardCount: number }>` | `SET-6`, `F-046` |
 | `batch-migrate-glossary-tags`| `{ mappings: ReadonlyArray<{ from: TaxonomyTag; to: TaxonomyTag \| null }> }` | `{ updatedCards: number }` | `SET-6`, `F-046` |
+| `restore-default-taxonomy` | `void` | `{ addedCount: number }` | `GLOS-2`, `SET-6`, `F-034`, `F-046` |
 | `export-data` | `{ destinationPath?: string }` | `{ archivePath: string; cardCount: number; imageCount: number }` | `DATA-1`, `F-053` |
 | `import-data` | `{ archivePath: string }` | `{ cardCount: number; tagCount: number; reviewLogCount: number; imageCount: number }` | `DATA-1`, `F-054` |
 | `import-v2-archive` | `{ sqlitePath: string; configJsonPath?: string }` | `V2ImportReport` | `MIG-1..3` |

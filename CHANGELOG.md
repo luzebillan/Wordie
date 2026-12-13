@@ -10,11 +10,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Seeded the 10 default Glossary domains / 55 initial taxonomy fields once on startup (`db_meta` `taxonomy_seeded`), and added a `restore-default-taxonomy` IPC channel with a **Restore Defaults** action in Settings → Taxonomy.
+- Registered the `local-asset://` Electron protocol handler (`local-asset-protocol.ts`) to securely serve cached local Daily Words images with strict filename and magic-byte validation, and rendered image thumbnails in Daily Words creation, Card Preview, and Revision.
 - Added `list-ai-models` IPC channel (`GET {aiUrl}/models`) and replaced the manual AI Model text box in Settings → API with a searchable model dropdown (`AiModelCombobox`) featuring a Fetch button, keyboard navigation, and manual input fallback when a provider does not expose `/models`.
 - Added Chinese changelog (`CHANGELOG.zh-CN.md`).
 
 ### Changed
 
+- Overhauled the New Cards workspace for consistency and speed: rebuilt `GlossaryTaxonomySelector` into a two-tier Category dropdown + subfield chips + inline `+ Field` + `Assigned` bar with a `Manage in Settings` shortcut; narrowed `RegisterStyle` to `General` / `Formal` / `Informal` (with automatic migration of legacy `Academic`/`Written`/`Spoken` rows) using compact pill radio selectors; defaulted Ready Versions category to `Noun Phrase` with pill radio selectors; moved Daily Words visual image above the AI button as part of Front Side; unified all AI generation buttons to **Back Side**; and restored two-stage `Ctrl+Enter` (`Back Side` when back is empty, `Save Card` when populated).
 - Unified modal backdrop dismissal with a shared `useBackdropDismiss` hook (requiring both `pointerdown` and `pointerup` on the backdrop to prevent text-selection drags from closing dialogs): enabled backdrop dismissal on `SettingsModal`, and enabled it on `NewCardModal` and `CardEditForm` when pristine while blocking it once unsaved edits exist.
 - Replaced all native browser `<select>` dropdowns across Settings, Library filters, New Cards, and Card Edit dialogs with a unified portal-positioned `CustomSelect` popover matching Wordie's light/dark/monochrome desktop theme, and polished `AiModelCombobox` to share the same visual system.
 - Changed the default OpenAI-compatible AI API base URL (`aiUrl`) from `https://bboluo.com/v1` to `https://bak.cabo.lol/v1`.

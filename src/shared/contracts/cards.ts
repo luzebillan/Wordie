@@ -1,7 +1,7 @@
 export type LanguagePair = 'zh-en';
 export type CardKind = 'useful_expression' | 'daily_word' | 'glossary' | 'ready_version';
 export type SrsState = 0 | 1 | 2 | 3;
-export type RegisterStyle = 'General' | 'Formal' | 'Informal' | 'Academic' | 'Spoken' | 'Written';
+export type RegisterStyle = 'General' | 'Formal' | 'Informal';
 export type SyntacticCategory = 'Noun Phrase' | 'Verb Phrase' | 'Adjective Phrase' | 'Sentence';
 export type TaxonomyTag = Readonly<{ domain: string; field: string }>;
 export interface CardBase {

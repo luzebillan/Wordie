@@ -147,7 +147,14 @@ function nonUeFaces(
       <div className={CENTER_STACK_CLS}>
         {c.promptZh !== undefined ? <p className={PROMPT_TEXT_CLS}>{c.promptZh}</p> : null}
         {c.imageFilename !== undefined ? (
-          <p className={`${SUB_BOX_CLS} font-mono`}>{`Image: ${c.imageFilename}`}</p>
+          <div className="flex flex-col items-center gap-2">
+            <img
+              src={`local-asset://${c.imageFilename}`}
+              alt={c.promptZh ?? c.expression}
+              className="max-h-56 max-w-full rounded-2xl object-contain border border-gray-200/80 dark:border-gray-700/80 bg-white dark:bg-[#1f2028] p-1.5 shadow-2xs"
+            />
+            <p className={`${SUB_BOX_CLS} font-mono`}>{`Image: ${c.imageFilename}`}</p>
+          </div>
         ) : null}
       </div>,
       renderPillList(c.candidates, 'c'),

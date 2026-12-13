@@ -20,7 +20,8 @@ const EXPECTED_CHANNELS = (
   'get-settings save-settings validate-sketch-engine validate-ai-api list-ai-models ' +
   'get-taxonomy-counts ' +
   'upsert-taxonomy-field delete-taxonomy-field reorder-taxonomy-fields migrate-glossary-domain ' +
-  'migrate-glossary-field get-orphaned-glossary-tags batch-migrate-glossary-tags export-data ' +
+  'migrate-glossary-field get-orphaned-glossary-tags batch-migrate-glossary-tags ' +
+  'restore-default-taxonomy export-data ' +
   'import-data pick-file get-startup-upgrade-status retry-startup-upgrade clear-data ' +
   'window-control updater-control ping'
 ).split(' ') as readonly IpcChannel[];
@@ -107,9 +108,9 @@ function createHarness(embedBatch?: H.IpcHandlerDeps['embedBatch'], filePicker?:
   return { db, handlers, call, run, fail, winState: drv.winState, pushed, tempDir, dispose, drv };
 }
 describe('IPC registration, ping, window, and updater controls', () => {
-  it('registers all 47 channels verbatim, omits legacy channels, and disposes cleanly', () => {
+  it('registers all 48 channels verbatim, omits legacy channels, and disposes cleanly', () => {
     const h = createHarness();
-    expect([H.IPC_CHANNELS.length, h.handlers.size]).toEqual([47, 47]);
+    expect([H.IPC_CHANNELS.length, h.handlers.size]).toEqual([48, 48]);
     expect([...H.IPC_CHANNELS].sort()).toStrictEqual([...EXPECTED_CHANNELS].sort());
     const p0 = { windowMaximized: 'window-maximized', updaterEvent: 'updater-event' };
     expect(H.PUSH_CHANNELS).toStrictEqual({ ...p0, revisionClozeEvent: 'revision-cloze-event' });

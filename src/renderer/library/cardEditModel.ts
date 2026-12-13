@@ -47,14 +47,7 @@ export type CardEditDraft =
         syntacticCategory: SyntacticCategory;
       }>);
 
-export const REGISTER_STYLES: readonly RegisterStyle[] = [
-  'General',
-  'Formal',
-  'Informal',
-  'Academic',
-  'Spoken',
-  'Written',
-];
+export const REGISTER_STYLES: readonly RegisterStyle[] = ['General', 'Formal', 'Informal'];
 export const SYNTACTIC_CATEGORIES: readonly SyntacticCategory[] = [
   'Noun Phrase',
   'Verb Phrase',

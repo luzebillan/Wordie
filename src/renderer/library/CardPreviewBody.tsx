@@ -52,9 +52,16 @@ function CardKindDetails({ card }: Readonly<{ card: CardEntity }>): ReactElement
           Candidates: {card.candidates.join(' / ')}
         </p>
         {card.imageFilename !== undefined ? (
-          <p className="text-xs text-gray-500 dark:text-gray-400 font-mono m-0">
-            Image: {card.imageFilename}
-          </p>
+          <div className="space-y-1.5 pt-1">
+            <img
+              src={`local-asset://${card.imageFilename}`}
+              alt={card.promptZh ?? card.expression}
+              className="mx-auto max-h-48 max-w-full rounded-xl object-contain border border-gray-200/80 dark:border-gray-700/80 bg-white dark:bg-[#1f2028] p-1"
+            />
+            <p className="text-xs text-gray-500 dark:text-gray-400 font-mono m-0">
+              Image: {card.imageFilename}
+            </p>
+          </div>
         ) : null}
       </div>
     );

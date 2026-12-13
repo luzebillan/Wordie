@@ -64,7 +64,7 @@ const SEED: readonly CardEntity[] = [
     expression: 'alpha idiom',
     definition: 'Open a dialogue',
     examples: ['Start.'],
-    style: 'Spoken',
+    style: 'Informal',
   }),
   seed(2, { kind: 'daily_word', promptZh: '清凉', candidates: ['brisk', 'crisp'] }),
   seed(3, {
@@ -200,7 +200,7 @@ describe('LIB-5: UsefulExpression & DailyWord editing', () => {
       'Nuance (optional)': 'Warm',
       'Examples (one per line)': 'First.\n\nSecond.',
     });
-    pick(dlg, 'Register style', 'Academic');
+    pick(dlg, 'Register style', 'Formal');
     fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
     await waitClosed();
     expect(patchOf(h.calls, 1)).toEqual({
@@ -210,7 +210,7 @@ describe('LIB-5: UsefulExpression & DailyWord editing', () => {
       definition: 'Ease tension',
       nuance: 'Warm',
       examples: ['First.', 'Second.'],
-      style: 'Academic',
+      style: 'Formal',
     });
     expect(screen.getByText('break the ice')).toBeTruthy();
   });
@@ -246,17 +246,18 @@ describe('LIB-5: Glossary & ReadyVersion editing', () => {
   it('edits Glossary via GlossaryTaxonomySelector & ReadyVersion via custom shortcut with saving guard', async () => {
     const h = await openLibrary({ submitShortcut: 'Alt+S', failNext: true, deferUpdate: true });
     const gDlg = openEdit('liquidity trap');
-    await within(gDlg).findByRole('button', { name: 'Finance / Markets (1)' });
+    await within(gDlg).findByRole('button', { name: 'Markets' });
     badSave(gDlg, { 'English term': '' }, 'VALIDATION_ERROR');
     fill(gDlg, {
       'English term': 'credit crunch',
       'Chinese term': '信贷紧缩',
-      'New taxonomy domain': 'Macro',
-      'New taxonomy field': 'Policy',
     });
-    hit(gDlg, 'Add Tag');
-    await within(gDlg).findByRole('button', { name: 'Macro / Policy (0)' });
-    hit(gDlg, 'Finance / Markets (1)');
+    hit(gDlg, 'Field');
+    const newFieldInput = within(gDlg).getByLabelText('New taxonomy field');
+    fireEvent.change(newFieldInput, { target: { value: 'Policy' } });
+    fireEvent.keyDown(newFieldInput, { key: 'Enter' });
+    await within(gDlg).findByRole('button', { name: 'Policy' });
+    hit(gDlg, 'Markets');
     hit(gDlg, 'Save Changes');
     const saveBtn = within(gDlg).getByRole('button', { name: 'Saving...' });
     expect(saveBtn.hasAttribute('disabled')).toBe(true);
@@ -279,7 +280,7 @@ describe('LIB-5: Glossary & ReadyVersion editing', () => {
       termEn: 'credit crunch',
       defCn: '低利率失效',
       defEn: 'Low rates fail',
-      tags: [{ domain: 'Macro', field: 'Policy' }],
+      tags: [{ domain: 'Finance', field: 'Policy' }],
     });
     expect(patchOf(h.calls, 4)).toEqual({
       kind: 'ready_version',

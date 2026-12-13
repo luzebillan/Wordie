@@ -23,7 +23,7 @@ const [T0, T1] = ['2026-11-26T08:00:00.000Z', '2026-11-26T09:00:00.000Z'];
 const [T2, TS] = ['2026-11-26T10:00:00.000Z', 1700000001234];
 const PNG = Buffer.from('89504e470d0a1a0a0000000d494844520102', 'hex');
 const [dbs, dirs, srvs]: [DbHandle[], string[], StubSrv[]] = [[], [], []];
-const EXP: P['generate-expression'] = { definition: 'current', examples: ['A.'], style: 'Written' };
+const EXP: P['generate-expression'] = { definition: 'current', examples: ['A.'], style: 'Formal' };
 const DW: P['generate-daily-word'] = { candidates: [{ expression: 'flask', nuance: 'daily' }] };
 const GLOS: P['generate-glossary'] = {
   termCn: '凸性',
