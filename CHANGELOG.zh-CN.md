@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-14
+
 ### Added
 
 - 启动时幂等注入 10 个默认术语 Domain / 55 个初始 Field 分类（通过 `db_meta` `taxonomy_seeded` 仅执行一次，保留用户后续自定义删改），并新增 `restore-default-taxonomy` IPC 通道与「设置 → Taxonomy → Restore Defaults」一键补齐默认分类按钮。

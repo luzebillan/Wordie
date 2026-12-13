@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-14
+
 ### Added
 
 - Seeded the 10 default Glossary domains / 55 initial taxonomy fields once on startup (`db_meta` `taxonomy_seeded`), and added a `restore-default-taxonomy` IPC channel with a **Restore Defaults** action in Settings → Taxonomy.
