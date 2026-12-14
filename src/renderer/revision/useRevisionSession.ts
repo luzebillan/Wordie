@@ -1,34 +1,19 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { logicalDayAt3AM } from '../../domain/srs';
 import type { CardEntity } from '../../shared/contracts/cards';
-import type { DomainError } from '../../shared/contracts/errors';
 import type { ReviewRating, RevisionClozeEntry } from '../../shared/contracts/ipc';
 import type { Result } from '../../shared/contracts/result';
 import type { PageSlotProps } from '../shell/types';
+import {
+  INIT_REVISION_STATE,
+  useWorkspaceState,
+  type RevisionMeta,
+  type RevisionStoreState,
+} from '../shell/workspaceStore';
 import * as m from './revisionModel';
 
-type RevState = Readonly<{
-  queue: readonly CardEntity[];
-  initialTotal: number;
-  load: 'loading' | 'ready' | DomainError;
-  revealed: boolean;
-  editing: boolean;
-  reversed: boolean;
-  plainId: number | null;
-  busy: boolean;
-  done: number;
-  history: readonly m.HistoryItem[];
-}>;
+type RevState = RevisionStoreState;
 type SetRev = Dispatch<SetStateAction<RevState>>;
-const FLAGS = { revealed: false, editing: false, reversed: false, busy: false, plainId: null };
-const INIT_REV: RevState = {
-  ...FLAGS,
-  queue: [],
-  initialTotal: 0,
-  load: 'loading',
-  done: 0,
-  history: [],
-};
-const INIT_CLOZE: m.ClozeState = { entries: {}, paused: false, pauseError: null };
 const RESET = { revealed: false, plainId: null };
 export function useWindowKey(active: boolean, fn: (ev: KeyboardEvent) => void): void {
   const ref = useRef(fn);
@@ -44,18 +29,44 @@ export function useWindowKey(active: boolean, fn: (ev: KeyboardEvent) => void): 
     };
   }, [active]);
 }
-function useLoadQueue(p: PageSlotProps, reloadTick: number, setS: SetRev): boolean {
-  const { client, drillCardId, onReportResult } = p;
-  const isDrill = drillCardId !== undefined && drillCardId !== null;
+function useLoadQueue(
+  p: PageSlotProps,
+  reloadTick: number,
+  s: RevState,
+  setS: SetRev,
+  metaRef: { current: RevisionMeta },
+): boolean {
+  const { client, drillCardId, onReportResult, onRefreshStats } = p;
+  const normalizedDrillId = drillCardId ?? null;
+  const isDrill = normalizedDrillId !== null;
+  const stateRef = useRef(s);
+  stateRef.current = s;
+  const refreshStatsRef = useRef(onRefreshStats);
+  refreshStatsRef.current = onRefreshStats;
   useEffect(() => {
+    const meta = metaRef.current;
+    const cur = stateRef.current;
+    const drillChanged = meta.lastDrillCardId !== normalizedDrillId;
+    const today = logicalDayAt3AM(new Date(), 0);
+    const shouldKeep =
+      meta.initialized &&
+      reloadTick === 0 &&
+      !drillChanged &&
+      (cur.editing ||
+        (cur.load === 'ready' && cur.queue.length > 0 && (isDrill || meta.loadedDay === today)));
+    if (shouldKeep) return;
     let dead = false;
-    setS((x) => ({ ...INIT_REV, reversed: x.reversed }));
+    const wasInitialized = meta.initialized;
+    meta.initialized = true;
+    meta.lastDrillCardId = normalizedDrillId;
+    setS((x) => ({ ...INIT_REVISION_STATE, reversed: x.reversed }));
     const req = isDrill
-      ? client.invoke('get-card', { id: drillCardId })
+      ? client.invoke('get-card', { id: normalizedDrillId })
       : client.invoke('get-due-cards', {});
     void req.then((res) => {
       if (dead) return;
       onReportResult<unknown>(res);
+      if (!isDrill) meta.loadedDay = logicalDayAt3AM(new Date(), 0);
       const queue = res.ok ? (Array.isArray(res.value) ? res.value : [res.value]) : [];
       setS((x) => ({
         ...x,
@@ -63,17 +74,23 @@ function useLoadQueue(p: PageSlotProps, reloadTick: number, setS: SetRev): boole
         initialTotal: queue.length,
         load: res.ok ? 'ready' : res.error,
       }));
+      if (res.ok && !isDrill && wasInitialized) void refreshStatsRef.current();
     });
     return () => {
       dead = true;
     };
-  }, [client, drillCardId, isDrill, reloadTick, onReportResult, setS]);
+  }, [client, normalizedDrillId, isDrill, reloadTick, onReportResult, setS, metaRef]);
   return isDrill;
 }
-function useClozeSync(p: PageSlotProps, queue: readonly CardEntity[], syncTick: number) {
+function useClozeSync(
+  p: PageSlotProps,
+  queue: readonly CardEntity[],
+  syncTick: number,
+  st: m.ClozeState,
+  setSt: Dispatch<SetStateAction<m.ClozeState>>,
+  metaRef: { current: RevisionMeta },
+) {
   const { client, onReportResult } = p;
-  const [st, setSt] = useState<m.ClozeState>(INIT_CLOZE);
-  const chimed = useRef(new Set<string>());
   const active = queue[0];
   const sig = queue.map((c) => c.id).join(',');
   const activeCloze = active !== undefined ? st.entries[active.id] : undefined;
@@ -82,7 +99,7 @@ function useClozeSync(p: PageSlotProps, queue: readonly CardEntity[], syncTick: 
       client.onRevisionClozeEvent((ev) => {
         setSt((x) => m.reduceClozeEvent(x, ev));
       }),
-    [client],
+    [client, setSt],
   );
   useEffect(() => {
     if (sig.length === 0) return;
@@ -97,15 +114,15 @@ function useClozeSync(p: PageSlotProps, queue: readonly CardEntity[], syncTick: 
     return () => {
       dead = true;
     };
-  }, [client, sig, syncTick, onReportResult]);
+  }, [client, sig, syncTick, onReportResult, setSt]);
   useEffect(() => {
     if (active?.kind !== 'useful_expression' || activeCloze?.status !== 'ready') return;
     const k = `${String(activeCloze.cardId)}:${String(activeCloze.epoch)}`;
-    if (!chimed.current.has(k)) {
-      chimed.current.add(k);
+    if (!metaRef.current.chimed.has(k)) {
+      metaRef.current.chimed.add(k);
       m.playClozeReadyChime();
     }
-  }, [active, activeCloze]);
+  }, [active, activeCloze, metaRef]);
   const retry = (cardId: number) => {
     const epoch = st.entries[cardId]?.epoch ?? 0;
     const put = (e: RevisionClozeEntry) => {
@@ -175,10 +192,10 @@ function makeQueueOps(
   return { grade, undo, shuffle, flip: flag('revealed'), edit: flag('editing') };
 }
 export function useRevisionSession(props: PageSlotProps) {
+  const { revision: s, setRevision: setS, cloze, setCloze, revisionMetaRef } = useWorkspaceState();
   const [ticks, setTicks] = useState({ reload: 0, sync: 0 });
-  const [s, setS] = useState<RevState>(INIT_REV);
-  const isDrill = useLoadQueue(props, ticks.reload, setS);
-  const c = useClozeSync(props, s.queue, ticks.sync);
+  const isDrill = useLoadQueue(props, ticks.reload, s, setS, revisionMetaRef);
+  const c = useClozeSync(props, s.queue, ticks.sync, cloze, setCloze, revisionMetaRef);
   const activeCard = s.queue[0];
   const plainOverride = activeCard !== undefined && s.plainId === activeCard.id;
   const blocked =

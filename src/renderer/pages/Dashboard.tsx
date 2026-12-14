@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import type { CardEntity } from '../../shared/contracts/cards';
 import type { IpcClient } from '../boundary/ipc-client';
 import { CardPreviewModal } from '../components/CardPreviewModal';
@@ -6,6 +6,7 @@ import { Sidebar } from '../components/Sidebar';
 import { NewCardDraftsProvider, useNewCardDrafts } from '../new-cards/draftStore';
 import type { DashboardView, PageSlotProps, SettingsSlotProps } from '../shell/types';
 import type { AppShellState } from '../shell/useAppShell';
+import { useWorkspaceState, WorkspaceStateProvider } from '../shell/workspaceStore';
 
 type DashboardProps = Readonly<{
   client: IpcClient;
@@ -56,7 +57,16 @@ function SettingsPane({ client, shell, renderSettings }: DashboardProps): ReactE
 function DashboardBody(props: DashboardProps): ReactElement {
   const { client, shell, renderPage } = props;
   const { hasAnyDraft } = useNewCardDrafts();
+  const { practiceActivity, getScrollTop, setScrollTop } = useWorkspaceState();
   const [quickPreviewCard, setQuickPreviewCard] = useState<CardEntity | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (scrollContainerRef.current !== null) {
+      scrollContainerRef.current.scrollTop = getScrollTop(shell.activeView);
+    }
+  }, [shell.activeView, getScrollTop]);
+
   const pageProps: PageSlotProps = {
     view: shell.activeView,
     client,
@@ -81,13 +91,20 @@ function DashboardBody(props: DashboardProps): ReactElement {
         client={client}
         shell={shell}
         hasNewCardDraft={hasAnyDraft}
+        practiceActivity={practiceActivity}
         onPreviewCard={setQuickPreviewCard}
       />
       <main
         className="flex-1 overflow-hidden flex flex-col relative bg-white dark:bg-[#16171d]"
         data-view={shell.activeView}
       >
-        <div className="flex-1 pt-12 pb-8 pl-8 pr-6 overflow-y-auto flex flex-col relative">
+        <div
+          ref={scrollContainerRef}
+          onScroll={(event) => {
+            setScrollTop(shell.activeView, event.currentTarget.scrollTop);
+          }}
+          className="flex-1 pt-12 pb-8 pl-8 pr-6 overflow-y-auto flex flex-col relative"
+        >
           {renderPage !== undefined ? (
             renderPage(pageProps)
           ) : (
@@ -122,7 +139,9 @@ function DashboardBody(props: DashboardProps): ReactElement {
 export function Dashboard(props: DashboardProps): ReactElement {
   return (
     <NewCardDraftsProvider>
-      <DashboardBody {...props} />
+      <WorkspaceStateProvider>
+        <DashboardBody {...props} />
+      </WorkspaceStateProvider>
     </NewCardDraftsProvider>
   );
 }

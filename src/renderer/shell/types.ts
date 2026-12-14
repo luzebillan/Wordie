@@ -22,6 +22,11 @@ export type UpdaterBarState =
   | Readonly<{ status: 'downloading'; version?: string; percent: number }>
   | Readonly<{ status: 'downloaded'; version: string }>;
 
+export type PracticeActivity = Readonly<{
+  hasContent: boolean;
+  running: boolean;
+}>;
+
 export type PageSlotProps = Readonly<{
   view: DashboardView;
   client: IpcClient;

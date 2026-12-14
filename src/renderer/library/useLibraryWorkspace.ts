@@ -1,19 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CardEntity } from '../../shared/contracts/cards';
 import type { DomainError } from '../../shared/contracts/errors';
-import type { IpcChannelMap } from '../../shared/contracts/ipc';
 import type { PageSlotProps } from '../shell/types';
+import { useWorkspaceState } from '../shell/workspaceStore';
 import { computeStageCounts, filterLibraryCards, toNonEmptyIds } from './libraryFilters';
 import type { LibraryLayout } from './LibraryViews';
 import { useLibraryFilterSearch } from './useLibrarySearch';
 
-type TaxItem = IpcChannelMap['get-taxonomy-counts']['res'][number];
 type DeleteTarget = Readonly<{ ids: readonly [number, ...number[]]; label: string }>;
 
 function useLibraryData(client: PageSlotProps['client'], report: PageSlotProps['onReportResult']) {
-  const [cards, setCards] = useState<readonly CardEntity[]>([]);
-  const [taxonomyCounts, setTaxonomyCounts] = useState<readonly TaxItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { library, setLibrary } = useWorkspaceState();
+  const [loading, setLoading] = useState(!library.hasLoaded);
   const [loadError, setLoadError] = useState<DomainError | null>(null);
   const fetchAll = useCallback(
     () => Promise.all([client.invoke('get-cards', {}), client.invoke('get-taxonomy-counts')]),
@@ -23,14 +21,16 @@ function useLibraryData(client: PageSlotProps['client'], report: PageSlotProps['
     ([cRes, tRes]: Awaited<ReturnType<typeof fetchAll>>): void => {
       report(cRes);
       report(tRes);
-      if (cRes.ok) {
-        setCards(cRes.value);
-        setLoadError(null);
-      } else setLoadError(cRes.error);
-      if (tRes.ok) setTaxonomyCounts(tRes.value);
+      if (cRes.ok) setLoadError(null);
+      else setLoadError(cRes.error);
+      setLibrary((prev) => ({
+        ...prev,
+        ...(cRes.ok ? { cards: cRes.value, hasLoaded: true } : {}),
+        ...(tRes.ok ? { taxonomyCounts: tRes.value } : {}),
+      }));
       setLoading(false);
     },
-    [report],
+    [report, setLibrary],
   );
   const reload = useCallback(async () => {
     apply(await fetchAll());
@@ -45,7 +45,13 @@ function useLibraryData(client: PageSlotProps['client'], report: PageSlotProps['
       cancelled = true;
     };
   }, [apply, fetchAll]);
-  return { cards, taxonomyCounts, loading, loadError, reload };
+  return {
+    cards: library.cards,
+    taxonomyCounts: library.taxonomyCounts,
+    loading,
+    loadError,
+    reload,
+  };
 }
 
 function useSelection(visibleCards: readonly CardEntity[]) {
@@ -135,11 +141,17 @@ function useLibraryMutations(
 }
 
 export function useLibraryWorkspace(props: PageSlotProps) {
+  const { library, setLibrary } = useWorkspaceState();
   const data = useLibraryData(props.client, props.onReportResult);
   const [reloadTick, setReloadTick] = useState(0);
-  const [layout, setLayout] = useState<LibraryLayout>('grid');
   const [previewCard, setPreviewCard] = useState<CardEntity | null>(null);
   const [editingCard, setEditingCard] = useState<CardEntity | null>(null);
+  const setLayout = useCallback(
+    (layout: LibraryLayout) => {
+      setLibrary((prev) => ({ ...prev, layout }));
+    },
+    [setLibrary],
+  );
   const { client, onReportResult, onRefreshStats, onNotify, submittedSearch } = props;
   const fs = useLibraryFilterSearch(client, onReportResult, submittedSearch, reloadTick);
   const baseCards = fs.searchActive ? fs.search.cards : data.cards;
@@ -177,7 +189,7 @@ export function useLibraryWorkspace(props: PageSlotProps) {
     ...fs,
     searchLoading: fs.search.loading,
     searchError: fs.search.error,
-    layout,
+    layout: library.layout,
     setLayout,
     stageCounts,
     visibleCards,

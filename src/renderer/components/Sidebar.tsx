@@ -11,7 +11,7 @@ import {
 import type { CardEntity } from '../../shared/contracts/cards';
 import wordieLogo from '../assets/icon.png';
 import type { IpcClient } from '../boundary/ipc-client';
-import type { DashboardView } from '../shell/types';
+import type { DashboardView, PracticeActivity } from '../shell/types';
 import type { AppShellState } from '../shell/useAppShell';
 import { QuickSearchPopup } from './QuickSearchPopup';
 
@@ -19,6 +19,7 @@ type SidebarProps = Readonly<{
   client: IpcClient;
   shell: AppShellState;
   hasNewCardDraft?: boolean;
+  practiceActivity?: PracticeActivity;
   onPreviewCard: (card: CardEntity) => void;
 }>;
 
@@ -176,6 +177,52 @@ function SidebarFooter({ shell }: Readonly<{ shell: AppShellState }>): ReactElem
   );
 }
 
+const DOT_CLS =
+  'ml-auto w-2 h-2 rounded-full bg-purple-500 dark:bg-purple-400 monochrome:bg-gray-700 dark:monochrome:bg-gray-200 shrink-0';
+
+function NavStatusDot({
+  id,
+  hasNewCardDraft,
+  practiceActivity,
+}: Readonly<{
+  id: DashboardView;
+  hasNewCardDraft?: boolean | undefined;
+  practiceActivity?: PracticeActivity | undefined;
+}>): ReactElement | null {
+  if (id === 'new-cards' && hasNewCardDraft === true) {
+    return (
+      <span
+        className={DOT_CLS}
+        title="Unsaved card draft"
+        aria-hidden="true"
+        data-testid="nav-new-cards-draft-dot"
+      />
+    );
+  }
+  if (id !== 'practice') return null;
+  if (practiceActivity?.running === true) {
+    return (
+      <span
+        className={`${DOT_CLS} animate-pulse`}
+        title="Practice request running"
+        aria-hidden="true"
+        data-testid="nav-practice-running-dot"
+      />
+    );
+  }
+  if (practiceActivity?.hasContent === true) {
+    return (
+      <span
+        className={DOT_CLS}
+        title="Unsaved practice content"
+        aria-hidden="true"
+        data-testid="nav-practice-draft-dot"
+      />
+    );
+  }
+  return null;
+}
+
 export function Sidebar(props: SidebarProps): ReactElement {
   const { shell } = props;
   return (
@@ -211,14 +258,11 @@ export function Sidebar(props: SidebarProps): ReactElement {
                 ? ` (${String(shell.stats.dueCount)})`
                 : ''}
             </span>
-            {id === 'new-cards' && props.hasNewCardDraft === true ? (
-              <span
-                className="ml-auto w-2 h-2 rounded-full bg-purple-500 dark:bg-purple-400 monochrome:bg-gray-700 dark:monochrome:bg-gray-200 shrink-0"
-                title="Unsaved card draft"
-                aria-hidden="true"
-                data-testid="nav-new-cards-draft-dot"
-              />
-            ) : null}
+            <NavStatusDot
+              id={id}
+              hasNewCardDraft={props.hasNewCardDraft}
+              practiceActivity={props.practiceActivity}
+            />
           </button>
         ))}
       </nav>

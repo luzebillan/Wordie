@@ -207,21 +207,26 @@ function useShellIpcActions(
 
 function useViewNav() {
   const [activeView, setActiveViewRaw] = useState<DashboardView>('new-cards');
+  const activeViewRef = useRef<DashboardView>('new-cards');
   const [drillCardId, setDrillCardId] = useState<number | null>(null);
   const [submittedSearch, setSubmittedSearch] = useState<SubmittedSearch | null>(null);
   const searchSeq = useRef(0);
   const setActiveView = useCallback((view: DashboardView) => {
-    setDrillCardId(null);
-    setSubmittedSearch(null);
+    const prev = activeViewRef.current;
+    activeViewRef.current = view;
+    if (view === 'revision') setDrillCardId(null);
+    if (view === 'library' && prev === 'library') setSubmittedSearch(null);
     setActiveViewRaw(view);
   }, []);
   const openSearchInLibrary = useCallback((query: string) => {
     searchSeq.current += 1;
+    activeViewRef.current = 'library';
     setDrillCardId(null);
     setSubmittedSearch({ query, seq: searchSeq.current });
     setActiveViewRaw('library');
   }, []);
   const startDrill = useCallback((cardId: number) => {
+    activeViewRef.current = 'revision';
     setDrillCardId(cardId);
     setActiveViewRaw('revision');
   }, []);

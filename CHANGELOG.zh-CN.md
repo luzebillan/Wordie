@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- 跨页面切换状态保留：在 `WorkspaceStateProvider` 中保留 Practice（Rewrite / Pure Listener / AI Version 的草稿、当前 Tab、返回结果、已应用词汇替换及进行中的 LLM 请求，并在侧栏显示草稿/运行状态圆点）、Library（筛选条件、Grid/Table 视图模式与滚动位置，切回时静默刷新最新卡片数据）以及 Revision（当前复习队列、会内重排卡片、撤销栈、翻面/正反面方向与 Cloze 预取状态；仅在队列已空或跨凌晨 3:00 逻辑日切回时自动重新拉取到期卡片）。
+
 ## [3.1.2] - 2026-12-14
 
 ### Fixed

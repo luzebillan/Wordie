@@ -1,38 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { DomainError } from '../../shared/contracts/errors';
-import type {
-  IpcChannelMap,
-  PracticeRewriteResponse,
-  VocabularyEdit,
-} from '../../shared/contracts/ipc';
+import type { VocabularyEdit } from '../../shared/contracts/ipc';
 import type { AppSettings } from '../../shared/contracts/settings';
 import { matchesShortcutEvent, parseShortcutChord } from '../shell/shortcuts';
 import type { PageSlotProps } from '../shell/types';
+import {
+  EMPTY_PRACTICE_DATA,
+  useWorkspaceState,
+  type PracticeTab,
+  type PracticeTabDataState,
+} from '../shell/workspaceStore';
 import { vocabEditKey } from './diffSegments';
 
-export type PracticeTab = 'rewrite' | 'pure-listener' | 'ai-version';
-type PureListenerRes = IpcChannelMap['practice-pure-listener']['res'];
-type AiVersionRes = IpcChannelMap['practice-ai-version']['res'];
-
-type TabDataState = Readonly<{
-  rewriteResult: PracticeRewriteResponse | null;
-  rewriteError: DomainError | null;
-  appliedKeys: ReadonlySet<string>;
-  pureListenerResult: PureListenerRes | null;
-  pureListenerError: DomainError | null;
-  aiVersionResult: AiVersionRes | null;
-  aiVersionError: DomainError | null;
-}>;
-
-const EMPTY_DATA: TabDataState = {
-  rewriteResult: null,
-  rewriteError: null,
-  appliedKeys: new Set(),
-  pureListenerResult: null,
-  pureListenerError: null,
-  aiVersionResult: null,
-  aiVersionError: null,
-};
+export type { PracticeTab } from '../shell/workspaceStore';
 
 function usePracticeShortcuts(
   settings: AppSettings | null,
@@ -63,7 +42,7 @@ async function runTabIpc(
   tab: PracticeTab,
   draft: string,
   props: PageSlotProps,
-  patch: (fn: (prev: TabDataState) => TabDataState) => void,
+  patch: (fn: (prev: PracticeTabDataState) => PracticeTabDataState) => void,
 ): Promise<boolean> {
   if (tab === 'rewrite') {
     const res = await props.client.invoke('practice-rewrite', { draft });
@@ -118,11 +97,8 @@ async function incrementEditUseCount(props: PageSlotProps, cardId: number): Prom
 }
 
 export function usePracticeWorkspace(props: PageSlotProps) {
-  const [activeTab, setActiveTab] = useState<PracticeTab>('rewrite');
-  const [draft, setDraft] = useState('');
-  const [loadingTab, setLoadingTab] = useState<PracticeTab | null>(null);
-  const [applyingKey, setApplyingKey] = useState<string | null>(null);
-  const [data, setData] = useState<TabDataState>(EMPTY_DATA);
+  const { practice, setPractice } = useWorkspaceState();
+  const { activeTab, draft, loadingTab, applyingKey, data } = practice;
   const [previewCardId, setPreviewCardId] = useState<number | null>(null);
   const [newCardOpen, setNewCardOpen] = useState(false);
   const [localCount, setLocalCount] = useState<number | null>(null);
@@ -130,11 +106,29 @@ export function usePracticeWorkspace(props: PageSlotProps) {
   const baseCount = props.settings !== null ? props.settings.practiceUsageCount : 0;
   const usageCount = props.onSettingsSaved !== undefined ? baseCount : (localCount ?? baseCount);
 
+  const setActiveTab = useCallback(
+    (tab: PracticeTab) => {
+      setPractice((prev) => ({ ...prev, activeTab: tab }));
+    },
+    [setPractice],
+  );
+  const setDraft = useCallback(
+    (next: string) => {
+      setPractice((prev) => ({ ...prev, draft: next }));
+    },
+    [setPractice],
+  );
+  const patchData = useCallback(
+    (fn: (prev: PracticeTabDataState) => PracticeTabDataState) => {
+      setPractice((prev) => ({ ...prev, data: fn(prev.data) }));
+    },
+    [setPractice],
+  );
+
   const clearAll = useCallback(() => {
-    setDraft('');
-    setData(EMPTY_DATA);
+    setPractice((prev) => ({ ...prev, draft: '', data: EMPTY_PRACTICE_DATA }));
     setPreviewCardId(null);
-  }, []);
+  }, [setPractice]);
   const openNewCard = useCallback(() => {
     setNewCardOpen(true);
   }, []);
@@ -143,20 +137,29 @@ export function usePracticeWorkspace(props: PageSlotProps) {
   const runActiveTab = async (): Promise<void> => {
     const trimmed = draft.trim();
     if (trimmed.length === 0 || loadingTab !== null) return;
-    setLoadingTab(activeTab);
-    const succeeded = await runTabIpc(activeTab, trimmed, props, setData);
-    setLoadingTab(null);
+    setPractice((prev) => ({ ...prev, loadingTab: activeTab }));
+    const succeeded = await runTabIpc(activeTab, trimmed, props, patchData);
+    setPractice((prev) => ({ ...prev, loadingTab: null }));
     if (succeeded) await persistUsageCount(props, usageCount + 1, setLocalCount);
   };
 
   const applyVocabularyEdit = async (edit: VocabularyEdit): Promise<void> => {
     const key = vocabEditKey(edit);
     if (data.appliedKeys.has(key) || applyingKey !== null) return;
-    setApplyingKey(key);
+    setPractice((prev) => ({ ...prev, applyingKey: key }));
     const succeeded = await incrementEditUseCount(props, edit.cardId);
-    setApplyingKey(null);
-    if (succeeded)
-      setData((prev) => ({ ...prev, appliedKeys: new Set([...prev.appliedKeys, key]) }));
+    setPractice((prev) => ({
+      ...prev,
+      applyingKey: null,
+      ...(succeeded
+        ? {
+            data: {
+              ...prev.data,
+              appliedKeys: new Set([...prev.data.appliedKeys, key]),
+            },
+          }
+        : {}),
+    }));
   };
 
   return {

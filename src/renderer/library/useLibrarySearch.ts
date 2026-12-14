@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CardEntity } from '../../shared/contracts/cards';
 import type { DomainError } from '../../shared/contracts/errors';
 import type { PageSlotProps } from '../shell/types';
+import { useWorkspaceState } from '../shell/workspaceStore';
 import {
   buildLibrarySearchQuery,
   INITIAL_LIBRARY_FILTER,
@@ -81,12 +82,13 @@ export function useLibraryFilterSearch(
   submitted: PageSlotProps['submittedSearch'],
   reloadTick: number,
 ) {
-  const hasInitial = submitted !== undefined && submitted !== null;
-  const [filter, setFilterRaw] = useState<LibraryFilterState>(() =>
-    hasInitial ? { ...INITIAL_LIBRARY_FILTER, query: submitted.query } : INITIAL_LIBRARY_FILTER,
+  const { library, setLibrary } = useWorkspaceState();
+  const { filter, lastSubmittedSeq } = library;
+  const hasNewSubmitted =
+    submitted !== undefined && submitted !== null && submitted.seq !== lastSubmittedSeq;
+  const [immediateKey, setImmediateKey] = useState(() =>
+    hasNewSubmitted || buildLibrarySearchQuery(filter) !== '' ? 1 : 0,
   );
-  const [immediateKey, setImmediateKey] = useState(() => (hasInitial ? 1 : 0));
-  const lastSeqRef = useRef<number | null>(submitted?.seq ?? null);
 
   const submitSearch = useCallback(() => {
     setImmediateKey((n) => n + 1);
@@ -94,22 +96,29 @@ export function useLibraryFilterSearch(
 
   useEffect(() => {
     const seq = submitted?.seq ?? null;
-    if (seq === lastSeqRef.current) return;
-    lastSeqRef.current = seq;
+    if (seq === lastSubmittedSeq) return;
     if (submitted !== undefined && submitted !== null) {
-      setFilterRaw({ ...INITIAL_LIBRARY_FILTER, query: submitted.query });
+      setLibrary((prev) => ({
+        ...prev,
+        filter: { ...INITIAL_LIBRARY_FILTER, query: submitted.query },
+        lastSubmittedSeq: submitted.seq,
+      }));
       setImmediateKey((n) => n + 1);
     } else {
-      setFilterRaw(INITIAL_LIBRARY_FILTER);
+      setLibrary((prev) => ({
+        ...prev,
+        filter: INITIAL_LIBRARY_FILTER,
+        lastSubmittedSeq: null,
+      }));
     }
-  }, [submitted]);
+  }, [submitted, lastSubmittedSeq, setLibrary]);
 
   const setFilter = useCallback(
     (next: LibraryFilterState) => {
       if (next.dueOnly !== filter.dueOnly) setImmediateKey((n) => n + 1);
-      setFilterRaw(next);
+      setLibrary((prev) => ({ ...prev, filter: next }));
     },
-    [filter.dueOnly],
+    [filter.dueOnly, setLibrary],
   );
 
   const effectiveQuery = useMemo(() => buildLibrarySearchQuery(filter), [filter]);

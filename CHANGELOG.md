@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Preserved workspace state across view navigation for Practice (`Rewrite`, `Pure Listener`, `AI Version` drafts, active tab, results, applied edits, and in-flight LLM requests with a sidebar activity indicator), Library (filters, Grid/Table layout, and scroll position while silently refreshing card data on return), and Revision (active session queue, requeued cards, undo stack, revealed/reversed state, and cloze prefetch state, with automatic reload when returning to an empty queue or after the 3:00 AM logical-day rollover).
+
 ## [3.1.2] - 2026-12-14
 
 ### Fixed
