@@ -127,6 +127,8 @@ async function createMainWindow(startupMode?: 'upgrade-v2'): Promise<BrowserWind
   });
 
   const devServerUrl = process.env['VITE_DEV_SERVER_URL'];
+  const allowedOrigin =
+    devServerUrl !== undefined && devServerUrl.length > 0 ? new URL(devServerUrl).origin : null;
   if (devServerUrl !== undefined && devServerUrl.length > 0) {
     const suffix = startupMode !== undefined ? `?startup=${startupMode}` : '';
     await win.loadURL(`${devServerUrl}${suffix}`);
@@ -134,6 +136,11 @@ async function createMainWindow(startupMode?: 'upgrade-v2'): Promise<BrowserWind
     const opts = startupMode !== undefined ? { query: { startup: startupMode } } : undefined;
     await win.loadFile(rendererHtmlPath, opts);
   }
+  win.webContents.on('will-navigate', (event, targetUrl) => {
+    if (allowedOrigin !== null && targetUrl.startsWith(allowedOrigin)) return;
+    logger.warn('Blocked unexpected window navigation', { targetUrl });
+    event.preventDefault();
+  });
   return win;
 }
 

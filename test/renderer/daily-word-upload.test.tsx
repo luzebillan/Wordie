@@ -98,4 +98,18 @@ it('supports drag-and-drop image upload and rejects unsupported dropped files', 
     { sourcePath: 'C:\\photos\\kettle.webp' },
   ]);
   expect(screen.queryByRole('alert')).toBeNull();
+
+  const secondFile = new File(['img2'], 'teapot.png', { type: 'image/png' });
+  h.state.droppedPaths.set('teapot.png', 'C:\\photos\\teapot.png');
+  h.state.uploadedFilename = 'dw-teapot.png';
+  fireEvent.drop(screen.getByLabelText('Local image path'), {
+    dataTransfer: { files: [secondFile] },
+  });
+  await waitFor(() => {
+    expect(screen.getByTestId('daily-word-image').textContent).toContain('dw-teapot.png');
+  });
+  expect(payloadsFor(h.calls, 'upload-local-image')).toEqual([
+    { sourcePath: 'C:\\photos\\kettle.webp' },
+    { sourcePath: 'C:\\photos\\teapot.png' },
+  ]);
 });

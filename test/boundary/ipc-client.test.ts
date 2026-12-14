@@ -177,6 +177,10 @@ describe('renderer createIpcClient forwarding and getWordieApi', () => {
     expect(typedClient.getPathForFile?.({ name: 'sample.zip' } as File)).toBe(
       '/resolved/sample.zip',
     );
+    const throwingApi = createWordieApi(fake.renderer, () => {
+      throw new Error('bridge error');
+    });
+    expect(createIpcClient(throwingApi).getPathForFile?.({ name: 'x.zip' } as File)).toBe('');
     expect(await typedClient.invoke('ping')).toStrictEqual(ok('pong'));
     const deg = await typedClient.invoke('find-similar-cards', { text: 'early morning walk' });
     expect(deg).toStrictEqual(ok([], ['embedder_unavailable']));

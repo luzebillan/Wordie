@@ -1,5 +1,6 @@
 import { Download, FolderOpen, Image, Plus, Trash2, Upload, X } from 'lucide-react';
-import { useState, type ChangeEvent, type DragEvent, type ReactElement } from 'react';
+import type { ChangeEvent, ReactElement } from 'react';
+import { useFileDropZone } from '../components/useFileDropZone';
 import type { DailyDraft, DailyRow } from './draftStore';
 import {
   FORM_ADD_BTN_CLS,
@@ -120,25 +121,11 @@ function ImagePreviewBox(
   p: Readonly<{
     filename: string | null;
     disabled: boolean;
+    dragActive: boolean;
     onClear: () => void;
-    onDropFile: (file: File) => void;
   }>,
 ): ReactElement {
-  const [dragActive, setDragActive] = useState(false);
-
-  const handleDragOver = (event: DragEvent<HTMLDivElement>): void => {
-    event.preventDefault();
-    if (!p.disabled) setDragActive(true);
-  };
-  const handleDrop = (event: DragEvent<HTMLDivElement>): void => {
-    event.preventDefault();
-    setDragActive(false);
-    if (p.disabled) return;
-    const file = event.dataTransfer.files[0];
-    if (file !== undefined) p.onDropFile(file);
-  };
-
-  const borderCls = dragActive
+  const borderCls = p.dragActive
     ? 'border-purple-500 bg-purple-50/40 dark:bg-purple-950/20'
     : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-[#1f2028]';
 
@@ -146,11 +133,6 @@ function ImagePreviewBox(
     <div
       className={`border-2 border-dashed rounded-xl p-3.5 transition-colors ${borderCls}`}
       data-testid="daily-word-image-dropzone"
-      onDragOver={handleDragOver}
-      onDragLeave={() => {
-        setDragActive(false);
-      }}
-      onDrop={handleDrop}
     >
       {p.filename !== null ? (
         <div className="space-y-2.5" data-testid="daily-word-image">
@@ -204,10 +186,14 @@ export function ImageSection({
   SectionsProps,
   'draft' | 'busy' | 'patch' | 'onField' | 'attachImage' | 'browseLocalImage' | 'dropLocalImage'
 >): ReactElement {
+  const { dragActive, handlers: dropHandlers } = useFileDropZone<HTMLDivElement>(
+    busy !== null,
+    dropLocalImage,
+  );
   return (
     <fieldset className="border-0 p-0 m-0 space-y-2">
       <legend className={FORM_LABEL_CLS}>Visual image (optional)</legend>
-      <div className={FORM_SECTION_CLS}>
+      <div className={FORM_SECTION_CLS} {...dropHandlers}>
         {IMAGE_MODES.map(([mode, label, field, idleText, busyText]) => (
           <div key={mode} className="flex items-center gap-2">
             <input
@@ -249,10 +235,10 @@ export function ImageSection({
         <ImagePreviewBox
           filename={draft.imageFilename}
           disabled={busy !== null}
+          dragActive={dragActive}
           onClear={() => {
             patch({ imageFilename: null });
           }}
-          onDropFile={dropLocalImage}
         />
       </div>
     </fieldset>

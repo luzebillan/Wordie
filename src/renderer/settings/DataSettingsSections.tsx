@@ -1,6 +1,7 @@
 import { Download, FolderOpen, ShieldAlert, Trash2, Upload } from 'lucide-react';
-import { useId, useState, type DragEvent, type ReactElement, type SyntheticEvent } from 'react';
+import { useId, useState, type ReactElement, type SyntheticEvent } from 'react';
 import type { IpcChannelMap } from '../../shared/contracts/ipc';
+import { useFileDropZone } from '../components/useFileDropZone';
 import {
   SETTINGS_CARD_CLS,
   SETTINGS_DANGER_BTN_CLS,
@@ -134,9 +135,31 @@ type ImportSectionProps = Readonly<{
   onDropFile: (file: File) => string | null;
 }>;
 
+function BackupDropHint({ dragActive }: Readonly<{ dragActive: boolean }>): ReactElement {
+  const dropBoxCls = dragActive
+    ? 'border-purple-500 bg-purple-50/50 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300'
+    : 'border-gray-300 dark:border-gray-700 bg-white/80 dark:bg-[#1f2028] text-gray-500 dark:text-gray-400';
+  return (
+    <div
+      className={`flex items-center justify-center gap-2 px-3 py-3 border-2 border-dashed rounded-xl text-xs transition-colors ${dropBoxCls}`}
+    >
+      <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
+      <span>
+        {dragActive ? (
+          'Release to import backup archive'
+        ) : (
+          <>
+            Drop a <code className={SETTINGS_INLINE_CODE_CLS}>.wordie-backup.zip</code> file here or
+            click Browse
+          </>
+        )}
+      </span>
+    </div>
+  );
+}
+
 export function ImportBackupSection(props: ImportSectionProps): ReactElement {
   const [archivePath, setArchivePath] = useState('');
-  const [dragActive, setDragActive] = useState(false);
 
   const handleSubmit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -147,19 +170,16 @@ export function ImportBackupSection(props: ImportSectionProps): ReactElement {
       if (picked !== null) setArchivePath(picked);
     });
   };
-  const handleDragOver = (event: DragEvent<HTMLFieldSetElement>): void => {
-    event.preventDefault();
-    if (!props.busy) setDragActive(true);
-  };
-  const handleDrop = (event: DragEvent<HTMLFieldSetElement>): void => {
-    event.preventDefault();
-    setDragActive(false);
-    if (props.busy) return;
-    const file = event.dataTransfer.files[0];
-    if (file === undefined) return;
-    const resolved = props.onDropFile(file);
-    if (resolved !== null) setArchivePath(resolved);
-  };
+  const { dragActive, handlers: dropHandlers } = useFileDropZone<HTMLFieldSetElement>(
+    props.busy,
+    (file) => {
+      const resolved = props.onDropFile(file);
+      if (resolved !== null) {
+        setArchivePath(resolved);
+        props.onRequestImport(resolved);
+      }
+    },
+  );
 
   const dropRing = dragActive
     ? 'ring-2 ring-purple-500/40 border-purple-500 dark:border-purple-400'
@@ -169,11 +189,7 @@ export function ImportBackupSection(props: ImportSectionProps): ReactElement {
     <fieldset
       className={`${SETTINGS_CARD_CLS} transition-colors ${dropRing}`}
       data-testid="import-backup-dropzone"
-      onDragOver={handleDragOver}
-      onDragLeave={() => {
-        setDragActive(false);
-      }}
-      onDrop={handleDrop}
+      {...dropHandlers}
     >
       <legend className="sr-only">Import Backup Archive</legend>
       <div className={SETTINGS_SECTION_HEADER_CLS} aria-hidden="true">
@@ -182,10 +198,9 @@ export function ImportBackupSection(props: ImportSectionProps): ReactElement {
       </div>
       <p className="text-xs text-gray-500 dark:text-gray-400">
         Restores a self-contained v3 backup archive, replacing local cards, tags, review history,
-        and cached images. Drag &amp; drop a{' '}
-        <code className={SETTINGS_INLINE_CODE_CLS}>.wordie-backup.zip</code> file here or click
-        Browse.
+        and cached images.
       </p>
+      <BackupDropHint dragActive={dragActive} />
       <form className="space-y-3" noValidate onSubmit={handleSubmit}>
         <PathField
           label="Backup archive path"

@@ -105,7 +105,18 @@ export function createIpcClient(...initArgs: [] | [api: WordieApi | undefined]):
     onRevisionClozeEvent: (listener) =>
       api !== undefined ? api.onRevisionClozeEvent(listener) : noopUnsub('revision-cloze-event'),
     ...(getPathForFile !== undefined
-      ? { getPathForFile: (file: File) => getPathForFile(file) }
+      ? {
+          getPathForFile: (file: File): string => {
+            let resolved = '';
+            try {
+              resolved = getPathForFile(file);
+            } catch (cause: unknown) {
+              const detail = cause instanceof Error ? cause.message : String(cause);
+              logger.warn('Failed to resolve dropped file path', { detail });
+            }
+            return resolved;
+          },
+        }
       : {}),
   });
 }

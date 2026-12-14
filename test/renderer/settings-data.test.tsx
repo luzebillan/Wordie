@@ -270,11 +270,21 @@ it('DATA-1: supports native Browse... pickers and drag-and-drop for backup archi
 
   const validFile = new File(['zip'], 'fresh.wordie-backup.zip', { type: 'application/zip' });
   h.state.droppedPaths.set('fresh.wordie-backup.zip', 'D:\\drops\\fresh.wordie-backup.zip');
+  const pathInput = screen.getByLabelText<HTMLInputElement>('Backup archive path');
+  const dragPayload = { dataTransfer: { files: [validFile], types: ['Files'] } };
+  fireEvent.dragEnter(dropzone, dragPayload);
+  expect(dropzone.textContent).toContain('Release to import backup archive');
+  fireEvent.dragEnter(pathInput, dragPayload);
+  fireEvent.dragLeave(dropzone);
+  expect(dropzone.textContent).toContain('Release to import backup archive');
   fireEvent.drop(dropzone, { dataTransfer: { files: [validFile] } });
-  expect(screen.getByLabelText<HTMLInputElement>('Backup archive path').value).toBe(
-    'D:\\drops\\fresh.wordie-backup.zip',
-  );
+  expect(pathInput.value).toBe('D:\\drops\\fresh.wordie-backup.zip');
   expect(screen.queryByTestId('data-settings-error')).toBeNull();
+  const confirmDialog = screen.getByRole('alertdialog');
+  expect(confirmDialog.textContent).toContain('Import Backup Archive?');
+  fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(pathInput.value).toBe('D:\\drops\\fresh.wordie-backup.zip');
 });
 
 it('DATA-1: omits manual legacy v2 archive import UI from Settings Data tab', async () => {

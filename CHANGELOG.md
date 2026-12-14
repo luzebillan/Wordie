@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - Preserved workspace state across view navigation for Practice (`Rewrite`, `Pure Listener`, `AI Version` drafts, active tab, results, applied edits, and in-flight LLM requests with a sidebar activity indicator), Library (filters, Grid/Table layout, and scroll position while silently refreshing card data on return), and Revision (active session queue, requeued cards, undo stack, revealed/reversed state, and cloze prefetch state, with automatic reload when returning to an empty queue or after the 3:00 AM logical-day rollover).
+- Fixed drag-and-drop backup import and Daily Words image upload UX (`useFileDropZone`): added a dedicated dashed dropzone cue in Settings → Data & Backup (`ImportBackupSection`) that immediately opens the import confirmation dialog when a `.wordie-backup.zip` archive is dropped, expanded the Daily Words image drop target to the entire image section, eliminated child-boundary drag highlight flicker with depth-tracked `dragEnter`/`dragLeave`, trapped `getPathForFile` bridge errors cleanly, and prevented accidental window navigation on unhandled file drops (`App.tsx` + `main/index.ts` `will-navigate`).
 
 ## [3.1.2] - 2026-12-14
 

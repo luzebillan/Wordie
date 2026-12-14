@@ -130,6 +130,26 @@ function UpgradeShell({
   );
 }
 
+function usePreventWindowFileDrop(): void {
+  useEffect(() => {
+    const prevent = (event: DragEvent): void => {
+      if (event.dataTransfer?.types.includes('Files') !== true) return;
+      if (!event.defaultPrevented) {
+        event.preventDefault();
+        if (event.type === 'dragover') {
+          event.dataTransfer.dropEffect = 'none';
+        }
+      }
+    };
+    window.addEventListener('dragover', prevent);
+    window.addEventListener('drop', prevent);
+    return () => {
+      window.removeEventListener('dragover', prevent);
+      window.removeEventListener('drop', prevent);
+    };
+  }, []);
+}
+
 export function App({
   client: clientProp,
   now,
@@ -137,6 +157,7 @@ export function App({
   renderPage,
   renderSettings,
 }: AppProps): ReactElement {
+  usePreventWindowFileDrop();
   const client = useMemo(() => clientProp ?? createIpcClient(), [clientProp]);
   const [upgrading, setUpgrading] = useState(
     () => resolveInitialStartupMode(startupMode) === 'upgrade-v2',
