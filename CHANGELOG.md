@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Hardened v2→v3 automatic startup upgrade against real-world Wordie v2.x (`v2.0.0`–`v2.3.2`) data shapes: derive Glossary taxonomy tags from `cards.label` when `card_tags` does not exist; tolerate missing SQLite `settings`/`review_logs` tables and nullable v2 timestamps, ratings, styles, categories, and `previousState`; parse JSON-encoded `customShortcuts` and drop empty/out-of-range settings so `getSettings` never fails post-upgrade; tolerate extra blank lines / multiline inputs in legacy v2 free-text cards (skipping unrecoverable rows as `malformed_v2_card` instead of aborting the whole library); and verify cached v2 image magic bytes (auto-fixing misnamed JPEG/WebP extensions and clearing unsupported/corrupt files such as AVIF saved as `.png`).
+
 ## [3.1.0] - 2026-12-14
 
 ### Added

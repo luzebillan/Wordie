@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- 全面加固正式版 Wordie v2.x（`v2.0.0`–`v2.3.2`）到 v3 的自动启动升级兼容性：`card_tags` 表不存在时从 `cards.label` 解析 Glossary 术语标签；兼容缺失 `settings`/`review_logs` 表的数据库以及可为空的日期、`style`、句法分类、`rating` 与 `previousState`；解析 `config.json` 中 JSON 字符串格式的 `customShortcuts`（含旧版 `E` 键冲突迁移）并过滤空串/越界配置项，避免升级后设置页与 AI 请求校验报错；容忍 v2 自由文本框卡片中的多余空行与换行（无法恢复的损坏卡片按 `malformed_v2_card` 单卡跳过而不中断整库升级）；预检 v2 缓存图片文件头魔数（自动修正扩展名错存为 `.png` 的真 JPG/WebP 图片，并将 AVIF/损坏图片降级进 `clearedImageRefs`）。
+
 ## [3.1.0] - 2026-12-14
 
 ### Added

@@ -12,6 +12,7 @@ import * as S from '../../src/main/boundary/db/repos/settings-repo';
 import * as T from '../../src/main/boundary/db/repos/taxonomy-repo';
 import * as M from '../../src/main/services/migration-service';
 import type { EmbedBatchFn, MigrateV2Options } from '../../src/main/services/migration-service';
+import { getSettings } from '../../src/main/services/settings-service';
 import { upgradeV2UserDataDir } from '../../src/main/startup-upgrade';
 import type { CardKind } from '../../src/shared/contracts/cards';
 import { err, ok, type Result } from '../../src/shared/contracts/result';
@@ -289,5 +290,164 @@ describe('upgradeV2UserDataDir atomic startup upgrade', () => {
       sketchEngineKey: 'se',
     });
     expect(okVal(await upgradeV2UserDataDir(userDir, okEmb))).toBeNull();
+  });
+
+  it('upgrades a released v2.3.2 database with dirty text, stringified shortcuts, and misnamed images', async () => {
+    const userDir = mkDir();
+    const sqlitePath = join(userDir, 'wordie.sqlite');
+    mkdirSync(join(userDir, 'images'));
+    const misnamedJpg = 'img_1700000009000_aabbccdd.png';
+    const avifAsPng = 'img_1700000009001_eeff0011.png';
+    writeFileSync(
+      join(userDir, 'images', misnamedJpg),
+      Buffer.from('ffd8ffe000104a4649460001', 'hex'),
+    );
+    writeFileSync(
+      join(userDir, 'images', avifAsPng),
+      Buffer.from('0000001c6674797061766966', 'hex'),
+    );
+    const db = new Database(sqlitePath);
+    dbs.push(db);
+    db.exec(
+      [
+        'CREATE TABLE cards (id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT NOT NULL, front TEXT NOT NULL, back TEXT NOT NULL, style TEXT, label TEXT, imageUrl TEXT, sourceContext TEXT, useCount INTEGER DEFAULT 0, encounterCount INTEGER DEFAULT 0, manualReviewCount INTEGER DEFAULT 0, repetitions INTEGER DEFAULT 0, interval INTEGER DEFAULT 0, easeFactor REAL DEFAULT 2.5, nextReviewDate TEXT, createdAt TEXT, updatedAt TEXT, state INTEGER DEFAULT 0, lapses INTEGER DEFAULT 0, embedding TEXT);',
+        'CREATE TABLE review_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, cardId INTEGER NOT NULL, isCorrect BOOLEAN NOT NULL, rating TEXT, elapsedTime REAL, isFirstTry BOOLEAN NOT NULL, previousState TEXT, reviewDate TEXT);',
+      ].join('\n'),
+    );
+    const insCard = db.prepare(
+      'INSERT INTO cards (id,type,front,back,style,label,imageUrl,nextReviewDate,createdAt,updatedAt) VALUES (?,?,?,?,?,?,?,NULL,?,?)',
+    );
+    const ts = '2026-09-01 08:15:00';
+    insCard.run(
+      1,
+      'Useful Expressions',
+      'break\nthe ice',
+      'Ease initial tension.',
+      null,
+      null,
+      null,
+      ts,
+      ts,
+    );
+    insCard.run(
+      2,
+      'Glossary',
+      '光束\nlight beam',
+      '定向光流\n\ndirected light flow',
+      null,
+      'Optics/Lasers, Physics\\Waves',
+      null,
+      ts,
+      ts,
+    );
+    insCard.run(
+      3,
+      'Glossary',
+      'single-line-broken-glossary',
+      'no newline',
+      null,
+      'Optics/Lasers',
+      null,
+      ts,
+      ts,
+    );
+    insCard.run(
+      4,
+      'Ready Versions',
+      '清晨微风',
+      'morning breeze\n\nearly wind',
+      null,
+      null,
+      null,
+      ts,
+      ts,
+    );
+    insCard.run(5, 'Daily Words', '木质书架', 'oak bookcase', null, null, misnamedJpg, ts, ts);
+    insCard.run(6, 'Daily Words', '陶瓷杯', 'ceramic mug', null, null, avifAsPng, ts, ts);
+    const nullNextPrev = JSON.stringify({
+      state: 0,
+      repetitions: 0,
+      interval: 0,
+      easeFactor: 2.5,
+      lapses: 0,
+      nextReviewDate: null,
+    });
+    db.prepare(
+      "INSERT INTO review_logs (id,cardId,isCorrect,rating,isFirstTry,previousState,reviewDate) VALUES (10,1,1,NULL,1,?,'2026-10-20T05:48:09.630Z')",
+    ).run(nullNextPrev);
+    db.prepare(
+      "INSERT INTO review_logs (id,cardId,isCorrect,rating,isFirstTry,previousState,reviewDate) VALUES (11,1,0,NULL,1,NULL,'2026-10-20T05:49:00.000Z')",
+    ).run();
+    db.close();
+    writeFileSync(
+      join(userDir, 'config.json'),
+      JSON.stringify({
+        theme: 'dark',
+        aiKey: 'sk-v2',
+        rewriteDivider: '',
+        semanticMatchDistance: '9.9',
+        promptGlossary: 'legacy-v2-prompt',
+        customShortcuts: JSON.stringify({
+          'revision.edit': 'E',
+          'nav.search': 'Ctrl+F',
+          'legacy.unknown': 'Alt+9',
+        }),
+      }),
+    );
+
+    const okEmb: EmbedBatchFn = (tsList) =>
+      Promise.resolve(ok(tsList.map((_, i) => makeVec(i + 1))));
+    const upgraded = okVal(await upgradeV2UserDataDir(userDir, okEmb));
+    expect(upgraded).not.toBeNull();
+    if (upgraded === null) return;
+    expect(upgraded.report).toStrictEqual({
+      sourceCardCount: 6,
+      importedCardCount: 5,
+      skippedCards: [{ id: 3, reason: 'malformed_v2_card' }],
+      normalizedNewlineCardIds: [1],
+      untaggedGlossaryIds: [],
+      clearedImageRefs: [6],
+      importedTagCount: 2,
+      importedReviewLogCount: 1,
+      skippedReviewLogIds: [11],
+    });
+    const liveDb = okVal(openDatabase(sqlitePath));
+    handles.push(liveDb);
+    expect(okVal(await C.getCardById(liveDb, 1))).toMatchObject({
+      kind: 'useful_expression',
+      expression: 'break the ice',
+      style: 'General',
+      nextReviewDate: '2026-09-01T08:15:00.000Z',
+    });
+    expect(okVal(await C.getCardById(liveDb, 2))).toMatchObject({
+      kind: 'glossary',
+      defCn: '定向光流',
+      defEn: 'directed light flow',
+      tags: [
+        { domain: 'Optics', field: 'Lasers' },
+        { domain: 'Physics', field: 'Waves' },
+      ],
+    });
+    expect(okVal(await C.getCardById(liveDb, 4))).toMatchObject({
+      kind: 'ready_version',
+      syntacticCategory: 'Noun Phrase',
+      translationsEn: ['morning breeze', 'early wind'],
+    });
+    expect(okVal(await C.getCardById(liveDb, 5))).toMatchObject({
+      kind: 'daily_word',
+      imageFilename: 'img_1700000009000_aabbccdd.jpg',
+    });
+    expect(existsSync(join(userDir, 'images', 'img_1700000009000_aabbccdd.jpg'))).toBe(true);
+    const appSettings = okVal(await getSettings(liveDb)).settings;
+    expect(appSettings).toMatchObject({
+      theme: 'dark',
+      aiKey: 'sk-v2',
+      rewriteDivider: 20,
+      semanticMatchDistance: 1.4,
+    });
+    expect([
+      appSettings.customShortcuts['nav.search'],
+      appSettings.customShortcuts['revision.edit'],
+    ]).toStrictEqual(['Ctrl+F', 'Ctrl+E']);
   });
 });

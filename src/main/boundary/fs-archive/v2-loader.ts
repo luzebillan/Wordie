@@ -7,10 +7,26 @@ import { isValidImageFilename } from '../../../domain/cards';
 import { err, ok, type Result } from '../../../shared/contracts/result';
 import { createLogger } from '../../../shared/logger';
 import type { PreviousSrsState } from '../db/mappers';
-import { readLocalImage, type ImageAsset } from './images';
+import { detectImageExtension, readLocalImage, sha256Hex, type ImageAsset } from './images';
 
 const log = createLogger('boundary/fs-archive/v2-loader');
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const V2_IMAGE_STEM_RE = /^(img_\d{13}_[0-9a-f]{8})\.([a-z0-9]+)$/i;
 const [ne, pos, nn] = [z.string().min(1), z.number().int().positive(), z.number().int().min(0)];
+const nnOrZero = nn.nullable().transform((v) => v ?? 0);
+const easeOrDefault = z
+  .number()
+  .finite()
+  .min(1.3)
+  .nullable()
+  .transform((v) => v ?? 2.5);
+const stateOrZero = z
+  .number()
+  .int()
+  .min(0)
+  .max(3)
+  .nullable()
+  .transform((v) => v ?? 0);
 const srsState = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
 const sqlBool = z
   .union([z.boolean(), z.literal(0), z.literal(1)])
@@ -19,23 +35,23 @@ const sqlBool = z
 const v2CardSchema = z
   .object({
     id: pos,
-    type: ne,
-    front: ne,
-    back: ne,
+    type: z.string(),
+    front: z.string(),
+    back: z.string(),
     style: z.string().nullable(),
     label: z.string().nullable(),
     imageUrl: z.string().nullable(),
-    useCount: nn,
-    encounterCount: nn,
-    manualReviewCount: nn,
-    repetitions: nn,
-    interval: nn,
-    easeFactor: z.number().finite().min(1.3),
-    nextReviewDate: ne,
-    createdAt: ne,
-    updatedAt: ne,
-    state: z.number().int().min(0).max(3),
-    lapses: nn,
+    useCount: nnOrZero,
+    encounterCount: nnOrZero,
+    manualReviewCount: nnOrZero,
+    repetitions: nnOrZero,
+    interval: nnOrZero,
+    easeFactor: easeOrDefault,
+    nextReviewDate: z.string().nullable(),
+    createdAt: z.string().nullable(),
+    updatedAt: z.string().nullable(),
+    state: stateOrZero,
+    lapses: nnOrZero,
   })
   .strict();
 
@@ -47,9 +63,9 @@ const rawLogSchema = z
     id: pos,
     cardId: pos,
     isCorrect: sqlBool,
-    rating: ne,
+    rating: z.string().nullable(),
     isFirstTry: sqlBool,
-    previousState: ne,
+    previousState: z.string().nullable(),
     reviewDate: ne,
   })
   .strict();
@@ -60,14 +76,15 @@ const v2PrevStateSchema = z.object({
   intervalDays: nn.optional(),
   easeFactor: z.number().finite().min(1.3),
   lapses: nn,
-  nextReviewDate: ne,
+  nextReviewDate: z.string().nullable(),
 });
 
 export type V2CardRow = Readonly<z.infer<typeof v2CardSchema>>;
 export type V2CardTagRow = Readonly<z.infer<typeof v2TagSchema>>;
 export type V2ReviewLogRow = Readonly<
-  Omit<z.infer<typeof rawLogSchema>, 'previousState'> & { previousState: PreviousSrsState }
+  Omit<z.infer<typeof rawLogSchema>, 'previousState'> & { previousState: PreviousSrsState | null }
 >;
+export type V2ImageRef = Readonly<{ sourceFilename: string; targetFilename: string }>;
 export type V2ArchiveSnapshot = Readonly<{
   cards: readonly V2CardRow[];
   cardTags: readonly V2CardTagRow[];
@@ -75,6 +92,7 @@ export type V2ArchiveSnapshot = Readonly<{
   sqliteSettings: Readonly<Record<string, string>>;
   configSettings: Readonly<Record<string, unknown>>;
   existingImages: ReadonlySet<string>;
+  resolvedImages?: ReadonlyMap<string, string>;
 }>;
 
 const SQL = {
@@ -107,7 +125,40 @@ const parseRows = <T>(
   return parsed.success ? ok(parsed.data) : fail(path, `Invalid ${table}: ${zodMsg(parsed.error)}`);
 };
 
-const parsePreviousState = (raw: string, path: string): Result<PreviousSrsState> => {
+const tableExists = (db: Database.Database, name: string): boolean =>
+  db
+    .prepare<[string], { name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+    )
+    .get(name) !== undefined;
+
+const parseGlossaryLabelTags = (cardId: number, rawLabel: string): readonly V2CardTagRow[] => {
+  const tags: V2CardTagRow[] = [];
+  for (const part of rawLabel.split(/[,，]/)) {
+    const normalized = part.trim().replace(/\\/g, '/');
+    const slashIdx = normalized.indexOf('/');
+    if (slashIdx === -1) continue;
+    const domain = normalized.slice(0, slashIdx).trim();
+    const field = normalized.slice(slashIdx + 1).trim();
+    if (domain !== '' && field !== '') tags.push({ cardId, domain, field });
+  }
+  return tags;
+};
+
+const deriveCardTagsFromLabels = (cards: readonly V2CardRow[]): readonly V2CardTagRow[] => {
+  const out: V2CardTagRow[] = [];
+  for (const card of cards) {
+    if (card.type !== 'Glossary' || card.label === null) continue;
+    out.push(...parseGlossaryLabelTags(card.id, card.label));
+  }
+  return out;
+};
+
+const parsePreviousState = (
+  raw: string,
+  fallbackNextReviewDate: string,
+  path: string,
+): Result<PreviousSrsState> => {
   let decoded: unknown;
   try {
     decoded = JSON.parse(raw);
@@ -119,7 +170,11 @@ const parsePreviousState = (raw: string, path: string): Result<PreviousSrsState>
   const intervalDays = parsed.data.intervalDays ?? parsed.data.interval;
   if (intervalDays === undefined) return fail(path, 'Invalid previousState: missing interval');
   const { state, repetitions, easeFactor, lapses, nextReviewDate } = parsed.data;
-  return ok({ state, repetitions, intervalDays, easeFactor, lapses, nextReviewDate });
+  const resolvedNext =
+    nextReviewDate !== null && nextReviewDate.trim() !== ''
+      ? nextReviewDate
+      : fallbackNextReviewDate;
+  return ok({ state, repetitions, intervalDays, easeFactor, lapses, nextReviewDate: resolvedNext });
 };
 
 const parseReviewLogs = (
@@ -130,32 +185,44 @@ const parseReviewLogs = (
   if (!rawLogs.ok) return rawLogs;
   const out: V2ReviewLogRow[] = [];
   for (const { previousState: rawPrev, ...rest } of rawLogs.value) {
-    const prev = parsePreviousState(rawPrev, path);
+    if (rawPrev === null) {
+      out.push({ ...rest, previousState: null });
+      continue;
+    }
+    const prev = parsePreviousState(rawPrev, rest.reviewDate, path);
     if (!prev.ok) return prev;
     out.push({ ...rest, previousState: prev.value });
   }
   return ok(out);
 };
 
+const queryOptionalTable = (db: Database.Database, table: string, sql: string): unknown[] =>
+  tableExists(db, table) ? db.prepare(sql).all() : [];
+
 const readSqlite = (db: Database.Database, path: string) => {
-  let raw: [unknown[], unknown[], unknown[], unknown[]];
+  let rawCards: unknown[];
+  let rawTags: unknown[] | null;
+  let rawLogs: unknown[];
+  let rawSettings: unknown[];
   try {
-    raw = [
-      db.prepare(SQL.cards).all(),
-      db.prepare(SQL.tags).all(),
-      db.prepare(SQL.logs).all(),
-      db.prepare(SQL.settings).all(),
-    ];
+    rawCards = db.prepare(SQL.cards).all();
+    // Released v2 (v2.0.0-v2.3.2) stores Glossary tags in cards.label without a card_tags table.
+    rawTags = tableExists(db, 'card_tags') ? db.prepare(SQL.tags).all() : null;
+    rawLogs = queryOptionalTable(db, 'review_logs', SQL.logs);
+    rawSettings = queryOptionalTable(db, 'settings', SQL.settings);
   } catch (cause: unknown) {
     return fail(path, errMsg(cause, 'Failed to query v2 SQLite tables'));
   }
-  const cards = parseRows(raw[0], v2CardSchema, 'cards', path);
+  const cards = parseRows(rawCards, v2CardSchema, 'cards', path);
   if (!cards.ok) return cards;
-  const cardTags = parseRows(raw[1], v2TagSchema, 'card_tags', path);
+  const cardTags =
+    rawTags !== null
+      ? parseRows(rawTags, v2TagSchema, 'card_tags', path)
+      : ok(deriveCardTagsFromLabels(cards.value));
   if (!cardTags.ok) return cardTags;
-  const reviewLogs = parseReviewLogs(raw[2], path);
+  const reviewLogs = parseReviewLogs(rawLogs, path);
   if (!reviewLogs.ok) return reviewLogs;
-  const settings = parseRows(raw[3], v2SettingSchema, 'settings', path);
+  const settings = parseRows(rawSettings, v2SettingSchema, 'settings', path);
   if (!settings.ok) return settings;
   const sqliteSettings = Object.fromEntries(settings.value.map((s) => [s.key, s.value]));
   return ok({
@@ -175,6 +242,27 @@ const copyOptionalSidecar = async (src: string, dest: string): Promise<Result<vo
   }
 };
 
+const normalizeConfigPayload = (
+  raw: Readonly<Record<string, unknown>>,
+  configPath: string,
+): Readonly<Record<string, unknown>> => {
+  const shortcuts = raw['customShortcuts'];
+  if (typeof shortcuts !== 'string') return raw;
+  const trimmed = shortcuts.trim();
+  if (trimmed === '') return { ...raw, customShortcuts: undefined };
+  let parsedShortcuts: unknown;
+  try {
+    parsedShortcuts = JSON.parse(trimmed);
+  } catch (cause: unknown) {
+    log.warn('Ignoring malformed v2 customShortcuts JSON in config.json', {
+      path: configPath,
+      message: errMsg(cause, 'JSON parse error'),
+    });
+    parsedShortcuts = undefined;
+  }
+  return { ...raw, customShortcuts: parsedShortcuts };
+};
+
 const loadConfigJson = async (
   configJsonPath?: string,
 ): Promise<Result<Readonly<Record<string, unknown>>>> => {
@@ -187,22 +275,74 @@ const loadConfigJson = async (
   }
   const parsed = configSchema.safeParse(decoded);
   return parsed.success
-    ? ok(parsed.data)
+    ? ok(normalizeConfigPayload(parsed.data, configJsonPath))
     : fail(configJsonPath, `Invalid config.json: ${zodMsg(parsed.error)}`);
 };
 
-const loadExistingImages = async (sqlitePath: string): Promise<Result<ReadonlySet<string>>> => {
-  const imagesDir = join(dirname(sqlitePath), 'images');
+const resolveCanonicalImageName = (rawName: string, detected: 'png' | 'jpg' | 'webp'): string => {
+  const m = V2_IMAGE_STEM_RE.exec(rawName);
+  if (m === null) return rawName;
+  const [, stem = '', rawExt = ''] = m;
+  const ext = rawExt.toLowerCase();
+  const matches = ext === detected || (ext === 'jpeg' && detected === 'jpg');
+  const candidate = matches && isValidImageFilename(rawName) ? rawName : `${stem}.${detected}`;
+  return isValidImageFilename(candidate) ? candidate : '';
+};
+
+const inspectSingleV2Image = async (
+  imagesDir: string,
+  rawName: string,
+): Promise<Result<string | null>> => {
+  if (!V2_IMAGE_STEM_RE.test(rawName)) return ok(null);
+  const filePath = join(imagesDir, rawName);
+  let bytes: Buffer;
   try {
-    const entries = await readdir(imagesDir, { withFileTypes: true });
-    return ok(
-      new Set(entries.filter((e) => e.isFile() && isValidImageFilename(e.name)).map((e) => e.name)),
-    );
+    bytes = await readFile(filePath);
   } catch (cause: unknown) {
     return isEnoent(cause)
-      ? ok(new Set<string>())
+      ? ok(null)
+      : fail(filePath, errMsg(cause, 'Failed to inspect v2 cached image'));
+  }
+  if (bytes.length === 0 || bytes.length > MAX_IMAGE_BYTES) return ok(null);
+  const detected = detectImageExtension(bytes);
+  if (detected === null) return ok(null);
+  const canonical = resolveCanonicalImageName(rawName, detected);
+  return ok(canonical !== '' ? canonical : null);
+};
+
+const loadExistingImages = async (
+  sqlitePath: string,
+): Promise<
+  Result<Readonly<{ existing: ReadonlySet<string>; resolved: ReadonlyMap<string, string> }>>
+> => {
+  const imagesDir = join(dirname(sqlitePath), 'images');
+  let entries;
+  try {
+    entries = await readdir(imagesDir, { withFileTypes: true });
+  } catch (cause: unknown) {
+    return isEnoent(cause)
+      ? ok({ existing: new Set<string>(), resolved: new Map<string, string>() })
       : fail(imagesDir, errMsg(cause, 'Failed to read images directory'));
   }
+  const files = entries
+    .filter((e) => e.isFile())
+    .map((e) => e.name)
+    .sort();
+  const [existing, resolved, usedTargets] = [
+    new Set<string>(),
+    new Map<string, string>(),
+    new Set<string>(),
+  ];
+  for (const name of files) {
+    const inspected = await inspectSingleV2Image(imagesDir, name);
+    if (!inspected.ok) return inspected;
+    const canonical = inspected.value;
+    if (canonical === null || usedTargets.has(canonical)) continue;
+    usedTargets.add(canonical);
+    existing.add(name);
+    resolved.set(name, canonical);
+  }
+  return ok({ existing, resolved });
 };
 
 export const loadV2Archive = async (
@@ -224,12 +364,13 @@ export const loadV2Archive = async (
     if (!dbSnap.ok) return dbSnap;
     const configSettings = await loadConfigJson(configJsonPath);
     if (!configSettings.ok) return configSettings;
-    const existingImages = await loadExistingImages(sqlitePath);
-    if (!existingImages.ok) return existingImages;
+    const imgs = await loadExistingImages(sqlitePath);
+    if (!imgs.ok) return imgs;
     return ok({
       ...dbSnap.value,
       configSettings: configSettings.value,
-      existingImages: existingImages.value,
+      existingImages: imgs.value.existing,
+      resolvedImages: imgs.value.resolved,
     });
   } catch (cause: unknown) {
     return fail(sqlitePath, errMsg(cause, 'Failed to load v2 archive'));
@@ -239,15 +380,43 @@ export const loadV2Archive = async (
   }
 };
 
+const readRemappedImage = async (
+  imagesDir: string,
+  ref: V2ImageRef,
+): Promise<Result<ImageAsset>> => {
+  if (ref.sourceFilename === ref.targetFilename) {
+    return readLocalImage(imagesDir, ref.targetFilename);
+  }
+  // v2 downloadImage sometimes saved valid JPEG/WebP bytes with a .png extension; rewrite extension cleanly.
+  const srcPath = join(imagesDir, ref.sourceFilename);
+  try {
+    const bytes = await readFile(srcPath);
+    const det = detectImageExtension(bytes);
+    if (bytes.length === 0 || bytes.length > MAX_IMAGE_BYTES || det === null) {
+      return fail(srcPath, 'Invalid remapped v2 image bytes');
+    }
+    return ok({ filename: ref.targetFilename, bytes, sha256: sha256Hex(bytes) });
+  } catch (cause: unknown) {
+    return fail(srcPath, errMsg(cause, 'Failed to read remapped v2 image'));
+  }
+};
+
 export const loadV2ImageAssets = async (
   sqlitePath: string,
-  filenames: readonly string[],
+  refs: readonly (string | V2ImageRef)[],
 ): Promise<Result<readonly ImageAsset[]>> => {
   const imagesDir = join(dirname(sqlitePath), 'images');
-  const unique = [...new Set(filenames)].sort();
+  const byTarget = new Map<string, V2ImageRef>();
+  for (const item of refs) {
+    const ref = typeof item === 'string' ? { sourceFilename: item, targetFilename: item } : item;
+    byTarget.set(ref.targetFilename, ref);
+  }
+  const sorted = [...byTarget.values()].sort((a, b) =>
+    a.targetFilename.localeCompare(b.targetFilename),
+  );
   const assets: ImageAsset[] = [];
-  for (const filename of unique) {
-    const img = await readLocalImage(imagesDir, filename);
+  for (const ref of sorted) {
+    const img = await readRemappedImage(imagesDir, ref);
     if (!img.ok) return img;
     assets.push(img.value);
   }

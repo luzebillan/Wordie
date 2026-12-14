@@ -177,16 +177,16 @@ describe('N1a: importV2Archive copies verified v2 images into optional imagesDir
     });
   });
 
-  it('rejects corrupt v2 image magic bytes and rolls back DB and imagesDir', async () => {
+  it('clears corrupt or unsupported v2 image magic bytes without aborting library migration', async () => {
     const [db, imagesDir] = [openMem(), join(mkDir(), 'images')];
     const { sqlitePath, configJsonPath } = seedV2Archive(Buffer.from('not-a-real-png'));
     const opts: V2Opts = { sqlitePath, configJsonPath, imagesDir, embedBatch: okEmbed };
-    const code = errCode(await M.importV2Archive(db, opts));
-    expect(['VALIDATION_ERROR', 'FS_ARCHIVE_ERROR']).toContain(code);
+    const report = okVal(await M.importV2Archive(db, opts));
+    expect([report.importedCardCount, report.clearedImageRefs]).toStrictEqual([2, [30, 31]]);
     expect([
-      okVal(await C.listCards(db)),
+      okVal(await C.listCards(db)).map((c) => c.id),
       fs.existsSync(join(imagesDir, PRESENT_IMG)),
-    ]).toStrictEqual([[], false]);
+    ]).toStrictEqual([[30, 31], false]);
   });
 
   it('rolls back DB and leaves imagesDir clean on embedder failure', async () => {

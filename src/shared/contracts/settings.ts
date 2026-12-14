@@ -50,12 +50,12 @@ export type AppSettings = Readonly<{
   customPrompts: Partial<Record<PromptId, string>>;
   customShortcuts: Record<ShortcutId, string>;
 }>;
+export type V2SkippedCardReason =
+  'image_only_missing_asset' | 'reversed_language_fields' | 'malformed_v2_card';
 export type V2ImportReport = Readonly<{
   sourceCardCount: number;
   importedCardCount: number;
-  skippedCards: ReadonlyArray<
-    Readonly<{ id: number; reason: 'image_only_missing_asset' | 'reversed_language_fields' }>
-  >;
+  skippedCards: ReadonlyArray<Readonly<{ id: number; reason: V2SkippedCardReason }>>;
   normalizedNewlineCardIds: readonly number[];
   untaggedGlossaryIds: readonly number[];
   clearedImageRefs: readonly number[];
