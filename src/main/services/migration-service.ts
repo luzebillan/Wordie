@@ -62,9 +62,12 @@ export const normalizeV2Timestamp = (raw: string): string =>
   SQLITE_DT_RE.test(raw) ? `${raw.replace(' ', 'T')}.000Z` : raw;
 const resolveV2Timestamp = (raw: string | null, fallbackIso: string): string =>
   raw !== null && raw.trim() !== '' ? normalizeV2Timestamp(raw.trim()) : fallbackIso;
+const VALID_RATINGS = new Set(['forgot', 'hard', 'good', 'easy']);
 const normalizeV2Rating = (raw: string | null, isCorrect: boolean): string => {
-  if (raw === null || raw.trim() === '') return isCorrect ? 'good' : 'forgot';
-  return raw === 'again' ? 'forgot' : raw;
+  const norm = raw?.trim().toLowerCase() ?? '';
+  if (norm === 'again') return 'forgot';
+  if (VALID_RATINGS.has(norm)) return norm;
+  return isCorrect ? 'good' : 'forgot';
 };
 const parseFiniteNumber = (val: unknown): number | undefined => {
   if (typeof val === 'number') return Number.isFinite(val) ? val : undefined;

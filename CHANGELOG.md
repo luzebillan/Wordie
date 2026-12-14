@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed v2→v3 automatic startup upgrade failing with `[FS_ARCHIVE_ERROR] Invalid previousState: interval: Expected integer, received float` on legacy v2 databases containing fractional SRS intervals: round non-negative float `interval` / counter fields in `cards` and `review_logs.previousState`, clamp legacy `easeFactor` values below `1.3`, tolerate missing/null `state`/`lapses` in `previousState`, and normalize non-standard `review_logs.rating` strings.
+
 ## [3.1.1] - 2026-12-14
 
 ### Fixed

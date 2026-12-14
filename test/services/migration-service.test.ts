@@ -365,13 +365,14 @@ describe('upgradeV2UserDataDir atomic startup upgrade', () => {
     insCard.run(5, 'Daily Words', '木质书架', 'oak bookcase', null, null, misnamedJpg, ts, ts);
     insCard.run(6, 'Daily Words', '陶瓷杯', 'ceramic mug', null, null, avifAsPng, ts, ts);
     const nullNextPrev = JSON.stringify({
-      state: 0,
+      state: null,
       repetitions: 0,
-      interval: 0,
-      easeFactor: 2.5,
-      lapses: 0,
+      interval: 1.6,
+      easeFactor: 1.15,
+      lapses: null,
       nextReviewDate: null,
     });
+    db.prepare('UPDATE cards SET interval = 2.4, easeFactor = 1.2 WHERE id = 1').run();
     db.prepare(
       "INSERT INTO review_logs (id,cardId,isCorrect,rating,isFirstTry,previousState,reviewDate) VALUES (10,1,1,NULL,1,?,'2026-10-20T05:48:09.630Z')",
     ).run(nullNextPrev);

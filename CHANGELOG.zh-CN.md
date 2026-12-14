@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- 修复 v2→v3 自动启动升级在遇到早期浮点数间隔（`interval` 为小数）时报错 `[FS_ARCHIVE_ERROR] Invalid previousState: interval: Expected integer, received float` 的问题：对 `cards` 与 `review_logs.previousState` 中的非负浮点 `interval`/计数四舍五入取整，将低于 `1.3` 的旧 `easeFactor` 钳制为 `1.3`，容忍 `previousState` 中缺失或为空的 `state`/`lapses`，并规范化非标准 `review_logs.rating` 值。
+
 ## [3.1.1] - 2026-12-14
 
 ### Fixed

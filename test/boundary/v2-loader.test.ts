@@ -146,11 +146,9 @@ describe('loadV2Archive optional config and errors', () => {
       T_UPD,
     );
     const nullNextPrev = JSON.stringify({
-      state: 0,
       repetitions: 0,
-      interval: 0,
-      easeFactor: 2.5,
-      lapses: 0,
+      interval: 0.5,
+      easeFactor: 1.1,
       nextReviewDate: null,
     });
     const insLog = db.prepare(
@@ -170,8 +168,8 @@ describe('loadV2Archive optional config and errors', () => {
     expect(snap.reviewLogs[0]?.previousState).toStrictEqual({
       state: 0,
       repetitions: 0,
-      intervalDays: 0,
-      easeFactor: 2.5,
+      intervalDays: 1,
+      easeFactor: 1.3,
       lapses: 0,
       nextReviewDate: T_REV,
     });

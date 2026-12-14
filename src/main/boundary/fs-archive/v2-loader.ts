@@ -12,14 +12,18 @@ import { detectImageExtension, readLocalImage, sha256Hex, type ImageAsset } from
 const log = createLogger('boundary/fs-archive/v2-loader');
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const V2_IMAGE_STEM_RE = /^(img_\d{13}_[0-9a-f]{8})\.([a-z0-9]+)$/i;
-const [ne, pos, nn] = [z.string().min(1), z.number().int().positive(), z.number().int().min(0)];
-const nnOrZero = nn.nullable().transform((v) => v ?? 0);
-const easeOrDefault = z
+const [ne, pos] = [z.string().min(1), z.number().int().positive()];
+const nnFloat = z
   .number()
   .finite()
-  .min(1.3)
-  .nullable()
-  .transform((v) => v ?? 2.5);
+  .min(0)
+  .transform((v) => Math.round(v));
+const nnOrZero = nnFloat.nullable().transform((v) => v ?? 0);
+const easeClamped = z
+  .number()
+  .finite()
+  .transform((v) => Math.max(1.3, v));
+const easeOrDefault = easeClamped.nullable().transform((v) => v ?? 2.5);
 const stateOrZero = z
   .number()
   .int()
@@ -28,6 +32,10 @@ const stateOrZero = z
   .nullable()
   .transform((v) => v ?? 0);
 const srsState = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
+const srsStateOrZero = srsState
+  .nullable()
+  .optional()
+  .transform((v) => v ?? 0);
 const sqlBool = z
   .union([z.boolean(), z.literal(0), z.literal(1)])
   .transform((v) => v === true || v === 1);
@@ -70,12 +78,15 @@ const rawLogSchema = z
   })
   .strict();
 const v2PrevStateSchema = z.object({
-  state: srsState,
-  repetitions: nn,
-  interval: nn.optional(),
-  intervalDays: nn.optional(),
-  easeFactor: z.number().finite().min(1.3),
-  lapses: nn,
+  state: srsStateOrZero,
+  repetitions: nnFloat,
+  interval: nnFloat.optional(),
+  intervalDays: nnFloat.optional(),
+  easeFactor: easeClamped,
+  lapses: nnFloat
+    .nullable()
+    .optional()
+    .transform((v) => v ?? 0),
   nextReviewDate: z.string().nullable(),
 });
 
