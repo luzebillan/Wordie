@@ -10,6 +10,7 @@
 
 ### Fixed
 
+- 修复 Glossary AI 生成即便修改自定义 Prompt 仍不断新建 taxonomy 标签的问题（`card-service.ts`、`prompts/generate-glossary.txt`、`src/shared/contracts/prompts.ts`、`GlossaryForm.tsx`、`GlossaryTaxonomySelector.tsx`）：通过新增占位符 `{{existingTaxonomy}}` 向模型注入完整的 `Domain: fields` 现有分类树（同时保留 `{{existingDomains}}` 兼容旧自定义 Prompt）；放宽 `suggestedTags` 校验允许返回 `[]`；当用户已手动选中标签时点击 AI 生成不再覆盖或追加建议标签；并在已选标签区对尚未存在于词库分类中的新标签以 `New` 徽标高亮提示。
 - 跨页面切换状态保留：在 `WorkspaceStateProvider` 中保留 Practice（Rewrite / Pure Listener / AI Version 的草稿、当前 Tab、返回结果、已应用词汇替换及进行中的 LLM 请求，并在侧栏显示草稿/运行状态圆点）、Library（筛选条件、Grid/Table 视图模式与滚动位置，切回时静默刷新最新卡片数据）以及 Revision（当前复习队列、会内重排卡片、撤销栈、翻面/正反面方向与 Cloze 预取状态；仅在队列已空或跨凌晨 3:00 逻辑日切回时自动重新拉取到期卡片）。
 - 修复拖拽导入备份与 Daily Words 拖拽上传图片体验（`useFileDropZone`）：在设置 → 数据与备份（`ImportBackupSection`）中增加明确的虚线拖拽区并在拖入 `.wordie-backup.zip` 后直接弹出导入确认框；将 Daily Words 拖拽上传热区扩大至整个图片区域；通过深度计数 `dragEnter`/`dragLeave` 消除拖过子元素时的高亮闪烁；在 `ipc-client` 中捕获 `getPathForFile` 异常避免静默失败，并在窗口层（`App.tsx` 与 `main/index.ts` `will-navigate`）拦截未处理的文件拖拽以防误触发页面导航。
 

@@ -19,7 +19,7 @@ export const PROMPT_RESPONSE_SCHEMAS = {
     termEn: s,
     defCn: s,
     defEn: s,
-    suggestedTags: z.array(z.object({ domain: s, field: s })).min(1),
+    suggestedTags: z.array(z.object({ domain: s, field: s })),
   }),
   'generate-ready-version': z.object({
     sourceZh: s,
@@ -57,6 +57,7 @@ export type PromptInputMap = Readonly<{
     term: string;
     context?: string;
     existingDomains: readonly string[];
+    existingTaxonomy: string;
   }>;
   'generate-ready-version': Readonly<{ text: string }>;
   'generate-revision-cloze': Readonly<{ expression: string; meaning: string }>;

@@ -180,6 +180,11 @@ export function GlossaryTaxonomySelector(props: SelectorProps): ReactElement {
   const [selectedDomain, setSelectedDomain] = useState('');
   const activeDomain = domains.includes(selectedDomain) ? selectedDomain : (domains[0] ?? '');
   const selectedKeys = useMemo(() => new Set(selected.map(taxonomyTagKey)), [selected]);
+  const persistedKeys = useMemo(() => new Set(counts.items.map(taxonomyTagKey)), [counts.items]);
+  const newTagKeys = useMemo(() => {
+    if (counts.loading) return new Set<string>();
+    return new Set(selected.map(taxonomyTagKey).filter((k) => !persistedKeys.has(k)));
+  }, [counts.loading, persistedKeys, selected]);
   const currentFields = fieldsByDomain.get(activeDomain) ?? [];
   const locked = disabled || adder.creating;
 
@@ -211,7 +216,12 @@ export function GlossaryTaxonomySelector(props: SelectorProps): ReactElement {
         ) : !counts.loading ? (
           <EmptyTaxonomyAdder locked={locked} onAdd={adder.upsertTag} />
         ) : null}
-        <AssignedTagsRow selected={selected} locked={locked} onRemove={toggleTag} />
+        <AssignedTagsRow
+          selected={selected}
+          newTagKeys={newTagKeys}
+          locked={locked}
+          onRemove={toggleTag}
+        />
       </div>
     </fieldset>
   );

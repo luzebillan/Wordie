@@ -8,7 +8,7 @@ import {
 import { err, ok, type Result } from '../../shared/contracts/result';
 import type { DbHandle } from '../boundary/db/connection';
 import * as Repo from '../boundary/db/repos/cards-repo';
-import { listTaxonomyCounts } from '../boundary/db/repos/taxonomy-repo';
+import { listTaxonomyCounts, type TaxonomyCountItem } from '../boundary/db/repos/taxonomy-repo';
 import * as Emb from '../boundary/embedder';
 import { saveLocalImageFromPath } from '../boundary/fs-archive/images';
 import { downloadRemoteImage } from '../boundary/http-sketch';
@@ -176,6 +176,16 @@ export async function generateDailyWord(
   const body = { promptZh: p.value, ...optCtx(i.context) };
   return runPrompt(db, 'generate-daily-word', body, SCH['generate-daily-word'], o);
 }
+const formatExistingTaxonomy = (items: readonly TaxonomyCountItem[]): string => {
+  if (items.length === 0) return '(none)';
+  const byDomain = new Map<string, string[]>();
+  for (const { domain, field } of items) {
+    const fields = byDomain.get(domain);
+    if (fields === undefined) byDomain.set(domain, [field]);
+    else if (!fields.includes(field)) fields.push(field);
+  }
+  return [...byDomain.entries()].map(([d, fs]) => `- ${d}: ${fs.join(', ')}`).join('\n');
+};
 export async function generateGlossary(
   db: DbHandle,
   i: GlosIn,
@@ -186,7 +196,8 @@ export async function generateGlossary(
   const tax = await listTaxonomyCounts(db);
   if (!tax.ok) return tax;
   const existingDomains = [...new Set(tax.value.map((t) => t.domain))];
-  const body = { term: term.value, existingDomains, ...optCtx(i.context) };
+  const existingTaxonomy = formatExistingTaxonomy(tax.value);
+  const body = { term: term.value, existingDomains, existingTaxonomy, ...optCtx(i.context) };
   return runPrompt(db, 'generate-glossary', body, SCH['generate-glossary'], o);
 }
 export async function generateReadyVersion(

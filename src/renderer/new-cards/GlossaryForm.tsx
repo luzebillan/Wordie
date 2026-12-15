@@ -86,7 +86,7 @@ function useGlossaryForm(props: NewCardFormProps) {
           termEn: v.termEn,
           defCn: v.defCn,
           defEn: v.defEn,
-          tags: dedupeTags([...p.tags, ...v.suggestedTags]),
+          tags: p.tags.length > 0 ? p.tags : dedupeTags(v.suggestedTags),
         }));
       },
     );

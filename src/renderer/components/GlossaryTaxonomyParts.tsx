@@ -190,9 +190,19 @@ export function EmptyTaxonomyAdder(
   );
 }
 
+const ASSIGNED_EXISTING_CLS =
+  'bg-purple-50 dark:bg-purple-950/40 text-purple-800 dark:text-purple-200 border-purple-200/70 dark:border-purple-800/60';
+const ASSIGNED_NEW_CLS =
+  'bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border-amber-300/80 dark:border-amber-700/70';
+const REMOVE_EXISTING_CLS =
+  'text-purple-500 hover:text-purple-800 dark:hover:text-purple-100 hover:bg-purple-200/60 dark:hover:bg-purple-800/60';
+const REMOVE_NEW_CLS =
+  'text-amber-600 hover:text-amber-900 dark:hover:text-amber-100 hover:bg-amber-200/60 dark:hover:bg-amber-800/60';
+
 export function AssignedTagsRow(
   p: Readonly<{
     selected: readonly TaxonomyTag[];
+    newTagKeys?: ReadonlySet<string>;
     locked: boolean;
     onRemove: (tag: TaxonomyTag) => void;
   }>,
@@ -202,27 +212,40 @@ export function AssignedTagsRow(
       <span className="text-xs font-bold text-gray-500 dark:text-gray-400 shrink-0">Assigned:</span>
       {p.selected.length > 0 ? (
         <div className="flex items-center gap-1.5 flex-wrap">
-          {p.selected.map((tag) => (
-            <span
-              key={taxonomyTagKey(tag)}
-              className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-0.5 rounded-full text-xs font-medium bg-purple-50 dark:bg-purple-950/40 text-purple-800 dark:text-purple-200 border border-purple-200/70 dark:border-purple-800/60"
-            >
-              <span>
-                {tag.domain} / {tag.field}
-              </span>
-              <button
-                type="button"
-                aria-label={`Remove ${tag.domain} / ${tag.field}`}
-                disabled={p.locked}
-                onClick={() => {
-                  p.onRemove(tag);
-                }}
-                className="p-0.5 rounded-full text-purple-500 hover:text-purple-800 dark:hover:text-purple-100 hover:bg-purple-200/60 dark:hover:bg-purple-800/60 transition-colors cursor-pointer disabled:opacity-40"
+          {p.selected.map((tag) => {
+            const key = taxonomyTagKey(tag);
+            const isNew = p.newTagKeys?.has(key) === true;
+            return (
+              <span
+                key={key}
+                className={`inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-0.5 rounded-full text-xs font-medium border ${isNew ? ASSIGNED_NEW_CLS : ASSIGNED_EXISTING_CLS}`}
               >
-                <X className="w-3 h-3" aria-hidden="true" />
-              </button>
-            </span>
-          ))}
+                <span>
+                  {tag.domain} / {tag.field}
+                </span>
+                {isNew ? (
+                  <span
+                    data-testid="new-tag-badge"
+                    title="New tag — will be added to taxonomy when saved"
+                    className="px-1.5 py-0.25 rounded-full text-[10px] font-bold uppercase tracking-wide bg-amber-200/80 dark:bg-amber-800/70 text-amber-900 dark:text-amber-100"
+                  >
+                    New
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  aria-label={`Remove ${tag.domain} / ${tag.field}`}
+                  disabled={p.locked}
+                  onClick={() => {
+                    p.onRemove(tag);
+                  }}
+                  className={`p-0.5 rounded-full transition-colors cursor-pointer disabled:opacity-40 ${isNew ? REMOVE_NEW_CLS : REMOVE_EXISTING_CLS}`}
+                >
+                  <X className="w-3 h-3" aria-hidden="true" />
+                </button>
+              </span>
+            );
+          })}
         </div>
       ) : (
         <span className="text-xs text-gray-400 dark:text-gray-500 italic">

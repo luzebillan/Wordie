@@ -221,6 +221,7 @@ describe('GLOS-1: GlossaryForm AI assist, validation, shortcuts, and LLM error s
     expect(await screen.findByDisplayValue('QE')).toBeTruthy();
     const aiTag = screen.getByRole('button', { name: 'Policy' });
     expect(pressed(aiTag)).toBe('true');
+    expect(screen.getByTestId('new-tag-badge').textContent).toBe('New');
     expect(await screen.findByText('match')).toBeTruthy();
     fireEvent.click(aiTag);
     fireEvent.click(screen.getByRole('button', { name: /^Save Card/ }));
@@ -247,6 +248,21 @@ describe('GLOS-1: GlossaryForm AI assist, validation, shortcuts, and LLM error s
     fireEvent.click(law);
     fireEvent.click(screen.getByRole('button', { name: /^Save Card/ }));
     await created(h2.calls, glos('专利', 'patent', '排他权', 'Exclusive right', 'Law', 'IP'));
+  });
+
+  it('preserves user-selected tags when AI returns suggestedTags', async () => {
+    const { calls } = await openTab('3');
+    const markets = await btn('Markets');
+    fireEvent.click(markets);
+    expect(pressed(markets)).toBe('true');
+    expect(screen.queryByTestId('new-tag-badge')).toBeNull();
+    fill('Chinese term', '量化宽松');
+    fireEvent.click(screen.getByRole('button', { name: /^Back Side/ }));
+    expect(await screen.findByDisplayValue('QE')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Policy' })).toBeNull();
+    expect(screen.queryByTestId('new-tag-badge')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Save Card/ }));
+    await created(calls, glos('量化宽松', 'QE', '央行购债', 'QE buys', 'Finance', 'Markets'));
   });
 });
 

@@ -186,10 +186,12 @@ describe('card-service images and AI generation helpers (DW-2, NEW-2, DW-1, GLOS
     expect(uncfg).toMatchObject({ code: 'LLM_UNCONFIGURED', missing: 'aiKey' });
     okVal(await upsertTaxonomyField(db, { domain: 'Finance', field: 'Derivatives' }));
     okVal(await upsertTaxonomyField(db, { domain: 'Physics', field: 'Optics' }));
+    const GLOS_EMPTY_TAGS: P['generate-glossary'] = { ...GLOS, suggestedTags: [] };
     const srv = await startServer((b) => {
       if (b.length === 0) return { status: 200, ct: 'image/png', body: PNG };
       if (b.includes('amber tide')) return aiReply(EXP);
       if (b.includes('保温杯')) return aiReply(DW);
+      if (b.includes('untagged term')) return aiReply(GLOS_EMPTY_TAGS);
       return b.includes('convexity') ? aiReply(GLOS) : aiReply(RV);
     });
     const dl = okVal(await CS.downloadCardImage(imgDir, { url: `${srv.baseUrl}/p.png` }, tOpt));
@@ -202,9 +204,12 @@ describe('card-service images and AI generation helpers (DW-2, NEW-2, DW-1, GLOS
     const g1 = okVal(await CS.generateExpression(db, { expression: 'amber tide' }, o));
     const g2 = okVal(await CS.generateDailyWord(db, { promptZh: '保温杯' }, o));
     const g3 = okVal(await CS.generateGlossary(db, { term: 'convexity' }, o));
+    const g3Empty = okVal(await CS.generateGlossary(db, { term: 'untagged term' }, o));
     const g4 = okVal(await CS.generateReadyVersion(db, { text: '保持冷静' }, o));
-    expect([g1, g2, g3, g4]).toStrictEqual([EXP, DW, GLOS, RV]);
+    expect([g1, g2, g3, g3Empty, g4]).toStrictEqual([EXP, DW, GLOS, GLOS_EMPTY_TAGS, RV]);
     const glosReq = srv.reqs.find((r) => r.includes('convexity')) ?? '';
-    expect([glosReq.includes('Finance'), glosReq.includes('Physics')]).toEqual([true, true]);
+    expect([glosReq.includes('Finance: Derivatives'), glosReq.includes('Physics: Optics')]).toEqual(
+      [true, true],
+    );
   });
 });
