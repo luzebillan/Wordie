@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.1.3] - 2026-12-15
+
 ### Fixed
 
 - Fixed Glossary AI generation continuously inventing new taxonomy tags even after custom prompt edits (`card-service.ts`, `prompts/generate-glossary.txt`, `src/shared/contracts/prompts.ts`, `GlossaryForm.tsx`, `GlossaryTaxonomySelector.tsx`): injected the full `Domain: fields` hierarchy via `{{existingTaxonomy}}` (while keeping `{{existingDomains}}` for backwards compatibility), relaxed `suggestedTags` validation to allow `[]`, preserved manually pre-selected tags when running AI assist, and highlighted unsaved tags with a `New` badge in the assigned tags row before saving.

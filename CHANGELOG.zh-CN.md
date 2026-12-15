@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+## [3.1.3] - 2026-12-15
+
 ### Fixed
 
 - 修复 Glossary AI 生成即便修改自定义 Prompt 仍不断新建 taxonomy 标签的问题（`card-service.ts`、`prompts/generate-glossary.txt`、`src/shared/contracts/prompts.ts`、`GlossaryForm.tsx`、`GlossaryTaxonomySelector.tsx`）：通过新增占位符 `{{existingTaxonomy}}` 向模型注入完整的 `Domain: fields` 现有分类树（同时保留 `{{existingDomains}}` 兼容旧自定义 Prompt）；放宽 `suggestedTags` 校验允许返回 `[]`；当用户已手动选中标签时点击 AI 生成不再覆盖或追加建议标签；并在已选标签区对尚未存在于词库分类中的新标签以 `New` 徽标高亮提示。
