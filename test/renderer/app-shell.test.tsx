@@ -169,9 +169,14 @@ describe('APP-1 & APP-4: Titlebar controls and updater pill', () => {
     await screen.findByRole('navigation', { name: 'Views' });
     expect(screen.queryByTestId('updater-pill')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Minimize window' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Maximize window' }));
+    const maxBtn = screen.getByRole('button', { name: 'Maximize window' });
+    expect(maxBtn.querySelector('path')?.getAttribute('d')).toBe('M0 0h10v10H0V0zm1 1v8h8V1H1z');
+    fireEvent.click(maxBtn);
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Restore window' })).toBeTruthy();
+      const restoreBtn = screen.getByRole('button', { name: 'Restore window' });
+      expect(restoreBtn.querySelector('path')?.getAttribute('d')).toBe(
+        'M2 0h8v8H8v2H0V2h2V0zM1 3v6h6V3H1zM3 1v1h5v5h1V1H3z',
+      );
     });
     h.emitMaximized({ isMaximized: false });
     expect(screen.getByRole('button', { name: 'Maximize window' })).toBeTruthy();

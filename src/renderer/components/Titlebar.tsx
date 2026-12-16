@@ -24,7 +24,9 @@ function Glyph({ d }: Readonly<{ d: string }>): ReactElement {
 
 const MIN_PATH = 'M0 4h10v1H0z';
 const MAX_PATH = 'M0 0h10v10H0V0zm1 1v8h8V1H1z';
-const RESTORE_PATH = 'M2 0h8v8H2V0zm1 1v6h6V1H3zM0 2h2v1H1v6h6V8h1v2H0V2z';
+// Windows standard Restore glyph: front 8x8 window at bottom-left (0,2..8,10),
+// back 8x8 window peeking out at top-right (2,0..10,8).
+const RESTORE_PATH = 'M2 0h8v8H8v2H0V2h2V0zM1 3v6h6V3H1zM3 1v1h5v5h1V1H3z';
 const CLOSE_PATH = 'M10 1L9 0 5 4 1 0 0 1l4 4-4 4 1 1 4-4 4 4 1-1-4-4z';
 
 function UpdaterPill({

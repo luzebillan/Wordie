@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Fixed Glossary suggestions, card saves, and manual tag creation so capitalization differences reuse the existing domain and field spelling. Ambiguous matches now prompt you to resolve the duplicate in Settings → Taxonomy.
 - Fixed English lemmatization (`src/text/lang/en.ts`) and validator fallback (`src/domain/rewrite/trace.ts`): preserved inherent double-letter stems (`missing → miss`, `calling → call`, `passing → pass`), expanded irregular verb lemmatization, and added surface-token validation fallback so stopword-only phrasal cards (e.g. `back-to-back`, `come up with`) are no longer unconditionally rejected as `rw21cCardMismatch`.
+- Fixed the inverted Windows titlebar Restore Down button glyph (`Titlebar.tsx`) so the foreground square sits at the bottom-left and the occluded background square peeks out at the top-right, matching native Windows caption controls.
 
 ## [3.1.3] - 2026-12-15
 

@@ -24,6 +24,7 @@
 
 - 修复 Glossary 因大小写差异重复创建分类的问题。AI 推荐、保存卡片和手动新增分类时会沿用已有分类的拼写。若多个历史分类匹配且无法确定唯一结果，会提示前往「设置 → 分类」处理。
 - 修复英文词元器（`src/text/lang/en.ts`）与后置校验器（`src/domain/rewrite/trace.ts`）缺陷：保留固有双写字母词干（如 `missing → miss`、`calling → call`、`passing → pass`），补全常用英语不规则动词词形还原表，并为纯停用词构成的短语卡（如 `back-to-back`、`come up with`）增加词面 Token 校验兜底，消除 `rw21cCardMismatch` 死锁。
+- 修正窗口标题栏最大化后的「向下还原（Restore Down）」图标前后层方向颠倒的问题（`Titlebar.tsx`）：前景完整方框改回左下角、被遮挡的后景方框位于右上角，与 Windows 原生窗口控制栏一致。
 
 ## [3.1.3] - 2026-12-15
 
