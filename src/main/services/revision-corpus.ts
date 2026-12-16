@@ -21,5 +21,7 @@ export async function clozeEvidence(s: AppSettings, expression: string): Promise
     return without('sketch_custom_prompt');
   const res = await lookupSketch({ url: s.sketchEngineUrl, apiKey: s.sketchEngineKey }, expression);
   if (!res.ok) return without(failure(res.error));
-  return res.value.length ? { lines: res.value } : without('sketch_no_match');
+  return res.value.length
+    ? { lines: res.value.slice(0, s.sketchExcerptCount) }
+    : without('sketch_no_match');
 }

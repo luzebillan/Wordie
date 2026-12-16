@@ -8,7 +8,7 @@ The previous account expiry probe could not demonstrate concordance access. Cloz
 
 ## Decision
 
-Use the [Sketch Engine JSON API](https://www.sketchengine.eu/documentation/api-documentation/) with Bearer authentication and the same English concordance query for validation and Revision. Persist the time of successful validation separately from legacy expiry. Enable lookup by default. Only send the target expression to Sketch. Pass up to three cleaned excerpts as untrusted data to the configured model once per generation, reusing them on retry. Keep source counts and typed fallback reasons in memory, without storing excerpts.
+Use the [Sketch Engine JSON API](https://www.sketchengine.eu/documentation/api-documentation/) with Bearer authentication and the same English concordance query for validation and Revision. Persist the time of successful validation separately from legacy expiry. Enable lookup by default. Only send the target expression to Sketch. Pass one cleaned excerpt by default (configurable limit of 1–3) as untrusted data to the configured model once per generation, reusing them on retry. Keep source counts and typed fallback reasons in memory, without storing excerpts.
 
 ## Trade-offs
 

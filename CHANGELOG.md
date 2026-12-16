@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- Revision can use up to three Sketch Engine excerpts per cloze exercise. Corpus lookup is on by default and falls back to AI alone with a notice. AI & Models now checks corpus access and shows the last successful check.
+- Revision uses one Sketch Engine excerpt by default. Adjust the limit from 1 to 3 in AI & Models. Corpus lookup is on by default and falls back to AI alone with a notice. AI & Models now checks corpus access and shows the last successful check.
 
 - Enable Developer Mode in Settings → About to configure Rewrite’s candidate limit (20–200, default 100), optional minimum similarity and Pipeline Inspector. The same minimum applies to synonyms, backfill and fallback retrieval. Leave it blank to preserve previous recall.
 

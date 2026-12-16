@@ -171,7 +171,9 @@ export function RevisionPage(props: PageSlotProps): ReactElement {
       {props.settings?.developerMode === true && source && !rev.plainOverride ? (
         <span className="text-xs text-gray-500">
           {source.excerpts > 0
-            ? 'Sketch Engine · ' + String(source.excerpts) + ' corpus excerpts'
+            ? 'Sketch Engine · ' +
+              String(source.excerpts) +
+              (source.excerpts === 1 ? ' corpus excerpt' : ' corpus excerpts')
             : 'AI only · ' + (source.fallback ?? 'Sketch disabled')}
         </span>
       ) : null}

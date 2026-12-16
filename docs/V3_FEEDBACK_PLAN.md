@@ -43,7 +43,7 @@ This plan records the agreed product changes against v3.2.0. Use v2.3.2 as the r
 
 ## 7. Revision corpus support
 
-- Enable Sketch Engine by default in AI & Models. Verify real corpus access and show connection state and last check. Avoid invented expiry dates. Use up to three corpus excerpts to inform cloze generation and preserve the existing prefetch and cancellation behavior.
+- Enable Sketch Engine by default in AI & Models. Verify real corpus access and show connection state and last check. Avoid invented expiry dates. Use one corpus excerpt by default (adjustable from one to three) to inform cloze generation and preserve the existing prefetch and cancellation behavior.
 - Missing credentials, no suitable result, timeout or quota failure must leave LLM-only generation available with explicit degradation and deduplicated notices. Allow source diagnostics in Developer Mode.
 
 ## 8. Essentials and AI Version

@@ -111,6 +111,7 @@ export type AppSettings = {
   readonly sketchEngineUrl: string;               // default: 'https://api.sketchengine.eu/bonito/run.cgi'
   readonly sketchEngineKey: string;               // default: '' (omitted from backup exports)
   readonly sketchEngineValidUntil: string;        // legacy only
+  readonly sketchExcerptCount: number;            // integer 1–3, default 1
   readonly sketchEnabled: boolean;                // default true
   readonly sketchCheckedAt: string;              // ISO timestamp or empty, excluded from backups
   readonly aiUrl: string;                         // default: 'https://bak.cabo.lol/v1'

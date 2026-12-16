@@ -36,6 +36,7 @@ const S3 = {
   sketchEngineKey: '',
   sketchEngineValidUntil: '',
   sketchEnabled: true,
+  sketchExcerptCount: 1,
   sketchCheckedAt: '',
   aiUrl: 'https://bak.cabo.lol/v1',
   aiKey: '',
@@ -229,6 +230,16 @@ it('SET-1 & SET-3: saves preferences immediately and shows retrieval settings in
   });
 });
 
+it('saves only the selected corpus limit immediately', async () => {
+  const h = await openSettings();
+  tab('AI & Models');
+  expect(screen.getByLabelText('Corpus excerpts per exercise').textContent).toContain('1 excerpt');
+  pickOpt('Corpus excerpts per exercise', '2 excerpts');
+  await waitFor(() => {
+    expect(h.state.settings.sketchExcerptCount).toBe(2);
+  });
+  expect(payloads(h, 'save-settings')).toEqual([{ sketchExcerptCount: 2 }]);
+});
 it('SET-2: validates Sketch Engine (saving last check), validates AI API, and reports errors', async () => {
   const h = await openSettings();
   tab('AI & Models');

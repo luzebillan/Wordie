@@ -217,6 +217,17 @@ it('limits clean, distinct examples and builds literal phrase queries from migra
     'They cut corners two.',
     'They cut corners three.',
   ]);
+  const settings = {
+    ...DEFAULT_SETTINGS,
+    sketchEngineUrl: url,
+    sketchEngineKey: 'local',
+    aiKey: 'test',
+  };
+  expect((await clozeEvidence(settings, 'Cut corners')).lines).toEqual(result.slice(0, 1));
+  for (const sketchExcerptCount of [2, 3]) {
+    const evidence = await clozeEvidence({ ...settings, sketchExcerptCount }, 'Cut corners');
+    expect(evidence.lines).toEqual(result.slice(0, sketchExcerptCount));
+  }
   const req = new URL(srv.reqs[0]?.url ?? '', srv.baseUrl);
   expect(req.pathname).toBe('/view');
   expect(req.searchParams.get('q')).toBe('q[lc="cut"] [lc="corners"]');

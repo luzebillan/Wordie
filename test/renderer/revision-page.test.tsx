@@ -19,6 +19,7 @@ const S2 = { autoDownloadUpdates: false, sketchEngineUrl: '', sketchEngineKey: '
 const S3 = {
   sketchEngineValidUntil: '',
   sketchEnabled: true,
+  sketchExcerptCount: 1,
   sketchCheckedAt: '',
   aiUrl: 'https://x.test',
   aiKey: 'k',

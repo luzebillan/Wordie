@@ -26,6 +26,7 @@ const mkSettings = (submit = 'Ctrl+Enter'): AppSettings => ({
   sketchEngineKey: '',
   sketchEngineValidUntil: '',
   sketchEnabled: true,
+  sketchExcerptCount: 1,
   sketchCheckedAt: '',
   aiUrl: 'https://bboluo.com/v1',
   aiKey: 'k',

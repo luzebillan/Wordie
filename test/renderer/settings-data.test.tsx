@@ -46,6 +46,7 @@ const BASE_SETTINGS: AppSettings = {
   sketchEngineKey: '',
   sketchEngineValidUntil: '',
   sketchEnabled: true,
+  sketchExcerptCount: 1,
   sketchCheckedAt: '',
   aiUrl: 'https://bboluo.com/v1',
   aiKey: '',
