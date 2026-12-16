@@ -41,10 +41,10 @@ function copyViaTextarea(doc: LegacyCopyDoc, text: string): boolean {
 
 export async function copyTextToClipboard(text: string): Promise<boolean> {
   const host = globalThis as unknown as ClipboardHost;
-  const writeText = host.navigator?.clipboard?.writeText;
-  if (writeText !== undefined) {
+  const clipboard = host.navigator?.clipboard;
+  if (clipboard?.writeText !== undefined) {
     try {
-      await writeText(text);
+      await clipboard.writeText(text);
       return true;
     } catch (cause: unknown) {
       const detail = cause instanceof Error ? cause.message : String(cause);

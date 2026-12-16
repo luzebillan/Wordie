@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Rewrite displays one complete draft. Compare changes inline, copy the clean text and open cards from highlighted expressions. Use the preview’s +1 buttons to record encounters, uses and manual reviews.
 - Replaced the inactive Rewrite divider. Similar-card search has a separate percentage control. General preferences now save immediately, and update controls moved to About.
 
 ## [3.2.0] - 2026-12-16

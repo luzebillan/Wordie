@@ -32,7 +32,6 @@ type TaxItem = IpcChannelMap['get-taxonomy-counts']['res'][number];
 export type PracticeTabDataState = Readonly<{
   rewriteResult: PracticeRewriteResponse | null;
   rewriteError: DomainError | null;
-  appliedKeys: ReadonlySet<string>;
   pureListenerResult: PureListenerRes | null;
   pureListenerError: DomainError | null;
   aiVersionResult: AiVersionRes | null;
@@ -42,7 +41,6 @@ export type PracticeTabDataState = Readonly<{
 export const EMPTY_PRACTICE_DATA: PracticeTabDataState = {
   rewriteResult: null,
   rewriteError: null,
-  appliedKeys: new Set(),
   pureListenerResult: null,
   pureListenerError: null,
   aiVersionResult: null,
@@ -53,7 +51,6 @@ type PracticeStoreState = Readonly<{
   activeTab: PracticeTab;
   draft: string;
   loadingTab: PracticeTab | null;
-  applyingKey: string | null;
   data: PracticeTabDataState;
 }>;
 
@@ -61,7 +58,6 @@ const INIT_PRACTICE: PracticeStoreState = {
   activeTab: 'rewrite',
   draft: '',
   loadingTab: null,
-  applyingKey: null,
   data: EMPTY_PRACTICE_DATA,
 };
 

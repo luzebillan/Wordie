@@ -18,7 +18,7 @@ const TAB_META: Readonly<Record<PracticeTab, TabSpec>> = {
     runLabel: 'Run Pure Listener',
     paneTitle: 'Feedback from a Pure Listener',
   },
-  rewrite: { label: 'Rewrite', runLabel: 'Run Rewrite', paneTitle: 'Revision' },
+  rewrite: { label: 'Rewrite', runLabel: 'Run Rewrite', paneTitle: 'Rewrite' },
   'ai-version': { label: 'AI Version', runLabel: 'Run AI Version', paneTitle: 'AI Version' },
 };
 
@@ -191,12 +191,7 @@ function PracticeTabPanel({ ws }: Readonly<{ ws: PracticeWorkspaceState }>): Rea
             showInspector={ws.showInspector}
             result={ws.rewriteResult}
             error={ws.rewriteError}
-            appliedKeys={ws.appliedKeys}
-            applyingKey={ws.applyingKey}
             onPreviewCard={ws.setPreviewCardId}
-            onApplyEdit={(edit) => {
-              void ws.applyVocabularyEdit(edit);
-            }}
             onProbeCard={ws.probeRewriteCard}
           />
         ) : ws.activeTab === 'pure-listener' ? (

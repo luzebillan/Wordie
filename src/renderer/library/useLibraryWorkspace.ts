@@ -322,6 +322,13 @@ export function useLibraryWorkspace(props: PageSlotProps) {
     setLayout,
     sort: library.sort,
     setSort,
+    updatePreviewCounters: (updated: CardEntity) => {
+      setLibrary((prev) => ({
+        ...prev,
+        cards: prev.cards.map((card) => (card.id === updated.id ? updated : card)),
+      }));
+      setPreviewCard((prev) => (prev?.id === updated.id ? updated : prev));
+    },
     previewCard,
     setPreviewCard,
     editingCard,

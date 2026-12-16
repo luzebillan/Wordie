@@ -124,6 +124,7 @@ export function LibraryPage(props: PageSlotProps): ReactElement {
         <CardPreviewModal
           client={props.client}
           card={ws.previewCard}
+          onCounterSaved={ws.updatePreviewCounters}
           onClose={() => {
             ws.setPreviewCard(null);
           }}

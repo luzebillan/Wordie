@@ -192,7 +192,7 @@ Every `ipcRenderer.invoke` channel returns `Promise<Result<Res, DomainError>>` (
 | `search-cards` | `{ query: string; limit?: number }` | `readonly CardEntity[]` | `SRCH-1..2`, `F-009..010` |
 | `find-similar-cards` | `{ text: string; limit?: number; excludeId?: number }` | `ReadonlyArray<{ card: CardEntity; similarity: number }>` | `LIB-4`, `NEW-3`, `F-006`, `F-037` |
 | `get-random-cards` | `{ limit: number; kind?: CardKind }` | `readonly CardEntity[]` | `NEW-3`, `F-037` |
-| `increment-card-counter` | `{ id: number; counter: 'encounterCount' \| 'useCount' \| 'manualReviewCount' }` | `CardEntity` | `NEW-4`, `RW-25`, `F-038` |
+| `increment-card-counter` | `{ id: number; counter: 'encounterCount' \| 'useCount' \| 'manualReviewCount' }` | `CardEntity` | `NEW-4`, `LIB-4`, `RW-25`, `F-038` (manual increments only) |
 | `upload-local-image` | `{ sourcePath: string }` | `{ imageFilename: string }` | `DW-2`, `F-032` |
 | `download-image` | `{ url: string }` | `{ imageFilename: string }` | `DW-2`, `F-032` |
 

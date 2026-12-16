@@ -26,6 +26,7 @@ type SpeechHost = Readonly<{
 }>;
 type CardPreviewModalProps = Readonly<{
   client: IpcClient;
+  onCounterSaved?: (card: CardEntity) => void;
   cardId?: number | undefined;
   card?: CardEntity | undefined;
   onClose: () => void;
@@ -141,8 +142,57 @@ function PreviewHeader(
   );
 }
 
+type Counter = IpcChannelMap['increment-card-counter']['req']['counter'];
+type CounterActions = Pick<CardPreviewModalProps, 'client' | 'onReportResult' | 'onCounterSaved'>;
+const COUNTERS: readonly (readonly [Counter, string])[] = [
+  ['encounterCount', 'Encounters'],
+  ['useCount', 'Uses'],
+  ['manualReviewCount', 'Manual reviews'],
+];
+
+function PreviewCounters({
+  card,
+  client,
+  onReportResult,
+  onCounterSaved,
+}: CounterActions & Readonly<{ card: CardEntity }>): ReactElement {
+  const [saved, setSaved] = useState<CardEntity | null>(null);
+  const [busy, setBusy] = useState(false);
+  const increment = async (counter: Counter) => {
+    setBusy(true);
+    const res = await client.invoke('increment-card-counter', { id: card.id, counter });
+    setBusy(false);
+    onReportResult(res);
+    if (res.ok) {
+      setSaved(res.value);
+      onCounterSaved?.(res.value);
+    }
+  };
+  const current = saved ?? card;
+  return (
+    <div
+      className="flex flex-wrap items-center gap-2 pt-3 border-t border-gray-100 dark:border-gray-800/80"
+      data-testid="card-preview-counters"
+    >
+      {COUNTERS.map(([field, label]) => (
+        <button
+          key={field}
+          type="button"
+          className="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-800/80 text-gray-600 dark:text-gray-300 text-xs font-medium hover:bg-purple-100 dark:hover:bg-purple-900 cursor-pointer disabled:opacity-50"
+          aria-label={label + ' +1'}
+          disabled={busy}
+          onClick={() => void increment(field)}
+        >
+          {label}: {current[field]} <span className="font-semibold">+1</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function PreviewContent(
   p: Readonly<{
+    actions: CounterActions;
     activeCard: CardEntity | null;
     loadError: DomainError | null;
     similar: readonly SimilarItem[];
@@ -167,7 +217,14 @@ function PreviewContent(
       </p>
     );
   }
-  return <CardPreviewBody card={p.activeCard} similar={p.similar} speechNotice={p.speechNotice} />;
+  return (
+    <CardPreviewBody
+      counters={<PreviewCounters key={p.activeCard.id} card={p.activeCard} {...p.actions} />}
+      card={p.activeCard}
+      similar={p.similar}
+      speechNotice={p.speechNotice}
+    />
+  );
 }
 
 export function CardPreviewModal(props: CardPreviewModalProps): ReactElement {
@@ -206,6 +263,7 @@ export function CardPreviewModal(props: CardPreviewModalProps): ReactElement {
         <PreviewHeader card={activeCard} onSpeak={handleSpeak} onClose={onClose} />
         <div className="flex-1 overflow-y-auto p-6">
           <PreviewContent
+            actions={props}
             activeCard={activeCard}
             loadError={loadError}
             similar={similar}

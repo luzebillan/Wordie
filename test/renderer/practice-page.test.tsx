@@ -343,28 +343,84 @@ async function openPractice(opts?: Opts) {
 
 afterEach(cleanup);
 
-describe('RW-25: Rewrite chips, CardPreviewModal, and Apply useCount', () => {
-  it('renders Pass A/B chips, previews card, closes on Escape, and applies edit', async () => {
+function captureClipboard() {
+  const copied: string[] = [];
+  Object.defineProperty(globalThis.navigator, 'clipboard', {
+    configurable: true,
+    value: {
+      writeText: (text: string) => {
+        copied.push(text);
+        return Promise.resolve();
+      },
+    },
+  });
+  return copied;
+}
+describe('RW-25: complete rewrite, inline comparison and manual counters', () => {
+  it('copies only the revised text and counts uses only on explicit request', async () => {
+    const copied = captureClipboard();
     const h = await openPractice();
     runRewrite(REWRITE_OK.originalDraft);
-    await findId('rewrite-preview-text');
+    const text = await findId('rewrite-preview-text');
+    const clean = 'Teams meet often to use an alpha idiom.';
+    expect(text.textContent).toBe(clean);
     expect(queryId('pipeline-inspector-toggle')).toBeNull();
-    const corr = document.querySelector('[data-edit-kind="correction"]');
-    expect(corr?.textContent).toContain('Teams meet');
-    const chip = screen.getByRole('button', { name: /start talks/ });
+    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull();
+    clickBtn('Compare');
+    expect(text.querySelector('del')?.textContent).toBe('Team meet');
+    expect(text.textContent).toContain('start talks');
+    clickBtn('Copy');
+    await waitFor(() => {
+      expect(copied).toEqual([clean]);
+    });
+    clickBtn('Compare');
+    expect(text.textContent).toBe(clean);
+    const chip = screen.getByRole('button', { name: 'use an alpha idiom' });
     expect(chip.getAttribute('data-edit-kind')).toBe('vocabulary');
+    expect(chip.getAttribute('title')).toBe('start talks');
     fireEvent.click(chip);
     expect(await screen.findByRole('dialog', { name: 'Card preview' })).toBeTruthy();
     expect(await screen.findByText(/To start talks smoothly/)).toBeTruthy();
     expect(await screen.findByText(/gamma term/)).toBeTruthy();
+    expect(h.calls.filter((c) => c.channel === 'increment-card-counter')).toHaveLength(0);
+    clickBtn('Uses +1');
+    await waitFor(() => {
+      expect(screen.getByTestId('card-preview-counters').textContent).toContain('Uses: 3');
+    });
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'Card preview' })).toBeNull();
-    clickBtn('Apply');
-    expect(await screen.findByText('Teams meet often to use an alpha idiom.')).toBeTruthy();
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Applied' }).disabled).toBe(true);
     const inc = { id: 101, counter: 'useCount' };
     expect(h.calls).toContainEqual({ channel: 'increment-card-counter', payload: inc });
   });
+});
+
+it('groups overlapping grammar and vocabulary edits without losing repeated text or line breaks', async () => {
+  const response: PracticeRewriteResponse = {
+    ...REWRITE_OK,
+    originalDraft: 'Team meet often.\n\nTeams meet often.',
+    correctedDraft: 'Teams meet often.\n\nTeams meet often.',
+    vocabularyEdits: [
+      {
+        kind: 'vocabulary',
+        start: 0,
+        end: 16,
+        span: 'Teams meet often',
+        replacement: 'Teams convene regularly',
+        cardId: 101,
+        explanation: 'Register',
+      },
+    ],
+  };
+  await openPractice({ rewrite: ok(response) });
+  runRewrite(response.originalDraft);
+  const text = await findId('rewrite-preview-text');
+  expect(text.textContent).toBe('Teams convene regularly.\n\nTeams meet often.');
+  expect(screen.getByRole('button', { name: 'Teams convene regularly' }).title).toBe(
+    'Team meet often',
+  );
+  clickBtn('Compare');
+  expect(text.querySelectorAll('del')).toHaveLength(1);
+  expect(text.querySelector('del')?.textContent).toBe('Team meet often');
 });
 
 describe('RW-23 & RW-24: Empty-fit, degraded banner, and explicit errors', () => {
@@ -459,16 +515,7 @@ describe('PRAC-1..4 & workspaceRouter: Companion modes, milestone, shortcuts, Ne
 
 describe('Pipeline Inspector: funnel trace, single-card probe, and Copy JSON', () => {
   it('expands funnel stages, probes a card in bank, and copies full trace JSON', async () => {
-    const copied: string[] = [];
-    Object.defineProperty(globalThis.navigator, 'clipboard', {
-      configurable: true,
-      value: {
-        writeText: (text: string) => {
-          copied.push(text);
-          return Promise.resolve();
-        },
-      },
-    });
+    const copied = captureClipboard();
     const h = await openPractice({ inspector: true });
     runRewrite(REWRITE_OK.originalDraft);
     const toggle = await findId('pipeline-inspector-toggle');

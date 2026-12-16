@@ -6,13 +6,12 @@ import { TaxonomyTagBadge, taxonomyTagKey } from '../components/TaxonomyTagBadge
 
 type SimilarItem = IpcChannelMap['find-similar-cards']['res'][number];
 type PreviewBodyProps = Readonly<{
+  counters: ReactElement;
   card: CardEntity;
   similar: readonly SimilarItem[];
   speechNotice: string | null;
 }>;
 
-const META_PILL =
-  'px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-800/80 text-gray-600 dark:text-gray-300 text-xs font-medium';
 const SUB_BOX =
   'text-gray-600 dark:text-gray-300 bg-white/80 dark:bg-[#1f2028]/80 px-3 py-2 rounded-xl border border-gray-100 dark:border-gray-800/80 leading-relaxed';
 
@@ -101,7 +100,12 @@ function CardKindDetails({ card }: Readonly<{ card: CardEntity }>): ReactElement
   );
 }
 
-export function CardPreviewBody({ card, similar, speechNotice }: PreviewBodyProps): ReactElement {
+export function CardPreviewBody({
+  card,
+  similar,
+  speechNotice,
+  counters,
+}: PreviewBodyProps): ReactElement {
   return (
     <div className="flex flex-col gap-5">
       <div className="py-7 px-5 flex items-center justify-center min-h-[104px] bg-gray-50/70 dark:bg-white/[0.02] rounded-2xl border border-gray-100 dark:border-gray-800/80 text-center">
@@ -112,14 +116,7 @@ export function CardPreviewBody({ card, similar, speechNotice }: PreviewBodyProp
       <div className="py-5 px-5 flex items-center justify-center min-h-[92px] bg-purple-50/30 dark:bg-purple-950/15 rounded-2xl border border-purple-100/70 dark:border-purple-900/30">
         <CardKindDetails card={card} />
       </div>
-      <div
-        className="flex flex-wrap items-center gap-2 pt-3 border-t border-gray-100 dark:border-gray-800/80"
-        data-testid="card-preview-counters"
-      >
-        <span className={META_PILL}>Encounters: {card.encounterCount}</span>
-        <span className={META_PILL}>Uses: {card.useCount}</span>
-        <span className={META_PILL}>Manual reviews: {card.manualReviewCount}</span>
-      </div>
+      {counters}
       {speechNotice !== null ? (
         <p role="status" className="text-xs font-medium text-amber-600 dark:text-amber-400 m-0">
           {speechNotice}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { PracticeRewriteResponse, VocabularyEdit } from '../../shared/contracts/ipc';
+import type { PracticeRewriteResponse } from '../../shared/contracts/ipc';
 import { err, type Result } from '../../shared/contracts/result';
 import type { ProbeRewriteCardResponse } from '../../shared/contracts/rewrite-trace';
 import type { AppSettings } from '../../shared/contracts/settings';
@@ -11,7 +11,6 @@ import {
   type PracticeTab,
   type PracticeTabDataState,
 } from '../shell/workspaceStore';
-import { vocabEditKey } from './diffSegments';
 
 export type { PracticeTab } from '../shell/workspaceStore';
 
@@ -51,7 +50,6 @@ async function runTabIpc(
     props.onReportResult(res);
     patch((prev) => ({
       ...prev,
-      appliedKeys: new Set(),
       rewriteResult: res.ok ? res.value : null,
       rewriteError: res.ok ? null : res.error,
     }));
@@ -89,15 +87,6 @@ async function persistUsageCount(
   else setLocalCount(saved.value.practiceUsageCount);
 }
 
-async function incrementEditUseCount(props: PageSlotProps, cardId: number): Promise<boolean> {
-  const res = await props.client.invoke('increment-card-counter', {
-    id: cardId,
-    counter: 'useCount',
-  });
-  props.onReportResult(res);
-  return res.ok;
-}
-
 async function invokeRewriteProbe(
   props: PageSlotProps,
   rw: PracticeRewriteResponse | null,
@@ -127,7 +116,7 @@ async function invokeRewriteProbe(
 
 export function usePracticeWorkspace(props: PageSlotProps) {
   const { practice, setPractice } = useWorkspaceState();
-  const { activeTab, draft, loadingTab, applyingKey, data } = practice;
+  const { activeTab, draft, loadingTab, data } = practice;
   const [previewCardId, setPreviewCardId] = useState<number | null>(null);
   const [newCardOpen, setNewCardOpen] = useState(false);
   const [localCount, setLocalCount] = useState<number | null>(null);
@@ -173,20 +162,6 @@ export function usePracticeWorkspace(props: PageSlotProps) {
     if (succeeded) await persistUsageCount(props, usageCount + 1, setLocalCount);
   };
 
-  const applyVocabularyEdit = async (edit: VocabularyEdit): Promise<void> => {
-    const key = vocabEditKey(edit);
-    if (data.appliedKeys.has(key) || applyingKey !== null) return;
-    setPractice((prev) => ({ ...prev, applyingKey: key }));
-    const succeeded = await incrementEditUseCount(props, edit.cardId);
-    setPractice((prev) => ({
-      ...prev,
-      applyingKey: null,
-      ...(succeeded
-        ? { data: { ...prev.data, appliedKeys: new Set([...prev.data.appliedKeys, key]) } }
-        : {}),
-    }));
-  };
-
   return {
     ...data,
     showInspector: props.settings?.developerMode === true && props.settings.showPipelineInspector,
@@ -195,7 +170,6 @@ export function usePracticeWorkspace(props: PageSlotProps) {
     draft,
     setDraft,
     loadingTab,
-    applyingKey,
     usageCount,
     previewCardId,
     setPreviewCardId,
@@ -203,7 +177,6 @@ export function usePracticeWorkspace(props: PageSlotProps) {
     setNewCardOpen,
     clearAll,
     runActiveTab,
-    applyVocabularyEdit,
     probeRewriteCard,
   };
 }

@@ -6,13 +6,13 @@ import type { IpcChannelMap } from '../../shared/contracts/ipc';
 type PureListenerRes = IpcChannelMap['practice-pure-listener']['res'];
 type AiVersionRes = IpcChannelMap['practice-ai-version']['res'];
 
-export const PRACTICE_CARD_CLS =
+const PRACTICE_CARD_CLS =
   'bg-white dark:bg-[#1f2028] rounded-xl border border-gray-200/80 dark:border-gray-800 p-4 space-y-2.5 shadow-2xs';
-export const PRACTICE_HEADING_CLS =
+const PRACTICE_HEADING_CLS =
   'text-xs font-bold uppercase tracking-wider leading-snug text-gray-500 dark:text-gray-400 m-0';
 export const PRACTICE_HINT_CLS =
   'h-full min-h-[220px] flex flex-col items-center justify-center text-center gap-2.5 text-sm text-gray-400 dark:text-gray-500 px-4';
-export const PRACTICE_NOTE_LIST_CLS =
+const PRACTICE_NOTE_LIST_CLS =
   'list-none m-0 p-0 space-y-2 pt-2 border-t border-gray-100 dark:border-gray-800/80 text-xs text-gray-600 dark:text-gray-400 leading-relaxed';
 
 export function PracticeErrorAlert({
