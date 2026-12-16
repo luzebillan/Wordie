@@ -30,10 +30,17 @@ export const PROMPT_RESPONSE_SCHEMAS = {
     answer: s,
     hintZh: s,
   }),
-  'practice-pure-listener': z.object({
-    comprehensionSummary: s,
-    clarityIssues: z.array(z.object({ span: s, note: s })),
-    toneFeedback: s,
+  'practice-essentials': z.object({
+    correctedText: z.string().trim().min(1),
+    issues: z.array(
+      z.object({
+        category: z.enum(['Tense Control', 'Reference Chain / Articles', 'Collocation']),
+        original: s,
+        anchor: s,
+        occurrence: z.number().int().positive(),
+        explanation: z.string().trim().min(1),
+      }),
+    ),
   }),
   'practice-ai-version': z.object({
     rewrittenText: s,
@@ -67,7 +74,7 @@ export type PromptInputMap = Readonly<{
   }>;
   'generate-ready-version': Readonly<{ text: string }>;
   'generate-revision-cloze': Readonly<{ expression: string; meaning: string; corpus?: string }>;
-  'practice-pure-listener': Readonly<{ draft: string }>;
+  'practice-essentials': Readonly<{ draft: string }>;
   'practice-ai-version': Readonly<{ draft: string }>;
   'rewrite-pass-a': Readonly<{ draft: string }>;
   'refine-draft-matches': Readonly<{

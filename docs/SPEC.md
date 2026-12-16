@@ -101,8 +101,8 @@ Wordie is a personal, offline-first desktop app for building and actively using 
 
 ### Companion Practice modes and workspace controls (`PRAC`)
 - **PRAC-1** Practice workspace (`nav.practice`) tracks lifetime completed practice sessions (`practiceUsageCount`) and displays an achievement progress bar toward 50-session milestones (`F-021`).
-- **PRAC-2** Pure Listener mode (`practice-pure-listener`) provides structured AI feedback on draft comprehension, logic, and natural tone from a listener's perspective without substituting card-bank vocabulary (`F-022`).
-- **PRAC-3** AI Version mode (`practice-ai-version`) generates a high-register, idiomatic native-speaker rewrite of the user's draft for comparative learning (`F-025`).
+- **PRAC-2** Essentials (`practice-essentials`) corrects objective errors and preserves voice. It explains only Tense Control, Reference Chain / Articles and Collocation in English. Ambiguous pronouns remain unchanged. Lettered highlights and expanded explanation groups link in both directions. Empty groups are omitted. Copy includes only corrected text (F-022, ADR-0017).
+- **PRAC-3** AI Version mode (`practice-ai-version`) generates a high-register, idiomatic native-speaker rewrite of the user's draft for comparative learning (`F-025`). Show a copyable rewrite with Key Improvements collapsed. Request three to five useful English explanations or fewer when warranted.
 - **PRAC-4** Pressing `Ctrl+Q` (`practice.clear`) clears draft inputs and AI results atomically across Practice tabs (`F-026`). Pressing `Ctrl+N` (`card.new`) opens `NewCardModal` in an overlay so the user can save new expressions without leaving Practice (`F-027`).
 
 ## 6. Daily Words, Glossary, Ready Versions (`DW`, `GLOS`, `RV`)

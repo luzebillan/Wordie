@@ -16,6 +16,8 @@
 
 ### Changed
 
+- Essentials 替代 Pure Listener，支持复制完整修正稿，点击高亮可定位时态、指称与冠词、搭配三类英文解释。旧的 Pure Listener 自定义提示词不再生效。AI Version 保留完整正文与复制功能，默认收起 Key Improvements。
+
 - 新建卡片时优先显示完全匹配项，输入时仅查本地文字，生成后补充语义匹配。可点击预览或直接记录一次遇见。LLM 精筛默认关闭。
 
 - 调整 New Cards 标签页顺序，恢复多行 Context。Useful Expressions 保留用户选择的 Style 和可选 Nuance。升级时从当前数据库和全文索引移除历史 Examples，导入旧备份时也会忽略该字段。

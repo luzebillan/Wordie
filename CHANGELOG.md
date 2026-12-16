@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Essentials replaces Pure Listener. Copy the corrected draft or follow highlights to English notes on tense, reference and articles, or collocation. Old listener prompt overrides are ignored. AI Version keeps the full rewrite visible and folds Key Improvements by default.
+
 - New Cards pins exact matches, shows local text results while typing and adds semantic results after generation. Preview matches or record an encounter directly. Optional LLM Refinement is off by default.
 
 - Reordered New Cards tabs and restored multiline context. Useful Expressions keeps your style and optional nuance. Existing example lists are removed from the active database and search index during upgrade and ignored on backup restore.

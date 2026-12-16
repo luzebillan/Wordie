@@ -131,7 +131,7 @@ const CHANNEL_SCHEMAS = {
   'generate-glossary': obj({ term: req, context: optStr }),
   'generate-ready-version': obj({ text: req }),
   'generate-revision-cloze': obj({ cardId: pos, forceRegenerate: optBool }),
-  'practice-pure-listener': draft,
+  'practice-essentials': draft,
   'practice-ai-version': draft,
   'practice-rewrite': draft,
   'probe-rewrite-card': probeCardReq,

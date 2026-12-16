@@ -186,7 +186,7 @@ export async function verifyPracticeFlow(page: Page): Promise<void> {
   await expect(page.getByTestId('practice-milestone')).toBeVisible();
 
   const tabs = page.getByRole('tablist', { name: 'Practice modes' });
-  for (const label of ['Pure Listener', 'AI Version', 'Rewrite']) {
+  for (const label of ['Essentials', 'AI Version', 'Rewrite']) {
     const tab = tabs.getByRole('tab', { name: label });
     await tab.click();
     await expect(tab).toHaveAttribute('aria-selected', 'true');

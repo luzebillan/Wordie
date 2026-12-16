@@ -4,7 +4,7 @@ export type PromptId =
   | 'generate-glossary'
   | 'generate-ready-version'
   | 'generate-revision-cloze'
-  | 'practice-pure-listener'
+  | 'practice-essentials'
   | 'practice-ai-version'
   | 'rewrite-pass-a'
   | 'refine-draft-matches'

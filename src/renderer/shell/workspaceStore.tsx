@@ -24,16 +24,16 @@ import type { LibraryLayout } from '../library/LibraryViews';
 import type { ClozeState, HistoryItem } from '../revision/revisionModel';
 import type { DashboardView, PracticeActivity } from './types';
 
-export type PracticeTab = 'rewrite' | 'pure-listener' | 'ai-version';
-type PureListenerRes = IpcChannelMap['practice-pure-listener']['res'];
+export type PracticeTab = 'rewrite' | 'essentials' | 'ai-version';
+type EssentialsRes = IpcChannelMap['practice-essentials']['res'];
 type AiVersionRes = IpcChannelMap['practice-ai-version']['res'];
 type TaxItem = IpcChannelMap['get-taxonomy-counts']['res'][number];
 
 export type PracticeTabDataState = Readonly<{
   rewriteResult: PracticeRewriteResponse | null;
   rewriteError: DomainError | null;
-  pureListenerResult: PureListenerRes | null;
-  pureListenerError: DomainError | null;
+  essentialsResult: EssentialsRes | null;
+  essentialsError: DomainError | null;
   aiVersionResult: AiVersionRes | null;
   aiVersionError: DomainError | null;
 }>;
@@ -41,8 +41,8 @@ export type PracticeTabDataState = Readonly<{
 export const EMPTY_PRACTICE_DATA: PracticeTabDataState = {
   rewriteResult: null,
   rewriteError: null,
-  pureListenerResult: null,
-  pureListenerError: null,
+  essentialsResult: null,
+  essentialsError: null,
   aiVersionResult: null,
   aiVersionError: null,
 };
@@ -169,8 +169,8 @@ export function WorkspaceStateProvider({
       draft.trim().length > 0 ||
       data.rewriteResult !== null ||
       data.rewriteError !== null ||
-      data.pureListenerResult !== null ||
-      data.pureListenerError !== null ||
+      data.essentialsResult !== null ||
+      data.essentialsError !== null ||
       data.aiVersionResult !== null ||
       data.aiVersionError !== null;
     return { hasContent, running: loadingTab !== null };

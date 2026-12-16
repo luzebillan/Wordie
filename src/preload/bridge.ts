@@ -40,7 +40,7 @@ const ALLOWED_CHANNEL_MAP: Readonly<Record<IpcChannel, true>> = {
   'generate-glossary': true,
   'generate-ready-version': true,
   'generate-revision-cloze': true,
-  'practice-pure-listener': true,
+  'practice-essentials': true,
   'practice-ai-version': true,
   'practice-rewrite': true,
   'probe-rewrite-card': true,

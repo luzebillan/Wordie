@@ -14,7 +14,7 @@ const DEFAULT_SHORTCUTS = Object.fromEntries(
     .map((e) => e.split('=')),
 ) as Record<ShortcutId, string>;
 const DEFAULT_PROMPTS = Object.fromEntries(
-  'generate-expression|generate-daily-word|generate-glossary|generate-ready-version|generate-revision-cloze|practice-pure-listener|practice-ai-version|rewrite-pass-a|rewrite-pass-b|refine-draft-matches'
+  'generate-expression|generate-daily-word|generate-glossary|generate-ready-version|generate-revision-cloze|practice-essentials|practice-ai-version|rewrite-pass-a|rewrite-pass-b|refine-draft-matches'
     .split('|')
     .map((id) => [id, `Default ${id} template`]),
 ) as Record<PromptId, string>;

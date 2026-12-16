@@ -1,9 +1,11 @@
+import { EssentialsFeedback } from './EssentialsFeedback';
+import { CopyDraft } from './CopyDraft';
 import { AlertTriangle, MessageSquare, Sparkles } from 'lucide-react';
 import type { ReactElement } from 'react';
 import type { DomainError } from '../../shared/contracts/errors';
 import type { IpcChannelMap } from '../../shared/contracts/ipc';
 
-type PureListenerRes = IpcChannelMap['practice-pure-listener']['res'];
+type EssentialsRes = IpcChannelMap['practice-essentials']['res'];
 type AiVersionRes = IpcChannelMap['practice-ai-version']['res'];
 
 const PRACTICE_CARD_CLS =
@@ -40,55 +42,26 @@ export function PracticeErrorAlert({
   );
 }
 
-export function PureListenerPanel({
+export function EssentialsPanel({
   result,
   error,
 }: Readonly<{
-  result: PureListenerRes | null;
+  result: EssentialsRes | null;
   error: DomainError | null;
 }>): ReactElement {
-  if (error !== null) return <PracticeErrorAlert error={error} testId="pure-listener-error" />;
+  if (error !== null) return <PracticeErrorAlert error={error} testId="essentials-error" />;
   if (result === null) {
     return (
       <div className={PRACTICE_HINT_CLS}>
         <MessageSquare className="w-6 h-6 opacity-40" aria-hidden="true" />
-        <p>Run Pure Listener for clarity and tone feedback.</p>
+        <p>
+          Run Essentials to correct your draft and review tense, reference, articles and
+          collocation.
+        </p>
       </div>
     );
   }
-  return (
-    <div className="flex flex-col gap-4" data-testid="pure-listener-result">
-      <section className={PRACTICE_CARD_CLS}>
-        <h2 className={PRACTICE_HEADING_CLS}>Comprehension Summary</h2>
-        <p className="text-sm leading-relaxed text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
-          {result.comprehensionSummary}
-        </p>
-      </section>
-      <section className={PRACTICE_CARD_CLS}>
-        <h2 className={PRACTICE_HEADING_CLS}>Clarity Issues</h2>
-        {result.clarityIssues.length === 0 ? (
-          <p className="text-sm text-gray-500 dark:text-gray-400">No clarity issues noted.</p>
-        ) : (
-          <ul className={PRACTICE_NOTE_LIST_CLS}>
-            {result.clarityIssues.map((issue, idx) => (
-              <li key={`${issue.span}-${String(idx)}`}>
-                <strong className="font-semibold text-gray-800 dark:text-gray-200">
-                  {issue.span}
-                </strong>
-                : {issue.note}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <section className={PRACTICE_CARD_CLS}>
-        <h2 className={PRACTICE_HEADING_CLS}>Tone Feedback</h2>
-        <p className="text-sm leading-relaxed text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
-          {result.toneFeedback}
-        </p>
-      </section>
-    </div>
-  );
+  return <EssentialsFeedback result={result} />;
 }
 
 export function AiVersionPanel({
@@ -110,13 +83,17 @@ export function AiVersionPanel({
   return (
     <div className="flex flex-col gap-4" data-testid="ai-version-result">
       <section className={PRACTICE_CARD_CLS}>
-        <h2 className={PRACTICE_HEADING_CLS}>AI Version Rewrite</h2>
-        <p className="text-sm leading-relaxed text-gray-800 dark:text-gray-200 whitespace-pre-wrap">
+        <div className="flex justify-end">
+          <CopyDraft key={result.rewrittenText} text={result.rewrittenText} />
+        </div>
+        <p className="leading-8 text-gray-800 dark:text-gray-200 whitespace-pre-wrap [overflow-wrap:anywhere]">
           {result.rewrittenText}
         </p>
       </section>
-      <section className={PRACTICE_CARD_CLS}>
-        <h2 className={PRACTICE_HEADING_CLS}>Key Improvements</h2>
+      <details key={result.rewrittenText} className={PRACTICE_CARD_CLS}>
+        <summary className={PRACTICE_HEADING_CLS + ' cursor-pointer'}>
+          Key Improvements ({result.keyImprovements.length})
+        </summary>
         {result.keyImprovements.length === 0 ? (
           <p className="text-sm text-gray-500 dark:text-gray-400">No key improvements listed.</p>
         ) : (
@@ -130,12 +107,12 @@ export function AiVersionPanel({
                 <strong className="font-semibold text-purple-700 dark:text-purple-300">
                   {item.improved}
                 </strong>
-                : {item.reason}
+                <p className="mt-1">{item.reason}</p>
               </li>
             ))}
           </ul>
         )}
-      </section>
+      </details>
     </div>
   );
 }

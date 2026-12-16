@@ -87,7 +87,7 @@ export type PromptId =
   | 'generate-glossary'         // GLOS-1 (F-033)
   | 'generate-ready-version'    // RV-2 (F-036)
   | 'generate-revision-cloze'   // REV-5 (F-018)
-  | 'practice-pure-listener'    // PRAC-2 (F-022)
+  | 'practice-essentials'    // PRAC-2 (F-022). Ignore legacy practice-pure-listener overrides on load.
   | 'practice-ai-version'       // PRAC-3 (F-025)
   | 'rewrite-pass-a'            // RW-10..12 + Q4-Syn intents (ADR-0002, ADR-0007)
   | 'refine-draft-matches'
@@ -176,7 +176,7 @@ Daily Words accepts an empty prompt only with a managed image filename. The main
 | `generate-glossary` (`GLOS-1`, `F-033`) | `{ term: string; context?: string; existingDomains: string[]; existingTaxonomy: string }` | `z.object({ termCn: z.string().min(1), termEn: z.string().min(1), defCn: z.string().min(1), defEn: z.string().min(1), suggestedTags: z.array(z.object({ domain: z.string().trim().min(1), field: z.string().trim().min(1) })) })` |
 | `generate-ready-version` (`RV-2`, `F-036`) | `{ text: string }` | `z.object({ sourceZh: z.string().min(1), translationsEn: z.array(z.string().min(1)).min(1).max(3), syntacticCategory: z.enum(['Noun Phrase', 'Verb Phrase', 'Adjective Phrase', 'Sentence']) })` |
 | `generate-revision-cloze` (`REV-5`, `F-018`) | `{ expression: string; meaning: string; corpus?: string }` | `z.object({ sentenceWithBlank: z.string().includes('___'), answer: z.string().min(1), hintZh: z.string().min(1) })` |
-| `practice-pure-listener` (`PRAC-2`, `F-022`) | `{ draft: string }` | `z.object({ comprehensionSummary: z.string().min(1), clarityIssues: z.array(z.object({ span: z.string().min(1), note: z.string().min(1) })), toneFeedback: z.string().min(1) })` |
+| `practice-essentials` (`PRAC-2`, `F-022`) | `{ draft: string }` | `{ correctedText: string; issues: Array<{ category: "Tense Control" \| "Reference Chain / Articles" \| "Collocation"; original: string; anchor: string; occurrence: number; explanation: string }> }`. Use one-based exact occurrences in correctedText. Deletions include surrounding words (ADR-0017). |
 | `practice-ai-version` (`PRAC-3`, `F-025`) | `{ draft: string }` | `z.object({ rewrittenText: z.string().min(1), keyImprovements: z.array(z.object({ original: z.string().min(1), improved: z.string().min(1), reason: z.string().min(1) })) })` |
 | `rewrite-pass-a` (`RW-10..12`, `ADR-0002`, `ADR-0007`) | `{ draft: string }` | `z.object({ corrections: z.array(z.object({ span: z.string().min(1), replacement: z.string().min(1), explanation: z.string().min(1) })), intents: z.array(z.object({ span: z.string().min(1), plainMeaning: z.string().min(1), synonyms: z.array(z.string().min(1)).min(1).max(6) })) })` |
 | `refine-draft-matches` | `{ text: string; candidates: { id: number; expression: string; meaning: string }[] }` | `{ ids: number[] }` ordered unique subset of candidate IDs (0–6) |
@@ -227,7 +227,7 @@ Every `ipcRenderer.invoke` channel returns `Promise<Result<Res, DomainError>>` (
 | `generate-glossary` | `{ term: string; context?: string }` | Schema of `generate-glossary` (§3.2) | `GLOS-1`, `F-033` |
 | `generate-ready-version` | `{ text: string }` | Schema of `generate-ready-version` (§3.2) | `RV-2`, `F-036` |
 | `generate-revision-cloze` | `{ cardId: number; forceRegenerate?: boolean }` | `RevisionCloze` (§3.2 output plus source metadata) | `REV-5`, `ADR-0010`, `F-018` |
-| `practice-pure-listener` | `{ draft: string }` | Schema of `practice-pure-listener` (§3.2) | `PRAC-2`, `F-022` |
+| `practice-essentials` | `{ draft: string }` | Schema of `practice-essentials` (§3.2) | `PRAC-2`, `F-022` |
 | `practice-ai-version` | `{ draft: string }` | Schema of `practice-ai-version` (§3.2) | `PRAC-3`, `F-025` |
 | `practice-rewrite` | `{ draft: string }` | `PracticeRewriteResponse` (below) | `RW-1..25`, `F-023`, `F-028` |
 | `probe-rewrite-card` | `ProbeRewriteCardRequest` (`{ query, correctedDraft, validIntents, rawPassBEdits, limits?: RewriteLimits }`) | `ProbeRewriteCardResponse` (rank, score, overlap diagnostics and outcome including below_similarity_floor within Useful Expressions only) | `RW-25` |

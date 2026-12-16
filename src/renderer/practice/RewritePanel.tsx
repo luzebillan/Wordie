@@ -1,10 +1,10 @@
-import { Copy, Edit3 } from 'lucide-react';
+import { Edit3 } from 'lucide-react';
 import { useState, Fragment, type ReactElement } from 'react';
 import type { DomainError } from '../../shared/contracts/errors';
 import type { PracticeRewriteResponse, VocabularyEdit } from '../../shared/contracts/ipc';
 import type { Result } from '../../shared/contracts/result';
 import type { ProbeRewriteCardResponse } from '../../shared/contracts/rewrite-trace';
-import { copyTextToClipboard } from '../boundary/ipc-client/clipboard';
+import { CopyDraft } from './CopyDraft';
 import { PRACTICE_HINT_CLS, PracticeErrorAlert } from './CompanionPanels';
 import { buildRewriteSegments } from './diffSegments';
 import { PipelineInspector } from './PipelineInspector';
@@ -102,14 +102,10 @@ function RewriteResult({
   onProbeCard,
 }: Actions & Readonly<{ result: PracticeRewriteResponse }>): ReactElement {
   const [compare, setCompare] = useState(false);
-  const [copyState, setCopyState] = useState('Copy');
+
   const segments = buildRewriteSegments(result);
   const count = new Set(result.vocabularyEdits.map((edit) => edit.cardId)).size;
-  const copy = async () => {
-    const text = segments.flatMap((s) => s.pieces.map((p) => p.text)).join('');
-    const success = await copyTextToClipboard(text);
-    setCopyState(success ? 'Copied' : 'Copy failed — retry');
-  };
+  const text = segments.flatMap((s) => s.pieces.map((p) => p.text)).join('');
   return (
     <div className="flex flex-col gap-4">
       <section
@@ -127,10 +123,7 @@ function RewriteResult({
           >
             Compare
           </button>
-          <button className={TOOL} type="button" onClick={() => void copy()}>
-            <Copy aria-hidden="true" className="size-3.5" />
-            <span aria-live="polite">{copyState}</span>
-          </button>
+          <CopyDraft key={text} text={text} />
         </div>
         <RewriteText segments={segments} compare={compare} onPreviewCard={onPreviewCard} />
         <div className="border-t border-gray-100 dark:border-gray-700 pt-3 text-xs text-gray-500 dark:text-gray-400">

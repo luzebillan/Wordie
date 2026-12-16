@@ -4,7 +4,7 @@ Draft: {{draft}}
 
 Rules:
 1. "rewrittenText": write a concise, idiomatic, high-register native-speaker rewrite that preserves the exact meaning, facts, and speaker perspective of Draft without adding unsupported claims.
-2. "keyImprovements": list the most instructive revisions, each with "original" (phrase from Draft), "improved" (corresponding phrase in rewrittenText), and "reason" (brief explanation of why it is clearer or more idiomatic). Return [] if the draft is already native-level.
+2. "keyImprovements": prefer three to five instructive revisions, fewer when warranted, each with "original" (phrase from Draft), "improved" (corresponding phrase in rewrittenText), and "reason" (brief English explanation of why it is clearer or more idiomatic). Return [] if the draft is already native-level.
 
 Output raw JSON only, starting with { and ending with }, with NO markdown code fences or backticks:
 {"rewrittenText":"...","keyImprovements":[{"original":"...","improved":"...","reason":"..."}]}

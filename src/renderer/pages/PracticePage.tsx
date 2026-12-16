@@ -2,7 +2,7 @@ import { Edit3, Eraser, Loader2, MessageSquare, Plus, Sparkles } from 'lucide-re
 import type { ReactElement } from 'react';
 import { CardPreviewModal } from '../components/CardPreviewModal';
 import { NewCardModal } from '../components/NewCardModal';
-import { AiVersionPanel, PureListenerPanel } from '../practice/CompanionPanels';
+import { AiVersionPanel, EssentialsPanel } from '../practice/CompanionPanels';
 import { computeMilestone } from '../practice/diffSegments';
 import { RewritePanel } from '../practice/RewritePanel';
 import { usePracticeWorkspace, type PracticeTab } from '../practice/usePracticeWorkspace';
@@ -11,12 +11,12 @@ import type { PageSlotProps } from '../shell/types';
 type PracticeWorkspaceState = ReturnType<typeof usePracticeWorkspace>;
 type TabSpec = Readonly<{ label: string; runLabel: string; paneTitle: string }>;
 
-const TAB_ORDER: readonly PracticeTab[] = ['pure-listener', 'rewrite', 'ai-version'];
+const TAB_ORDER: readonly PracticeTab[] = ['essentials', 'rewrite', 'ai-version'];
 const TAB_META: Readonly<Record<PracticeTab, TabSpec>> = {
-  'pure-listener': {
-    label: 'Pure Listener',
-    runLabel: 'Run Pure Listener',
-    paneTitle: 'Feedback from a Pure Listener',
+  essentials: {
+    label: 'Essentials',
+    runLabel: 'Run Essentials',
+    paneTitle: 'Essentials',
   },
   rewrite: { label: 'Rewrite', runLabel: 'Run Rewrite', paneTitle: 'Rewrite' },
   'ai-version': { label: 'AI Version', runLabel: 'Run AI Version', paneTitle: 'AI Version' },
@@ -31,7 +31,7 @@ const CLEAR_BTN_CLS =
 
 function tabRunIcon(tab: PracticeTab, loading: boolean): ReactElement {
   if (loading) return <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />;
-  if (tab === 'pure-listener') return <MessageSquare className="w-4 h-4" aria-hidden="true" />;
+  if (tab === 'essentials') return <MessageSquare className="w-4 h-4" aria-hidden="true" />;
   if (tab === 'rewrite') return <Edit3 className="w-4 h-4" aria-hidden="true" />;
   return <Sparkles className="w-4 h-4" aria-hidden="true" />;
 }
@@ -194,8 +194,8 @@ function PracticeTabPanel({ ws }: Readonly<{ ws: PracticeWorkspaceState }>): Rea
             onPreviewCard={ws.setPreviewCardId}
             onProbeCard={ws.probeRewriteCard}
           />
-        ) : ws.activeTab === 'pure-listener' ? (
-          <PureListenerPanel result={ws.pureListenerResult} error={ws.pureListenerError} />
+        ) : ws.activeTab === 'essentials' ? (
+          <EssentialsPanel result={ws.essentialsResult} error={ws.essentialsError} />
         ) : (
           <AiVersionPanel result={ws.aiVersionResult} error={ws.aiVersionError} />
         )}

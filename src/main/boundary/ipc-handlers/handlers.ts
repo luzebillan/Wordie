@@ -139,8 +139,8 @@ const buildRevisionAndAiHandlers = (c: HandlerContext) => ({
       { cardId: p.cardId, ...opt('forceRegenerate', p.forceRegenerate) },
       c.revisionOptions,
     ),
-  'practice-pure-listener': (p: P['practice-pure-listener']) =>
-    Rewrite.practicePureListener(c.db, p, c.rewriteOptions),
+  'practice-essentials': (p: P['practice-essentials']) =>
+    Rewrite.practiceEssentials(c.db, p, c.rewriteOptions),
   'practice-ai-version': (p: P['practice-ai-version']) =>
     Rewrite.practiceAiVersion(c.db, p, c.rewriteOptions),
   'practice-rewrite': (p: P['practice-rewrite']) =>

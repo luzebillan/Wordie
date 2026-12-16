@@ -136,7 +136,7 @@ export type IpcChannelMap = Readonly<{
   'generate-glossary': Ipc<{ term: string; context?: string }, P['generate-glossary']>;
   'generate-ready-version': Ipc<{ text: string }, P['generate-ready-version']>;
   'generate-revision-cloze': Ipc<{ cardId: number; forceRegenerate?: boolean }, RevisionCloze>;
-  'practice-pure-listener': Ipc<{ draft: string }, P['practice-pure-listener']>;
+  'practice-essentials': Ipc<{ draft: string }, P['practice-essentials']>;
   'practice-ai-version': Ipc<{ draft: string }, P['practice-ai-version']>;
   'practice-rewrite': Ipc<{ draft: string }, PracticeRewriteResponse>;
   'probe-rewrite-card': Ipc<ProbeRewriteCardRequest, ProbeRewriteCardResponse>;

@@ -55,13 +55,13 @@ async function runTabIpc(
     }));
     return res.ok;
   }
-  if (tab === 'pure-listener') {
-    const res = await props.client.invoke('practice-pure-listener', { draft });
+  if (tab === 'essentials') {
+    const res = await props.client.invoke('practice-essentials', { draft });
     props.onReportResult(res);
     patch((prev) => ({
       ...prev,
-      pureListenerResult: res.ok ? res.value : null,
-      pureListenerError: res.ok ? null : res.error,
+      essentialsResult: res.ok ? res.value : null,
+      essentialsError: res.ok ? null : res.error,
     }));
     return res.ok;
   }

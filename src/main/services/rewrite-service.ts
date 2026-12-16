@@ -61,7 +61,7 @@ export type PracticeDraftInput = Readonly<{
   draft: string;
 }>;
 
-type CompanionPromptId = 'practice-pure-listener' | 'practice-ai-version';
+type CompanionPromptId = 'practice-essentials' | 'practice-ai-version';
 type RewriteBase = Readonly<{
   originalDraft: string;
   correctedDraft: string;
@@ -226,16 +226,16 @@ async function runTracedPassB(
   );
 }
 
-export function practicePureListener(
+export function practiceEssentials(
   db: DbHandle,
   input: PracticeDraftInput,
   options?: RewriteServiceOptions,
-): Promise<Result<PromptOutputMap['practice-pure-listener']>> {
+): Promise<Result<PromptOutputMap['practice-essentials']>> {
   return runCompanionPrompt(
     db,
-    'practice-pure-listener',
+    'practice-essentials',
     input,
-    SCHEMAS['practice-pure-listener'],
+    SCHEMAS['practice-essentials'],
     options,
   );
 }

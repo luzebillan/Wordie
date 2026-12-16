@@ -41,7 +41,7 @@ const DEFAULT_PROMPTS: Record<PromptId, string> = {
   'generate-glossary': '',
   'generate-ready-version': '',
   'generate-revision-cloze': '',
-  'practice-pure-listener': '',
+  'practice-essentials': '',
   'practice-ai-version': '',
   'rewrite-pass-a': '',
   'refine-draft-matches': '',

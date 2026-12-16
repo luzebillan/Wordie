@@ -49,7 +49,7 @@ const DEFAULT_PROMPTS: Record<PromptId, string> = {
   'generate-glossary': '',
   'generate-ready-version': '',
   'generate-revision-cloze': '',
-  'practice-pure-listener': '',
+  'practice-essentials': '',
   'practice-ai-version': '',
   'rewrite-pass-a': '',
   'refine-draft-matches': '',
@@ -272,10 +272,9 @@ const STATIC_HANDLERS: Partial<Record<IpcChannel, Result<unknown>>> = {
   'get-dashboard-stats': ok(STATS),
   'window-control': ok({ isMaximized: false }),
   'get-card': ok(ALPHA_CARD),
-  'practice-pure-listener': ok({
-    comprehensionSummary: 'Clear intent.',
-    clarityIssues: [{ span: 'often', note: 'Cadence.' }],
-    toneFeedback: 'Direct tone.',
+  'practice-essentials': ok({
+    correctedText: 'Teams meet often.',
+    issues: [],
   }),
   'practice-ai-version': ok({
     rewrittenText: 'Teams convene regularly.',
@@ -489,22 +488,29 @@ describe('RW-23 & RW-24: Empty-fit, degraded banner, and explicit errors', () =>
 
 describe('PRAC-1..4 & workspaceRouter: Companion modes, milestone, shortcuts, NewCardModal', () => {
   it('runs companion modes, 50 milestone, Ctrl+Q clear, Ctrl+N modal, and router', async () => {
+    const copied = captureClipboard();
     const h = await openPractice({ usageCount: 49 });
     const box = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Practice draft' });
     setDraft('Teams meet often.');
-    clickTab('Pure Listener');
-    clickBtn('Run Pure Listener');
-    expect((await findId('pure-listener-result')).textContent).toContain('Clear intent.');
+    clickTab('Essentials');
+    clickBtn('Run Essentials');
+    expect((await findId('essentials-result')).textContent).toContain('Teams meet often.');
     expect(await screen.findByText(/1 milestone reached/)).toBeTruthy();
     const target = screen.getByTestId('practice-milestone').getAttribute('data-milestone-target');
     expect(target).toBe('100');
     clickTab('AI Version');
     clickBtn('Run AI Version');
-    expect((await findId('ai-version-result')).textContent).toContain('open talks');
+    const ai = await findId('ai-version-result');
+    expect(ai.querySelector('details')?.open).toBe(false);
+    expect(ai.textContent).toContain('open talks');
+    clickBtn('Copy');
+    await waitFor(() => {
+      expect(copied).toEqual(['Teams convene regularly.']);
+    });
     fireEvent.keyDown(box, { key: 'q', ctrlKey: true });
     expect([box.value, queryId('ai-version-result')]).toEqual(['', null]);
-    clickTab('Pure Listener');
-    expect(queryId('pure-listener-result')).toBeNull();
+    clickTab('Essentials');
+    expect(queryId('essentials-result')).toBeNull();
     fireEvent.keyDown(window, { key: 'n', ctrlKey: true });
     fireEvent.change(screen.getByLabelText('Front Side'), { target: { value: 'alpha idiom' } });
     clickBtn('Back Side');

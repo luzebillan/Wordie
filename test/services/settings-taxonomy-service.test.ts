@@ -3,6 +3,7 @@ import { sql } from 'kysely';
 import { afterEach, describe, expect, it } from 'vitest';
 import { validateCreateCardInput } from '../../src/domain/cards';
 import { openDatabase, type DbHandle } from '../../src/main/boundary/db/connection';
+import { setSettings } from '../../src/main/boundary/db/repos/settings-repo';
 import { insertCard } from '../../src/main/boundary/db/repos/cards-repo';
 import type * as TR from '../../src/main/boundary/db/repos/taxonomy-repo';
 import type { LlmGatewayConfig } from '../../src/main/boundary/llm-gateway';
@@ -233,4 +234,19 @@ describe('taxonomy-service CRUD, migration, orphans, and validation (GLOS-2, SET
     ];
     for (const call of bad) expect(errVal(await call).code).toBe('VALIDATION_ERROR');
   });
+});
+
+it('retires the incompatible listener override without dropping other prompts', async () => {
+  const db = openMem();
+  const active = { 'practice-ai-version': 'Edit {{draft}}' };
+  okVal(
+    await setSettings(db, { customPrompts: { ...active, 'practice-pure-listener': 'Legacy' } }),
+  );
+  const loaded = okVal(await SS.getSettings(db));
+  expect(loaded.settings.customPrompts).toEqual(active);
+  expect(loaded.defaultPrompts['practice-essentials']).toContain('Reference Chain / Articles');
+  expect(
+    errVal(await SS.saveSettings(db, { customPrompts: { 'practice-pure-listener': 'Legacy' } }))
+      .code,
+  ).toBe('VALIDATION_ERROR');
 });

@@ -18,7 +18,7 @@ export const ALL_PROMPT_IDS: readonly PromptId[] = [
   'generate-glossary',
   'generate-ready-version',
   'generate-revision-cloze',
-  'practice-pure-listener',
+  'practice-essentials',
   'practice-ai-version',
   'rewrite-pass-a',
   'rewrite-pass-b',

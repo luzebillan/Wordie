@@ -33,11 +33,6 @@ const CORR = { span: 'wind blow', replacement: 'wind blows', explanation: 'Fix a
 const CORR_OUT = { kind: 'correction' as const, start: 28, end: 37, ...CORR };
 const INT_OK = { span: 'protect plants', plainMeaning: 'guard crops', synonyms: ['shield'] };
 const INT_BAD = { span: 'absent phrase', plainMeaning: 'never embedded', synonyms: ['void'] };
-const LISTENER_OUT: P['practice-pure-listener'] = {
-  comprehensionSummary: 'The shipment arrived early.',
-  clarityIssues: [{ span: 'parcel', note: 'Specify package.' }],
-  toneFeedback: 'Clear and direct.',
-};
 const AI_VER_OUT: P['practice-ai-version'] = {
   rewrittenText: 'The consignment arrived ahead of schedule.',
   keyImprovements: [{ original: 'arrived early', improved: 'ahead of schedule', reason: 'Formal' }],
@@ -152,33 +147,34 @@ describe('rewrite-service validation and companion practice modes', () => {
   it('rejects unconfigured LLM, blank drafts, and missing promptsDir with 0 HTTP calls', async () => {
     const bareDb = openDb();
     const valid: RS.PracticeDraftInput = { draft: 'The parcel arrived early.' };
-    const fns = [RS.practicePureListener, RS.practiceAiVersion, RS.practiceRewrite] as const;
+    const fns = [RS.practiceEssentials, RS.practiceAiVersion, RS.practiceRewrite] as const;
     const uncfg = { code: 'LLM_UNCONFIGURED', missing: 'aiKey' };
     for (const fn of fns) expect(errVal(await fn(bareDb, valid))).toMatchObject(uncfg);
-    const { db, stub } = await setup([], () => rawReply(JSON.stringify(LISTENER_OUT)));
+    const { db, stub } = await setup([], () => HTTP_500);
     const blank: RS.PracticeDraftInput = { draft: '   \t\n  ' };
     for (const fn of fns) expect(errVal(await fn(db, blank)).code).toBe('VALIDATION_ERROR');
     const badOpts: RS.RewriteServiceOptions = { promptsDir: join(mkDir(), 'absent') };
-    expect(errVal(await RS.practicePureListener(db, valid, badOpts)).code).toBe('FS_ARCHIVE_ERROR');
+    expect(errVal(await RS.practiceEssentials(db, valid, badOpts)).code).toBe('FS_ARCHIVE_ERROR');
     expect(stub.bodies).toHaveLength(0);
   });
 
-  it('sends trimmed drafts for Pure Listener & AI Version and propagates HTTP 500', async () => {
+  it('sends trimmed drafts for Essentials & AI Version and propagates HTTP 500', async () => {
+    const input: RS.PracticeDraftInput = { draft: '  The parcel arrived early.  ' };
+    const echo = { correctedText: input.draft.trim(), issues: [] };
     const { db, stub } = await setup([], (body, idx) =>
       idx >= 2
         ? HTTP_500
-        : rawReply(JSON.stringify(body.includes('attentive human') ? LISTENER_OUT : AI_VER_OUT)),
+        : rawReply(JSON.stringify(body.includes('correctedText') ? echo : AI_VER_OUT)),
     );
     const opts: RS.RewriteServiceOptions = { timeoutMs: 2000 };
-    const input: RS.PracticeDraftInput = { draft: '  The parcel arrived early.  ' };
-    const r1 = await RS.practicePureListener(db, input, opts);
+    const r1 = await RS.practiceEssentials(db, input, opts);
     const r2 = await RS.practiceAiVersion(db, input, opts);
-    expect([okVal(r1), okVal(r2)]).toStrictEqual([LISTENER_OUT, AI_VER_OUT]);
+    expect([okVal(r1), okVal(r2)]).toStrictEqual([echo, AI_VER_OUT]);
     expect([deg(r1), deg(r2), stub.bodies.length]).toEqual([undefined, undefined, 2]);
     const okTrim = (b: string) =>
       b.includes('Draft: The parcel arrived early.') && !b.includes('Draft:   ');
     expect(stub.bodies.every(okTrim)).toBe(true);
-    expect(errVal(await RS.practicePureListener(db, input, opts))).toMatchObject(E500);
+    expect(errVal(await RS.practiceEssentials(db, input, opts))).toMatchObject(E500);
     expect(errVal(await RS.practiceAiVersion(db, input, opts))).toMatchObject(E500);
   });
 });

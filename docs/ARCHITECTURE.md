@@ -129,6 +129,8 @@ The dashboard reads one SQLite aggregate over card metadata and the indexed loca
 
 ### 6.4 Practice → Rewrite Pipeline (`RW-1..25`, `ADR-0002`, `ADR-0007`)
 
+The companion modes use single structured prompts independent of vocabulary retrieval. Essentials links exact corrected-text anchors to grouped notes in the renderer (ADR-0017). AI Version keeps its existing output shape. All three modes copy plain text independently of annotations.
+
 ```mermaid
 sequenceDiagram
     participant UI as PracticePage

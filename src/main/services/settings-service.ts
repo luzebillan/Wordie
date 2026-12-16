@@ -141,6 +141,13 @@ export async function loadAppSettings(db: DbHandle): Promise<Result<AppSettings>
   const known: Record<string, unknown> = {};
   for (const k of Object.keys(DEFAULT_SETTINGS))
     if (Object.hasOwn(raw.value, k)) known[k] = raw.value[k];
+  // Old backups can contain a listener override with an incompatible response format.
+  const prompts = known['customPrompts'];
+  if (prompts !== null && typeof prompts === 'object' && !Array.isArray(prompts)) {
+    known['customPrompts'] = Object.fromEntries(
+      Object.entries(prompts).filter(([key]) => key !== 'practice-pure-listener'),
+    );
+  }
   const parsed = patchSchema.safeParse(known);
   return parsed.success
     ? ok(applyPatch(DEFAULT_SETTINGS, parsed.data))

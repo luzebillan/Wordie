@@ -16,7 +16,7 @@ const EXPECTED_CHANNELS = (
   'match-draft refine-draft-matches find-similar-cards get-random-cards increment-card-counter upload-local-image download-image ' +
   'get-due-cards review-card undo-review sync-revision-prefetch get-dashboard-stats ' +
   'generate-expression generate-daily-word generate-glossary generate-ready-version ' +
-  'generate-revision-cloze practice-pure-listener practice-ai-version practice-rewrite ' +
+  'generate-revision-cloze practice-essentials practice-ai-version practice-rewrite ' +
   'probe-rewrite-card ' +
   'get-settings save-settings validate-sketch-engine validate-ai-api list-ai-models ' +
   'get-taxonomy-counts ' +
@@ -257,7 +257,7 @@ describe('AI unconfigured errors and zod boundary payload validation', () => {
     const draft = { draft: 'A brief draft sentence.' };
     const aiApi = { url: 'https://bak.cabo.lol/v1', apiKey: '', model: 'gemini-3.8-flash' };
     const u = {
-      'practice-pure-listener': draft,
+      'practice-essentials': draft,
       'practice-ai-version': draft,
       'practice-rewrite': draft,
       'generate-expression': { expression: 'silver lining' },
