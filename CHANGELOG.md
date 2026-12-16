@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-16
+
 ### Added
 
 - Added a collapsible **Inspect Pipeline** diagnostic panel (`PipelineInspector`) and one-click **Copy JSON** export in Practice → Rewrite: traces all four stages of each Rewrite run (Pass A LLM metadata and kept vs. span-mismatched intents, Useful Expressions count, per-query top-5 matches, final candidate pool with cosine scores and channels, raw Pass B LLM edits, and per-edit validator lemma verdicts), plus an inline **Why Not Card X?** single-card probe (`probe-rewrite-card` IPC channel) to check a Useful Expression's rank, closest query, synonym/overlap status, and funnel fate.

@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-16
+
 ### Added
 
 - 在 Practice → Rewrite 结果面板新增可折叠的 **Inspect Pipeline（流水线诊断）** 面板与一键 **Copy JSON** 导出功能（`PipelineInspector`）：完整追踪并展示每次 Rewrite 的四阶段漏斗明细（Pass A 模型耗时/Token 及保留或因跨纠错失配被丢弃的 `intents`、Useful Expressions 卡片总数与单 Query Top-5 命中、最终候选池的卡片得分与召回通道、Pass B 原始输出，以及后置校验器的词元比对判决），并内置 **Why Not Card X?（单卡反查探针，`probe-rewrite-card` IPC 通道）**，支持按表达、中文释义或 `#id` 即时反查Useful Expressions 卡片在本次检索中的排名、最近意图、同义词/词面重叠情况及落选阶段。
