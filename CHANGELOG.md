@@ -8,26 +8,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-17
+
 ### Added
 
 - Revision uses one Sketch Engine excerpt by default. Adjust the limit from 1 to 3 in Settings → Developer. Corpus lookup is on by default and falls back to AI alone with a notice. AI & Models now checks corpus access and shows the last successful check.
-
 - Enable Developer Mode in Settings → About to configure Rewrite’s candidate limit (20–200, default 100), optional minimum similarity and Pipeline Inspector. The same minimum applies to synonyms, backfill and fallback retrieval. Leave it blank to preserve previous recall.
 
 ### Changed
 
 - Essentials replaces Pure Listener. Copy the corrected draft or follow highlights to English notes on tense, reference and articles, or collocation. Old listener prompt overrides are ignored. AI Version keeps the full rewrite visible and folds Key Improvements by default.
-
 - New Cards pins exact matches, shows local text results while typing and adds semantic results after generation. Preview matches or record an encounter directly. Optional LLM Refinement is off by default.
-
 - Reordered New Cards tabs and restored multiline context. Useful Expressions keeps your style and optional nuance. Existing example lists are removed from the active database and search index during upgrade and ignored on backup restore.
 - Daily Words supports image-only or combined AI input, selectable recommendations and editable candidates. Glossary uses selected tags as context and Ready Versions preserves the selected type.
-
 - Restored sidebar navigation order and daily retention. Today counts completed cards once, keeps retries in the queue across restarts and refreshes at 03:00. Indexed statistics avoid loading card content.
-
 - AI & Models saves connections separately so Sketch verification preserves pending AI keys. Accent colors now apply in light and dark themes. Escape stays fixed and shortcut hints reflect custom bindings.
 - Copy prompts or confirm a single reset in normal mode. Enable Developer Mode to edit templates or restore all defaults.
-
 - Rewrite displays one complete draft. Compare changes inline, copy the clean text and open cards from highlighted expressions. Use the preview’s +1 buttons to record encounters, uses and manual reviews.
 - Replaced the inactive Rewrite divider. Similar-card search has a separate percentage control. General preferences now save immediately, and update controls moved to About.
 
