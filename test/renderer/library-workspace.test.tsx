@@ -105,7 +105,14 @@ const buildStats = (cards: readonly CardEntity[]): DashboardStats => {
     glossary: c('glossary'),
     ready_version: c('ready_version'),
   };
-  return { dueCount: cards.length, reviewedTodayCount: 0, totalCards: cards.length, byKind };
+  return {
+    dueCount: cards.length,
+    reviewedTodayCount: 0,
+    nextDueAt: null,
+    retentionRate: null,
+    totalCards: cards.length,
+    byKind,
+  };
 };
 const searchSeed = (cards: readonly CardEntity[], raw: string, limit?: number) => {
   const q = parseSearchQuery(raw);

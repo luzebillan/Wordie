@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import { logicalDayAt3AM } from '../../domain/srs';
 import type { CardEntity } from '../../shared/contracts/cards';
 import type { ReviewRating, RevisionClozeEntry } from '../../shared/contracts/ipc';
@@ -29,6 +36,21 @@ export function useWindowKey(active: boolean, fn: (ev: KeyboardEvent) => void): 
     };
   }, [active]);
 }
+function keepSession(
+  cur: RevState,
+  meta: RevisionMeta,
+  drill: boolean,
+  stats: PageSlotProps['stats'],
+) {
+  if (cur.editing || cur.busy) return true;
+  if (cur.load !== 'ready' || cur.queue.length === 0) return false;
+  return (
+    drill ||
+    (meta.loadedDay === logicalDayAt3AM(new Date(), 0) &&
+      (stats === null || stats.dueCount === cur.queue.length))
+  );
+}
+
 function useLoadQueue(
   p: PageSlotProps,
   reloadTick: number,
@@ -39,6 +61,8 @@ function useLoadQueue(
   const { client, drillCardId, onReportResult, onRefreshStats } = p;
   const normalizedDrillId = drillCardId ?? null;
   const isDrill = normalizedDrillId !== null;
+  const statsRef = useRef(p.stats);
+  statsRef.current = p.stats;
   const stateRef = useRef(s);
   stateRef.current = s;
   const refreshStatsRef = useRef(onRefreshStats);
@@ -47,14 +71,14 @@ function useLoadQueue(
     const meta = metaRef.current;
     const cur = stateRef.current;
     const drillChanged = meta.lastDrillCardId !== normalizedDrillId;
-    const today = logicalDayAt3AM(new Date(), 0);
-    const shouldKeep =
+    if (
       meta.initialized &&
       reloadTick === 0 &&
       !drillChanged &&
-      (cur.editing ||
-        (cur.load === 'ready' && cur.queue.length > 0 && (isDrill || meta.loadedDay === today)));
-    if (shouldKeep) return;
+      keepSession(cur, meta, isDrill, statsRef.current)
+    )
+      return;
+    const sameDay = !isDrill && !drillChanged && meta.loadedDay === logicalDayAt3AM(new Date(), 0);
     let dead = false;
     const wasInitialized = meta.initialized;
     meta.initialized = true;
@@ -67,11 +91,14 @@ function useLoadQueue(
       if (dead) return;
       onReportResult<unknown>(res);
       if (!isDrill) meta.loadedDay = logicalDayAt3AM(new Date(), 0);
+      const done = isDrill ? 0 : (statsRef.current?.reviewedTodayCount ?? 0);
       const queue = res.ok ? (Array.isArray(res.value) ? res.value : [res.value]) : [];
       setS((x) => ({
         ...x,
         queue,
-        initialTotal: queue.length,
+        history: sameDay ? cur.history : [],
+        initialTotal: queue.length + done,
+        done,
         load: res.ok ? 'ready' : res.error,
       }));
       if (res.ok && !isDrill && wasInitialized) void refreshStatsRef.current();
@@ -191,6 +218,19 @@ function makeQueueOps(
   };
   return { grade, undo, shuffle, flip: flag('revealed'), edit: flag('editing') };
 }
+function useTimedReload(p: PageSlotProps, s: RevState, meta: RevisionMeta, reload: () => void) {
+  const previous = useRef(p.stats);
+  useEffect(() => {
+    if (s.busy || s.editing || p.drillCardId != null || s.load !== 'ready') return;
+    const next = previous.current?.nextDueAt;
+    previous.current = p.stats;
+    if (
+      meta.loadedDay !== logicalDayAt3AM(new Date(), 0) ||
+      (next != null && Date.parse(next) <= Date.now() && next !== p.stats?.nextDueAt)
+    )
+      reload();
+  }, [p.stats, p.drillCardId, s.busy, s.editing, s.load, meta, reload]);
+}
 export function useRevisionSession(props: PageSlotProps) {
   const { revision: s, setRevision: setS, cloze, setCloze, revisionMetaRef } = useWorkspaceState();
   const [ticks, setTicks] = useState({ reload: 0, sync: 0 });
@@ -202,12 +242,10 @@ export function useRevisionSession(props: PageSlotProps) {
     activeCard?.kind === 'useful_expression' &&
     c.activeCloze?.status === 'failed' &&
     !plainOverride;
-  const bump = (reload: boolean) => {
-    setTicks((t) => ({ reload: reload ? t.reload + 1 : t.reload, sync: t.sync + 1 }));
-  };
+
   const qOps = makeQueueOps(props, s, setS, (id) => {
     c.setSt((x) => ({ ...x, entries: m.dropClozeEntry(x.entries, id) }));
-    bump(false);
+    setTicks((t) => ({ ...t, sync: t.sync + 1 }));
   });
   useWindowKey(!s.editing, (ev) => {
     if (s.busy) return;
@@ -227,9 +265,10 @@ export function useRevisionSession(props: PageSlotProps) {
     });
   };
   const totalCount = Math.max(s.initialTotal, s.done + s.queue.length);
-  const reload = () => {
-    bump(true);
-  };
+  const reload = useCallback(() => {
+    setTicks((t) => ({ reload: t.reload + 1, sync: t.sync + 1 }));
+  }, []);
+  useTimedReload(props, s, revisionMetaRef.current, reload);
   return {
     s,
     setS,

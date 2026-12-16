@@ -70,6 +70,8 @@ const K = { total: 9, due: 3, reviewedToday: 2 };
 const STATS: DashboardStats = {
   dueCount: 15,
   reviewedTodayCount: 10,
+  nextDueAt: null,
+  retentionRate: 0.875,
   totalCards: 40,
   byKind: {
     useful_expression: { total: 15, due: 5, reviewedToday: 4 },

@@ -123,7 +123,7 @@ describe('openDatabase and connection lifecycle', () => {
     expect(hasAll(tbl, wantT)).toBe(true);
     const idx = q("SELECT name FROM sqlite_master WHERE type = 'index'");
     const i1 = 'idx_cards_kind_state_due idx_cards_next_review';
-    const i2 = 'idx_card_tags_domain_field idx_review_logs_card_date';
+    const i2 = 'idx_card_tags_domain_field idx_review_logs_card_date idx_review_logs_day';
     expect(hasAll(idx, `${i1} ${i2}`)).toBe(true);
     const cols = q('PRAGMA table_info(review_logs)');
     const wantC = 'id card_id rating is_correct is_first_try reviewed_at previous_state_json';
@@ -134,6 +134,7 @@ describe('openDatabase and connection lifecycle', () => {
   it('re-opens an existing file idempotently, closes cleanly, and rejects invalid paths', async () => {
     const filePath = tempFile();
     const first = openTracked(filePath);
+    first.sqlite.exec('DROP INDEX idx_review_logs_day');
     expect(await first.close()).toStrictEqual(ok(undefined));
     expect(first.sqlite.open).toBe(false);
     expect(expectOk(Conn.inspectDatabaseFile(filePath))).toStrictEqual({
@@ -141,6 +142,9 @@ describe('openDatabase and connection lifecycle', () => {
       dataVersion: 3,
     });
     const second = openTracked(filePath);
+    expect(
+      second.sqlite.prepare("SELECT 1 FROM sqlite_master WHERE name='idx_review_logs_day'").get(),
+    ).toBeDefined();
     expect(expectOk(Mig.runMigrations(second.sqlite))).toStrictEqual(NOOP);
     const badPath = join(tempFile('missing'), 'nested', 'wordie.sqlite');
     expect(expectDbErr(Conn.openDatabase(badPath), 'open_database').action).toBe('open_database');

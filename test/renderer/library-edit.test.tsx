@@ -90,6 +90,8 @@ const ONE = { total: 1, due: 1, reviewedToday: 0 };
 const STATS: DashboardStats = {
   dueCount: 4,
   reviewedTodayCount: 0,
+  nextDueAt: null,
+  retentionRate: null,
   totalCards: 4,
   byKind: { useful_expression: ONE, daily_word: ONE, glossary: ONE, ready_version: ONE },
 };

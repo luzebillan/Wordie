@@ -27,6 +27,7 @@ export type CardFilter = Readonly<{
   tag?: TaxonomyTag;
   ids?: readonly number[];
   dueBeforeIso?: string;
+  requeuedSinceIso?: string;
   limit?: number;
 }>;
 export type InsertCardParams = WriteBase & Readonly<{ id?: number; initial?: NewCardDefaults }>;
@@ -176,7 +177,15 @@ const filteredQuery = (db: DbHandle, f: CardFilter) => {
   if (f.kind !== undefined) q = q.where('cards.kind', '=', f.kind);
   if (f.state !== undefined) q = q.where('cards.state', '=', f.state);
   if (f.ids !== undefined) q = q.where('cards.id', 'in', f.ids);
-  if (f.dueBeforeIso !== undefined) q = q.where('cards.next_review_date', '<=', f.dueBeforeIso);
+  const due = f.dueBeforeIso,
+    since = f.requeuedSinceIso;
+  if (due !== undefined)
+    q =
+      since === undefined
+        ? q.where('cards.next_review_date', '<=', due)
+        : q.where(
+            sql<boolean>`(cards.next_review_date <= ${due} OR (cards.state IN (1,3) AND EXISTS (SELECT 1 FROM review_logs WHERE card_id=cards.id AND reviewed_at BETWEEN ${since} AND ${due})))`,
+          );
   if (f.tag !== undefined) {
     const { domain, field } = f.tag;
     q = q.where((eb) => {

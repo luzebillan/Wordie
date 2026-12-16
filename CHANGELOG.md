@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Restored sidebar navigation order and daily retention. Today counts completed cards once, keeps retries in the queue across restarts and refreshes at 03:00. Indexed statistics avoid loading card content.
+
 - AI & Models saves connections separately so Sketch verification preserves pending AI keys. Accent colors now apply in light and dark themes. Escape stays fixed and shortcut hints reflect custom bindings.
 - Copy prompts or confirm a single reset in normal mode. Enable Developer Mode to edit templates or restore all defaults.
 

@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/App';
 import type { IpcClient } from '../../src/renderer/boundary/ipc-client';
 import { matchesShortcutEvent, parseShortcutChord } from '../../src/renderer/shell/shortcuts';
@@ -26,6 +26,8 @@ const SHORTCUTS = {
 const STATS: DashboardStats = {
   dueCount: 14,
   reviewedTodayCount: 9,
+  nextDueAt: null,
+  retentionRate: 0.875,
   totalCards: 120,
   byKind: {
     useful_expression: { total: 40, due: 5, reviewedToday: 3 },
@@ -253,6 +255,13 @@ describe('APP-3 & ADR-0008: routing, slots, and declared degraded banners', () =
     expect(screen.queryByText(/embedder_unavailable/)).toBeNull();
     const nav = screen.getByRole('navigation', { name: 'Views' });
     expect(within(nav).getAllByRole('button')).toHaveLength(4);
+    expect(
+      within(nav)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['New Cards', 'Revision (14)', 'Practice', 'Library']);
+    expect(screen.getByText('Retention Rate')).toBeTruthy();
+    expect(screen.getByText('87.5%')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Search Results' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Practice' }));
     expect(screen.getByTestId('page-slot').textContent).toBe('practice:');
@@ -295,4 +304,34 @@ describe('APP-3 & SET-5: global shortcut dispatcher', () => {
     fireEvent.keyDown(search, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull();
   });
+});
+
+it('refreshes once at 03:00 while open and shows a dash before grading', async () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date(2026, 5, 16, 2, 59, 59));
+    const opts = { settings: { skipSplashScreen: true }, statsResult: ok(STATS) };
+    const h = createHarness(opts);
+    await act(async () => {
+      render(<App client={h.client} />);
+      await Promise.resolve();
+    });
+    expect(screen.getByText('87.5%')).toBeTruthy();
+    const tomorrow = { ...STATS, retentionRate: null, reviewedTodayCount: 0 };
+    opts.statsResult = ok({ ...tomorrow, nextDueAt: new Date(Date.now() + 61000).toISOString() });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(screen.getByText('Retention Rate').parentElement?.textContent).toContain('\u2014');
+    expect(h.calls.filter((c) => c.channel === 'get-dashboard-stats')).toHaveLength(2);
+    opts.statsResult = ok({ ...tomorrow, dueCount: 15 });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60000);
+    });
+    expect(screen.getByText('Revision (15)')).toBeTruthy();
+    expect(h.calls.filter((c) => c.channel === 'get-dashboard-stats')).toHaveLength(3);
+  } finally {
+    cleanup();
+    vi.useRealTimers();
+  }
 });

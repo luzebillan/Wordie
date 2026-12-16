@@ -101,6 +101,8 @@ function makeStats(cards: readonly CardEntity[]): DashboardStats {
   return {
     dueCount: cards.filter((c) => c.nextReviewDate <= NOW).length,
     reviewedTodayCount: 0,
+    nextDueAt: null,
+    retentionRate: null,
     totalCards: cards.length,
     byKind: { useful_expression: z, daily_word: z, glossary: z, ready_version: z },
   };

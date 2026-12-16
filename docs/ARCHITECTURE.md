@@ -120,7 +120,10 @@ Per `ADR-0003` and `GUARDRAILS.md` W12, **only one extension interface exists in
 - **Library browsing (`LIB-1..2`):** The grid and table request sorted pages via `query-library-cards` and render a window of rows around the viewport. SQLite applies filters, counts matches by review stage, and fetches the requested page without loading embedding vectors.
 
 ### 6.3 Spaced-Repetition Review Session (`REV-1..6`, `ADR-0010`)
-1. `revision-service.getDueQueue()` queries `nextReviewDate <= now` (`REV-1`); entering Revision or updating queue order invokes `sync-revision-prefetch`, running Option 1+ bounded lookahead (`K = 3`, concurrency `<= 2`) LLM-only cloze prefetching in `revision-service` with per-card error isolation, quota/auth circuit-breaker, and `revision-cloze-event` push updates (`REV-5`).
+
+The dashboard reads one SQLite aggregate over card metadata and the indexed local day of logs (ADR-0013). Retention is a fraction in [0, 1] or null before any grades. The renderer refreshes after mutations, at the next non-pending due timestamp if present, and at local 03:00. Normal queue progress starts with today's completed cards.
+
+1. `revision-service.getDueCards()` loads due cards and today's pending retries (`REV-1`); entering Revision or updating queue order invokes `sync-revision-prefetch`, running Option 1+ bounded lookahead (`K = 3`, concurrency `<= 2`) LLM-only cloze prefetching in `revision-service` with per-card error isolation, quota/auth circuit-breaker, and `revision-cloze-event` push updates (`REV-5`).
 2. On explicit 4-button rating (`Space` flip/`Good`, `F` `Forgot`, `H` `Hard`, `E` `Easy`), `domain/srs` computes the new `(state, repetitions, intervalDays, easeFactor, lapses, nextReviewDate, requeueInSession)` via standard Anki SM-2 (`REV-2`), `boundary/db` atomically updates `cards` and inserts a `review_logs` row containing `previousState`, and `revision-service` increments the card's cloze `epoch` when requeued.
 3. On `Ctrl+Z` (`undo`), `revision-service` reads the latest session `review_logs` row, restores `previousState` on the card, and deletes the log entry in one transaction (`REV-3`).
 

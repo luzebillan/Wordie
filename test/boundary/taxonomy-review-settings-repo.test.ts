@@ -52,9 +52,9 @@ const mkSrs = (fgt: boolean, i: number): PreviousSrsState => ({
   lapses: fgt ? 1 : 0,
   nextReviewDate: `2026-11-2${String(5 + i)}T08:00:00.000Z`,
 });
-type RevArg = readonly [number, ReviewRating, boolean, string, PreviousSrsState];
-const rev = (db: DbHandle, [cardId, rating, isFirstTry, reviewedAt, nextSrs]: RevArg) => {
-  const p: R.RecordReviewParams = { cardId, rating, isFirstTry, reviewedAt, nextSrs };
+type RevArg = readonly [number, ReviewRating, string, PreviousSrsState];
+const rev = (db: DbHandle, [cardId, rating, reviewedAt, nextSrs]: RevArg) => {
+  const p: R.RecordReviewParams = { cardId, rating, reviewedAt, nextSrs };
   return R.recordReview(db, p);
 };
 
@@ -236,16 +236,16 @@ describe('review logs and atomic undo', () => {
     let last: R.RecordReviewResult | undefined;
     for (const [i, r] of RATINGS.entries()) {
       const nxt = mkSrs(r === 'forgot', i);
-      const res: R.RecordReviewResult = okVal(await rev(db, [card.id, r, i === 0, T1, nxt]));
+      const res: R.RecordReviewResult = okVal(await rev(db, [card.id, r, T1, nxt]));
       expect(res.reviewLog.isCorrect).toBe(r !== 'forgot');
       expect(res.reviewLog.isFirstTry).toBe(i === 0);
       expect(res.card).toMatchObject({ ...nxt, updatedAt: T1 });
       expect(res.reviewLog.previousState).toStrictEqual(prev);
       [prev, last] = [nxt, res];
     }
-    errIs(await rev(db, [9999, 'good', true, T1, prev]), { code: 'NOT_FOUND', entity: 'card' });
+    errIs(await rev(db, [9999, 'good', T1, prev]), { code: 'NOT_FOUND', entity: 'card' });
     const badSrs = { ...prev, easeFactor: 1 };
-    errIs(await rev(db, [card.id, 'forgot', false, T2, badSrs]), { code: 'DB_ERROR' });
+    errIs(await rev(db, [card.id, 'forgot', T2, badSrs]), { code: 'DB_ERROR' });
     expect(okVal(await R.listReviewLogs(db, { cardId: card.id }))).toHaveLength(4);
     if (last === undefined) throw new Error('Missing last');
     const restored = okVal(await R.undoReview(db, last.reviewLog.id, T3));
@@ -262,8 +262,8 @@ describe('review log listing, import, and settings repository', () => {
     const db = openMem();
     const [c1, c2] = [await seedGlos(db, 'lambda', []), await seedGlos(db, 'monad', [])];
     const s2 = mkSrs(false, 2);
-    const r1 = okVal(await rev(db, [c1.id, 'good', true, T1, s2]));
-    const r2 = okVal(await rev(db, [c2.id, 'easy', true, T2, s2]));
+    const r1 = okVal(await rev(db, [c1.id, 'good', T1, s2]));
+    const r2 = okVal(await rev(db, [c2.id, 'easy', T2, s2]));
     const impA = { cardId: c1.id, rating: 'forgot' as const, isCorrect: false, isFirstTry: true };
     const imp: R.ImportReviewLogParams = { ...impA, reviewedAt: T0, previousState: SRS0 };
     const r0: ReviewLogRecord = okVal(await R.importReviewLog(db, imp));

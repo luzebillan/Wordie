@@ -137,6 +137,8 @@ function makeStats(total: number, due: number): DashboardStats {
     totalCards: total,
     dueCount: due,
     reviewedTodayCount: 0,
+    nextDueAt: null,
+    retentionRate: null,
     byKind: { useful_expression: z, daily_word: z, glossary: z, ready_version: z },
   };
 }

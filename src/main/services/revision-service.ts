@@ -10,7 +10,7 @@ import { err, ok, type Result } from '../../shared/contracts/result';
 import type { DbHandle } from '../boundary/db/connection';
 import { getCardById, listCards } from '../boundary/db/repos/cards-repo';
 import {
-  listReviewLogs,
+  readDailyStats,
   recordReview,
   undoReview as undoReviewRepo,
 } from '../boundary/db/repos/review-logs-repo';
@@ -37,6 +37,8 @@ export type DashboardKindStats = Readonly<{ total: number; due: number; reviewed
 export type DashboardStats = Readonly<{
   dueCount: number;
   reviewedTodayCount: number;
+  retentionRate: number | null;
+  nextDueAt: string | null;
   totalCards: number;
   byKind: Record<CardKind, DashboardKindStats>;
 }>;
@@ -54,36 +56,12 @@ export type RevisionServiceOptions = Readonly<{
   onEvent?: (event: RevisionClozeEvent) => void;
 }>;
 
-const sessionLogsByCard = new Map<number, Set<number>>();
-
 const isPositiveInt = (value: number): boolean => Number.isInteger(value) && value >= 1;
 
 const validationError = (path: string, message: string): Result<never> =>
   err({ code: 'VALIDATION_ERROR', issues: [{ path, message }], message });
 
-const isFirstTryInSession = (cardId: number): boolean =>
-  (sessionLogsByCard.get(cardId)?.size ?? 0) === 0;
-
-function trackSessionReview(cardId: number, reviewLogId: number): void {
-  const existing = sessionLogsByCard.get(cardId);
-  if (existing !== undefined) {
-    existing.add(reviewLogId);
-    return;
-  }
-  sessionLogsByCard.set(cardId, new Set([reviewLogId]));
-}
-
-function untrackSessionReview(cardId: number, reviewLogId: number): void {
-  const existing = sessionLogsByCard.get(cardId);
-  if (existing === undefined) return;
-  existing.delete(reviewLogId);
-  if (existing.size === 0) {
-    sessionLogsByCard.delete(cardId);
-  }
-}
-
 export function resetRevisionState(): void {
-  sessionLogsByCard.clear();
   resetPrefetchState();
 }
 
@@ -96,8 +74,13 @@ export async function getDueCards(
   if (limit !== undefined && !isPositiveInt(limit)) {
     return validationError('limit', 'limit must be a positive integer');
   }
-  const dueBeforeIso = (options?.now ?? new Date()).toISOString();
-  return listCards(db, { dueBeforeIso, ...(limit !== undefined ? { limit } : {}) });
+  const now = options?.now ?? new Date();
+  const dueBeforeIso = now.toISOString();
+  return listCards(db, {
+    dueBeforeIso,
+    requeuedSinceIso: logicalDayAt3AM(now, 0),
+    ...(limit !== undefined ? { limit } : {}),
+  });
 }
 
 export async function reviewCard(
@@ -110,16 +93,14 @@ export async function reviewCard(
   const card = cardRes.value;
   const now = options?.now ?? new Date();
   const { nextSrs, requeueInSession } = scheduleAnkiSm2(card, input.rating, now, options?.rng);
-  const isFirstTry = isFirstTryInSession(card.id);
   const recRes = await recordReview(db, {
     cardId: card.id,
     rating: input.rating,
-    isFirstTry,
+
     reviewedAt: now.toISOString(),
     nextSrs,
   });
   if (!recRes.ok) return recRes;
-  trackSessionReview(card.id, recRes.value.reviewLog.id);
   if (requeueInSession && card.kind === 'useful_expression') {
     invalidateClozeOnRequeue(card.id);
   }
@@ -137,11 +118,7 @@ export async function undoReview(
   options?: RevisionServiceOptions,
 ): Promise<Result<CardEntity>> {
   const nowIso = (options?.now ?? new Date()).toISOString();
-  const res = await undoReviewRepo(db, input.reviewLogId, nowIso);
-  if (res.ok) {
-    untrackSessionReview(res.value.id, input.reviewLogId);
-  }
-  return res;
+  return undoReviewRepo(db, input.reviewLogId, nowIso);
 }
 
 export async function getDashboardStats(
@@ -151,38 +128,38 @@ export async function getDashboardStats(
   const now = options?.now ?? new Date();
   const nowIso = now.toISOString();
   const sinceIso = logicalDayAt3AM(now, 0);
-  const [cardsRes, logsRes] = await Promise.all([listCards(db), listReviewLogs(db, { sinceIso })]);
-  if (!cardsRes.ok) return cardsRes;
-  if (!logsRes.ok) return logsRes;
+  const rows = await readDailyStats(db, sinceIso, nowIso);
+  if (!rows.ok) return rows;
   const counts: Record<CardKind, { total: number; due: number; reviewedToday: number }> = {
     useful_expression: { total: 0, due: 0, reviewedToday: 0 },
     daily_word: { total: 0, due: 0, reviewedToday: 0 },
     glossary: { total: 0, due: 0, reviewedToday: 0 },
     ready_version: { total: 0, due: 0, reviewedToday: 0 },
   };
-  const kindById = new Map<number, CardKind>();
-  let dueCount = 0;
-  for (const card of cardsRes.value) {
-    kindById.set(card.id, card.kind);
-    counts[card.kind].total += 1;
-    if (card.nextReviewDate <= nowIso) {
-      counts[card.kind].due += 1;
-      dueCount += 1;
-    }
-  }
-  let reviewedTodayCount = 0;
-  for (const log of logsRes.value) {
-    const kind = kindById.get(log.cardId);
-    if (kind !== undefined) {
-      counts[kind].reviewedToday += 1;
-      reviewedTodayCount += 1;
-    }
+  let dueCount = 0,
+    reviewedTodayCount = 0,
+    totalCards = 0,
+    attempted = 0,
+    correct = 0,
+    nextDueAt: string | null = null;
+  for (const row of rows.value) {
+    const { total, due, reviewedToday } = row;
+    counts[row.kind] = { total, due, reviewedToday };
+    dueCount += due;
+    reviewedTodayCount += reviewedToday;
+    totalCards += total;
+    attempted += row.attempted;
+    correct += row.correct;
+    if (row.nextDueAt !== null && (nextDueAt === null || row.nextDueAt < nextDueAt))
+      nextDueAt = row.nextDueAt;
   }
   return ok({
     dueCount,
     reviewedTodayCount,
-    totalCards: cardsRes.value.length,
+    totalCards,
     byKind: counts,
+    retentionRate: attempted === 0 ? null : correct / attempted,
+    nextDueAt,
   });
 }
 

@@ -92,7 +92,7 @@ const seedRichSource = async (db: DbHandle, imgDir: string) => {
   const rInit = { ...D0, manualReviewCount: 3, nextReviewDate: T3, updatedAt: T2 };
   await seedCard(db, R_IN, 1.0, rInit, 40);
   const srs2 = { state: 2 as const, repetitions: 5, intervalDays: 14, easeFactor: 2.15, lapses: 3 };
-  const rev = { cardId: uCard.id, rating: 'good' as const, isFirstTry: true, reviewedAt: T3 };
+  const rev = { cardId: uCard.id, rating: 'good' as const, reviewedAt: T3 };
   okVal(await R.recordReview(db, { ...rev, nextSrs: { ...srs2, nextReviewDate: T4 } }));
   okVal(await S.setSettings(db, SRC_SET));
   return { imageFilename, uCard, gCard };

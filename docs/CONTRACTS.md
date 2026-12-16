@@ -205,7 +205,7 @@ Every `ipcRenderer.invoke` channel returns `Promise<Result<Res, DomainError>>` (
 | `review-card` | `{ id: number; rating: ReviewRating }` | `{ card: CardEntity; reviewLogId: number; rating: ReviewRating; requeueInSession: boolean }` | `REV-2`, `ADR-0010`, `F-013..014`, `F-019` |
 | `undo-review` | `{ reviewLogId: number }` | `CardEntity` | `REV-3`, `F-015` |
 | `sync-revision-prefetch` | `{ upcomingCardIds: readonly number[]; activeCardId?: number; resumePaused?: boolean }` | `RevisionPrefetchSnapshot` | `REV-5`, `ADR-0010` |
-| `get-dashboard-stats` | `void` | `{ dueCount: number; reviewedTodayCount: number; totalCards: number; byKind: Record<CardKind, { total: number; due: number; reviewedToday: number }> }` | `APP-2`, `NEW-1`, `REV-1`, `F-012`, `F-029`, `F-048` |
+| `get-dashboard-stats` | `void` | `{ dueCount: number; reviewedTodayCount: number; retentionRate: number &#124; null; nextDueAt: string &#124; null; totalCards: number; byKind: Record<CardKind, { total: number; due: number; reviewedToday: number }> }` | `APP-2`, `NEW-1`, `REV-1`, `F-012`, `F-029`, `F-048` |
 
 ### 4.3 AI Synthesis & Practice → Rewrite Channels (`NEW-2`, `DW-1`, `GLOS-1`, `RV-2`, `REV-5`, `RW`, `PRAC`)
 

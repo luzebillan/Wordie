@@ -284,3 +284,45 @@ describe('cloze retry, error isolation, and circuit-breaker', () => {
     expect(uRow).toEqual([true, 'LLM_UNCONFIGURED', undefined, 3, true]);
   });
 });
+
+it('counts finished cards once, restores retries after restart and ignores stale flags', async () => {
+  const db = memDb(),
+    a = await ue(db, 'alpha'),
+    b = await ue(db, 'beta'),
+    opts = { now: T10 };
+  const stats = async () => ok(await getDashboardStats(db, opts));
+  expect((await stats()).retentionRate).toBeNull();
+  const first = ok(await reviewCard(db, { id: a.id, rating: 'forgot' }, opts));
+  ok(await reviewCard(db, { id: b.id, rating: 'hard' }, opts));
+  resetRevisionState();
+  expect(await stats()).toMatchObject({ dueCount: 2, reviewedTodayCount: 0, retentionRate: 0.5 });
+  expect(ok(await getDueCards(db, {}, opts)).map((c) => c.id)).toEqual([a.id, b.id]);
+  const last = ok(await reviewCard(db, { id: a.id, rating: 'good' }, opts));
+  expect(ok(await listReviewLogs(db, { cardId: a.id })).map((l) => l.isFirstTry)).toEqual([
+    false,
+    true,
+  ]);
+  db.sqlite.exec('UPDATE review_logs SET is_first_try=1');
+  expect(await stats()).toMatchObject({ dueCount: 1, reviewedTodayCount: 1, retentionRate: 0.5 });
+  expect((await undoReview(db, { reviewLogId: first.reviewLogId }, opts)).ok).toBe(false);
+  ok(await undoReview(db, { reviewLogId: last.reviewLogId }, opts));
+  expect(await stats()).toMatchObject({ dueCount: 2, reviewedTodayCount: 0, retentionRate: 0.5 });
+  ok(await undoReview(db, { reviewLogId: first.reviewLogId }, opts));
+  expect((await stats()).retentionRate).toBe(1);
+});
+it('resets first attempts at local 03:00 without restarting', async () => {
+  const db = memDb(),
+    { id } = await ue(db, 'boundary');
+  const now = loc(2026, 5, 16, 3);
+  ok(await reviewCard(db, { id, rating: 'forgot' }, { now: new Date(now.getTime() - 1) }));
+  expect(ok(await getDashboardStats(db, { now }))).toMatchObject({
+    retentionRate: null,
+    nextDueAt: new Date(now.getTime() + 59999).toISOString(),
+  });
+  ok(await reviewCard(db, { id, rating: 'easy' }, { now }));
+  expect(ok(await listReviewLogs(db)).map((l) => l.isFirstTry)).toEqual([true, true]);
+  expect(ok(await getDashboardStats(db, { now }))).toMatchObject({
+    retentionRate: 1,
+    reviewedTodayCount: 1,
+  });
+});

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { logicalDayAt3AM } from '../../domain/srs';
 import type { DomainError } from '../../shared/contracts/errors';
 import type { UpdaterEvent } from '../../shared/contracts/ipc';
 import type { DegradedReason, Result } from '../../shared/contracts/result';
@@ -172,16 +173,45 @@ function useBootAndEvents(
   };
 }
 
+function useStatsClock(stats: DashboardStats | null, refresh: () => Promise<void>) {
+  const callback = useRef(refresh);
+  callback.current = refresh;
+  useEffect(() => {
+    const nextDay = Date.parse(logicalDayAt3AM(new Date(), 1));
+    const next = stats?.nextDueAt;
+    const target = next == null ? nextDay : Math.min(nextDay, Date.parse(next));
+    let fired = false;
+    const run = () => {
+      if (fired) return;
+      fired = true;
+      void callback.current();
+    };
+    const onFocus = () => {
+      if (Date.now() >= target) run();
+    };
+    const timer = window.setTimeout(run, Math.max(0, target - Date.now()));
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [stats]);
+}
+
 function useShellIpcActions(
   client: IpcClient,
   notes: ReturnType<typeof useNotifications>,
   boot: ReturnType<typeof useBootAndEvents>,
 ) {
+  const sequence = useRef(0);
   const refreshStats = async (): Promise<void> => {
+    const request = ++sequence.current;
     const res = await client.invoke('get-dashboard-stats');
+    if (sequence.current !== request) return;
     notes.reportResult(res);
     if (res.ok) boot.setStats(res.value);
   };
+  useStatsClock(boot.stats, refreshStats);
   const handleWindowAction = async (
     action: 'minimize' | 'toggle-maximize' | 'close',
   ): Promise<void> => {

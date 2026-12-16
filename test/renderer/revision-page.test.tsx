@@ -85,7 +85,14 @@ function makeRpc(st: Store): Partial<Record<ipc.IpcChannel, (p: unknown) => Resu
     'search-cards': all,
     'get-dashboard-stats': () => {
       const n = st.cards.length;
-      return ok({ dueCount: n, reviewedTodayCount: 0, totalCards: n, byKind: BK });
+      return ok({
+        dueCount: n,
+        reviewedTodayCount: 0,
+        nextDueAt: null,
+        retentionRate: null,
+        totalCards: n,
+        byKind: BK,
+      });
     },
     'get-card': (p) => ok(byId((p as { id: number }).id) ?? UE1),
     'sync-revision-prefetch': (p) => {

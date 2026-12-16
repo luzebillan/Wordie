@@ -25,9 +25,9 @@ type SidebarProps = Readonly<{
 
 const NAV_ITEMS: ReadonlyArray<readonly [DashboardView, string, ReactElement]> = [
   ['new-cards', 'New Cards', <FileText key="nc" className="w-5 h-5" />],
-  ['library', 'Library', <Library key="lib" className="w-5 h-5" />],
   ['revision', 'Revision', <FolderClock key="rev" className="w-5 h-5" />],
   ['practice', 'Practice', <PenTool key="pr" className="w-5 h-5" />],
+  ['library', 'Library', <Library key="lib" className="w-5 h-5" />],
 ];
 
 const BTN_ROW =
@@ -54,9 +54,16 @@ function useOutsideClick(ref: RefObject<HTMLDivElement | null>, on: boolean, cb:
 function SidebarStatus({ shell }: Readonly<{ shell: AppShellState }>): ReactElement {
   const sketchUntil = shell.settings !== null ? shell.settings.sketchEngineValidUntil.trim() : '';
   const st = shell.stats;
-  const rows: ReadonlyArray<readonly [string, number]> = [
+  const rows: ReadonlyArray<readonly [string, number | string]> = [
     ['Cards Reviewed', st !== null ? st.reviewedTodayCount : 0],
-    ['Total Cards', st !== null ? st.totalCards : 0],
+    [
+      'Retention Rate',
+      st === null || st.retentionRate === null
+        ? '\u2014'
+        : new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 1 }).format(
+            st.retentionRate,
+          ),
+    ],
     ['Cards To Review', st !== null ? st.dueCount : 0],
   ];
   return (

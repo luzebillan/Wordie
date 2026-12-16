@@ -26,6 +26,8 @@ const Z = { total: 0, due: 0, reviewedToday: 0 };
 const STATS: DashboardStats = {
   dueCount: 3,
   reviewedTodayCount: 1,
+  nextDueAt: null,
+  retentionRate: 0.875,
   totalCards: 10,
   byKind: { useful_expression: Z, daily_word: Z, glossary: Z, ready_version: Z },
 };
@@ -146,12 +148,15 @@ afterEach(() => {
 
 it('auto-dismisses info (3s) and error (5s) toasts, clears timers on dismiss/unmount, and keeps degraded/updater banners persistent', async () => {
   vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 5, 16, 10));
   const h = createHarness();
   const { unmount } = render(<ToastHarness client={h.client} />);
   await act(async () => {
     await Promise.resolve();
   });
 
+  // The dashboard clock stays scheduled until the shell unmounts.
+  expect(vi.getTimerCount()).toBe(1);
   clickBtn('Emit info');
   expect(screen.getByText('Saved changes')).toBeTruthy();
   advance(2999);
@@ -167,10 +172,10 @@ it('auto-dismisses info (3s) and error (5s) toasts, clears timers on dismiss/unm
   expect(screen.queryByRole('alert')).toBeNull();
 
   clickBtn('Emit info');
-  expect(vi.getTimerCount()).toBe(1);
+  expect(vi.getTimerCount()).toBe(2);
   clickBtn('Dismiss notification');
   expect(screen.queryByText('Saved changes')).toBeNull();
-  expect(vi.getTimerCount()).toBe(0);
+  expect(vi.getTimerCount()).toBe(1);
 
   clickBtn('Emit degraded');
   h.emitUpdater({ type: 'update-available', version: '3.1.0' });
@@ -179,7 +184,7 @@ it('auto-dismisses info (3s) and error (5s) toasts, clears timers on dismiss/unm
   expect(screen.getByTestId('updater-pill').textContent).toContain('v3.1.0 available');
 
   clickBtn('Emit error');
-  expect(vi.getTimerCount()).toBe(1);
+  expect(vi.getTimerCount()).toBe(2);
   unmount();
   expect(vi.getTimerCount()).toBe(0);
 });

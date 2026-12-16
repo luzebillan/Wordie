@@ -22,6 +22,8 @@ const Z = { total: 0, due: 0, reviewedToday: 0 };
 const STATS: DashboardStats = {
   dueCount: 0,
   reviewedTodayCount: 0,
+  nextDueAt: null,
+  retentionRate: null,
   totalCards: 0,
   byKind: { useful_expression: Z, daily_word: Z, glossary: Z, ready_version: Z },
 };

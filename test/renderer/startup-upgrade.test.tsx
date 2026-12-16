@@ -28,6 +28,8 @@ const ZERO_KIND = { total: 0, due: 0, reviewedToday: 0 };
 const STATS: DashboardStats = {
   dueCount: 3,
   reviewedTodayCount: 0,
+  nextDueAt: null,
+  retentionRate: null,
   totalCards: 1064,
   byKind: {
     useful_expression: { total: 360, due: 3, reviewedToday: 0 },

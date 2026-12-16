@@ -146,6 +146,11 @@ const LEGACY_STYLE_MAP: Readonly<Record<string, 'Formal' | 'Informal'>> = {
   Spoken: 'Informal',
 };
 
+const ensureReviewIndex = (sqlite: Database.Database): void => {
+  sqlite.exec(
+    'CREATE INDEX IF NOT EXISTS idx_review_logs_day ON review_logs(reviewed_at,card_id,rating)',
+  );
+};
 const normalizeLegacyRegisterStyles = (sqlite: Database.Database): void => {
   const rows = sqlite
     .prepare<[], { id: number; style: string; payload_json: string }>(
@@ -196,6 +201,7 @@ export const runMigrations = (sqlite: Database.Database): Result<MigrationReport
       sqlite.transaction(() => {
         writeDataVersion(sqlite, LATEST_DATA_VERSION);
       })();
+      ensureReviewIndex(sqlite);
       normalizeLegacyRegisterStyles(sqlite);
       return ok({
         fromVersion: LATEST_DATA_VERSION,
@@ -205,6 +211,7 @@ export const runMigrations = (sqlite: Database.Database): Result<MigrationReport
     }
     const startVer = info.kind === 'fresh' ? 0 : info.dataVersion;
     const report = applyPendingMigrations(sqlite, startVer);
+    ensureReviewIndex(sqlite);
     if (info.kind === 'v3') normalizeLegacyRegisterStyles(sqlite);
     return ok(report);
   } catch (cause: unknown) {

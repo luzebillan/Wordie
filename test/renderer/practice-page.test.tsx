@@ -100,6 +100,8 @@ const K = { total: 1, due: 1, reviewedToday: 0 };
 const STATS: DashboardStats = {
   dueCount: 4,
   reviewedTodayCount: 2,
+  nextDueAt: null,
+  retentionRate: 0.875,
   totalCards: 4,
   byKind: { useful_expression: K, daily_word: K, glossary: K, ready_version: K },
 };

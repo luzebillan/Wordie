@@ -115,6 +115,8 @@ export type IpcChannelMap = Readonly<{
     {
       dueCount: number;
       reviewedTodayCount: number;
+      retentionRate: number | null;
+      nextDueAt: string | null;
       totalCards: number;
       byKind: Record<CardKind, Readonly<{ total: number; due: number; reviewedToday: number }>>;
     }
