@@ -66,7 +66,7 @@ export type PromptInputMap = Readonly<{
     existingTaxonomy: string;
   }>;
   'generate-ready-version': Readonly<{ text: string }>;
-  'generate-revision-cloze': Readonly<{ expression: string; meaning: string }>;
+  'generate-revision-cloze': Readonly<{ expression: string; meaning: string; corpus?: string }>;
   'practice-pure-listener': Readonly<{ draft: string }>;
   'practice-ai-version': Readonly<{ draft: string }>;
   'rewrite-pass-a': Readonly<{ draft: string }>;

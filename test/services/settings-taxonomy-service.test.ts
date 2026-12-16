@@ -49,7 +49,9 @@ const startApiServer = async (): Promise<StubSrv> => {
     req.on('end', () => {
       const body = (req.url ?? '').includes('/chat/completions')
         ? JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] })
-        : JSON.stringify({ valid_until: '2029-03-15' });
+        : JSON.stringify({
+            Lines: [{ Left: [], Kwic: [{ str: 'example' }], Right: [{ str: 'of corpus access' }] }],
+          });
       res.writeHead(200, { 'content-type': 'application/json' }).end(body);
     });
   });
@@ -68,10 +70,11 @@ const startApiServer = async (): Promise<StubSrv> => {
 };
 
 describe('settings-service defaults (SET-1..5)', () => {
-  it('returns 19 DEFAULT_SETTINGS, 24 DEFAULT_SHORTCUTS, and all defaultPrompts', async () => {
+  it('returns 21 DEFAULT_SETTINGS, 24 DEFAULT_SHORTCUTS, and all defaultPrompts', async () => {
     const res: SS.GetSettingsResult = okVal(await SS.getSettings(openMem()));
     const [s, sc] = [SS.DEFAULT_SETTINGS, SS.DEFAULT_SHORTCUTS];
-    expect([Object.keys(s).length, Object.keys(sc).length]).toEqual([19, 24]);
+    expect([Object.keys(s).length, Object.keys(sc).length]).toEqual([21, 24]);
+    expect(s.sketchEnabled).toBe(true);
     expect(s.llmRefinement).toBe(false);
     expect(res.defaultPrompts['refine-draft-matches']).toContain('{{candidates}}');
     expect([res.settings, res.defaultShortcuts]).toStrictEqual([s, sc]);
@@ -167,7 +170,11 @@ describe('settings-service save, config, and validators (SET-2..4)', () => {
     const sk = okVal(
       await SS.validateSettingsSketchEngine({ url: `${srv.baseUrl}/sketch`, apiKey: 'sk1' }),
     );
-    expect([ai.model, ai.latencyMs >= 0, sk.validUntil]).toEqual(['m1', true, '2029-03-15']);
+    expect([ai.model, ai.latencyMs >= 0, Number.isFinite(Date.parse(sk.checkedAt))]).toEqual([
+      'm1',
+      true,
+      true,
+    ]);
   });
 });
 

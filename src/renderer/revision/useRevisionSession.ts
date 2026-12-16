@@ -9,7 +9,7 @@ import {
 import { logicalDayAt3AM } from '../../domain/srs';
 import type { CardEntity } from '../../shared/contracts/cards';
 import type { ReviewRating, RevisionClozeEntry } from '../../shared/contracts/ipc';
-import type { Result } from '../../shared/contracts/result';
+import { ok, type SketchFallback, type Result } from '../../shared/contracts/result';
 import type { PageSlotProps } from '../shell/types';
 import {
   INIT_REVISION_STATE,
@@ -121,6 +121,14 @@ function useClozeSync(
   const active = queue[0];
   const sig = queue.map((c) => c.id).join(',');
   const activeCloze = active !== undefined ? st.entries[active.id] : undefined;
+  const notified = useRef(new Set<SketchFallback>());
+  const fallback = activeCloze?.status === 'ready' ? activeCloze.cloze.source?.fallback : undefined;
+  useEffect(() => {
+    if (fallback && !notified.current.has(fallback)) {
+      notified.current.add(fallback);
+      onReportResult(ok(undefined, [fallback]));
+    }
+  }, [fallback, onReportResult]);
   useEffect(
     () =>
       client.onRevisionClozeEvent((ev) => {
@@ -157,7 +165,7 @@ function useClozeSync(
     };
     put({ cardId, epoch, status: 'pending' });
     void client.invoke('generate-revision-cloze', { cardId, forceRegenerate: true }).then((res) => {
-      onReportResult(res);
+      if (!res.ok) onReportResult(res);
       put(
         res.ok
           ? { cardId, epoch, status: 'ready', cloze: res.value }

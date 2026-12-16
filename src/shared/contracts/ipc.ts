@@ -9,7 +9,7 @@ import type {
 import type { TaxonomyTag, UpdateCardInput } from './cards';
 import type { DomainError } from './errors';
 import type { PromptOutputMap as P } from './prompts';
-import type { Result } from './result';
+import type { Result, SketchFallback } from './result';
 import type {
   ProbeRewriteCardRequest,
   ProbeRewriteCardResponse,
@@ -45,13 +45,15 @@ export type PracticeRewriteResponse = Readonly<{
   trace?: RewritePipelineTrace;
 }>;
 export type ReviewRating = 'forgot' | 'hard' | 'good' | 'easy';
+export type RevisionCloze = P['generate-revision-cloze'] &
+  Readonly<{ source?: { excerpts: number; fallback?: SketchFallback } }>;
 export type RevisionClozeEntry =
   | Readonly<{ cardId: number; epoch: number; status: 'pending' }>
   | Readonly<{
       cardId: number;
       epoch: number;
       status: 'ready';
-      cloze: P['generate-revision-cloze'];
+      cloze: RevisionCloze;
     }>
   | Readonly<{ cardId: number; epoch: number; status: 'failed'; error: DomainError }>;
 export type RevisionPrefetchSnapshot = Readonly<{
@@ -133,10 +135,7 @@ export type IpcChannelMap = Readonly<{
   >;
   'generate-glossary': Ipc<{ term: string; context?: string }, P['generate-glossary']>;
   'generate-ready-version': Ipc<{ text: string }, P['generate-ready-version']>;
-  'generate-revision-cloze': Ipc<
-    { cardId: number; forceRegenerate?: boolean },
-    P['generate-revision-cloze']
-  >;
+  'generate-revision-cloze': Ipc<{ cardId: number; forceRegenerate?: boolean }, RevisionCloze>;
   'practice-pure-listener': Ipc<{ draft: string }, P['practice-pure-listener']>;
   'practice-ai-version': Ipc<{ draft: string }, P['practice-ai-version']>;
   'practice-rewrite': Ipc<{ draft: string }, PracticeRewriteResponse>;
@@ -150,7 +149,7 @@ export type IpcChannelMap = Readonly<{
     }
   >;
   'save-settings': Ipc<Partial<AppSettings>, AppSettings>;
-  'validate-sketch-engine': Ipc<{ url: string; apiKey: string }, { validUntil: string }>;
+  'validate-sketch-engine': Ipc<{ url: string; apiKey: string }, { checkedAt: string }>;
   'validate-ai-api': Ipc<
     { url: string; apiKey: string; model: string },
     { model: string; latencyMs: number }

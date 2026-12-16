@@ -59,6 +59,12 @@ export type SettingsSlotProps = Readonly<{
 }>;
 
 export const DEGRADED_MESSAGES: Readonly<Record<DegradedReason, string>> = {
+  sketch_unconfigured: 'Sketch Engine is not configured. Using AI alone for cloze exercises.',
+  sketch_no_match: 'No suitable corpus example found. Using AI alone for this exercise.',
+  sketch_unavailable: 'Sketch Engine unavailable. Using AI alone for cloze exercises.',
+  sketch_quota: 'Sketch Engine usage limit reached. Using AI alone for cloze exercises.',
+  sketch_timeout: 'Sketch Engine timed out. Using AI alone for this exercise.',
+  sketch_custom_prompt: 'The custom cloze prompt lacks {{corpus}}. Using AI alone.',
   semantic_matches_unavailable: 'Semantic search failed. Showing local text matches.',
   refinement_unavailable:
     'LLM refinement unavailable. Showing local matches. Check AI & Models or try again.',

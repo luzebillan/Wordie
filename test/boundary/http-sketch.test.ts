@@ -3,9 +3,12 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { clozeEvidence } from '../../src/main/services/revision-corpus';
+import { DEFAULT_SETTINGS } from '../../src/main/services/settings-service';
 import { isValidImageFilename } from '../../src/domain/cards';
 import { readLocalImage, sha256Hex } from '../../src/main/boundary/fs-archive/images';
 import {
+  lookupSketch,
   downloadRemoteImage,
   validateSketchEngine,
   type DownloadRemoteImageInput,
@@ -98,8 +101,10 @@ const startServer = async (handler: (req: CapReq) => Reply): Promise<StubServer>
 };
 
 describe('validateSketchEngine (SET-2)', () => {
-  it('validates 200 JSON valid_until and rejects bad URL or empty apiKey', async () => {
-    const body = JSON.stringify({ valid_until: '2028-06-30', active: true });
+  it('checks corpus access and rejects bad URL or empty apiKey', async () => {
+    const body = JSON.stringify({
+      Lines: [{ Left: [{ str: 'Here is an' }], Kwic: [{ str: 'example' }], Right: [{ str: '.' }] }],
+    });
     const srv = await startServer(() => ({ status: 200, ct: 'application/json', body }));
     const okIn: ValidateSketchEngineInput = {
       url: `${srv.baseUrl}/bonito/run.cgi`,
@@ -107,7 +112,9 @@ describe('validateSketchEngine (SET-2)', () => {
       timeoutMs: 2000,
     };
     const out: ValidateSketchEngineResult = okVal(await validateSketchEngine(okIn));
-    expect(out).toStrictEqual({ validUntil: '2028-06-30' });
+    expect(new Date(out.checkedAt).toISOString()).toBe(out.checkedAt);
+    expect(srv.reqs[0]?.headers.authorization).toBe('Bearer sk-key-99');
+    expect(srv.reqs[0]?.url).toContain('/bonito/run.cgi/view?');
     const req = srv.reqs[0];
     const wire = `${req?.url ?? ''} ${JSON.stringify(req?.headers ?? {})} ${req?.body ?? ''}`;
     expect([srv.reqs.length, wire.includes('sk-key-99')]).toEqual([1, true]);
@@ -122,14 +129,19 @@ describe('validateSketchEngine (SET-2)', () => {
     expect(srv.reqs).toHaveLength(1);
   });
 
-  it('maps HTTP 401/500, non-JSON, missing valid_until, and timeout to EXTERNAL_API_ERROR', async () => {
+  it('maps HTTP 401/500, non-JSON, invalid or empty concordance, and timeout to EXTERNAL_API_ERROR', async () => {
     const skErr = { code: 'EXTERNAL_API_ERROR', service: 'sketch_engine' };
     for (const status of [401, 500]) {
       const srv = await startServer(() => ({ status, body: '{"error":"denied"}' }));
       const e = errVal(await validateSketchEngine({ url: srv.baseUrl, apiKey: 'k1' }));
       expect(e).toMatchObject({ ...skErr, statusCode: status });
     }
-    for (const body of ['<html>bad</html>', '{"status":"ok"}']) {
+    for (const body of [
+      '<html>bad</html>',
+      '{"status":"ok"}',
+      '{"Lines":[]}',
+      '{"Lines":[],"error":"Denied"}',
+    ]) {
       const srv = await startServer(() => ({ status: 200, body }));
       expect(errVal(await validateSketchEngine({ url: srv.baseUrl, apiKey: 'k1' }))).toMatchObject(
         skErr,
@@ -189,4 +201,51 @@ describe('downloadRemoteImage (DW-2)', () => {
       'VALIDATION_ERROR',
     );
   });
+});
+
+it('limits clean, distinct examples and builds literal phrase queries from migrated URLs', async () => {
+  const Lines = ['one', 'one', 'two', 'three', 'four'].map((str) => ({
+    Left: [{ str: '<s>They' }],
+    Kwic: [{ str: 'cut corners' }],
+    Right: [{ str: str + ' .</s>' }],
+  }));
+  const srv = await startServer(() => ({ status: 200, body: JSON.stringify({ Lines }) }));
+  const url = srv.baseUrl + '/concordance/';
+  const result = okVal(await lookupSketch({ url, apiKey: 'local' }, 'Cut corners'));
+  expect(result).toEqual([
+    'They cut corners one.',
+    'They cut corners two.',
+    'They cut corners three.',
+  ]);
+  const req = new URL(srv.reqs[0]?.url ?? '', srv.baseUrl);
+  expect(req.pathname).toBe('/view');
+  expect(req.searchParams.get('q')).toBe('q[lc="cut"] [lc="corners"]');
+});
+
+it('skips disabled or incompatible requests and distinguishes missing credentials and corpus failures', async () => {
+  const srv = await startServer(() => ({ status: 200, body: '{"Lines":[]}' }));
+  const settings = {
+    ...DEFAULT_SETTINGS,
+    aiKey: 'test',
+    sketchEngineUrl: srv.baseUrl,
+    sketchEngineKey: 'local',
+  };
+  const read = (patch: Partial<typeof settings>) =>
+    clozeEvidence({ ...settings, ...patch }, 'cut corners');
+  expect(await read({ sketchEnabled: false })).toEqual({ lines: [] });
+  expect((await read({ sketchEngineKey: '' })).fallback).toBe('sketch_unconfigured');
+  expect(
+    (await read({ customPrompts: { 'generate-revision-cloze': '{{expression}}' } })).fallback,
+  ).toBe('sketch_custom_prompt');
+  expect(srv.reqs).toHaveLength(0);
+  expect((await read({})).fallback).toBe('sketch_no_match');
+  for (const [status, reason] of [
+    [429, 'sketch_quota'],
+    [401, 'sketch_unavailable'],
+    [500, 'sketch_unavailable'],
+    [200, 'sketch_timeout'],
+  ] as const) {
+    const s = await startServer(() => ({ status, body: '{}', delayMs: status === 200 ? 3000 : 0 }));
+    expect((await read({ sketchEngineUrl: s.baseUrl })).fallback).toBe(reason);
+  }
 });

@@ -25,6 +25,8 @@ const SETTINGS: AppSettings = {
   sketchEngineUrl: '',
   sketchEngineKey: '',
   sketchEngineValidUntil: '',
+  sketchEnabled: true,
+  sketchCheckedAt: '',
   aiUrl: 'https://bboluo.com/v1',
   aiKey: '',
   aiModel: 'gemini-3.8-flash',

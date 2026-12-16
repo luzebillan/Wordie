@@ -195,7 +195,9 @@ describe('getDashboardStats and generateRevisionCloze', () => {
     const bad = [errOf(await g({ cardId: d1.id })).code, errOf(await g({ cardId: 99999 })).code];
     expect([...bad, srv.reqs.length]).toEqual(['VALIDATION_ERROR', 'NOT_FOUND', 0]);
     const c1 = ok(await g({ cardId: u1.id }));
-    const c2 = ok(await g({ cardId: u1.id }));
+    const cached = await g({ cardId: u1.id });
+    expect(cached).toMatchObject({ ok: true, degraded: ['sketch_unconfigured'] });
+    const c2 = ok(cached);
     const c3 = ok(await g({ cardId: u1.id, forceRegenerate: true }));
     expect([c1.answer, c2.answer, c3.answer, srv.reqs.length]).toEqual(['v1', 'v1', 'v2', 2]);
   });
@@ -325,4 +327,27 @@ it('resets first attempts at local 03:00 without restarting', async () => {
     retentionRate: 1,
     reviewedTodayCount: 1,
   });
+});
+
+it('passes corpus evidence to both LLM attempts using just one concordance lookup', async () => {
+  const db = memDb();
+  const card = await ue(db, 'lantern');
+  const Lines = [
+    {
+      Left: [{ str: 'They hung a' }],
+      Kwic: [{ str: 'lantern' }],
+      Right: [{ str: 'on the porch.' }],
+    },
+  ];
+  const sketch = await startSrv(() => ({ status: 200, body: JSON.stringify({ Lines }) }));
+  const ai = await startSrv(() => ({ status: 500, body: '{}' }));
+  await setLlm(db, ai.url);
+  ok(await setSettings(db, { sketchEngineUrl: sketch.url, sketchEngineKey: 'corpus-only' }));
+  expect(errOf(await generateRevisionCloze(db, { cardId: card.id })).code).toBe('LLM_UNREACHABLE');
+  expect(sketch.reqs).toHaveLength(1);
+  expect(ai.reqs).toHaveLength(2);
+  for (const request of ai.reqs) {
+    expect(request).toContain('They hung a lantern on the porch.');
+    expect(request).not.toContain('corpus-only');
+  }
 });

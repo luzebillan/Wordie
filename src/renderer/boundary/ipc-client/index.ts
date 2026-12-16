@@ -24,6 +24,12 @@ const domainErrorCodeSchema = z.enum([
 ]);
 
 const degradedReasonSchema = z.enum([
+  'sketch_unconfigured',
+  'sketch_no_match',
+  'sketch_unavailable',
+  'sketch_quota',
+  'sketch_timeout',
+  'sketch_custom_prompt',
   'semantic_matches_unavailable',
   'refinement_unavailable',
   'intent_extraction_empty',

@@ -36,7 +36,12 @@ const R_IN = { ...R_A, syntacticCategory: 'Noun Phrase' };
 const OLD_A = { kind: 'ready_version', sourceZh: '旧句', translationsEn: ['old line'] };
 const OLD_IN = { ...OLD_A, syntacticCategory: 'Sentence' };
 const PUB_SET = { theme: 'dark', rewriteDivider: 18 };
-const SRC_SET = { ...PUB_SET, aiKey: 'sk-secret', sketchEngineKey: 'se-secret' };
+const SRC_SET = {
+  ...PUB_SET,
+  sketchCheckedAt: '2026-12-01T00:00:00.000Z',
+  aiKey: 'sk-secret',
+  sketchEngineKey: 'se-secret',
+};
 const DST_SET = { theme: 'light', aiKey: 'local-key', sketchEngineKey: 'local-se' };
 const handles: DbHandle[] = [];
 const dirs: string[] = [];

@@ -51,8 +51,16 @@ function useOutsideClick(ref: RefObject<HTMLDivElement | null>, on: boolean, cb:
   }, [ref, on, cb]);
 }
 
+function sketchStatus(s: AppShellState['settings']): string {
+  if (!s) return 'Loading…';
+  if (!s.sketchEnabled) return 'Off';
+  if (!s.sketchEngineKey.trim() || !s.sketchEngineUrl.trim()) return 'Not Configured';
+  return s.sketchCheckedAt
+    ? 'Verified · ' + new Date(s.sketchCheckedAt).toLocaleDateString()
+    : 'Not verified';
+}
+
 function SidebarStatus({ shell }: Readonly<{ shell: AppShellState }>): ReactElement {
-  const sketchUntil = shell.settings !== null ? shell.settings.sketchEngineValidUntil.trim() : '';
   const st = shell.stats;
   const rows: ReadonlyArray<readonly [string, number | string]> = [
     ['Cards Reviewed', st !== null ? st.reviewedTodayCount : 0],
@@ -71,7 +79,7 @@ function SidebarStatus({ shell }: Readonly<{ shell: AppShellState }>): ReactElem
       <div className="mb-6 px-2">
         <h3 className={SEC_LBL}>Sketch Engine</h3>
         <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">
-          {sketchUntil.length > 0 ? `Until ${sketchUntil}` : 'Not Configured'}
+          {sketchStatus(shell.settings)}
         </p>
       </div>
       <div className="mb-6 px-2 space-y-3">

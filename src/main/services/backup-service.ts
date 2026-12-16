@@ -30,7 +30,9 @@ const SECRET_SET = new Set<string>(SECRETS);
 
 const stripSecrets = (entries: Readonly<Record<string, unknown>>) =>
   Object.fromEntries(
-    Object.entries(entries).filter(([k, v]) => !SECRET_SET.has(k) && v !== undefined),
+    Object.entries(entries).filter(
+      ([k, v]) => k !== 'sketchCheckedAt' && !SECRET_SET.has(k) && v !== undefined,
+    ),
   );
 
 const toCreateInput = (c: CardEntity): CreateCardInput => {

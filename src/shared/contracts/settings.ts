@@ -52,6 +52,8 @@ export type AppSettings = RewriteLimits &
     sketchEngineUrl: string;
     sketchEngineKey: string;
     sketchEngineValidUntil: string;
+    sketchEnabled: boolean;
+    sketchCheckedAt: string;
     aiUrl: string;
     aiKey: string;
     aiModel: string;

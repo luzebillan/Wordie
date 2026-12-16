@@ -55,6 +55,8 @@ const SETTINGS: AppSettings = {
   sketchEngineUrl: 'https://api.sketchengine.eu/bonito/run.cgi',
   sketchEngineKey: '',
   sketchEngineValidUntil: '',
+  sketchEnabled: true,
+  sketchCheckedAt: '',
   aiUrl: 'https://bboluo.com/v1',
   aiKey: 'k',
   aiModel: 'gemini-3.8-flash',

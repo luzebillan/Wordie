@@ -23,7 +23,13 @@ const SHORTCUTS = {
 const PROMPTS = {} as Record<PromptId, string>;
 const S1 = { skipSplashScreen: true, theme: 'light' as const, themeColor: 'monochrome' };
 const S2 = { autoDownloadUpdates: false, sketchEngineUrl: '', sketchEngineKey: '' };
-const S3 = { sketchEngineValidUntil: '', aiUrl: 'https://bboluo.com/v1', aiKey: 'k' };
+const S3 = {
+  sketchEngineValidUntil: '',
+  sketchEnabled: true,
+  sketchCheckedAt: '',
+  aiUrl: 'https://bboluo.com/v1',
+  aiKey: 'k',
+};
 const S4 = {
   aiModel: 'gemini-3.8-flash',
   semanticMatchDistance: 1.4,

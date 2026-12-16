@@ -12,7 +12,10 @@ export type DomainError =
       'LLM_SCHEMA_INVALID',
       { promptId: string; attempts: 2; validationError: string; isCustomPrompt: boolean }
     >
-  | Err<'EXTERNAL_API_ERROR', { service: 'sketch_engine' | 'image_download'; statusCode?: number }>
+  | Err<
+      'EXTERNAL_API_ERROR',
+      { service: 'sketch_engine' | 'image_download'; statusCode?: number; timedOut?: boolean }
+    >
   | Err<
       'FS_ARCHIVE_ERROR',
       { action: 'read' | 'write' | 'backup_export' | 'backup_import' | 'v2_migrate'; path?: string }

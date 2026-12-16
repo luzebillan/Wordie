@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { concordanceUrl, parseConcordance } from './concordance';
 import { err, ok, type Result } from '../../../shared/contracts/result';
 import { createLogger } from '../../../shared/logger/index';
 import { saveImageBytes } from '../fs-archive/images';
@@ -8,7 +8,7 @@ export type ValidateSketchEngineInput = Readonly<{
   apiKey: string;
   timeoutMs?: number;
 }>;
-export type ValidateSketchEngineResult = Readonly<{ validUntil: string }>;
+export type ValidateSketchEngineResult = Readonly<{ checkedAt: string }>;
 export type DownloadRemoteImageInput = Readonly<{
   url: string;
   timeoutMs?: number;
@@ -22,8 +22,6 @@ type UrlCfg = Readonly<{ url: string; timeoutMs: number }>;
 const log = createLogger('boundary/http-sketch');
 const DEFAULT_TIMEOUT_MS = 15_000;
 const MAX_BYTES = 10 * 1024 * 1024;
-const TRAILING_SLASHES = /\/+$/;
-const userInfoSch = z.object({ valid_until: z.string().trim().min(1) });
 const detailOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const valErr = (path: string, message: string): Result<never> =>
   err({ code: 'VALIDATION_ERROR', issues: [{ path, message }], message });
@@ -75,36 +73,56 @@ async function fetchTimed<T>(
     const res = await globalThis.fetch(cfg.url, { ...init, signal: ctrl.signal });
     statusCode = res.status;
     if (!res.ok) {
-      log.warn('External HTTP non-2xx', { service, url: cfg.url, statusCode });
+      log.warn('External HTTP non-2xx', { service, statusCode });
       return apiErr(service, `HTTP ${String(statusCode)} from ${service}`, statusCode);
     }
     return await read(res);
   } catch (e: unknown) {
-    const detail = detailOf(e);
-    log.error('External HTTP failed', { service, url: cfg.url, statusCode, detail });
+    if (ctrl.signal.aborted)
+      return err({
+        code: 'EXTERNAL_API_ERROR',
+        service,
+        timedOut: true,
+        message: 'Request timed out',
+      });
+    const detail = service === 'sketch_engine' ? 'Could not read concordance' : detailOf(e);
+    log.error('External HTTP failed', { service, statusCode, detail });
     return apiErr(service, `${service} failed: ${detail}`, statusCode);
   } finally {
     clearTimeout(timer);
   }
 }
+export async function lookupSketch(
+  input: ValidateSketchEngineInput,
+  expression: string,
+): Res<readonly string[]> {
+  const base = parseUrl(input.url, input.timeoutMs ?? 2500);
+  if (!base.ok) return base;
+  const apiKey = input.apiKey.trim();
+  if (!apiKey) return valErr('apiKey', 'Sketch Engine API key is required');
+  const url = concordanceUrl(base.value.url, expression);
+  if (url === undefined) return ok([]);
+  const headers = { Authorization: 'Bearer ' + apiKey, Accept: 'application/json' };
+  return fetchTimed(
+    'sketch_engine',
+    { ...base.value, url },
+    { method: 'GET', headers, redirect: 'error' },
+    async (res) => {
+      const lines = parseConcordance(await res.json());
+      return lines === undefined
+        ? apiErr('sketch_engine', 'Invalid concordance response', res.status)
+        : ok(lines);
+    },
+  );
+}
 export async function validateSketchEngine(
   input: ValidateSketchEngineInput,
 ): Res<ValidateSketchEngineResult> {
-  const base = parseUrl(input.url, input.timeoutMs);
-  if (!base.ok) return base;
-  const apiKey = input.apiKey.trim();
-  if (apiKey.length === 0) return valErr('apiKey', 'Sketch Engine API key is required');
-  const url = `${base.value.url.replace(TRAILING_SLASHES, '')}/user_info`;
-  const headers = { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' };
-  const cfg = { url, timeoutMs: base.value.timeoutMs };
-  return fetchTimed('sketch_engine', cfg, { method: 'GET', headers }, async (res) => {
-    const parsed = userInfoSch.safeParse(await res.json());
-    if (!parsed.success) {
-      log.warn('Sketch Engine response missing valid_until', { statusCode: res.status });
-      return apiErr('sketch_engine', 'Sketch Engine response missing valid_until', res.status);
-    }
-    return ok({ validUntil: parsed.data.valid_until });
-  });
+  const probe = await lookupSketch(input, 'example');
+  if (!probe.ok) return probe;
+  return probe.value.length > 0
+    ? ok({ checkedAt: new Date().toISOString() })
+    : apiErr('sketch_engine', 'No examples returned by the English corpus.');
 }
 export async function downloadRemoteImage(
   imagesDir: string,

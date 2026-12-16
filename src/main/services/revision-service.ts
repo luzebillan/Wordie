@@ -2,10 +2,11 @@ import { logicalDayAt3AM, scheduleAnkiSm2, type RngFn } from '../../domain/srs';
 import type { CardEntity, CardKind } from '../../shared/contracts/cards';
 import type {
   ReviewRating,
+  RevisionCloze,
   RevisionClozeEvent,
   RevisionPrefetchSnapshot,
 } from '../../shared/contracts/ipc';
-import type { PromptOutputMap } from '../../shared/contracts/prompts';
+
 import { err, ok, type Result } from '../../shared/contracts/result';
 import type { DbHandle } from '../boundary/db/connection';
 import { getCardById, listCards } from '../boundary/db/repos/cards-repo';
@@ -167,7 +168,7 @@ export async function generateRevisionCloze(
   db: DbHandle,
   input: GenerateRevisionClozeInput,
   options?: RevisionServiceOptions,
-): Promise<Result<PromptOutputMap['generate-revision-cloze']>> {
+): Promise<Result<RevisionCloze>> {
   return generateClozeForCard(db, input.cardId, input.forceRegenerate === true, options);
 }
 

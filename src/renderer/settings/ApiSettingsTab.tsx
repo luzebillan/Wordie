@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { AppSettings } from '../../shared/contracts/settings';
+import { ToggleRow } from './GeneralSettingsFields';
 import { AiModelCombobox } from './AiModelCombobox';
 import { saveSettingsPatch, type SettingsTabBaseProps } from './constants';
 import {
@@ -46,32 +47,32 @@ const toDraft = (s: AppSettings): ApiDraft => ({
   aiModel: s.aiModel,
 });
 
+const verified = (time: string) => 'Corpus verified · ' + new Date(time).toLocaleString();
+async function checkSketch(props: SettingsTabBaseProps, d: ApiDraft): Promise<Outcome> {
+  const [url, apiKey] = [d.sketchEngineUrl.trim(), d.sketchEngineKey.trim()];
+  if (!url || !apiKey) return { ok: false, error: 'Sketch Engine URL and API key are required.' };
+  const res = await props.client.invoke('validate-sketch-engine', { url, apiKey });
+  props.onReportResult(res);
+  const error = await saveSettingsPatch(
+    props,
+    {
+      sketchEngineUrl: url,
+      sketchEngineKey: apiKey,
+      sketchCheckedAt: res.ok ? res.value.checkedAt : '',
+    },
+    res.ok ? 'English corpus verified.' : 'Connection settings saved.',
+  );
+  if (error !== null) return { ok: false, error };
+  return res.ok
+    ? { ok: true, status: verified(res.value.checkedAt) }
+    : { ok: false, error: res.error.message };
+}
 async function runApiCheck(
   kind: 'sketch' | 'ai',
   props: SettingsTabBaseProps,
   d: ApiDraft,
 ): Promise<Outcome> {
-  if (kind === 'sketch') {
-    const [url, apiKey] = [d.sketchEngineUrl.trim(), d.sketchEngineKey.trim()];
-    if (url.length === 0 || apiKey.length === 0) {
-      return { ok: false, error: 'Sketch Engine URL and API key are required.' };
-    }
-    const res = await props.client.invoke('validate-sketch-engine', { url, apiKey });
-    props.onReportResult(res);
-    if (!res.ok) return { ok: false, error: `[${res.error.code}] ${res.error.message}` };
-    const err = await saveSettingsPatch(
-      props,
-      {
-        sketchEngineUrl: url,
-        sketchEngineKey: apiKey,
-        sketchEngineValidUntil: res.value.validUntil,
-      },
-      `Sketch Engine verified (valid until ${res.value.validUntil}).`,
-    );
-    return err !== null
-      ? { ok: false, error: err }
-      : { ok: true, status: `Valid until: ${res.value.validUntil}` };
-  }
+  if (kind === 'sketch') return checkSketch(props, d);
   const res = await props.client.invoke('validate-ai-api', {
     url: d.aiUrl.trim(),
     apiKey: d.aiKey.trim(),
@@ -235,7 +236,7 @@ function useApiActions(props: SettingsTabBaseProps) {
     if (Object.entries(patch).every(([k, v]) => props.settings[k as keyof ApiDraft] === v)) return;
     void saveSettingsPatch(
       props,
-      kind === 'ai' ? patch : { ...patch, sketchEngineValidUntil: '' },
+      kind === 'ai' ? patch : { ...patch, sketchCheckedAt: '' },
       'Connection settings saved.',
     ).then(setErrorText);
   };
@@ -268,6 +269,13 @@ function useApiActions(props: SettingsTabBaseProps) {
     onSketchBlur: () => {
       save('sketch');
     },
+    toggleSketch: (e: ChangeEvent<HTMLInputElement>) => {
+      void saveSettingsPatch(
+        props,
+        { sketchEnabled: e.target.checked },
+        'Sketch preference saved.',
+      ).then(setErrorText);
+    },
     onSketch: check('sketch'),
     onAi: check('ai'),
   };
@@ -279,9 +287,9 @@ export function ApiSettingsTab(props: SettingsTabBaseProps): ReactElement {
   const saved =
     api.draft.sketchEngineKey === props.settings.sketchEngineKey &&
     api.draft.sketchEngineUrl === props.settings.sketchEngineUrl
-      ? props.settings.sketchEngineValidUntil
+      ? props.settings.sketchCheckedAt
       : '';
-  const sketchNote = api.status.sketch ?? (saved.length > 0 ? `Valid until: ${saved}` : null);
+  const sketchNote = api.status.sketch ?? (saved.length > 0 ? verified(saved) : null);
   return (
     <div className="space-y-5">
       <p className="text-xs text-gray-500">
@@ -297,6 +305,14 @@ export function ApiSettingsTab(props: SettingsTabBaseProps): ReactElement {
         legend="Sketch Engine"
         dotCls="bg-purple-500"
         fields={SKETCH_FIELDS}
+        extraField={
+          <ToggleRow
+            label="Use Sketch Engine in Revision"
+            description="Send the expression to Sketch Engine and up to three corpus excerpts to your AI model for cloze exercises."
+            checked={props.settings.sketchEnabled}
+            onChange={api.toggleSketch}
+          />
+        }
         onBlur={api.onSketchBlur}
         draft={api.draft}
         bind={api.bind}
@@ -304,7 +320,7 @@ export function ApiSettingsTab(props: SettingsTabBaseProps): ReactElement {
         disabled={api.busy !== null}
         onValidate={api.onSketch}
         status={sketchNote}
-        testId="sketch-valid-until"
+        testId="sketch-check"
       />
       <ApiGroup
         legend="OpenAI-Compatible AI API"

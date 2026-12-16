@@ -107,10 +107,12 @@ export type AppSettings = {
   readonly themeColor: string;                    // default 'monochrome', legacy 'colorful' maps to 'violet'
   readonly autoDownloadUpdates: boolean;          // default: false
   // modal.close is normalized to Escape. Developer Mode gates prompt editing in the UI.
-  // External APIs (SET-2). AI and Sketch send independent patches. Sketch credential edits clear the saved validity date.
+  // External APIs (SET-2). AI and Sketch send independent patches. Sketch credential edits clear the last successful verification time.
   readonly sketchEngineUrl: string;               // default: 'https://api.sketchengine.eu/bonito/run.cgi'
   readonly sketchEngineKey: string;               // default: '' (omitted from backup exports)
-  readonly sketchEngineValidUntil: string;        // default: ''
+  readonly sketchEngineValidUntil: string;        // legacy only
+  readonly sketchEnabled: boolean;                // default true
+  readonly sketchCheckedAt: string;              // ISO timestamp or empty, excluded from backups
   readonly aiUrl: string;                         // default: 'https://bak.cabo.lol/v1'
   readonly aiKey: string;                         // default: '' (omitted from backup exports)
   readonly aiModel: string;                       // default: 'gemini-3.8-flash'
@@ -172,7 +174,7 @@ Daily Words accepts an empty prompt only with a managed image filename. The main
 | `generate-daily-word` (`DW-1`, `F-031`) | `{ promptZh: string; context?: string }` | `z.object({ candidates: z.array(z.object({ expression: z.string().min(1), nuance: z.string().min(1) })).min(1).max(4) })` |
 | `generate-glossary` (`GLOS-1`, `F-033`) | `{ term: string; context?: string; existingDomains: string[]; existingTaxonomy: string }` | `z.object({ termCn: z.string().min(1), termEn: z.string().min(1), defCn: z.string().min(1), defEn: z.string().min(1), suggestedTags: z.array(z.object({ domain: z.string().trim().min(1), field: z.string().trim().min(1) })) })` |
 | `generate-ready-version` (`RV-2`, `F-036`) | `{ text: string }` | `z.object({ sourceZh: z.string().min(1), translationsEn: z.array(z.string().min(1)).min(1).max(3), syntacticCategory: z.enum(['Noun Phrase', 'Verb Phrase', 'Adjective Phrase', 'Sentence']) })` |
-| `generate-revision-cloze` (`REV-5`, `F-018`) | `{ expression: string; meaning: string }` | `z.object({ sentenceWithBlank: z.string().includes('___'), answer: z.string().min(1), hintZh: z.string().min(1) })` |
+| `generate-revision-cloze` (`REV-5`, `F-018`) | `{ expression: string; meaning: string; corpus?: string }` | `z.object({ sentenceWithBlank: z.string().includes('___'), answer: z.string().min(1), hintZh: z.string().min(1) })` |
 | `practice-pure-listener` (`PRAC-2`, `F-022`) | `{ draft: string }` | `z.object({ comprehensionSummary: z.string().min(1), clarityIssues: z.array(z.object({ span: z.string().min(1), note: z.string().min(1) })), toneFeedback: z.string().min(1) })` |
 | `practice-ai-version` (`PRAC-3`, `F-025`) | `{ draft: string }` | `z.object({ rewrittenText: z.string().min(1), keyImprovements: z.array(z.object({ original: z.string().min(1), improved: z.string().min(1), reason: z.string().min(1) })) })` |
 | `rewrite-pass-a` (`RW-10..12`, `ADR-0002`, `ADR-0007`) | `{ draft: string }` | `z.object({ corrections: z.array(z.object({ span: z.string().min(1), replacement: z.string().min(1), explanation: z.string().min(1) })), intents: z.array(z.object({ span: z.string().min(1), plainMeaning: z.string().min(1), synonyms: z.array(z.string().min(1)).min(1).max(6) })) })` |
@@ -223,7 +225,7 @@ Every `ipcRenderer.invoke` channel returns `Promise<Result<Res, DomainError>>` (
 | `generate-daily-word` | `{ promptZh: string; imageFilename?: string; context?: string }` | Schema of `generate-daily-word` (§3.2) | `DW-1`, `F-031` |
 | `generate-glossary` | `{ term: string; context?: string }` | Schema of `generate-glossary` (§3.2) | `GLOS-1`, `F-033` |
 | `generate-ready-version` | `{ text: string }` | Schema of `generate-ready-version` (§3.2) | `RV-2`, `F-036` |
-| `generate-revision-cloze` | `{ cardId: number; forceRegenerate?: boolean }` | Schema of `generate-revision-cloze` (§3.2) | `REV-5`, `ADR-0010`, `F-018` |
+| `generate-revision-cloze` | `{ cardId: number; forceRegenerate?: boolean }` | `RevisionCloze` (§3.2 output plus source metadata) | `REV-5`, `ADR-0010`, `F-018` |
 | `practice-pure-listener` | `{ draft: string }` | Schema of `practice-pure-listener` (§3.2) | `PRAC-2`, `F-022` |
 | `practice-ai-version` | `{ draft: string }` | Schema of `practice-ai-version` (§3.2) | `PRAC-3`, `F-025` |
 | `practice-rewrite` | `{ draft: string }` | `PracticeRewriteResponse` (below) | `RW-1..25`, `F-023`, `F-028` |
@@ -275,7 +277,7 @@ export type PracticeRewriteResponse = {
 |---|---|---|---|
 | `get-settings` | `void` | `{ settings: AppSettings; defaultPrompts: Record<PromptId, string>; defaultShortcuts: Record<ShortcutId, string> }` | `SET-1..5`, `F-039..045` |
 | `save-settings` | `Partial<AppSettings>` | `AppSettings` | `SET-1..5`, `F-039..045` |
-| `validate-sketch-engine` | `{ url: string; apiKey: string }` | `{ validUntil: string }` | `SET-2`, `F-041` |
+| `validate-sketch-engine` | `{ url: string; apiKey: string }` | `{ checkedAt: string }` | `SET-2`, `F-041` |
 | `validate-ai-api` | `{ url: string; apiKey: string; model: string }` | `{ model: string; latencyMs: number }` | `SET-2`, `F-042` |
 | `list-ai-models` | `{ url: string; apiKey: string }` | `{ models: readonly string[] }` | `SET-2`, `F-042` |
 | `get-taxonomy-counts` | `void` | `ReadonlyArray<{ domain: string; field: string; sortOrder: number; cardCount: number }>` | `GLOS-2`, `SET-6`, `F-034`, `F-046` |
@@ -304,9 +306,14 @@ For `generate-glossary`, glossary card creation and updates, and `upsert-taxonom
 
 ```ts
 export type ReviewRating = 'forgot' | 'hard' | 'good' | 'easy';
-export type RevisionClozeEntry =
+export type RevisionCloze = PromptOutputMap['generate-revision-cloze'] & {
+  source?: { excerpts: number; fallback?: SketchFallback };
+};
+type SketchFallback = 'sketch_unconfigured' | 'sketch_no_match' | 'sketch_quota'
+  | 'sketch_timeout' | 'sketch_unavailable' | 'sketch_custom_prompt';
+type RevisionClozeEntry =
   | Readonly<{ cardId: number; epoch: number; status: 'pending' }>
-  | Readonly<{ cardId: number; epoch: number; status: 'ready'; cloze: PromptOutputMap['generate-revision-cloze'] }>
+  | Readonly<{ cardId: number; epoch: number; status: 'ready'; cloze: RevisionCloze }>
   | Readonly<{ cardId: number; epoch: number; status: 'failed'; error: DomainError }>;
 export type RevisionPrefetchSnapshot = Readonly<{ entries: readonly RevisionClozeEntry[]; circuitPaused: boolean; pauseError?: DomainError }>;
 export type RevisionClozeEvent =

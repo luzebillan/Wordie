@@ -1,6 +1,14 @@
 import type { DomainError } from './errors';
 
+export type SketchFallback =
+  | 'sketch_unconfigured'
+  | 'sketch_no_match'
+  | 'sketch_unavailable'
+  | 'sketch_quota'
+  | 'sketch_timeout'
+  | 'sketch_custom_prompt';
 export type DegradedReason =
+  | SketchFallback
   | 'semantic_matches_unavailable'
   | 'refinement_unavailable'
   | 'intent_extraction_empty'

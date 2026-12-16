@@ -2,24 +2,23 @@ import { CLOZE_PREFETCH_CONCURRENCY, selectPrefetchTargets } from '../../domain/
 import type { UsefulExpressionCard } from '../../shared/contracts/cards';
 import type { DomainError } from '../../shared/contracts/errors';
 import type {
+  RevisionCloze as ClozeOutput,
   RevisionClozeEntry,
   RevisionClozeEvent,
   RevisionPrefetchSnapshot,
 } from '../../shared/contracts/ipc';
-import { PROMPT_RESPONSE_SCHEMAS, type PromptOutputMap } from '../../shared/contracts/prompts';
+import { PROMPT_RESPONSE_SCHEMAS } from '../../shared/contracts/prompts';
 import { err, ok, type Result } from '../../shared/contracts/result';
-import type { PromptId } from '../../shared/contracts/settings';
+import type { AppSettings } from '../../shared/contracts/settings';
 import type { DbHandle } from '../boundary/db/connection';
 import { getCardById, listCards } from '../boundary/db/repos/cards-repo';
-import { getAllSettings } from '../boundary/db/repos/settings-repo';
-import { callStructured, type LlmGatewayConfig } from '../boundary/llm-gateway';
+import { callStructured } from '../boundary/llm-gateway';
+import { loadAppSettings, llmConfigFor } from './settings-service';
+import { clozeEvidence } from './revision-corpus';
 
-const DEFAULT_AI_URL = 'https://bak.cabo.lol/v1';
-const DEFAULT_AI_MODEL = 'gemini-3.8-flash';
 const DEFAULT_CLOZE_TIMEOUT_MS = 15_000;
 const CIRCUIT_BREAKER_STATUSES = new Set([401, 402, 403, 429]);
 
-type ClozeOutput = PromptOutputMap['generate-revision-cloze'];
 type EventSink = (event: RevisionClozeEvent) => void;
 type PrefetchOptions = Readonly<{
   clozeTimeoutMs?: number;
@@ -57,45 +56,32 @@ const isCachedAtCurrentEpoch = (cardId: number): boolean => {
   return entry !== undefined && entry.epoch === currentEpoch(cardId);
 };
 
-function extractCustomPrompts(raw: unknown): Partial<Record<PromptId, string>> {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {};
-  const out: Partial<Record<PromptId, string>> = {};
-  for (const [k, v] of Object.entries(raw)) {
-    if (typeof v === 'string') {
-      out[k as PromptId] = v;
-    }
-  }
-  return out;
-}
-
-async function loadLlmConfig(
-  db: DbHandle,
-  options?: PrefetchOptions,
-): Promise<Result<LlmGatewayConfig>> {
-  const settingsRes = await getAllSettings(db);
-  if (!settingsRes.ok) return settingsRes;
-  const raw = settingsRes.value;
-  return ok({
-    aiUrl: typeof raw['aiUrl'] === 'string' ? raw['aiUrl'] : DEFAULT_AI_URL,
-    aiKey: typeof raw['aiKey'] === 'string' ? raw['aiKey'] : '',
-    aiModel: typeof raw['aiModel'] === 'string' ? raw['aiModel'] : DEFAULT_AI_MODEL,
-    customPrompts: extractCustomPrompts(raw['customPrompts']),
-    timeoutMs: options?.clozeTimeoutMs ?? DEFAULT_CLOZE_TIMEOUT_MS,
-    ...(options?.promptsDir !== undefined ? { promptsDir: options.promptsDir } : {}),
-  });
+function ready(cloze: ClozeOutput): Result<ClozeOutput> {
+  const reason = cloze.source?.fallback;
+  return ok(cloze, reason ? [reason] : undefined);
 }
 
 async function fetchClozeWithRetry(
   card: UsefulExpressionCard,
-  config: LlmGatewayConfig,
+  settings: AppSettings,
+  options?: PrefetchOptions,
 ): Promise<Result<ClozeOutput>> {
+  const config = llmConfigFor(settings, {
+    ...options,
+    timeoutMs: options?.clozeTimeoutMs ?? DEFAULT_CLOZE_TIMEOUT_MS,
+  });
+  const { lines, fallback } = await clozeEvidence(settings, card.expression);
+  const source = { excerpts: lines.length, ...(fallback ? { fallback } : {}) };
   const schema = PROMPT_RESPONSE_SCHEMAS['generate-revision-cloze'];
-  const input = { expression: card.expression, meaning: card.meaning };
-  const first = await callStructured('generate-revision-cloze', input, schema, config);
-  if (first.ok) return ok(first.value.data);
-  if (!isTransientError(first.error)) return first;
-  const retry = await callStructured('generate-revision-cloze', input, schema, config);
-  return retry.ok ? ok(retry.value.data) : retry;
+  const input = {
+    expression: card.expression,
+    meaning: card.meaning,
+    corpus: JSON.stringify(lines),
+  };
+  const run = () => callStructured('generate-revision-cloze', input, schema, config);
+  const first = await run();
+  const result = !first.ok && isTransientError(first.error) ? await run() : first;
+  return result.ok ? ready({ ...result.value.data, source }) : result;
 }
 
 function storeEntry(entry: RevisionClozeEntry, onEvent?: EventSink): void {
@@ -116,12 +102,12 @@ async function runPrefetchItem(item: QueuedTarget): Promise<void> {
   const { card, epoch, db, options } = item;
   if (circuitPaused || currentEpoch(card.id) !== epoch) return;
   storeEntry({ cardId: card.id, epoch, status: 'pending' }, options?.onEvent);
-  const cfgRes = await loadLlmConfig(db, options);
+  const cfgRes = await loadAppSettings(db);
   if (!cfgRes.ok) {
     storeEntry({ cardId: card.id, epoch, status: 'failed', error: cfgRes.error }, options?.onEvent);
     return;
   }
-  const clozeRes = await fetchClozeWithRetry(card, cfgRes.value);
+  const clozeRes = await fetchClozeWithRetry(card, cfgRes.value, options);
   if (currentEpoch(card.id) !== epoch) return;
   if (clozeRes.ok) {
     storeEntry(
@@ -200,11 +186,11 @@ export async function generateClozeForCard(
     cached.epoch === epoch &&
     cached.status === 'ready'
   ) {
-    return ok(cached.cloze);
+    return ready(cached.cloze);
   }
-  const cfgRes = await loadLlmConfig(db, options);
+  const cfgRes = await loadAppSettings(db);
   if (!cfgRes.ok) return cfgRes;
-  const res = await fetchClozeWithRetry(cardRes.value, cfgRes.value);
+  const res = await fetchClozeWithRetry(cardRes.value, cfgRes.value, options);
   if (res.ok) {
     storeEntry({ cardId, epoch, status: 'ready', cloze: res.value }, options?.onEvent);
   } else {

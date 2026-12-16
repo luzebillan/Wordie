@@ -16,7 +16,14 @@ const SC = Object.fromEntries(
 ) as Record<ShortcutId, string>;
 const S1 = { skipSplashScreen: true, theme: 'light' as const, themeColor: 'indigo' };
 const S2 = { autoDownloadUpdates: false, sketchEngineUrl: '', sketchEngineKey: '' };
-const S3 = { sketchEngineValidUntil: '', aiUrl: 'https://x.test', aiKey: 'k', aiModel: 'm' };
+const S3 = {
+  sketchEngineValidUntil: '',
+  sketchEnabled: true,
+  sketchCheckedAt: '',
+  aiUrl: 'https://x.test',
+  aiKey: 'k',
+  aiModel: 'm',
+};
 const S4 = {
   semanticMatchDistance: 1.4,
   rewriteMaxCandidates: 100,
@@ -275,4 +282,19 @@ it('REV-5/ADR-0010: syncs prefetch, resumes circuit-breaker, and offers Retry/pl
   emitE(h, { cardId: 4, epoch: 0, status: 'failed', error: FAIL });
   click('Skip');
   expect(await waitId('revision-card-2')).toBeTruthy();
+});
+
+it('reports a Sketch fallback once for active exercises, even after dismissal', async () => {
+  const h = await mountRev([UE1, UE4]);
+  await waitId('revision-card-1');
+  const cloze = { ...CLOZE_OK, source: { excerpts: 0, fallback: 'sketch_quota' as const } };
+  const notice = 'Dismiss sketch_quota notice';
+  emitE(h, { cardId: 4, epoch: 0, status: 'ready', cloze });
+  expect(screen.queryByRole('button', { name: notice })).toBeNull();
+  emitE(h, { cardId: 1, epoch: 0, status: 'ready', cloze });
+  await screen.findByRole('button', { name: notice });
+  click(notice);
+  emitE(h, { cardId: 1, epoch: 1, status: 'ready', cloze });
+  expect(screen.queryByRole('button', { name: notice })).toBeNull();
+  expect(txt('cloze-prompt')).toContain('We ___ daily.');
 });

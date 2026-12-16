@@ -35,6 +35,8 @@ const S2 = {
 const S3 = {
   sketchEngineKey: '',
   sketchEngineValidUntil: '',
+  sketchEnabled: true,
+  sketchCheckedAt: '',
   aiUrl: 'https://bak.cabo.lol/v1',
   aiKey: '',
 };
@@ -91,7 +93,7 @@ function createHarness() {
       }),
     'save-settings': (p) =>
       ok((state.settings = mergeSettings(state.settings, p as Partial<AppSettings>))),
-    'validate-sketch-engine': () => ok({ validUntil: '2027-03-15' }),
+    'validate-sketch-engine': () => ok({ checkedAt: '2027-03-15T00:00:00.000Z' }),
     'validate-ai-api': (p) =>
       state.failAi
         ? err({ code: 'LLM_UNREACHABLE', endpoint: 'https://bak.cabo.lol/v1', message: 'API down' })
@@ -227,12 +229,19 @@ it('SET-1 & SET-3: saves preferences immediately and shows retrieval settings in
   });
 });
 
-it('SET-2: validates Sketch Engine (saving validUntil), validates AI API, and reports errors', async () => {
+it('SET-2: validates Sketch Engine (saving last check), validates AI API, and reports errors', async () => {
   const h = await openSettings();
   tab('AI & Models');
+  const toggle = screen.getByLabelText<HTMLInputElement>('Use Sketch Engine in Revision');
+  expect(toggle.checked).toBe(true);
+  fireEvent.click(toggle);
+  await waitFor(() => {
+    expect(h.state.settings.sketchEnabled).toBe(false);
+  });
+  expect(payloads(h, 'save-settings')).toContainEqual({ sketchEnabled: false });
   setVal('Sketch Engine API Key', 'sk-123');
   btn('Validate Sketch Engine');
-  await waitText('sketch-valid-until', '2027-03-15');
+  await waitText('sketch-check', 'Corpus verified');
   const sketchUrl = 'https://api.sketchengine.eu/bonito/run.cgi';
   expect(payloads(h, 'validate-sketch-engine')).toContainEqual({
     url: sketchUrl,
@@ -241,12 +250,12 @@ it('SET-2: validates Sketch Engine (saving validUntil), validates AI API, and re
   expect(payloads(h, 'save-settings')).toContainEqual({
     sketchEngineUrl: sketchUrl,
     sketchEngineKey: 'sk-123',
-    sketchEngineValidUntil: '2027-03-15',
+    sketchCheckedAt: '2027-03-15T00:00:00.000Z',
   });
   setVal('Sketch Engine API Key', 'changed');
-  expect(screen.queryByTestId('sketch-valid-until')).toBeNull();
+  expect(screen.queryByTestId('sketch-check')).toBeNull();
   fireEvent.blur(screen.getByLabelText('Sketch Engine API Key'));
-  expect(h.state.settings.sketchEngineValidUntil).toBe('');
+  expect(h.state.settings.sketchCheckedAt).toBe('');
   setVal('AI API Key', 'ai-key');
   setVal('AI Model', 'gemini-3.8-flash');
   btn('Validate AI API');
@@ -258,7 +267,7 @@ it('SET-2: validates Sketch Engine (saving validUntil), validates AI API, and re
   });
   expect(h.state.settings.aiKey).toBe('ai-key');
   await waitFor(() => {
-    expect(payloads(h, 'save-settings')).toHaveLength(3);
+    expect(payloads(h, 'save-settings')).toHaveLength(4);
   });
 });
 
@@ -389,7 +398,7 @@ it('preserves pending AI key after Sketch verification', async () => {
   setVal('AI API Key', 'pending-ai');
   setVal('Sketch Engine API Key', 'test-sketch');
   btn('Validate Sketch Engine');
-  await waitText('sketch-valid-until', '2027-03-15');
+  await waitText('sketch-check', 'Corpus verified');
   expect(screen.getByLabelText<HTMLInputElement>('AI API Key').value).toBe('pending-ai');
 });
 
