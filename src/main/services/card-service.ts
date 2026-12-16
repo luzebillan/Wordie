@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import * as Cards from '../../domain/cards';
+import { resolveTaxonomyTags } from '../../domain/cards/taxonomy';
 import type * as C from '../../shared/contracts/cards';
 import {
   PROMPT_RESPONSE_SCHEMAS as SCH,
@@ -198,7 +199,10 @@ export async function generateGlossary(
   const existingDomains = [...new Set(tax.value.map((t) => t.domain))];
   const existingTaxonomy = formatExistingTaxonomy(tax.value);
   const body = { term: term.value, existingDomains, existingTaxonomy, ...optCtx(i.context) };
-  return runPrompt(db, 'generate-glossary', body, SCH['generate-glossary'], o);
+  const generated = await runPrompt(db, 'generate-glossary', body, SCH['generate-glossary'], o);
+  if (!generated.ok) return generated;
+  const tags = resolveTaxonomyTags(tax.value, generated.value.suggestedTags);
+  return tags.ok ? ok({ ...generated.value, suggestedTags: tags.value }) : tags;
 }
 export async function generateReadyVersion(
   db: DbHandle,

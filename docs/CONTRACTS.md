@@ -161,7 +161,7 @@ export async function callStructured<T>(
 |---|---|---|
 | `generate-expression` (`NEW-2`, `F-030`) | `{ expression: string; context?: string }` | `z.object({ definition: z.string().min(1), nuance: z.string().optional(), examples: z.array(z.string().min(1)).min(1).max(4), style: z.enum(['General', 'Formal', 'Informal', 'Academic', 'Spoken', 'Written']) })` |
 | `generate-daily-word` (`DW-1`, `F-031`) | `{ promptZh: string; context?: string }` | `z.object({ candidates: z.array(z.object({ expression: z.string().min(1), nuance: z.string().min(1) })).min(1).max(4) })` |
-| `generate-glossary` (`GLOS-1`, `F-033`) | `{ term: string; context?: string; existingDomains: string[]; existingTaxonomy: string }` | `z.object({ termCn: z.string().min(1), termEn: z.string().min(1), defCn: z.string().min(1), defEn: z.string().min(1), suggestedTags: z.array(z.object({ domain: z.string().min(1), field: z.string().min(1) })) })` |
+| `generate-glossary` (`GLOS-1`, `F-033`) | `{ term: string; context?: string; existingDomains: string[]; existingTaxonomy: string }` | `z.object({ termCn: z.string().min(1), termEn: z.string().min(1), defCn: z.string().min(1), defEn: z.string().min(1), suggestedTags: z.array(z.object({ domain: z.string().trim().min(1), field: z.string().trim().min(1) })) })` |
 | `generate-ready-version` (`RV-2`, `F-036`) | `{ text: string }` | `z.object({ sourceZh: z.string().min(1), translationsEn: z.array(z.string().min(1)).min(1).max(3), syntacticCategory: z.enum(['Noun Phrase', 'Verb Phrase', 'Adjective Phrase', 'Sentence']) })` |
 | `generate-revision-cloze` (`REV-5`, `F-018`) | `{ expression: string; meaning: string }` | `z.object({ sentenceWithBlank: z.string().includes('___'), answer: z.string().min(1), hintZh: z.string().min(1) })` |
 | `practice-pure-listener` (`PRAC-2`, `F-022`) | `{ draft: string }` | `z.object({ comprehensionSummary: z.string().min(1), clarityIssues: z.array(z.object({ span: z.string().min(1), note: z.string().min(1) })), toneFeedback: z.string().min(1) })` |
@@ -279,6 +279,8 @@ export type PracticeRewriteResponse = {
 | `window-control` | `{ action: 'minimize' \| 'toggle-maximize' \| 'close' \| 'is-maximized' }` | `{ isMaximized: boolean }` | `APP-1`, `F-047` |
 | `updater-control` | `{ action: 'get-version' \| 'check' \| 'start-download' \| 'cancel-download' \| 'quit-and-install' }` | `{ version: string; updateAvailable?: boolean }` | `APP-4`, `F-050` |
 | `ping` | `void` | `'pong'` | `APP-5`, `F-051` |
+
+For `generate-glossary`, glossary card creation and updates, and `upsert-taxonomy-field`, trimmed tags resolve to the exact stored pair first, then a unique case-insensitive pair. For new fields the same rule applies to the domain. Ambiguity returns `CONFLICT_ERROR` with reason `ambiguous_taxonomy_case`. Resolved tags use stored spelling and are deduplicated in input order. A case variant of an existing pair preserves its sort position on upsert. Explicit migrations use exact names.
 
 **Main $\rightarrow$ Renderer Push Events (`window.wordieApi.onWindowMaximized` / `onUpdaterEvent` / `onRevisionClozeEvent`):**
 - `window-maximized`: `{ isMaximized: boolean }` (`APP-1`, `F-047`).

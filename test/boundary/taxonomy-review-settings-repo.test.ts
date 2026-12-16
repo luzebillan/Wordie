@@ -58,6 +58,88 @@ const rev = (db: DbHandle, [cardId, rating, isFirstTry, reviewedAt, nextSrs]: Re
   return R.recordReview(db, p);
 };
 
+describe('glossary taxonomy capitalization', () => {
+  const original = tg('Politics', 'International Relations');
+  const variant = tg('Politics', 'International relations');
+  const edit = async (db: DbHandle, id: number, tags: TaxonomyTag[]) => {
+    const input = {
+      kind: 'glossary',
+      termCn: '外交',
+      termEn: 'diplomacy',
+      defCn: '义',
+      defEn: 'def',
+      tags,
+    };
+    const draft = okVal(validateCreateCardInput(input));
+    return C.updateCard(db, { id, draft, embeddingBlob: EMB, nowIso: T1 });
+  };
+
+  it('reuses stored spelling on insert and edit and deduplicates within a batch', async () => {
+    const db = openMem();
+    okVal(await T.upsertTaxonomyField(db, original));
+    const card = await seedGlos(db, 'diplomacy', [
+      variant,
+      tg(' politics ', 'INTERNATIONAL RELATIONS'),
+    ]);
+    expect(card).toMatchObject({ tags: [original] });
+    expect(okVal(await T.listTaxonomyCounts(db))).toEqual([
+      { ...original, sortOrder: 0, cardCount: 1 },
+    ]);
+    const updated = okVal(
+      await edit(db, card.id, [
+        tg('POLITICS', 'NATO'),
+        tg('politics', 'nato'),
+        tg('Law', original.field),
+      ]),
+    );
+    expect(updated).toMatchObject({ tags: [tg('Law', original.field), tg('Politics', 'NATO')] });
+    expect(await fts(db, 'NATO')).toEqual([card.id]);
+  });
+
+  it('keeps the original order on manual reuse and permits explicit case-only migration', async () => {
+    const db = openMem();
+    okVal(await T.upsertTaxonomyField(db, { ...original, sortOrder: 2 }));
+    expect(okVal(await T.upsertTaxonomyField(db, { ...variant, sortOrder: 9 }))).toEqual(original);
+    expect(okVal(await T.listTaxonomyCounts(db))).toEqual([
+      { ...original, sortOrder: 2, cardCount: 0 },
+    ]);
+    okVal(
+      await T.migrateGlossaryField(db, {
+        domain: original.domain,
+        fromField: original.field,
+        toField: variant.field,
+      }),
+    );
+    expect(okVal(await T.listTaxonomyCounts(db))).toEqual([
+      { ...variant, sortOrder: 2, cardCount: 0 },
+    ]);
+  });
+
+  it('preserves exact historical tags and rolls back ambiguous writes', async () => {
+    const db = openMem();
+    await db.kysely.insertInto('taxonomy_fields').values([original, variant]).execute();
+    const card = await seedGlos(db, 'treaty', [original, variant]);
+    expect(card).toMatchObject({ tags: [original, variant] });
+    const ambiguous = tg('politics', 'INTERNATIONAL RELATIONS');
+    errIs(await T.upsertTaxonomyField(db, ambiguous), { code: 'CONFLICT_ERROR' });
+    errIs(await edit(db, card.id, [ambiguous]), { code: 'CONFLICT_ERROR' });
+    expect(okVal(await C.getCardById(db, card.id))).toEqual(card);
+    expect(okVal(await T.listTaxonomyCounts(db))).toHaveLength(2);
+  });
+
+  it('resolves a unique pair before checking for ambiguous domain spellings', async () => {
+    const db = openMem();
+    await db.kysely
+      .insertInto('taxonomy_fields')
+      .values([original, tg('politics', 'Elections')])
+      .execute();
+    const add = (domain: string, field: string) => T.upsertTaxonomyField(db, tg(domain, field));
+    expect(okVal(await add('POLITICS', variant.field))).toEqual(original);
+    errIs(await add('POLITICS', 'New'), { code: 'CONFLICT_ERROR' });
+    expect(okVal(await add('politics', 'New'))).toEqual(tg('politics', 'New'));
+  });
+});
+
 describe('taxonomy CRUD, counts, reorder, and delete', () => {
   it('upserts, rejects blanks, counts, reorders, and deletes with FTS sync', async () => {
     const db = openMem();

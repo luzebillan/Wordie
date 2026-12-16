@@ -9,6 +9,7 @@ Rules:
 1. "termCn" and "termEn": provide the canonical Chinese and English forms of the term.
 2. "defCn" and "defEn": write concise, accurate single-line technical definitions in Chinese and English respectively (no line breaks).
 3. "suggestedTags": provide 1 or more hierarchical {"domain":"...","field":"..."} tags categorizing the term. Strongly prefer matching an existing (domain, field) pair from Existing taxonomy when appropriate; introduce a concise new domain or field only if none fit. Return [] if no existing tag fits and you prefer not to create a new one.
+4. When reusing an existing domain or field, copy its spelling and capitalization exactly as provided.
 
 Output raw JSON only, starting with { and ending with }, with NO markdown code fences or backticks:
 {"termCn":"...","termEn":"...","defCn":"...","defEn":"...","suggestedTags":[{"domain":"...","field":"..."}]}

@@ -1,5 +1,6 @@
 import { sql, type Kysely } from 'kysely';
 import { createNewCardDefaults } from '../../../../domain/cards';
+import { resolveTaxonomyTags } from '../../../../domain/cards/taxonomy';
 import type { CardCounter, NewCardDefaults, NormalizedCardDraft } from '../../../../domain/cards';
 import type { CardEntity, CardKind } from '../../../../shared/contracts/cards';
 import type { SrsState, TaxonomyTag } from '../../../../shared/contracts/cards';
@@ -100,20 +101,26 @@ const writeTagsAndFts = async (
   id: number,
   d: NormalizedCardDraft,
   del: boolean,
-) => {
+): Res<void> => {
+  let indexed = d;
   if (del) {
     await trx.deleteFrom('card_tags').where('card_id', '=', id).execute();
     await trx.deleteFrom('cards_fts').where('rowid', '=', id).execute();
   }
   if (d.kind === 'glossary' && d.tags.length > 0) {
-    const tf = d.tags.map((t) => ({ ...t, sort_order: 0 }));
+    const existing = await trx.selectFrom('taxonomy_fields').select(['domain', 'field']).execute();
+    const tags = resolveTaxonomyTags(existing, d.tags);
+    if (!tags.ok) return tags;
+    indexed = { ...d, tags: tags.value };
+    const tf = tags.value.map((t) => ({ ...t, sort_order: 0 }));
     const ins = trx.insertInto('taxonomy_fields').values(tf);
     await ins.onConflict((o) => o.columns(['domain', 'field']).doNothing()).execute();
-    const ct = d.tags.map((t) => ({ card_id: id, ...t }));
+    const ct = tags.value.map((t) => ({ card_id: id, ...t }));
     await trx.insertInto('card_tags').values(ct).execute();
   }
-  const fts = { rowid: id, segmented_text: buildCardFtsText(d) };
+  const fts = { rowid: id, segmented_text: buildCardFtsText(indexed) };
   await trx.insertInto('cards_fts').values(fts).execute();
+  return ok(undefined);
 };
 
 const filteredQuery = (db: DbHandle, f: CardFilter) => {
@@ -203,8 +210,8 @@ export const insertCard = (db: DbHandle, p: InsertCardParams): Res<CardEntity> =
     };
     const ins = trx.insertInto('cards').values(vals);
     const row = await ins.returningAll().executeTakeFirstOrThrow();
-    await writeTagsAndFts(trx, row.id, p.draft, false);
-    return hydrateOne(trx, row);
+    const written = await writeTagsAndFts(trx, row.id, p.draft, false);
+    return written.ok ? hydrateOne(trx, row) : written;
   });
 
 export const getCardById = (db: DbHandle, id: number): Res<CardEntity> =>
@@ -221,8 +228,8 @@ export const updateCard = (db: DbHandle, p: UpdateCardParams): Res<CardEntity> =
     const upd = trx.updateTable('cards').set(set);
     const row = await upd.where('id', '=', p.id).returningAll().executeTakeFirst();
     if (row === undefined) return noCard(p.id);
-    await writeTagsAndFts(trx, p.id, p.draft, true);
-    return hydrateOne(trx, row);
+    const written = await writeTagsAndFts(trx, p.id, p.draft, true);
+    return written.ok ? hydrateOne(trx, row) : written;
   });
 export const deleteCards = (db: DbHandle, ids: Ids): Res<Readonly<{ deletedCount: number }>> =>
   ids.length === 0

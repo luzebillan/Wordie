@@ -12,6 +12,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Persisted main window size, position, and maximized state in `userData/window-state.json` (`src/main/boundary/fs-archive/window-state.ts`), clamping restored dimensions to minimum bounds and recentering automatically when saved coordinates fall outside current displays.
 
+### Fixed
+
+- Fixed Glossary suggestions, card saves, and manual tag creation so capitalization differences reuse the existing domain and field spelling. Ambiguous matches now prompt you to resolve the duplicate in Settings → Taxonomy.
+
 ## [3.1.3] - 2026-12-15
 
 ### Fixed

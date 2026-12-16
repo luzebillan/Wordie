@@ -1,4 +1,5 @@
 import { sql } from 'kysely';
+import { resolveTaxonomyTag } from '../../../../domain/cards/taxonomy';
 import type { TaxonomyTag } from '../../../../shared/contracts/cards';
 import { err, ok, type Result } from '../../../../shared/contracts/result';
 import { DEFAULT_TAXONOMY_ENTRIES } from '../../../../shared/contracts/taxonomy';
@@ -100,12 +101,17 @@ export const upsertTaxonomyField = async (db: DbHandle, input: UpsertInput): Res
   const tag = reqTag(input);
   if (!tag.ok) return tag;
   return db.runTransaction('upsert_taxonomy_field', async (trx) => {
-    const { domain, field } = tag.value;
+    const existing = await trx.selectFrom('taxonomy_fields').select(['domain', 'field']).execute();
+    const resolved = resolveTaxonomyTag(existing, tag.value);
+    if (!resolved.ok) return resolved;
+    const { domain, field } = resolved.value;
+    // Settings assigns a new sort position to spellings it doesn't recognize.
+    const reused = domain !== tag.value.domain || field !== tag.value.field;
     const { sortOrder } = input;
     const row = { domain, field, sort_order: sortOrder ?? 0 };
     const ins = trx.insertInto('taxonomy_fields').values(row);
     const q =
-      sortOrder === undefined
+      sortOrder === undefined || reused
         ? ins.onConflict((o) => o.columns(['domain', 'field']).doNothing())
         : ins.onConflict((o) =>
             o.columns(['domain', 'field']).doUpdateSet({ sort_order: sortOrder }),

@@ -184,7 +184,8 @@ describe('card-service images and AI generation helpers (DW-2, NEW-2, DW-1, GLOS
     const up = okVal(await CS.uploadLocalImage(imgDir, { sourcePath: src }, tOpt));
     const uncfg = errVal(await CS.generateExpression(db, { expression: 'amber tide' }));
     expect(uncfg).toMatchObject({ code: 'LLM_UNCONFIGURED', missing: 'aiKey' });
-    okVal(await upsertTaxonomyField(db, { domain: 'Finance', field: 'Derivatives' }));
+    const existing = { domain: 'FINANCE', field: 'derivatives' };
+    okVal(await upsertTaxonomyField(db, existing));
     okVal(await upsertTaxonomyField(db, { domain: 'Physics', field: 'Optics' }));
     const GLOS_EMPTY_TAGS: P['generate-glossary'] = { ...GLOS, suggestedTags: [] };
     const srv = await startServer((b) => {
@@ -206,9 +207,10 @@ describe('card-service images and AI generation helpers (DW-2, NEW-2, DW-1, GLOS
     const g3 = okVal(await CS.generateGlossary(db, { term: 'convexity' }, o));
     const g3Empty = okVal(await CS.generateGlossary(db, { term: 'untagged term' }, o));
     const g4 = okVal(await CS.generateReadyVersion(db, { text: '保持冷静' }, o));
-    expect([g1, g2, g3, g3Empty, g4]).toStrictEqual([EXP, DW, GLOS, GLOS_EMPTY_TAGS, RV]);
+    expect(g3).toStrictEqual({ ...GLOS, suggestedTags: [existing] });
+    expect([g1, g2, g3Empty, g4]).toStrictEqual([EXP, DW, GLOS_EMPTY_TAGS, RV]);
     const glosReq = srv.reqs.find((r) => r.includes('convexity')) ?? '';
-    expect([glosReq.includes('Finance: Derivatives'), glosReq.includes('Physics: Optics')]).toEqual(
+    expect([glosReq.includes('FINANCE: derivatives'), glosReq.includes('Physics: Optics')]).toEqual(
       [true, true],
     );
   });

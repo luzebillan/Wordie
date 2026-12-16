@@ -19,7 +19,9 @@ export const PROMPT_RESPONSE_SCHEMAS = {
     termEn: s,
     defCn: s,
     defEn: s,
-    suggestedTags: z.array(z.object({ domain: s, field: s })),
+    suggestedTags: z.array(
+      z.object({ domain: z.string().trim().min(1), field: z.string().trim().min(1) }),
+    ),
   }),
   'generate-ready-version': z.object({
     sourceZh: s,
