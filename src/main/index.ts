@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BrowserWindow, app, ipcMain, protocol } from 'electron';
+import { BrowserWindow, app, ipcMain, protocol, screen } from 'electron';
 import type { UpdaterEvent } from '../shared/contracts/ipc';
 import { createLogger } from '../shared/logger/index';
 import { inspectDatabaseFile, openDatabase, type DbHandle } from './boundary/db/connection';
@@ -19,6 +19,13 @@ import {
   LOCAL_ASSET_SCHEME,
   createLocalAssetResponse,
 } from './boundary/fs-archive/local-asset-protocol';
+import {
+  MIN_WINDOW_HEIGHT,
+  MIN_WINDOW_WIDTH,
+  WINDOW_STATE_FILENAME,
+  attachWindowStatePersistence,
+  loadWindowState,
+} from './boundary/fs-archive/window-state';
 import { handleUpdaterControl } from './boundary/updater';
 import { getSettings } from './services/settings-service';
 import { seedDefaultTaxonomyIfNeeded } from './services/taxonomy-service';
@@ -102,12 +109,18 @@ function createWindowControl(): WindowControlTarget {
 }
 
 async function createMainWindow(startupMode?: 'upgrade-v2'): Promise<BrowserWindow> {
+  const windowStatePath = join(app.getPath('userData'), WINDOW_STATE_FILENAME);
+  const workAreas = screen.getAllDisplays().map((d) => d.workArea);
+  const savedState = loadWindowState(windowStatePath, workAreas);
   const win = new BrowserWindow({
     frame: false,
-    width: 1200,
-    height: 800,
-    minWidth: 960,
-    minHeight: 640,
+    ...(savedState.x !== undefined && savedState.y !== undefined
+      ? { x: savedState.x, y: savedState.y }
+      : {}),
+    width: savedState.width,
+    height: savedState.height,
+    minWidth: MIN_WINDOW_WIDTH,
+    minHeight: MIN_WINDOW_HEIGHT,
     webPreferences: {
       preload: preloadPath,
       contextIsolation: true,
@@ -116,6 +129,10 @@ async function createMainWindow(startupMode?: 'upgrade-v2'): Promise<BrowserWind
     },
   });
   mainWindow = win;
+  const detachWindowState = attachWindowStatePersistence(win, windowStatePath);
+  if (savedState.isMaximized) {
+    win.maximize();
+  }
   win.on('maximize', () => {
     sendWindowEvent(PUSH_CHANNELS.windowMaximized, { isMaximized: true });
   });
@@ -123,6 +140,7 @@ async function createMainWindow(startupMode?: 'upgrade-v2'): Promise<BrowserWind
     sendWindowEvent(PUSH_CHANNELS.windowMaximized, { isMaximized: false });
   });
   win.on('closed', () => {
+    detachWindowState();
     if (mainWindow === win) mainWindow = null;
   });
 

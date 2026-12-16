@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Persisted main window size, position, and maximized state in `userData/window-state.json` (`src/main/boundary/fs-archive/window-state.ts`), clamping restored dimensions to minimum bounds and recentering automatically when saved coordinates fall outside current displays.
+
 ## [3.1.3] - 2026-12-15
 
 ### Fixed

@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- 新增主窗口大小、位置与最大化状态持久化（`userData/window-state.json`、`src/main/boundary/fs-archive/window-state.ts`）：启动时自动恢复上次窗口尺寸与状态，钳制最小宽高，并在外接显示器移除导致坐标越界时自动居中回退。
+
 ## [3.1.3] - 2026-12-15
 
 ### Fixed
