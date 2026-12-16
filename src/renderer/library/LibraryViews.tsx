@@ -1,8 +1,9 @@
-import { Edit3, Eye, Play, RotateCcw, Trash2 } from 'lucide-react';
-import type { ReactElement } from 'react';
+import { Edit3, Eye, Loader2, Play, RotateCcw, Trash2 } from 'lucide-react';
+import { memo, useEffect, useState, type ReactElement } from 'react';
 import type { CardEntity, SrsState } from '../../shared/contracts/cards';
 import { TaxonomyTagBadge, taxonomyTagKey } from '../components/TaxonomyTagBadge';
 import { CARD_KIND_LABELS, SRS_STATE_LABELS, summarizeCardSecondary } from './libraryFilters';
+import { useVirtualRows } from './useVirtualRows';
 
 export type LibraryLayout = 'grid' | 'table';
 type CardHandlers = Readonly<{
@@ -18,11 +19,16 @@ type LibraryViewProps = CardHandlers &
   Readonly<{
     cards: readonly CardEntity[];
     selectedIds: ReadonlySet<number>;
-    allVisibleSelected: boolean;
-    onToggleSelectAll: () => void;
+    hasMore: boolean;
+    loadingMore: boolean;
+    onLoadMore: () => void;
   }>;
 
 const TABLE_COLS = ['Expression', 'Details', 'Kind', 'Stage', 'Counters', 'Actions'] as const;
+const GRID_ROW_ESTIMATE = 248;
+const GRID_ROW_GAP = 20;
+const TABLE_ROW_ESTIMATE = 68;
+
 const KIND_BADGE =
   'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 whitespace-nowrap';
 const STAGE_BADGE: Readonly<Record<SrsState, string>> = {
@@ -50,6 +56,22 @@ const ICONS = {
   'Reset SRS': <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />,
   Delete: <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />,
 } as const;
+
+const getGridColumns = (width: number): number => (width >= 1280 ? 3 : width >= 768 ? 2 : 1);
+
+function useGridColumns(): number {
+  const [cols, setCols] = useState(() => getGridColumns(window.innerWidth));
+  useEffect(() => {
+    const onResize = (): void => {
+      setCols(getGridColumns(window.innerWidth));
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+    };
+  }, []);
+  return cols;
+}
 
 function CardSelectBox(
   p: Readonly<{ card: CardEntity; checked: boolean; onToggle: (id: number) => void }>,
@@ -115,57 +137,124 @@ function CardTags({ card }: Readonly<{ card: CardEntity }>): ReactElement | null
   );
 }
 
-export function LibraryGridView(p: LibraryViewProps): ReactElement {
-  const { cards, selectedIds, onToggleSelect, ...actions } = p;
+function LoadMoreIndicator({
+  loadingMore,
+}: Readonly<{ loadingMore: boolean }>): ReactElement | null {
+  if (!loadingMore) return null;
   return (
-    <div
-      className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"
-      data-testid="library-grid"
+    <p
+      className="flex items-center justify-center gap-2 py-4 text-xs text-gray-500 dark:text-gray-400 m-0"
+      role="status"
     >
-      {cards.map((card) => {
-        const sel = selectedIds.has(card.id);
-        const border = sel
-          ? 'border-purple-500 ring-1 ring-purple-500/20 shadow-md'
-          : 'border-gray-200 dark:border-gray-800 shadow-2xs';
-        return (
-          <article
+      <Loader2
+        className="w-3.5 h-3.5 animate-spin text-purple-600 dark:text-purple-400"
+        aria-hidden="true"
+      />
+      Loading more cards...
+    </p>
+  );
+}
+
+const LibraryGridCard = memo(function LibraryGridCard(
+  p: CardHandlers & Readonly<{ card: CardEntity; selected: boolean }>,
+): ReactElement {
+  const { card, selected, onToggleSelect, ...actions } = p;
+  const border = selected
+    ? 'border-purple-500 ring-1 ring-purple-500/20 shadow-md'
+    : 'border-gray-200 dark:border-gray-800 shadow-2xs';
+  return (
+    <article
+      className={`group rounded-2xl bg-white dark:bg-[#1f2028] border ${border} hover:border-purple-300 dark:hover:border-purple-700 hover:shadow-md transition-all p-5 flex flex-col gap-3`}
+      data-testid={`library-card-${String(card.id)}`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <label className="flex items-center gap-2 cursor-pointer min-w-0">
+          <CardSelectBox card={card} checked={selected} onToggle={onToggleSelect} />
+          <span className={KIND_BADGE}>{CARD_KIND_LABELS[card.kind]}</span>
+        </label>
+        <span className={`${STAGE_PILL} ${STAGE_BADGE[card.state]}`}>
+          {SRS_STATE_LABELS[card.state]}
+        </span>
+      </div>
+      <h2 className="text-base font-bold text-gray-900 dark:text-gray-100 line-clamp-2 break-words leading-snug m-0">
+        {card.expression}
+      </h2>
+      <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-3 break-words leading-relaxed flex-1 m-0">
+        {summarizeCardSecondary(card)}
+      </p>
+      <CardTags card={card} />
+      <div className="pt-3 mt-auto border-t border-gray-100 dark:border-gray-800 flex flex-col gap-2.5">
+        <p className="text-xs font-medium text-gray-400 dark:text-gray-500 m-0">
+          Enc: {card.encounterCount} · Use: {card.useCount} · Rev: {card.manualReviewCount}
+        </p>
+        <CardActions card={card} {...actions} />
+      </div>
+    </article>
+  );
+});
+
+export function LibraryGridView(p: LibraryViewProps): ReactElement {
+  const { cards, selectedIds, hasMore, loadingMore, onLoadMore, ...handlers } = p;
+  const cols = useGridColumns();
+  const rowCount = Math.ceil(cards.length / cols);
+  const v = useVirtualRows({
+    rowCount,
+    estimateRowHeight: GRID_ROW_ESTIMATE,
+    rowGap: GRID_ROW_GAP,
+    hasMore,
+    loadingMore,
+    onLoadMore,
+  });
+  const rows: ReactElement[] = [];
+  for (let r = v.startIndex; r < v.endIndex; r += 1) {
+    const slice = cards.slice(r * cols, (r + 1) * cols);
+    rows.push(
+      <div
+        key={slice[0]?.id ?? r}
+        ref={(el) => {
+          v.measureRow(r, el);
+        }}
+        className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"
+      >
+        {slice.map((card) => (
+          <LibraryGridCard
             key={card.id}
-            className={`group rounded-2xl bg-white dark:bg-[#1f2028] border ${border} hover:border-purple-300 dark:hover:border-purple-700 hover:shadow-md transition-all p-5 flex flex-col gap-3`}
-            data-testid={`library-card-${String(card.id)}`}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <label className="flex items-center gap-2 cursor-pointer min-w-0">
-                <CardSelectBox card={card} checked={sel} onToggle={onToggleSelect} />
-                <span className={KIND_BADGE}>{CARD_KIND_LABELS[card.kind]}</span>
-              </label>
-              <span className={`${STAGE_PILL} ${STAGE_BADGE[card.state]}`}>
-                {SRS_STATE_LABELS[card.state]}
-              </span>
-            </div>
-            <h2 className="text-base font-bold text-gray-900 dark:text-gray-100 line-clamp-2 break-words leading-snug m-0">
-              {card.expression}
-            </h2>
-            <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-3 break-words leading-relaxed flex-1 m-0">
-              {summarizeCardSecondary(card)}
-            </p>
-            <CardTags card={card} />
-            <div className="pt-3 mt-auto border-t border-gray-100 dark:border-gray-800 flex flex-col gap-2.5">
-              <p className="text-xs font-medium text-gray-400 dark:text-gray-500 m-0">
-                Enc: {card.encounterCount} · Use: {card.useCount} · Rev: {card.manualReviewCount}
-              </p>
-              <CardActions card={card} {...actions} />
-            </div>
-          </article>
-        );
-      })}
+            card={card}
+            selected={selectedIds.has(card.id)}
+            {...handlers}
+          />
+        ))}
+      </div>,
+    );
+  }
+  return (
+    <div ref={v.containerRef} data-testid="library-grid">
+      <div
+        className="flex flex-col gap-5"
+        style={{ paddingTop: v.topSpacer, paddingBottom: v.bottomSpacer }}
+      >
+        {rows}
+      </div>
+      <LoadMoreIndicator loadingMore={loadingMore} />
     </div>
   );
 }
 
-function LibraryTableRow(p: CardHandlers & Readonly<{ card: CardEntity; selected: boolean }>) {
-  const { card, selected, onToggleSelect, ...actions } = p;
+const LibraryTableRow = memo(function LibraryTableRow(
+  p: CardHandlers &
+    Readonly<{
+      card: CardEntity;
+      selected: boolean;
+      rowIndex: number;
+      onMeasure: (index: number, el: HTMLElement | null) => void;
+    }>,
+): ReactElement {
+  const { card, selected, rowIndex, onMeasure, onToggleSelect, ...actions } = p;
   return (
     <tr
+      ref={(el) => {
+        onMeasure(rowIndex, el);
+      }}
       data-testid={`library-row-${String(card.id)}`}
       className={`hover:bg-gray-50 dark:hover:bg-gray-800/30 transition-colors ${selected ? 'bg-purple-50/50 dark:bg-purple-900/15' : ''}`}
     >
@@ -199,12 +288,23 @@ function LibraryTableRow(p: CardHandlers & Readonly<{ card: CardEntity; selected
       </td>
     </tr>
   );
-}
+});
 
 export function LibraryTableView(p: LibraryViewProps): ReactElement {
-  const { cards, selectedIds, allVisibleSelected, onToggleSelectAll, ...handlers } = p;
+  const { cards, selectedIds, hasMore, loadingMore, onLoadMore, ...handlers } = p;
+  const v = useVirtualRows({
+    rowCount: cards.length,
+    estimateRowHeight: TABLE_ROW_ESTIMATE,
+    hasMore,
+    loadingMore,
+    onLoadMore,
+  });
+  const visible = cards.slice(v.startIndex, v.endIndex);
   return (
-    <div className="bg-white dark:bg-[#1f2028] border border-gray-200 dark:border-gray-800 rounded-2xl overflow-hidden shadow-2xs">
+    <div
+      ref={v.containerRef}
+      className="bg-white dark:bg-[#1f2028] border border-gray-200 dark:border-gray-800 rounded-2xl overflow-hidden shadow-2xs"
+    >
       <div className="overflow-x-auto">
         <table
           className="w-full text-left border-collapse min-w-[780px]"
@@ -213,15 +313,7 @@ export function LibraryTableView(p: LibraryViewProps): ReactElement {
         >
           <thead className="sticky top-0 z-10 bg-gray-50/95 dark:bg-[#1a1b23]/95 border-b border-gray-200 dark:border-gray-800 text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
             <tr>
-              <th className="px-4 py-3 w-11">
-                <input
-                  type="checkbox"
-                  aria-label="Select all visible cards"
-                  checked={allVisibleSelected}
-                  onChange={onToggleSelectAll}
-                  className={CHECKBOX_CLS}
-                />
-              </th>
+              <th className="px-4 py-3 w-11" aria-label="Select" />
               {TABLE_COLS.map((col) => (
                 <th key={col} className="px-4 py-3 font-semibold">
                   {col}
@@ -230,17 +322,30 @@ export function LibraryTableView(p: LibraryViewProps): ReactElement {
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 dark:divide-gray-800/60 text-sm">
-            {cards.map((card) => (
+            {v.topSpacer > 0 ? (
+              <tr aria-hidden="true">
+                <td colSpan={7} style={{ height: v.topSpacer, padding: 0, border: 0 }} />
+              </tr>
+            ) : null}
+            {visible.map((card, idx) => (
               <LibraryTableRow
                 key={card.id}
                 card={card}
                 selected={selectedIds.has(card.id)}
+                rowIndex={v.startIndex + idx}
+                onMeasure={v.measureRow}
                 {...handlers}
               />
             ))}
+            {v.bottomSpacer > 0 ? (
+              <tr aria-hidden="true">
+                <td colSpan={7} style={{ height: v.bottomSpacer, padding: 0, border: 0 }} />
+              </tr>
+            ) : null}
           </tbody>
         </table>
       </div>
+      <LoadMoreIndicator loadingMore={loadingMore} />
     </div>
   );
 }

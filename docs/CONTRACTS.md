@@ -180,6 +180,7 @@ Every `ipcRenderer.invoke` channel returns `Promise<Result<Res, DomainError>>` (
 | Channel | Request (`Req`) | Response (`Res` inside `Result<Res>`) | Spec / Feature IDs |
 |---|---|---|---|
 | `get-cards` | `{ kind?: CardKind; state?: SrsState; tag?: TaxonomyTag }` | `readonly CardEntity[]` | `LIB-1..2`, `F-001..002`, `F-008` |
+| `query-library-cards` | `LibraryQueryInput` (`query`, `dueOnly`, `kind`, `state`, `domain`, `field`, `style`, `syntacticCategory`, `withImageOnly`, `sort`, `offset`, `limit`) | `{ items: readonly CardEntity[]; totalFiltered: number; hasMore: boolean; stageCounts: Record<SrsState, number> }` | `LIB-1..2`, `SRCH-2` |
 | `get-card` | `{ id: number }` | `CardEntity` | `LIB-4`, `REV-1`, `F-006`, `F-019` |
 | `create-card` | `CreateCardInput` | `CardEntity` | `BANK-1..3`, `NEW-1..2`, `F-030..035` |
 | `update-card` | `UpdateCardInput` | `CardEntity` | `LIB-5`, `REV-4`, `F-007`, `F-017` |

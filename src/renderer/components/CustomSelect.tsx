@@ -18,6 +18,8 @@ export type SelectOption = Readonly<{ value: string; label: string }>;
 export type CustomSelectProps = Readonly<{
   id?: string;
   ariaLabel?: string;
+  title?: string;
+  iconOnly?: boolean;
   value: string;
   options: readonly SelectOption[];
   placeholder?: string;
@@ -236,9 +238,36 @@ function useSelectMenu(
   };
 }
 
+function SelectTriggerContent(
+  p: Readonly<{
+    iconOnly: boolean;
+    leadingIcon?: ReactNode;
+    displayLabel: string;
+    hasCurrent: boolean;
+    open: boolean;
+  }>,
+): ReactElement {
+  if (p.iconOnly) return <>{p.leadingIcon ?? null}</>;
+  return (
+    <>
+      <span className="inline-flex items-center gap-2 min-w-0">
+        {p.leadingIcon ?? null}
+        <span className={`truncate ${!p.hasCurrent ? 'text-gray-400 dark:text-gray-500' : ''}`}>
+          {p.displayLabel}
+        </span>
+      </span>
+      <ChevronDown
+        className={`w-3.5 h-3.5 text-gray-400 shrink-0 transition-transform duration-150 ${p.open ? 'rotate-180 text-gray-600 dark:text-gray-200' : ''}`}
+        aria-hidden="true"
+      />
+    </>
+  );
+}
+
 export function CustomSelect(p: CustomSelectProps): ReactElement {
   const listId = useId();
   const disabled = p.disabled === true;
+  const iconOnly = p.iconOnly === true;
   const m = useSelectMenu(p.options, p.value, disabled, p.onChange);
   const current = p.options.find((o) => o.value === p.value);
   const displayLabel = current?.label ?? p.placeholder ?? p.value;
@@ -255,22 +284,18 @@ export function CustomSelect(p: CustomSelectProps): ReactElement {
         aria-expanded={m.open}
         aria-controls={listId}
         aria-label={p.ariaLabel}
+        title={p.title ?? (iconOnly ? displayLabel : undefined)}
         disabled={disabled}
         onClick={m.toggle}
         onKeyDown={m.onKeyDown}
         className={triggerCls}
       >
-        <span className="inline-flex items-center gap-2 min-w-0">
-          {p.leadingIcon ?? null}
-          <span
-            className={`truncate ${current === undefined ? 'text-gray-400 dark:text-gray-500' : ''}`}
-          >
-            {displayLabel}
-          </span>
-        </span>
-        <ChevronDown
-          className={`w-3.5 h-3.5 text-gray-400 shrink-0 transition-transform duration-150 ${m.open ? 'rotate-180 text-gray-600 dark:text-gray-200' : ''}`}
-          aria-hidden="true"
+        <SelectTriggerContent
+          iconOnly={iconOnly}
+          leadingIcon={p.leadingIcon}
+          displayLabel={displayLabel}
+          hasCurrent={current !== undefined}
+          open={m.open}
         />
       </button>
       {m.open ? (

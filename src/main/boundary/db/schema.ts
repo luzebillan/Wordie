@@ -34,4 +34,5 @@ export interface DatabaseSchema {
 }
 
 export type CardRow = Selectable<CardsTable>;
+export type CardMetaRow = Omit<CardRow, 'embedding_blob'>;
 export type ReviewLogRow = Selectable<ReviewLogsTable>;

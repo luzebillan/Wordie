@@ -5,21 +5,35 @@ import {
   rankByCosine,
   type ParsedSearchQuery,
 } from '../../domain/search';
-import type { CardEntity, CardKind } from '../../shared/contracts/cards';
+import type {
+  CardEntity,
+  CardKind,
+  LibraryQueryInput,
+  LibraryQueryResult,
+} from '../../shared/contracts/cards';
 import { err, ok, type DegradedReason, type Result } from '../../shared/contracts/result';
 import type { DbHandle } from '../boundary/db/connection';
 import {
   getRandomCards as getRandomCardsRepo,
   listCardEmbeddings,
   listCards,
+  queryLibraryPage,
   searchCardsFts,
   type CardFilter,
+  type LibraryPageRepoParams,
 } from '../boundary/db/repos/cards-repo';
 import { getSetting } from '../boundary/db/repos/settings-repo';
 import { embedTextOrDegrade, type EmbedderOptions } from '../boundary/embedder';
 
 export const DEFAULT_SIMILAR_LIMIT = 10;
 export const DEFAULT_SEMANTIC_MATCH_DISTANCE = 1.4;
+const DEFAULT_LIBRARY_PAGE_SIZE = 60;
+const EMPTY_LIBRARY_PAGE: LibraryQueryResult = {
+  items: [],
+  totalFiltered: 0,
+  hasMore: false,
+  stageCounts: { 0: 0, 1: 0, 2: 0, 3: 0 },
+};
 
 export type SearchCardsInput = Readonly<{ query: string; limit?: number }>;
 export type FindSimilarCardsInput = Readonly<{ text: string; limit?: number; excludeId?: number }>;
@@ -171,4 +185,68 @@ export async function getRandomCards(
     return validationError('limit', 'limit must be a positive integer');
   }
   return getRandomCardsRepo(db, input.limit, input.kind);
+}
+
+const isNonNegInt = (value: number): boolean => Number.isInteger(value) && value >= 0;
+
+function pickLibrarySubFilters(input: LibraryQueryInput): Partial<LibraryPageRepoParams> {
+  return {
+    ...(input.state !== undefined ? { state: input.state } : {}),
+    ...(input.domain !== undefined ? { domain: input.domain } : {}),
+    ...(input.field !== undefined ? { field: input.field } : {}),
+    ...(input.style !== undefined ? { style: input.style } : {}),
+    ...(input.syntacticCategory !== undefined
+      ? { syntacticCategory: input.syntacticCategory }
+      : {}),
+    ...(input.withImageOnly === true ? { withImageOnly: true } : {}),
+  };
+}
+
+function pickParsedQueryFilters(
+  parsed: ParsedSearchQuery,
+  dueBeforeIso: string | undefined,
+): Partial<LibraryPageRepoParams> {
+  return {
+    ...(parsed.state !== undefined ? { queryState: parsed.state } : {}),
+    ...(dueBeforeIso !== undefined ? { dueBeforeIso } : {}),
+    ...(parsed.tags.length > 0 ? { tagFilters: parsed.tags } : {}),
+    ...(parsed.text.length > 0 ? { ftsText: parsed.text } : {}),
+  };
+}
+
+function buildLibraryRepoParams(
+  input: LibraryQueryInput,
+  parsed: ParsedSearchQuery,
+  nowIso?: string,
+): LibraryPageRepoParams | null {
+  if (input.kind !== undefined && parsed.kind !== undefined && input.kind !== parsed.kind) {
+    return null;
+  }
+  const kind = input.kind ?? parsed.kind;
+  const dueBeforeIso =
+    input.dueOnly === true || parsed.isDue ? (nowIso ?? new Date().toISOString()) : undefined;
+  return {
+    ...pickLibrarySubFilters(input),
+    ...pickParsedQueryFilters(parsed, dueBeforeIso),
+    ...(kind !== undefined ? { kind } : {}),
+    sort: input.sort ?? 'newest',
+    offset: input.offset ?? 0,
+    limit: input.limit ?? DEFAULT_LIBRARY_PAGE_SIZE,
+  };
+}
+
+export async function queryLibraryCards(
+  db: DbHandle,
+  input: LibraryQueryInput = {},
+  options?: SearchServiceOptions,
+): Promise<Result<LibraryQueryResult>> {
+  const limitCheck = validateOptPosInt(input.limit, 'limit');
+  if (!limitCheck.ok) return limitCheck;
+  if (input.offset !== undefined && !isNonNegInt(input.offset)) {
+    return validationError('offset', 'offset must be a non-negative integer');
+  }
+  const parsed = parseSearchQuery(input.query ?? '');
+  const params = buildLibraryRepoParams(input, parsed, options?.nowIso);
+  if (params === null) return ok(EMPTY_LIBRARY_PAGE);
+  return queryLibraryPage(db, params);
 }

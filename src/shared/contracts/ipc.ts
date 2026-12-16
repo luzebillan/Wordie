@@ -1,4 +1,11 @@
-import type { CardEntity, CardKind, CreateCardInput, SrsState } from './cards';
+import type {
+  CardEntity,
+  CardKind,
+  CreateCardInput,
+  LibraryQueryInput,
+  LibraryQueryResult,
+  SrsState,
+} from './cards';
 import type { TaxonomyTag, UpdateCardInput } from './cards';
 import type { DomainError } from './errors';
 import type { PromptOutputMap as P } from './prompts';
@@ -78,6 +85,7 @@ type Counter = 'encounterCount' | 'useCount' | 'manualReviewCount';
 
 export type IpcChannelMap = Readonly<{
   'get-cards': Ipc<{ kind?: CardKind; state?: SrsState; tag?: TaxonomyTag }, readonly CardEntity[]>;
+  'query-library-cards': Ipc<LibraryQueryInput, LibraryQueryResult>;
   'get-card': Ipc<{ id: number }, CardEntity>;
   'create-card': Ipc<CreateCardInput, CardEntity>;
   'update-card': Ipc<UpdateCardInput, CardEntity>;

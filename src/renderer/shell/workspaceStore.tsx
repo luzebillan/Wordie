@@ -11,10 +11,15 @@ import {
   type SetStateAction,
 } from 'react';
 import { logicalDayAt3AM } from '../../domain/srs';
-import type { CardEntity } from '../../shared/contracts/cards';
+import type { CardEntity, LibrarySort, SrsState } from '../../shared/contracts/cards';
 import type { DomainError } from '../../shared/contracts/errors';
 import type { IpcChannelMap, PracticeRewriteResponse } from '../../shared/contracts/ipc';
-import { INITIAL_LIBRARY_FILTER, type LibraryFilterState } from '../library/libraryFilters';
+import {
+  DEFAULT_LIBRARY_SORT,
+  EMPTY_STAGE_COUNTS,
+  INITIAL_LIBRARY_FILTER,
+  type LibraryFilterState,
+} from '../library/libraryFilters';
 import type { LibraryLayout } from '../library/LibraryViews';
 import type { ClozeState, HistoryItem } from '../revision/revisionModel';
 import type { DashboardView, PracticeActivity } from './types';
@@ -62,18 +67,26 @@ const INIT_PRACTICE: PracticeStoreState = {
 
 type LibraryStoreState = Readonly<{
   layout: LibraryLayout;
+  sort: LibrarySort;
   filter: LibraryFilterState;
   lastSubmittedSeq: number | null;
   cards: readonly CardEntity[];
+  totalFiltered: number;
+  hasMore: boolean;
+  stageCounts: Readonly<Record<SrsState, number>>;
   taxonomyCounts: readonly TaxItem[];
   hasLoaded: boolean;
 }>;
 
 const INIT_LIBRARY: LibraryStoreState = {
   layout: 'grid',
+  sort: DEFAULT_LIBRARY_SORT,
   filter: INITIAL_LIBRARY_FILTER,
   lastSubmittedSeq: null,
   cards: [],
+  totalFiltered: 0,
+  hasMore: false,
+  stageCounts: EMPTY_STAGE_COUNTS,
   taxonomyCounts: [],
   hasLoaded: false,
 };

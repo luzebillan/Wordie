@@ -6,6 +6,7 @@ import { renderWorkspacePage } from '../../src/renderer/shell/workspaceRouter';
 import type { CardEntity, UsefulExpressionCard } from '../../src/shared/contracts/cards';
 import type * as ipc from '../../src/shared/contracts/ipc';
 import { err, ok, type Result } from '../../src/shared/contracts/result';
+import { mockQueryLibraryCards } from './library-query-mock';
 import type { AppSettings, PromptId, ShortcutId } from '../../src/shared/contracts/settings';
 
 const SC = Object.fromEntries(
@@ -66,6 +67,14 @@ function makeRpc(st: Store): Partial<Record<ipc.IpcChannel, (p: unknown) => Resu
     'generate-revision-cloze': () => ok(CLOZE_OK),
     'get-due-cards': all,
     'get-cards': all,
+    'query-library-cards': (p) =>
+      ok(
+        mockQueryLibraryCards(
+          st.cards,
+          p as ipc.IpcChannelMap['query-library-cards']['req'],
+          '2099-01-01T00:00:00.000Z',
+        ),
+      ),
     'search-cards': all,
     'get-dashboard-stats': () => {
       const n = st.cards.length;
@@ -177,7 +186,11 @@ it('REV-1/2/6: grades Space/F/H/E, requeues Forgot, and drills from Library/Sear
   await waitId('revision-card-1');
   await drillFrom('Library', 'library-card-3', 'Drill step by step', 3, 'Due only');
   expect(pay(h, 'get-card')).toContainEqual({ id: 3 });
-  expect(pay(h, 'search-cards')).toContainEqual({ query: 'is:due' });
+  expect(
+    pay(h, 'query-library-cards').some(
+      (p) => (p as ipc.IpcChannelMap['query-library-cards']['req']).dueOnly === true,
+    ),
+  ).toBe(true);
 });
 it('REV-2/3/6: reverts via Ctrl+Z, shuffles via Ctrl+Tab, and reverses Glossary/Ready Version', async () => {
   const h = await mountRev([SEED[1], SEED[2], SEED[0]]);

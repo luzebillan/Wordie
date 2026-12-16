@@ -16,6 +16,7 @@ export type IpcRendererLike = Readonly<{
 
 const ALLOWED_CHANNEL_MAP: Readonly<Record<IpcChannel, true>> = {
   'get-cards': true,
+  'query-library-cards': true,
   'get-card': true,
   'create-card': true,
   'update-card': true,

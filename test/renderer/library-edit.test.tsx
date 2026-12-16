@@ -8,6 +8,7 @@ import { renderWorkspacePage } from '../../src/renderer/shell/workspaceRouter';
 import type { CardEntity, TaxonomyTag, UpdateCardInput } from '../../src/shared/contracts/cards';
 import type { IpcChannel, IpcChannelMap } from '../../src/shared/contracts/ipc';
 import { err, ok, type Result } from '../../src/shared/contracts/result';
+import { mockQueryLibraryCards } from './library-query-mock';
 import type { AppSettings, PromptId, ShortcutId } from '../../src/shared/contracts/settings';
 
 type Call = Readonly<{ channel: IpcChannel; payload: unknown }>;
@@ -116,6 +117,15 @@ function createHarness(opts: Opts = {}) {
       return ok({ settings, defaultPrompts: PROMPTS, defaultShortcuts: settings.customShortcuts });
     if (ch === 'get-dashboard-stats') return ok(STATS);
     if (ch === 'get-cards') return ok([...cards]);
+    if (ch === 'query-library-cards') {
+      return ok(
+        mockQueryLibraryCards(
+          cards,
+          p as IpcChannelMap['query-library-cards']['req'],
+          '2099-01-01T00:00:00.000Z',
+        ),
+      );
+    }
     if (ch === 'get-taxonomy-counts') return ok([...tax]);
     if (ch === 'upsert-taxonomy-field') {
       const tag = p as TaxonomyTag;

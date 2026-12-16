@@ -3,12 +3,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { matchesTagFilters, parseSearchQuery } from '../../src/domain/search';
 import { App } from '../../src/renderer/App';
 import type { IpcClient } from '../../src/renderer/boundary/ipc-client';
+import { computeVirtualWindow } from '../../src/renderer/library/useVirtualRows';
 import type { DashboardStats } from '../../src/renderer/shell/types';
 import { renderWorkspacePage } from '../../src/renderer/shell/workspaceRouter';
 import type { CardEntity, DailyWordCard } from '../../src/shared/contracts/cards';
 import type { IpcChannel, IpcChannelMap } from '../../src/shared/contracts/ipc';
 import { err, ok, type Result } from '../../src/shared/contracts/result';
 import type { AppSettings, PromptId, ShortcutId } from '../../src/shared/contracts/settings';
+import { mockQueryLibraryCards } from './library-query-mock';
 
 const mapEmpty = (csv: string) => Object.fromEntries(csv.split(',').map((k) => [k, '']));
 const SHORTCUTS = {
@@ -131,6 +133,10 @@ function createHarness(opts?: Opts) {
       opts?.failGetCards === true
         ? err({ code: 'DB_ERROR', action: 'get-cards', message: 'Disk offline' })
         : ok([...cards]),
+    'query-library-cards': (p) =>
+      opts?.failGetCards === true
+        ? err({ code: 'DB_ERROR', action: 'query-library-cards', message: 'Disk offline' })
+        : ok(mockQueryLibraryCards(cards, p as IpcChannelMap['query-library-cards']['req'], NOW)),
     'search-cards': (p) => {
       const req = p as IpcChannelMap['search-cards']['req'];
       return ok(searchSeed(cards, req.query, req.limit));
@@ -212,32 +218,59 @@ describe('LIB-1, LIB-2 & LIB-4: Grid/Table, filters, and CardPreviewModal', () =
       expect(screen.getByRole('button', { name: b })).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Filter by card kind'));
     fireEvent.click(screen.getByRole('option', { name: 'Glossary' }));
-    expect([hasCard(1), hasCard(3)]).toEqual([false, true]);
+    await waitFor(() => {
+      expect([hasCard(1), hasCard(3)]).toEqual([false, true]);
+    });
     expect(screen.getByRole('button', { name: 'New (0)' })).toBeTruthy();
     click('Clear Filters');
+    await waitFor(() => {
+      expect(hasCard(1)).toBe(true);
+    });
     click('Relearning (1)');
-    expect([hasCard(2), hasCard(4)]).toEqual([false, true]);
+    await waitFor(() => {
+      expect([hasCard(2), hasCard(4)]).toEqual([false, true]);
+    });
     click('Relearning (1)');
+    await waitFor(() => {
+      expect(hasCard(2)).toBe(true);
+    });
     fireEvent.click(screen.getByLabelText('Filter by domain'));
     expect(screen.queryByRole('option', { name: /Life Science/ })).toBeNull();
     fireEvent.click(screen.getByRole('option', { name: 'Finance (1)' }));
-    expect([hasCard(3), hasCard(4)]).toEqual([true, false]);
+    await waitFor(() => {
+      expect([hasCard(3), hasCard(4)]).toEqual([true, false]);
+    });
     fireEvent.click(screen.getByLabelText('Filter by field'));
     fireEvent.click(screen.getByRole('option', { name: 'Markets (1)' }));
-    expect([hasCard(3), hasCard(4)]).toEqual([true, false]);
+    await waitFor(() => {
+      expect([hasCard(3), hasCard(4)]).toEqual([true, false]);
+    });
     click('Clear Filters');
+    await waitFor(() => {
+      expect(hasCard(1)).toBe(true);
+    });
     fireEvent.click(screen.getByLabelText('Filter by card kind'));
     fireEvent.click(screen.getByRole('option', { name: 'Useful Expressions' }));
     expect(screen.queryByLabelText('Filter by domain')).toBeNull();
     fireEvent.click(screen.getByLabelText('Filter by style'));
     fireEvent.click(screen.getByRole('option', { name: 'Formal' }));
-    expect(hasCard(1)).toBe(false);
+    await waitFor(() => {
+      expect(hasCard(1)).toBe(false);
+    });
     click('Clear Filters');
+    await waitFor(() => {
+      expect(hasCard(2)).toBe(true);
+    });
     fireEvent.click(screen.getByLabelText('Filter by card kind'));
     fireEvent.click(screen.getByRole('option', { name: 'Daily Words' }));
     click('With image');
-    expect(hasCard(2)).toBe(false);
+    await waitFor(() => {
+      expect(hasCard(2)).toBe(false);
+    });
     click('Clear Filters');
+    await waitFor(() => {
+      expect(hasCard(1)).toBe(true);
+    });
     click('Due only');
     expect(screen.getByRole('button', { name: 'Due only' }).getAttribute('aria-pressed')).toBe(
       'true',
@@ -282,7 +315,10 @@ describe('LIB-3 & ConfirmDialog: Row/batch delete, SRS reset, and load errors', 
     btnIn(bar, 'Reset Selected SRS');
     await expectStage('New (3)');
     expect(h.calls).toContainEqual({ channel: 'reset-cards-progress', payload: { ids: [2, 4] } });
-    click('Select Visible');
+    expect(screen.queryByRole('button', { name: 'Select Visible' })).toBeNull();
+    fireEvent.click(screen.getByLabelText('Select brisk / crisp'));
+    fireEvent.click(screen.getByLabelText('Select liquidity trap'));
+    fireEvent.click(screen.getByLabelText('Select step by step'));
     click('Delete Selected');
     expect(getAlert().textContent).toContain('Delete 3 cards?');
     btnIn(getAlert(), 'Cancel');
@@ -297,5 +333,27 @@ describe('LIB-3 & ConfirmDialog: Row/batch delete, SRS reset, and load errors', 
     await openLibrary({ failGetCards: true });
     const alerts = await screen.findAllByRole('alert');
     expect(alerts.some((el) => el.textContent.includes('[DB_ERROR] Disk offline'))).toBe(true);
+  });
+
+  it('defaults to newest first, supports icon sort dropdown, and virtualizes large row counts', async () => {
+    await openLibrary();
+    const cardIds = () =>
+      screen
+        .getAllByTestId(/^library-card-/)
+        .map((el) => Number(el.getAttribute('data-testid')?.replace('library-card-', '')));
+    expect(cardIds()).toEqual([4, 3, 2, 1]);
+    fireEvent.click(screen.getByLabelText('Sort cards'));
+    fireEvent.click(screen.getByRole('option', { name: 'Oldest first' }));
+    await waitFor(() => {
+      expect(cardIds()).toEqual([1, 2, 3, 4]);
+    });
+    const win = computeVirtualWindow(2500, new Map(), 268, 4, {
+      scrollTop: 53600,
+      viewportHeight: 800,
+      listOffset: 0,
+    });
+    expect(win.endIndex - win.startIndex).toBeLessThan(20);
+    expect(win.topSpacer).toBeGreaterThan(0);
+    expect(win.bottomSpacer).toBeGreaterThan(0);
   });
 });

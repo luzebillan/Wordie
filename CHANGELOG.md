@@ -11,11 +11,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Added a collapsible **Inspect Pipeline** diagnostic panel (`PipelineInspector`) and one-click **Copy JSON** export in Practice → Rewrite: traces all four stages of each Rewrite run (Pass A LLM metadata and kept vs. span-mismatched intents, Useful Expressions count, per-query top-5 matches, final candidate pool with cosine scores and channels, raw Pass B LLM edits, and per-edit validator lemma verdicts), plus an inline **Why Not Card X?** single-card probe (`probe-rewrite-card` IPC channel) to check a Useful Expression's rank, closest query, synonym/overlap status, and funnel fate.
+- Added a compact icon-triggered **Sort** dropdown in the Library header (`Newest first` default, `Oldest first`, `Expression (A–Z)`, `Due soonest`) backed by SQLite-level sorting.
 - Persisted main window size, position, and maximized state in `userData/window-state.json` (`src/main/boundary/fs-archive/window-state.ts`), clamping restored dimensions to minimum bounds and recentering automatically when saved coordinates fall outside current displays.
 
 ### Changed
 
 - Rewrite now selects only Useful Expressions. The primary candidate limit increased from 30 to 100. The fallback still selects up to 20. With no Useful Expressions, Rewrite keeps grammar corrections and skips vocabulary polishing.
+- Rebuilt Library loading and rendering for large collections (2,000+ cards): added the `query-library-cards` paginated IPC channel pushing all filters, FTS/operator search, sorting, and `GROUP BY state` stage counts into SQLite; excluded `embedding_blob` from non-vector card queries in `cards-repo.ts`; added virtualized infinite-scroll rendering (`useVirtualRows`) with memoized Grid cards and Table rows; and removed the `Select Visible` bulk-select-all control.
 - Upgraded Practice → Rewrite candidate retrieval and polishing (`rewrite-pass-a.txt`, `rewrite-pass-b.txt`, `src/domain/rewrite/trace.ts`): Pass A now extracts de-contextualized dictionary-style intent glosses (stripping draft topic nouns into generic placeholders so domain-agnostic idioms are not drowned out by concrete nouns); candidate selection allocates slots via per-intent round-robin with strict phrase-coverage synonym matching (`>= 60%` card lemma coverage and `>= 50%` synonym coverage, eliminating single-word collisions such as `harm → self-harm` and `effect → Base Effect`); and Pass B encourages natural idiomatic and register upgrades while retaining surface-word collision and factual fidelity guards.
 
 ### Fixed

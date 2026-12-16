@@ -110,6 +110,48 @@ describe('search-service searchCards', () => {
   });
 });
 
+describe('search-service queryLibraryCards', () => {
+  it('supports default newest sort, alternate sorts, pagination, and SQL stageCounts', async () => {
+    const db = openMem();
+    await seedBank(db);
+    const opts: S.SearchServiceOptions = { nowIso: T_N };
+    const p1 = okVal(await S.queryLibraryCards(db, { limit: 2, offset: 0 }, opts));
+    expect(p1.items.map((c) => c.id)).toStrictEqual([4, 1]);
+    expect([p1.totalFiltered, p1.hasMore]).toStrictEqual([4, true]);
+    expect(p1.stageCounts).toStrictEqual({ 0: 1, 1: 1, 2: 2, 3: 0 });
+    const p2 = okVal(await S.queryLibraryCards(db, { limit: 2, offset: 2 }, opts));
+    expect(p2.items.map((c) => c.id)).toStrictEqual([3, 2]);
+    expect(p2.hasMore).toBe(false);
+    const oldest = okVal(await S.queryLibraryCards(db, { sort: 'oldest' }, opts));
+    expect(oldest.items.map((c) => c.id)).toStrictEqual([2, 3, 1, 4]);
+    const alpha = okVal(await S.queryLibraryCards(db, { sort: 'expression_asc' }, opts));
+    expect(alpha.items.map((c) => c.id)).toStrictEqual([1, 4, 3, 2]);
+    const due = okVal(await S.queryLibraryCards(db, { sort: 'due_soonest' }, opts));
+    expect(due.items.map((c) => c.id)).toStrictEqual([3, 2, 4, 1]);
+    const stateOnly = okVal(await S.queryLibraryCards(db, { state: 2 }, opts));
+    expect(stateOnly.items.map((c) => c.id)).toStrictEqual([1, 3]);
+    expect(stateOnly.totalFiltered).toBe(2);
+    expect(stateOnly.stageCounts).toStrictEqual({ 0: 1, 1: 1, 2: 2, 3: 0 });
+    const tax = okVal(
+      await S.queryLibraryCards(db, { domain: 'Optics', field: 'Lasers', dueOnly: true }, opts),
+    );
+    expect(tax.items.map((c) => c.id)).toStrictEqual([2]);
+    const style = okVal(await S.queryLibraryCards(db, { style: 'Informal' }, opts));
+    expect(style.items.map((c) => c.id)).toStrictEqual([1]);
+    const conflict = okVal(
+      await S.queryLibraryCards(db, { kind: 'glossary', query: 'type:daily' }, opts),
+    );
+    expect(conflict).toStrictEqual({
+      items: [],
+      totalFiltered: 0,
+      hasMore: false,
+      stageCounts: { 0: 0, 1: 0, 2: 0, 3: 0 },
+    });
+    expect(errCode(await S.queryLibraryCards(db, { limit: 0 }, opts))).toBe('VALIDATION_ERROR');
+    expect(errCode(await S.queryLibraryCards(db, { offset: -1 }, opts))).toBe('VALIDATION_ERROR');
+  });
+});
+
 describe('search-service findSimilarCards validation and deterministic ranking', () => {
   it('validates constants, blank text, and invalid limit/excludeId inputs', async () => {
     expect([S.DEFAULT_SIMILAR_LIMIT, S.DEFAULT_SEMANTIC_MATCH_DISTANCE]).toStrictEqual([10, 1.4]);

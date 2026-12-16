@@ -4,7 +4,7 @@ import type { CardBase, CardEntity, TaxonomyTag } from '../../../shared/contract
 import type { ReviewRating } from '../../../shared/contracts/ipc';
 import { err, ok, type Result } from '../../../shared/contracts/result';
 import { createLogger } from '../../../shared/logger';
-import type { CardRow, ReviewLogRow } from './schema';
+import type { CardMetaRow, ReviewLogRow } from './schema';
 
 const logger = createLogger('boundary/db/mappers');
 const STYLES = ['General', 'Formal', 'Informal'] as const;
@@ -177,7 +177,7 @@ export const serializeCardPayload = (d: NormalizedCardDraft): string => {
 };
 
 export const mapCardRowToEntity = (
-  row: CardRow,
+  row: CardMetaRow,
   tags: readonly TaxonomyTag[] = [],
 ): Result<CardEntity> => {
   const meta = cardRowMetaSchema.safeParse(row);

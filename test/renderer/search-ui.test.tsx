@@ -9,6 +9,7 @@ import type { CardEntity } from '../../src/shared/contracts/cards';
 import type { IpcChannel, IpcChannelMap } from '../../src/shared/contracts/ipc';
 import { err, ok, type DegradedReason, type Result } from '../../src/shared/contracts/result';
 import type { AppSettings, PromptId, ShortcutId } from '../../src/shared/contracts/settings';
+import { mockQueryLibraryCards } from './library-query-mock';
 
 const SHORTCUTS = {
   ...Object.fromEntries(
@@ -115,6 +116,18 @@ function createHarness(opts?: Opts) {
   const rpc: Partial<Record<IpcChannel, (p: unknown) => Result<unknown>>> = {
     'get-dashboard-stats': () => ok(makeStats(cards)),
     'get-cards': () => ok([...cards]),
+    'query-library-cards': (p) => {
+      const req = p as IpcChannelMap['query-library-cards']['req'];
+      const hasSearch = (req.query ?? '').trim() !== '' || req.dueOnly === true;
+      if (opts?.failSearch === true && hasSearch) {
+        return err({
+          code: 'DB_ERROR',
+          action: 'query-library-cards',
+          message: 'FTS index offline',
+        });
+      }
+      return ok(mockQueryLibraryCards(cards, req, NOW), hasSearch ? opts?.degraded : undefined);
+    },
     'get-random-cards': () => ok(cards.slice(0, 2)),
     'find-similar-cards': () =>
       ok(cards[0] !== undefined ? [{ card: cards[0], similarity: 0.91 }] : []),
@@ -266,7 +279,8 @@ describe('SRCH-3: Library searched results preview, batch SRS reset, and confirm
       'Bond return across maturities',
     );
     fireEvent.keyDown(window, { key: 'Escape' });
-    clickBtn('Select Visible');
+    fireEvent.click(screen.getByLabelText('Select break new ground'));
+    fireEvent.click(screen.getByLabelText('Select yield curve'));
     const bar = screen.getByRole('toolbar', { name: 'Batch actions' });
     expect(bar.textContent).toContain('2 selected');
     btnIn(bar, 'Reset Selected SRS');

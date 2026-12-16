@@ -1,14 +1,16 @@
 import {
-  CheckSquare,
+  ArrowUpDown,
   Grid,
   Library as LibraryIcon,
   List,
   RotateCcw,
-  Square,
   Trash2,
   X,
 } from 'lucide-react';
 import type { ReactElement } from 'react';
+import type { LibrarySort } from '../../shared/contracts/cards';
+import { CustomSelect } from '../components/CustomSelect';
+import { DEFAULT_LIBRARY_SORT, LIBRARY_SORT_OPTIONS } from './libraryFilters';
 import type { LibraryLayout } from './LibraryViews';
 import type { useLibraryWorkspace } from './useLibraryWorkspace';
 
@@ -18,14 +20,37 @@ const LAYOUTS = [
   ['table', 'Table'],
 ] as const;
 
-const SELECT_VIS_CLS =
-  'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-gray-100 hover:bg-gray-200 dark:bg-[#1f2028] dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-800 transition-colors cursor-pointer';
+const SORT_TRIGGER_CLS =
+  'inline-flex items-center justify-center w-9 h-9 rounded-lg bg-gray-100 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-300 hover:text-purple-600 dark:hover:text-purple-400 hover:border-gray-300 dark:hover:border-gray-700 outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 shadow-2xs transition-all cursor-pointer';
 const RESET_BTN_CLS =
   'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-700 bg-amber-100 hover:bg-amber-200 dark:text-amber-300 dark:bg-amber-900/30 dark:hover:bg-amber-900/50 transition-colors cursor-pointer disabled:opacity-50';
 const DEL_BTN_CLS =
   'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-red-600 bg-red-100 hover:bg-red-200 dark:text-red-400 dark:bg-red-900/30 dark:hover:bg-red-900/50 transition-colors cursor-pointer disabled:opacity-50';
 const CLR_BTN_CLS =
   'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/40 transition-colors cursor-pointer disabled:opacity-50';
+
+const parseSort = (raw: string): LibrarySort =>
+  LIBRARY_SORT_OPTIONS.find(([value]) => value === raw)?.[0] ?? DEFAULT_LIBRARY_SORT;
+
+function SortSelect(
+  p: Readonly<{ value: LibrarySort; onChange: (sort: LibrarySort) => void }>,
+): ReactElement {
+  const options = LIBRARY_SORT_OPTIONS.map(([value, label]) => ({ value, label }));
+  return (
+    <CustomSelect
+      ariaLabel="Sort cards"
+      iconOnly
+      value={p.value}
+      options={options}
+      leadingIcon={<ArrowUpDown className="w-4 h-4 shrink-0" aria-hidden="true" />}
+      triggerClassName={SORT_TRIGGER_CLS}
+      className="relative shrink-0"
+      onChange={(raw) => {
+        p.onChange(parseSort(raw));
+      }}
+    />
+  );
+}
 
 function LayoutToggle(
   p: Readonly<{ layout: LibraryLayout; onChange: (mode: LibraryLayout) => void }>,
@@ -76,24 +101,12 @@ export function LibraryHeader({ ws, total }: Readonly<{ ws: Ws; total: number }>
             Library
           </h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 m-0">
-            Total cards: {total} · Showing: {ws.visibleCards.length}
+            Total cards: {total} · Showing: {ws.totalFiltered}
           </p>
         </div>
       </div>
-      <div className="flex items-center gap-2.5 shrink-0">
-        {ws.layout === 'grid' && ws.visibleCards.length > 0 ? (
-          <button type="button" onClick={ws.toggleSelectAll} className={SELECT_VIS_CLS}>
-            {ws.allVisibleSelected ? (
-              <CheckSquare
-                className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400"
-                aria-hidden="true"
-              />
-            ) : (
-              <Square className="w-3.5 h-3.5 text-gray-400" aria-hidden="true" />
-            )}
-            {ws.allVisibleSelected ? 'Deselect Visible' : 'Select Visible'}
-          </button>
-        ) : null}
+      <div className="flex items-center gap-2 shrink-0">
+        <SortSelect value={ws.sort} onChange={ws.setSort} />
         <LayoutToggle layout={ws.layout} onChange={ws.setLayout} />
       </div>
     </header>

@@ -11,11 +11,13 @@
 ### Added
 
 - 在 Practice → Rewrite 结果面板新增可折叠的 **Inspect Pipeline（流水线诊断）** 面板与一键 **Copy JSON** 导出功能（`PipelineInspector`）：完整追踪并展示每次 Rewrite 的四阶段漏斗明细（Pass A 模型耗时/Token 及保留或因跨纠错失配被丢弃的 `intents`、Useful Expressions 卡片总数与单 Query Top-5 命中、最终候选池的卡片得分与召回通道、Pass B 原始输出，以及后置校验器的词元比对判决），并内置 **Why Not Card X?（单卡反查探针，`probe-rewrite-card` IPC 通道）**，支持按表达、中文释义或 `#id` 即时反查Useful Expressions 卡片在本次检索中的排名、最近意图、同义词/词面重叠情况及落选阶段。
+- 在 Library 顶部工具栏新增紧凑图标样式的**排序下拉框**，默认按最新创建在前（`Newest first`），支持切换 `Oldest first`、`Expression (A–Z)`、`Due soonest`。
 - 新增主窗口大小、位置与最大化状态持久化（`userData/window-state.json`、`src/main/boundary/fs-archive/window-state.ts`）：启动时自动恢复上次窗口尺寸与状态，钳制最小宽高，并在外接显示器移除导致坐标越界时自动居中回退。
 
 ### Changed
 
 - Rewrite 只从 Useful Expressions 中挑选候选卡片。主检索的候选上限从 30 提高到 100，备用检索仍为 20。没有此类卡片时，保留语法纠错并跳过词汇润色。
+- 重构 Library 大词库（2000+ 张卡）的查询与渲染架构：新增 `query-library-cards` 分页查询 IPC 通道，将全部筛选条件、FTS/操作符检索、排序及 `GROUP BY state` 阶段统计下推至 SQLite 执行；`cards-repo.ts` 常规读卡查询不再读取 `embedding_blob`；在 Grid 与 Table 视图中引入虚拟滚动 + 触底无限加载（`useVirtualRows`）并对卡片/表格行做 `React.memo` 隔离；移除了无实际用途的 `Select Visible` 全选按钮。
 - 全面升级 Practice → Rewrite 的候选词召回与润色策略（`rewrite-pass-a.txt`、`rewrite-pass-b.txt`、`src/domain/rewrite/trace.ts`）：Pass A 改为输出**去语境化的词典风格释义**（剥离草稿主题名词，避免实物名词淹没跨领域通用表达）；检索池改为**按 Intent 轮询保底（Round-Robin）**分配名额，并将同义词补充通道收紧为**单条同义词高词元覆盖率匹配**（消除 `harm → self-harm`、`effect → Base Effect` 等单词撞词噪声）；Pass B 在守住防字面撞词与事实保真红线的基础上，鼓励对平白表述进行地道习语与语域升级。
 
 ### Fixed

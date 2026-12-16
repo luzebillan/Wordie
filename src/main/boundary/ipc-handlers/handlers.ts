@@ -54,6 +54,15 @@ export type HandlerMap = {
 const opt = <K extends string, V>(k: K, v: V | undefined) =>
   (v !== undefined ? { [k]: v } : {}) as Partial<Record<K, V>>;
 
+const stripUndefined = <T extends Record<string, unknown>>(
+  obj: T | undefined,
+): { [K in keyof T]?: Exclude<T[K], undefined> } => {
+  if (obj === undefined) return {};
+  return Object.fromEntries(Object.entries(obj).filter(([, value]) => value !== undefined)) as {
+    [K in keyof T]?: Exclude<T[K], undefined>;
+  };
+};
+
 const buildCardHandlers = (c: HandlerContext) => ({
   'get-cards': (p: P['get-cards']) =>
     Card.getCards(c.db, {
@@ -61,6 +70,8 @@ const buildCardHandlers = (c: HandlerContext) => ({
       ...opt('state', p?.state),
       ...opt('tag', p?.tag),
     }),
+  'query-library-cards': (p: P['query-library-cards']) =>
+    Search.queryLibraryCards(c.db, stripUndefined(p), c.searchOptions),
   'get-card': (p: P['get-card']) => Card.getCard(c.db, p),
   'create-card': (p: P['create-card']) => Card.createCard(c.db, p, c.cardOptions),
   'update-card': (p: P['update-card']) => Card.updateCard(c.db, p, c.cardOptions),

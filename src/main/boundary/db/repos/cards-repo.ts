@@ -2,14 +2,23 @@ import { sql, type Kysely } from 'kysely';
 import { createNewCardDefaults } from '../../../../domain/cards';
 import { resolveTaxonomyTags } from '../../../../domain/cards/taxonomy';
 import type { CardCounter, NewCardDefaults, NormalizedCardDraft } from '../../../../domain/cards';
-import type { CardEntity, CardKind } from '../../../../shared/contracts/cards';
-import type { SrsState, TaxonomyTag } from '../../../../shared/contracts/cards';
+import type { TagFilterToken } from '../../../../domain/search';
+import type {
+  CardEntity,
+  CardKind,
+  LibraryQueryResult,
+  LibrarySort,
+  RegisterStyle,
+  SrsState,
+  SyntacticCategory,
+  TaxonomyTag,
+} from '../../../../shared/contracts/cards';
 import { err, ok, type Result } from '../../../../shared/contracts/result';
 import { zhLanguagePack } from '../../../../text/lang/zh';
 import type { DbHandle, DbTransaction } from '../connection';
 import { mapCardRowToEntity, serializeCardPayload } from '../mappers';
 import { toDbError } from '../migrations';
-import type { CardRow, DatabaseSchema } from '../schema';
+import type { CardMetaRow, DatabaseSchema } from '../schema';
 
 type WriteBase = Readonly<{ draft: NormalizedCardDraft; embeddingBlob: Buffer; nowIso: string }>;
 export type CardFilter = Readonly<{
@@ -23,6 +32,22 @@ export type CardFilter = Readonly<{
 export type InsertCardParams = WriteBase & Readonly<{ id?: number; initial?: NewCardDefaults }>;
 export type UpdateCardParams = WriteBase & Readonly<{ id: number }>;
 export type FtsSearchParams = CardFilter & Readonly<{ query: string }>;
+export type LibraryPageRepoParams = Readonly<{
+  kind?: CardKind;
+  state?: SrsState;
+  queryState?: SrsState;
+  domain?: string;
+  field?: string;
+  style?: RegisterStyle;
+  syntacticCategory?: SyntacticCategory;
+  withImageOnly?: boolean;
+  dueBeforeIso?: string;
+  tagFilters?: readonly TagFilterToken[];
+  ftsText?: string;
+  sort: LibrarySort;
+  offset: number;
+  limit: number;
+}>;
 export type CardEmbeddingRow = Readonly<{
   id: number;
   kind: CardKind;
@@ -47,7 +72,30 @@ const KINDS: Readonly<Record<string, CardKind>> = {
   glossary: 'glossary',
   ready_version: 'ready_version',
 };
+const CARD_COLS = [
+  'cards.id',
+  'cards.language_pair',
+  'cards.kind',
+  'cards.expression',
+  'cards.meaning',
+  'cards.payload_json',
+  'cards.style',
+  'cards.syntactic_category',
+  'cards.image_filename',
+  'cards.encounter_count',
+  'cards.use_count',
+  'cards.manual_review_count',
+  'cards.state',
+  'cards.repetitions',
+  'cards.interval_days',
+  'cards.ease_factor',
+  'cards.lapses',
+  'cards.next_review_date',
+  'cards.created_at',
+  'cards.updated_at',
+] as const;
 const EMB_COLS = ['id', 'kind', 'expression', 'meaning', 'embedding_blob'] as const;
+const EMPTY_STAGES: Readonly<Record<SrsState, number>> = { 0: 0, 1: 0, 2: 0, 3: 0 };
 const SRS_RESET = { state: 0, repetitions: 0, interval_days: 0, ease_factor: 2.5, lapses: 0 };
 const noCard = (id: number): Result<never> =>
   err({ code: 'NOT_FOUND', entity: 'card', id, message: `Card ${String(id)} not found` });
@@ -82,7 +130,7 @@ const loadTags = async (exec: DbExec, ids: Ids): Promise<Map<number, TaxonomyTag
   }
   return map;
 };
-const hydrate = async (exec: DbExec, rows: readonly CardRow[]): Res<CardEntity[]> => {
+const hydrate = async (exec: DbExec, rows: readonly CardMetaRow[]): Res<CardEntity[]> => {
   if (rows.length === 0) return ok([]);
   const ids = rows.map((r) => r.id);
   const tagsMap = await loadTags(exec, ids);
@@ -94,7 +142,7 @@ const hydrate = async (exec: DbExec, rows: readonly CardRow[]): Res<CardEntity[]
   }
   return ok(out);
 };
-const hydrateOne = async (exec: DbExec, row: CardRow): Res<CardEntity> =>
+const hydrateOne = async (exec: DbExec, row: CardMetaRow): Res<CardEntity> =>
   mapCardRowToEntity(row, (await loadTags(exec, [row.id])).get(row.id) ?? []);
 const writeTagsAndFts = async (
   trx: DbTransaction,
@@ -124,7 +172,7 @@ const writeTagsAndFts = async (
 };
 
 const filteredQuery = (db: DbHandle, f: CardFilter) => {
-  let q = db.kysely.selectFrom('cards').selectAll('cards');
+  let q = db.kysely.selectFrom('cards').select(CARD_COLS);
   if (f.kind !== undefined) q = q.where('cards.kind', '=', f.kind);
   if (f.state !== undefined) q = q.where('cards.state', '=', f.state);
   if (f.ids !== undefined) q = q.where('cards.id', 'in', f.ids);
@@ -178,7 +226,7 @@ export const syncCardsFts = (trx: DbTransaction, cardIds: Ids): Res<void> => {
   if (ids.length === 0) return Promise.resolve(ok(undefined));
   return tryRes('sync_cards_fts', async () => {
     await trx.deleteFrom('cards_fts').where('rowid', 'in', ids).execute();
-    const rows = await trx.selectFrom('cards').selectAll().where('id', 'in', ids).execute();
+    const rows = await trx.selectFrom('cards').select(CARD_COLS).where('id', 'in', ids).execute();
     const ents = await hydrate(trx, rows);
     if (!ents.ok) return ents;
     if (ents.value.length > 0) {
@@ -216,7 +264,7 @@ export const insertCard = (db: DbHandle, p: InsertCardParams): Res<CardEntity> =
 
 export const getCardById = (db: DbHandle, id: number): Res<CardEntity> =>
   tryRes('get_card_by_id', async () => {
-    const q = db.kysely.selectFrom('cards').selectAll();
+    const q = db.kysely.selectFrom('cards').select(CARD_COLS);
     const row = await q.where('id', '=', id).executeTakeFirst();
     return row === undefined ? noCard(id) : hydrateOne(db.kysely, row);
   });
@@ -269,7 +317,7 @@ export const getRandomCards = (db: DbHandle, limit: number, kind?: CardKind): Ca
   limit <= 0
     ? Promise.resolve(ok([]))
     : tryRes('get_random_cards', async () => {
-        let q = db.kysely.selectFrom('cards').selectAll();
+        let q = db.kysely.selectFrom('cards').select(CARD_COLS);
         if (kind !== undefined) q = q.where('kind', '=', kind);
         const ord = q.orderBy(sql`RANDOM()`);
         return hydrate(db.kysely, await ord.limit(limit).execute());
@@ -300,6 +348,134 @@ export const listCardEmbeddings = (
     }
     return ok(out);
   });
+const buildFtsMatch = (raw: string | undefined): string | null | undefined => {
+  if (raw === undefined || raw.trim().length === 0) return undefined;
+  const toks = zhLanguagePack.ftsTokens(raw);
+  return toks.length === 0 ? null : toks.map((t) => `"${t}"*`).join(' ');
+};
+
+const startCardsQuery = (db: DbHandle) => db.kysely.selectFrom('cards');
+type CardsSelect = ReturnType<typeof startCardsQuery>;
+
+const applyTaxonomyWhere = (base: CardsSelect, p: LibraryPageRepoParams): CardsSelect => {
+  let q = base;
+  if (p.domain !== undefined) {
+    const { domain, field } = p;
+    q = q.where('cards.kind', '=', 'glossary').where((eb) => {
+      let sub = eb
+        .selectFrom('card_tags')
+        .select('card_id')
+        .whereRef('card_id', '=', 'cards.id')
+        .where('domain', '=', domain);
+      if (field !== undefined) sub = sub.where('field', '=', field);
+      return eb.exists(sub);
+    });
+  }
+  if (p.tagFilters === undefined || p.tagFilters.length === 0) return q;
+  q = q.where('cards.kind', '=', 'glossary');
+  for (const tf of p.tagFilters) {
+    const field = tf.field.toLowerCase();
+    const dom = tf.domain?.toLowerCase();
+    q = q.where((eb) => {
+      const sub = eb.selectFrom('card_tags').select('card_id').whereRef('card_id', '=', 'cards.id');
+      const cond =
+        dom !== undefined
+          ? sql<boolean>`lower(domain) = ${dom} AND lower(field) = ${field}`
+          : sql<boolean>`(lower(domain) = ${field} OR lower(field) = ${field})`;
+      return eb.exists(sub.where(cond));
+    });
+  }
+  return q;
+};
+
+const applyLibraryTagFilters = (db: DbHandle, p: LibraryPageRepoParams, match?: string) => {
+  let q = applyTaxonomyWhere(startCardsQuery(db), p);
+  if (p.kind !== undefined) q = q.where('cards.kind', '=', p.kind);
+  if (p.queryState !== undefined) q = q.where('cards.state', '=', p.queryState);
+  if (p.dueBeforeIso !== undefined) q = q.where('cards.next_review_date', '<=', p.dueBeforeIso);
+  if (p.style !== undefined) {
+    q = q.where('cards.kind', '=', 'useful_expression').where('cards.style', '=', p.style);
+  }
+  if (p.syntacticCategory !== undefined) {
+    q = q
+      .where('cards.kind', '=', 'ready_version')
+      .where('cards.syntactic_category', '=', p.syntacticCategory);
+  }
+  if (p.withImageOnly === true) {
+    q = q.where('cards.kind', '=', 'daily_word').where('cards.image_filename', 'is not', null);
+  }
+  if (match !== undefined) {
+    return q
+      .innerJoin('cards_fts', 'cards_fts.rowid', 'cards.id')
+      .where(sql<boolean>`cards_fts MATCH ${match}`);
+  }
+  return q;
+};
+
+const toStageCounts = (
+  rows: ReadonlyArray<{ state: number; count: number }>,
+): Readonly<Record<SrsState, number>> => {
+  const counts: Record<SrsState, number> = { 0: 0, 1: 0, 2: 0, 3: 0 };
+  for (const row of rows) {
+    if (row.state === 0 || row.state === 1 || row.state === 2 || row.state === 3) {
+      counts[row.state] = row.count;
+    }
+  }
+  return counts;
+};
+
+const applyLibraryOrder = (q: ReturnType<typeof applyLibraryTagFilters>, sort: LibrarySort) => {
+  if (sort === 'oldest') return q.orderBy('cards.created_at', 'asc').orderBy('cards.id', 'asc');
+  if (sort === 'expression_asc') {
+    return q.orderBy(sql`cards.expression COLLATE NOCASE`, 'asc').orderBy('cards.id', 'asc');
+  }
+  if (sort === 'due_soonest') {
+    return q.orderBy('cards.next_review_date', 'asc').orderBy('cards.id', 'desc');
+  }
+  return q.orderBy('cards.created_at', 'desc').orderBy('cards.id', 'desc');
+};
+
+export const queryLibraryPage = (
+  db: DbHandle,
+  p: LibraryPageRepoParams,
+): Res<LibraryQueryResult> => {
+  const match = buildFtsMatch(p.ftsText);
+  if (match === null) {
+    return Promise.resolve(
+      ok({ items: [], totalFiltered: 0, hasMore: false, stageCounts: EMPTY_STAGES }),
+    );
+  }
+  return tryRes('query_library_page', async () => {
+    const countRows = await applyLibraryTagFilters(db, p, match)
+      .select(['cards.state', sql<number>`count(*)`.as('count')])
+      .groupBy('cards.state')
+      .execute();
+    const stageCounts = toStageCounts(countRows);
+    const totalFiltered =
+      p.state !== undefined
+        ? stageCounts[p.state]
+        : stageCounts[0] + stageCounts[1] + stageCounts[2] + stageCounts[3];
+    if (totalFiltered === 0 || p.limit <= 0 || p.offset >= totalFiltered) {
+      return ok({ items: [], totalFiltered, hasMore: false, stageCounts });
+    }
+    let pageQ = applyLibraryTagFilters(db, p, match);
+    if (p.state !== undefined) pageQ = pageQ.where('cards.state', '=', p.state);
+    const rows = await applyLibraryOrder(pageQ, p.sort)
+      .select(CARD_COLS)
+      .limit(p.limit)
+      .offset(p.offset)
+      .execute();
+    const hydrated = await hydrate(db.kysely, rows);
+    if (!hydrated.ok) return hydrated;
+    return ok({
+      items: hydrated.value,
+      totalFiltered,
+      hasMore: p.offset + hydrated.value.length < totalFiltered,
+      stageCounts,
+    });
+  });
+};
+
 export const clearAllCards = (db: DbHandle): Res<void> =>
   db.runTransaction('clear_all_cards', async (trx) => {
     await trx.deleteFrom('cards_fts').execute();

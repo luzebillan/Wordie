@@ -11,6 +11,7 @@ import type {
   PracticeRewriteResponse,
 } from '../../src/shared/contracts/ipc';
 import { err, ok, type Result } from '../../src/shared/contracts/result';
+import { mockQueryLibraryCards } from './library-query-mock';
 import type { AppSettings, PromptId, ShortcutId } from '../../src/shared/contracts/settings';
 
 const ISO = '2026-11-01T00:00:00.000Z';
@@ -169,6 +170,18 @@ function createHarness(opts?: {
       cardFetches += 1;
       return Promise.resolve(ok(cards));
     },
+    'query-library-cards': (payload) => {
+      cardFetches += 1;
+      return Promise.resolve(
+        ok(
+          mockQueryLibraryCards(
+            cards,
+            payload as IpcChannelMap['query-library-cards']['req'],
+            '2099-01-01T00:00:00.000Z',
+          ),
+        ),
+      );
+    },
     'get-taxonomy-counts': () =>
       Promise.resolve(ok([{ domain: 'Finance', field: 'Markets', cardCount: 1 }])),
     'search-cards': () => Promise.resolve(ok(cards)),
@@ -282,8 +295,10 @@ describe('Cross-view state persistence', () => {
     await screen.findByTestId('library-table');
     fireEvent.click(screen.getByLabelText('Filter by card kind'));
     fireEvent.click(screen.getByRole('option', { name: 'Glossary' }));
+    await waitFor(() => {
+      expect(screen.queryByText('commute')).toBeNull();
+    });
     expect(screen.getByText('yield curve')).toBeTruthy();
-    expect(screen.queryByText('commute')).toBeNull();
     const fetchesBefore = h.getCardFetches();
 
     const CARD_3: GlossaryCard = {

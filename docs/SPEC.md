@@ -35,7 +35,7 @@ Wordie is a personal, offline-first desktop app for building and actively using 
 ## 2. Library and search (`LIB`, `SRCH`)
 
 ### Library (`LIB`)
-- **LIB-1** Library view displays all cards across all four card kinds and toggles between a responsive card grid and a dense table layout (`F-001`).
+- **LIB-1** Library displays all four card kinds in a responsive grid or dense table (`F-001`). Both layouts load more results as the user scrolls. Cards appear newest first by default. Users can also sort by oldest first, expression (A–Z), or next review date (due soonest).
 - **LIB-2** Advanced filter bar unifies Library filtering and backend search: users can filter by card kind, `Due only` toggle (`is:due`), SRS status stage (`New`, `Learning`, `Review`, `Relearning` with live counts), hierarchical taxonomy `Domain/Field` badges (`F-034`), and an FTS5/operator search query (`is:due`, `type:<kind>`, `tag:<field>`, `is:<stage>`) (`F-002`, `F-010`).
 - **LIB-3** Users can act on individual cards via row/card context menu (`F-005`) or on multiple selected cards via the batch toolbar to permanently delete cards after a confirmation modal (`F-003`) or reset SRS progress back to `New` (`state = 0`, `repetitions = 0`, `interval = 0`, `lapses = 0`, `easeFactor = 2.5`; `F-004`).
 - **LIB-4** Card preview modal (`Escape` / `modal.close` to dismiss) shows full structured card fields, taxonomy badges, encounter/use/manual-review counters, Web Speech synthesis pronunciation playback, and semantically similar cards (`F-006`).

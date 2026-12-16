@@ -16,6 +16,9 @@ const [optPos, optReq, optStr, optBool] = [
 ];
 const kind = z.enum(['useful_expression', 'daily_word', 'glossary', 'ready_version']);
 const state = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
+const registerStyle = z.enum(['General', 'Formal', 'Informal']);
+const syntacticCategory = z.enum(['Noun Phrase', 'Verb Phrase', 'Adjective Phrase', 'Sentence']);
+const librarySort = z.enum(['newest', 'oldest', 'expression_asc', 'due_soonest']);
 const tag = obj({ domain: req, field: req });
 const ids = obj({ ids: z.array(pos).min(1) });
 const draft = obj({ draft: req });
@@ -72,6 +75,20 @@ const CHANNEL_SCHEMAS = {
     kind: kind.optional(),
     state: state.optional(),
     tag: tag.optional(),
+  }).optional(),
+  'query-library-cards': obj({
+    query: optStr,
+    dueOnly: optBool,
+    kind: kind.optional(),
+    state: state.optional(),
+    domain: optReq,
+    field: optReq,
+    style: registerStyle.optional(),
+    syntacticCategory: syntacticCategory.optional(),
+    withImageOnly: optBool,
+    sort: librarySort.optional(),
+    offset: nn.optional(),
+    limit: optPos,
   }).optional(),
   'get-card': obj({ id: pos }),
   'create-card': createCardPayload,

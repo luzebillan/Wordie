@@ -1,6 +1,8 @@
 import type {
   CardEntity,
   CardKind,
+  LibraryQueryInput,
+  LibrarySort,
   RegisterStyle,
   SrsState,
   SyntacticCategory,
@@ -47,6 +49,14 @@ export const SRS_STATE_LABELS: Readonly<Record<SrsState, string>> = {
   2: 'Review',
   3: 'Relearning',
 };
+export const LIBRARY_SORT_OPTIONS: ReadonlyArray<readonly [LibrarySort, string]> = [
+  ['newest', 'Newest first'],
+  ['oldest', 'Oldest first'],
+  ['expression_asc', 'Expression (A–Z)'],
+  ['due_soonest', 'Due soonest'],
+];
+export const DEFAULT_LIBRARY_SORT: LibrarySort = 'newest';
+export const EMPTY_STAGE_COUNTS: Readonly<Record<SrsState, number>> = { 0: 0, 1: 0, 2: 0, 3: 0 };
 
 export const hasActiveFilters = (f: LibraryFilterState): boolean =>
   f.kind !== 'all' ||
@@ -75,60 +85,28 @@ export function applyKindChange(
   };
 }
 
-export function buildLibrarySearchQuery(filter: LibraryFilterState): string {
+export function buildLibraryQueryInput(
+  filter: LibraryFilterState,
+  sort: LibrarySort,
+  offset: number,
+  limit: number,
+): LibraryQueryInput {
   const trimmed = filter.query.trim();
-  if (!filter.dueOnly) return trimmed;
-  if (trimmed.length === 0) return 'is:due';
-  const hasDue = trimmed.split(/\s+/).some((tok) => tok.toLowerCase() === 'is:due');
-  return hasDue ? trimmed : `${trimmed} is:due`;
+  return {
+    ...(trimmed.length > 0 ? { query: trimmed } : {}),
+    ...(filter.dueOnly ? { dueOnly: true } : {}),
+    ...(filter.kind !== 'all' ? { kind: filter.kind } : {}),
+    ...(filter.state !== 'all' ? { state: filter.state } : {}),
+    ...(filter.domain !== null ? { domain: filter.domain } : {}),
+    ...(filter.field !== null ? { field: filter.field } : {}),
+    ...(filter.style !== 'all' ? { style: filter.style } : {}),
+    ...(filter.syntacticCategory !== 'all' ? { syntacticCategory: filter.syntacticCategory } : {}),
+    ...(filter.withImageOnly ? { withImageOnly: true } : {}),
+    sort,
+    offset,
+    limit,
+  };
 }
-
-function matchesTaxonomyFilter(card: CardEntity, filter: LibraryFilterState): boolean {
-  if (filter.domain === null) return true;
-  if (card.kind !== 'glossary') return false;
-  return card.tags.some(
-    (t) => t.domain === filter.domain && (filter.field === null || t.field === filter.field),
-  );
-}
-
-function matchesKindSubFilter(card: CardEntity, filter: LibraryFilterState): boolean {
-  if (filter.style !== 'all') {
-    return card.kind === 'useful_expression' && card.style === filter.style;
-  }
-  if (filter.syntacticCategory !== 'all') {
-    return card.kind === 'ready_version' && card.syntacticCategory === filter.syntacticCategory;
-  }
-  if (filter.withImageOnly) {
-    return card.kind === 'daily_word' && card.imageFilename !== undefined;
-  }
-  return true;
-}
-
-function matchesNonStateFilters(card: CardEntity, filter: LibraryFilterState): boolean {
-  if (filter.kind !== 'all' && card.kind !== filter.kind) return false;
-  return matchesTaxonomyFilter(card, filter) && matchesKindSubFilter(card, filter);
-}
-
-export function computeStageCounts(
-  cards: readonly CardEntity[],
-  filter: LibraryFilterState,
-): Readonly<Record<SrsState, number>> {
-  const counts: Record<SrsState, number> = { 0: 0, 1: 0, 2: 0, 3: 0 };
-  for (const card of cards) {
-    if (matchesNonStateFilters(card, filter)) counts[card.state] += 1;
-  }
-  return counts;
-}
-
-export const filterLibraryCards = (
-  cards: readonly CardEntity[],
-  filter: LibraryFilterState,
-): readonly CardEntity[] =>
-  cards.filter(
-    (card) =>
-      matchesNonStateFilters(card, filter) &&
-      (filter.state === 'all' || card.state === filter.state),
-  );
 
 export function summarizeCardSecondary(card: CardEntity): string {
   if (card.kind === 'useful_expression') return `${card.style} · ${card.definition}`;

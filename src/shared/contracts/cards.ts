@@ -56,3 +56,24 @@ export type CreateCardInput =
   | (Omit<GlossaryCard, keyof CardBase> & Readonly<{ languagePair?: LanguagePair }>)
   | (Omit<ReadyVersionCard, keyof CardBase> & Readonly<{ languagePair?: LanguagePair }>);
 export type UpdateCardInput = Readonly<{ id: number; patch: CreateCardInput }>;
+export type LibrarySort = 'newest' | 'oldest' | 'expression_asc' | 'due_soonest';
+export type LibraryQueryInput = Readonly<{
+  query?: string;
+  dueOnly?: boolean;
+  kind?: CardKind;
+  state?: SrsState;
+  domain?: string;
+  field?: string;
+  style?: RegisterStyle;
+  syntacticCategory?: SyntacticCategory;
+  withImageOnly?: boolean;
+  sort?: LibrarySort;
+  offset?: number;
+  limit?: number;
+}>;
+export type LibraryQueryResult = Readonly<{
+  items: readonly CardEntity[];
+  totalFiltered: number;
+  hasMore: boolean;
+  stageCounts: Readonly<Record<SrsState, number>>;
+}>;
