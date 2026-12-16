@@ -115,7 +115,6 @@ function useClozeSync(
   syncTick: number,
   st: m.ClozeState,
   setSt: Dispatch<SetStateAction<m.ClozeState>>,
-  metaRef: { current: RevisionMeta },
 ) {
   const { client, onReportResult } = p;
   const active = queue[0];
@@ -150,14 +149,6 @@ function useClozeSync(
       dead = true;
     };
   }, [client, sig, syncTick, onReportResult, setSt]);
-  useEffect(() => {
-    if (active?.kind !== 'useful_expression' || activeCloze?.status !== 'ready') return;
-    const k = `${String(activeCloze.cardId)}:${String(activeCloze.epoch)}`;
-    if (!metaRef.current.chimed.has(k)) {
-      metaRef.current.chimed.add(k);
-      m.playClozeReadyChime();
-    }
-  }, [active, activeCloze, metaRef]);
   const retry = (cardId: number) => {
     const epoch = st.entries[cardId]?.epoch ?? 0;
     const put = (e: RevisionClozeEntry) => {
@@ -243,7 +234,7 @@ export function useRevisionSession(props: PageSlotProps) {
   const { revision: s, setRevision: setS, cloze, setCloze, revisionMetaRef } = useWorkspaceState();
   const [ticks, setTicks] = useState({ reload: 0, sync: 0 });
   const isDrill = useLoadQueue(props, ticks.reload, s, setS, revisionMetaRef);
-  const c = useClozeSync(props, s.queue, ticks.sync, cloze, setCloze, revisionMetaRef);
+  const c = useClozeSync(props, s.queue, ticks.sync, cloze, setCloze);
   const activeCard = s.queue[0];
   const plainOverride = activeCard !== undefined && s.plainId === activeCard.id;
   const blocked =

@@ -123,7 +123,6 @@ export type RevisionMeta = {
   initialized: boolean;
   loadedDay: string;
   lastDrillCardId: number | null;
-  chimed: Set<string>;
 };
 
 export type WorkspaceStateContextValue = Readonly<{
@@ -154,7 +153,6 @@ export function WorkspaceStateProvider({
     initialized: false,
     loadedDay: logicalDayAt3AM(new Date(), 0),
     lastDrillCardId: null,
-    chimed: new Set<string>(),
   });
   const scrollMapRef = useRef<Partial<Record<DashboardView, number>>>({});
 

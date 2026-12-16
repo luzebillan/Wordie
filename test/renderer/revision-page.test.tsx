@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/App';
 import type { IpcClient } from '../../src/renderer/boundary/ipc-client';
 import { renderWorkspacePage } from '../../src/renderer/shell/workspaceRouter';
@@ -257,6 +257,18 @@ it('REV-3/4: edits inline via Ctrl+E/Ctrl+S/Escape and ignores bare keys in inpu
   await waitId('revision-inline-edit');
   key('Escape');
   gone('revision-inline-edit');
+});
+it('REV-5: displays a ready cloze silently', async ({ onTestFinished }) => {
+  const audio = vi.fn();
+  vi.stubGlobal('AudioContext', audio);
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  const h = await mountRev([UE1]);
+  await waitId('revision-card-1');
+  emitE(h, { cardId: 1, epoch: 0, status: 'ready', cloze: CLOZE_OK });
+  expect(txt('cloze-prompt')).toContain('We ___ daily.');
+  expect(audio).not.toHaveBeenCalled();
 });
 it('REV-5/ADR-0010: syncs prefetch, resumes circuit-breaker, and offers Retry/plain/Skip', async () => {
   const h = await mountRev([UE1, UE4, SEED[1]]);

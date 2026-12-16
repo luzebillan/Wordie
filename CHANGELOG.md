@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Removed
+
+- Removed the chime that played when a cloze exercise appeared in Revision.
+
 ## [3.3.0] - 2026-12-17
 
 ### Added

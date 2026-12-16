@@ -125,13 +125,3 @@ export function snapshotToCloze(
 export const dropClozeEntry = (prev: ClozeState['entries'], id: number): ClozeState['entries'] =>
   Object.fromEntries(Object.entries(prev).filter(([k]) => Number(k) !== id));
 export const formatRevisionError = (e: DomainError): string => `[${e.code}] ${e.message}`;
-export function playClozeReadyChime(): void {
-  const host: Readonly<{ AudioContext?: typeof AudioContext }> = globalThis;
-  if (host.AudioContext === undefined) return;
-  const ctx = new host.AudioContext();
-  const osc = ctx.createOscillator();
-  osc.frequency.value = 880;
-  osc.connect(ctx.destination);
-  osc.start();
-  osc.stop(ctx.currentTime + 0.12);
-}
