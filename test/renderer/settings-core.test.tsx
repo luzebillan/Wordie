@@ -36,6 +36,8 @@ const S3 = {
   sketchEngineKey: '',
   sketchEngineValidUntil: '',
   sketchEnabled: true,
+  clozeLookahead: 3,
+  clozeConcurrency: 2,
   sketchExcerptCount: 1,
   sketchCheckedAt: '',
   aiUrl: 'https://bak.cabo.lol/v1',
@@ -230,6 +232,33 @@ it('SET-1 & SET-3: saves preferences immediately and shows retrieval settings in
   });
 });
 
+it('saves cloze lookahead and concurrency independently in Developer', async () => {
+  const h = await openSettings();
+  tab('About');
+  fireEvent.click(screen.getByLabelText('Developer Mode'));
+  await screen.findByRole('tab', { name: 'Developer' });
+  tab('Developer');
+  const ahead = screen.getByLabelText<HTMLInputElement>('Exercises to prefetch');
+  const jobs = screen.getByLabelText<HTMLInputElement>('Concurrent generations');
+  expect([ahead.value, ahead.min, ahead.max, jobs.value, jobs.min, jobs.max]).toEqual([
+    '3',
+    '0',
+    '10',
+    '2',
+    '1',
+    '10',
+  ]);
+  fireEvent.change(ahead, { target: { value: '0' } });
+  fireEvent.blur(ahead);
+  await waitFor(() => {
+    expect(h.state.settings.clozeLookahead).toBe(0);
+  });
+  btn('Increase cloze concurrency');
+  await waitFor(() => {
+    expect(h.state.settings.clozeConcurrency).toBe(3);
+  });
+  expect(h.state.settings.clozeLookahead).toBe(0);
+});
 it('shows the corpus limit only in Developer and saves it immediately', async () => {
   const h = await openSettings();
   tab('AI & Models');

@@ -32,6 +32,8 @@
 
 ### 2. Option 1+ Bounded Lookahead LLM-Only Cloze Prefetch
 
+See ADR-0016 for corpus assistance and ADR-0018 for the current window and concurrency rules.
+
 1. **LLM-only generation:** Revision cloze generation must use `callStructured('generate-revision-cloze', ...)` (`CONTRACTS.md` §3.2) exclusively without any Sketch Engine concordance dependency, eliminating zero-match concordance misses.
 2. **In-memory cache (zero SQLite schema changes):** `revision-service` owns an in-memory cache keyed by `(cardId, epoch)` storing `RevisionClozeEntry` (`pending` | `ready` | `failed`).
 3. **Lazy bounded lookahead (`K = 3`, concurrency `<= 2`):** Prefetching starts lazily when entering Revision via `sync-revision-prefetch`. The active `useful_expression` card runs at priority `0`; the background worker prefetches up to the next `K = 3` uncached upcoming `useful_expression` cards with max concurrency `2`, pushing updates over `revision-cloze-event`.

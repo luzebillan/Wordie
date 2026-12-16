@@ -8,6 +8,7 @@ import { err, ok, type Result } from '../../../shared/contracts/result';
 import * as Backup from '../../services/backup-service';
 import * as Card from '../../services/card-service';
 import * as Rev from '../../services/revision-service';
+import { applyClozeLimits } from '../../services/revision-prefetch';
 import * as Rewrite from '../../services/rewrite-service';
 import * as Draft from '../../services/draft-matches';
 import * as Search from '../../services/search-service';
@@ -151,7 +152,13 @@ const buildRevisionAndAiHandlers = (c: HandlerContext) => ({
 
 const buildSettingsAndTaxonomyHandlers = (c: HandlerContext) => ({
   'get-settings': () => Settings.getSettings(c.db, c.settingsOptions),
-  'save-settings': (p: P['save-settings']) => Settings.saveSettings(c.db, p),
+  'save-settings': async (p: P['save-settings']) => {
+    const result = await Settings.saveSettings(c.db, p);
+    if (result.ok && (p.clozeLookahead !== undefined || p.clozeConcurrency !== undefined)) {
+      applyClozeLimits(result.value);
+    }
+    return result;
+  },
   'validate-sketch-engine': (p: P['validate-sketch-engine']) =>
     Settings.validateSettingsSketchEngine(p),
   'validate-ai-api': (p: P['validate-ai-api']) => Settings.validateSettingsAiApi(p),

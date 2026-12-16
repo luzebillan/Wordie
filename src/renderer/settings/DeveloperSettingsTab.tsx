@@ -1,3 +1,4 @@
+import { LimitStepper } from './LimitStepper';
 import { useId, useState, type ReactElement } from 'react';
 import { saveSettingsPatch, type SettingsTabBaseProps } from './constants';
 import { ToggleRow } from './GeneralSettingsFields';
@@ -7,101 +8,6 @@ import {
   SETTINGS_LABEL_CLS,
   SETTINGS_SECTION_HEADER_CLS,
 } from './settingsStyles';
-
-const STEP_BUTTON =
-  'size-9 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-30 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-purple-500';
-
-function useExcerptLimit(props: SettingsTabBaseProps) {
-  const saved = props.settings.sketchExcerptCount;
-  const [draft, setDraft] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const value = draft ?? String(saved);
-  const count = Number(value);
-  const valid = Number.isInteger(count) && count >= 1 && count <= 3;
-  const save = async (next: number) => {
-    setDraft(null);
-    if (next === saved || saving) return;
-    setSaving(true);
-    setError(
-      await saveSettingsPatch(props, { sketchExcerptCount: next }, 'Corpus excerpt limit saved.'),
-    );
-    setSaving(false);
-  };
-  return { value, count, valid, saving, error, save, setDraft, setError };
-}
-
-function ExcerptLimit(props: SettingsTabBaseProps): ReactElement {
-  const id = useId();
-  const { value, count, valid, saving, error, save, setDraft, setError } = useExcerptLimit(props);
-  const button = (delta: -1 | 1) => (
-    <button
-      type="button"
-      className={STEP_BUTTON}
-      aria-label={delta === 1 ? 'Increase corpus limit' : 'Decrease corpus limit'}
-      disabled={saving || !valid || count + delta < 1 || count + delta > 3}
-      onMouseDown={(event) => {
-        event.preventDefault();
-      }}
-      onClick={() => void save(count + delta)}
-    >
-      {delta === 1 ? '+' : '−'}
-    </button>
-  );
-  return (
-    <div className="flex items-center justify-between gap-4">
-      <div>
-        <label htmlFor={id} className="block text-sm font-medium text-gray-900 dark:text-gray-100">
-          Corpus excerpts per exercise
-        </label>
-        <p id={id + '-hint'} className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-          Maximum excerpts sent to your AI model for each new cloze exercise (1–3).
-        </p>
-        {error !== null && (
-          <p role="alert" className="mt-1 text-xs text-red-600">
-            {error}
-          </p>
-        )}
-      </div>
-      <div className="flex shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-white text-gray-900 dark:border-gray-700 dark:bg-[#1f2028] dark:text-gray-100">
-        {button(-1)}
-        <input
-          id={id}
-          className="w-11 border-x border-gray-200 bg-transparent text-center text-sm tabular-nums dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-purple-500 [&::-webkit-inner-spin-button]:appearance-none"
-          type="number"
-          min={1}
-          max={3}
-          step={1}
-          required
-          readOnly={saving}
-          value={value}
-          aria-describedby={id + '-hint'}
-          aria-invalid={!valid}
-          onFocus={(e) => {
-            e.currentTarget.select();
-          }}
-          onChange={(e) => {
-            setDraft(e.currentTarget.value);
-            setError(null);
-          }}
-          onBlur={() => {
-            if (valid) void save(count);
-            else setError('Enter a whole number from 1 to 3.');
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') e.currentTarget.blur();
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              setDraft(null);
-              setError(null);
-            }
-          }}
-        />
-        {button(1)}
-      </div>
-    </div>
-  );
-}
 
 type NumericPreference = Readonly<{
   label: string;
@@ -220,10 +126,46 @@ export function DeveloperSettingsTab(props: SettingsTabBaseProps): ReactElement 
           }
         />
       </section>
+      <ClozeLimits {...props} />
+
       <section className={SETTINGS_CARD_CLS}>
         <h3 className={SETTINGS_SECTION_HEADER_CLS}>Sketch Engine</h3>
-        <ExcerptLimit {...props} />
+        <LimitStepper
+          {...props}
+          field="sketchExcerptCount"
+          label="Corpus excerpts per exercise"
+          name="corpus limit"
+          min={1}
+          max={3}
+          hint="Maximum excerpts sent to your AI model for each new cloze exercise (1–3)."
+        />
       </section>
     </div>
+  );
+}
+
+function ClozeLimits(props: SettingsTabBaseProps): ReactElement {
+  return (
+    <section className={SETTINGS_CARD_CLS}>
+      <h3 className={SETTINGS_SECTION_HEADER_CLS}>Revision cloze</h3>
+      <LimitStepper
+        {...props}
+        field="clozeLookahead"
+        label="Exercises to prefetch"
+        name="cloze lookahead"
+        min={0}
+        max={10}
+        hint="Prepare the next 0–10 expressions. Set to 0 to generate only the current exercise."
+      />
+      <LimitStepper
+        {...props}
+        field="clozeConcurrency"
+        label="Concurrent generations"
+        name="cloze concurrency"
+        min={1}
+        max={10}
+        hint="Run 1–10 cloze jobs at a time, including the current exercise."
+      />
+    </section>
   );
 }

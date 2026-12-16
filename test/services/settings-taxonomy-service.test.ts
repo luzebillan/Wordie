@@ -71,10 +71,11 @@ const startApiServer = async (): Promise<StubSrv> => {
 };
 
 describe('settings-service defaults (SET-1..5)', () => {
-  it('returns 22 DEFAULT_SETTINGS, 24 DEFAULT_SHORTCUTS, and all defaultPrompts', async () => {
+  it('returns 24 DEFAULT_SETTINGS, 24 DEFAULT_SHORTCUTS, and all defaultPrompts', async () => {
     const res: SS.GetSettingsResult = okVal(await SS.getSettings(openMem()));
     const [s, sc] = [SS.DEFAULT_SETTINGS, SS.DEFAULT_SHORTCUTS];
-    expect([Object.keys(s).length, Object.keys(sc).length]).toEqual([22, 24]);
+    expect([Object.keys(s).length, Object.keys(sc).length]).toEqual([24, 24]);
+    expect([s.clozeLookahead, s.clozeConcurrency]).toEqual([3, 2]);
     expect(s.sketchExcerptCount).toBe(1);
     expect(s.sketchEnabled).toBe(true);
     expect(s.llmRefinement).toBe(false);
@@ -138,6 +139,12 @@ describe('settings-service save, config, and validators (SET-2..4)', () => {
       'Custom {{expression}}',
     ]);
     const bad: readonly unknown[] = [
+      { clozeLookahead: -1 },
+      { clozeLookahead: 11 },
+      { clozeLookahead: 1.5 },
+      { clozeConcurrency: 0 },
+      { clozeConcurrency: 11 },
+      { clozeConcurrency: 2.5 },
       { sketchExcerptCount: 0 },
       { sketchExcerptCount: 4 },
       { sketchExcerptCount: 1.5 },

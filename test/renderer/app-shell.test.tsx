@@ -52,6 +52,8 @@ const makeSettings = (overrides?: Partial<AppSettings>): AppSettings => ({
   sketchEngineKey: '',
   sketchEngineValidUntil: '',
   sketchEnabled: true,
+  clozeLookahead: 3,
+  clozeConcurrency: 2,
   sketchExcerptCount: 1,
   sketchCheckedAt: '',
   aiUrl: 'https://bboluo.com/v1',

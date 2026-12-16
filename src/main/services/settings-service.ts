@@ -1,3 +1,4 @@
+import { CLOZE_PREFETCH_CONCURRENCY, CLOZE_PREFETCH_LOOKAHEAD } from '../../domain/srs';
 import { DEFAULT_REWRITE_LIMITS } from '../../shared/contracts/settings';
 import { rewriteLimitsSchema } from '../boundary/rewrite-limits';
 import { z } from 'zod';
@@ -51,6 +52,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   sketchEngineKey: '',
   sketchEngineValidUntil: '',
   sketchEnabled: true,
+  clozeLookahead: CLOZE_PREFETCH_LOOKAHEAD,
+  clozeConcurrency: CLOZE_PREFETCH_CONCURRENCY,
   sketchExcerptCount: 1,
   sketchCheckedAt: '',
   aiUrl: 'https://bak.cabo.lol/v1',
@@ -83,6 +86,8 @@ const patchSchema = z
     sketchEngineKey: optStr,
     sketchEngineValidUntil: optStr,
     sketchEnabled: z.boolean().optional(),
+    clozeLookahead: z.number().int().min(0).max(10).optional(),
+    clozeConcurrency: z.number().int().min(1).max(10).optional(),
     sketchExcerptCount: z.number().int().min(1).max(3).optional(),
     sketchCheckedAt: z.union([z.literal(''), z.string().datetime()]).optional(),
     aiUrl: optStr,

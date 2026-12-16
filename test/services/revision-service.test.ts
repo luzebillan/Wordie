@@ -6,6 +6,8 @@ import { openDatabase, type DbHandle } from '../../src/main/boundary/db/connecti
 import { insertCard } from '../../src/main/boundary/db/repos/cards-repo';
 import { listReviewLogs } from '../../src/main/boundary/db/repos/review-logs-repo';
 import { setSettings } from '../../src/main/boundary/db/repos/settings-repo';
+import { applyClozeLimits } from '../../src/main/services/revision-prefetch';
+import { saveSettings } from '../../src/main/services/settings-service';
 import {
   flushRevisionPrefetch,
   generateRevisionCloze,
@@ -204,6 +206,48 @@ describe('getDashboardStats and generateRevisionCloze', () => {
 });
 
 describe('syncRevisionPrefetch lookahead, shuffle, and requeue', () => {
+  it('drops waiting jobs when lookahead falls to zero and shares slots with manual retries', async () => {
+    const db = memDb();
+    const active = await ue(db, 'active');
+    const upcoming = await ue(db, 'upcoming');
+    const retry = await ue(db, 'retry');
+    const srv = await startSrv(() => ({ status: 400, body: '{}', delayMs: 50 }));
+    await setLlm(db, srv.url);
+    ok(await saveSettings(db, { clozeConcurrency: 1 }));
+    ok(await syncRevisionPrefetch(db, { activeCardId: active.id, upcomingCardIds: [upcoming.id] }));
+    applyClozeLimits(ok(await saveSettings(db, { clozeLookahead: 0 })));
+    await generateRevisionCloze(db, { cardId: retry.id, forceRegenerate: true });
+    await flushRevisionPrefetch();
+    expect([srv.reqs.length, srv.peak()]).toEqual([2, 1]);
+    expect(srv.reqs.some((body) => body.includes('Target expression: upcoming'))).toBe(false);
+  });
+  it('counts pending and failed entries, advances one position and respects custom limits', async () => {
+    const db = memDb();
+    const ids = (
+      await Promise.all(Array.from({ length: 13 }, (_, i) => ue(db, 'expr' + String(i))))
+    ).map((c) => c.id);
+    const srv = await startSrv(() => ({ status: 400, body: '{}', delayMs: 30 }));
+    await setLlm(db, srv.url);
+    ok(await setSettings(db, { clozeLookahead: 0, clozeConcurrency: 1 }));
+    await syncF(db, { upcomingCardIds: ids });
+    expect(srv.reqs).toHaveLength(0);
+    const first = ids[0],
+      second = ids[1];
+    if (first === undefined || second === undefined) throw new Error('Missing expressions');
+    const q = { activeCardId: first, upcomingCardIds: ids.slice(1) };
+    await syncF(db, q);
+    expect(srv.reqs).toHaveLength(1);
+    ok(await setSettings(db, { clozeLookahead: 3 }));
+    ok(await syncRevisionPrefetch(db, q));
+    await syncF(db, q);
+    expect([srv.reqs.length, srv.peak()]).toEqual([4, 1]);
+    const advanced = { activeCardId: second, upcomingCardIds: ids.slice(2) };
+    await syncF(db, advanced);
+    expect(srv.reqs).toHaveLength(5);
+    ok(await setSettings(db, { clozeLookahead: 10, clozeConcurrency: 4 }));
+    await syncF(db, advanced);
+    expect([srv.reqs.length, srv.peak()]).toEqual([12, 4]);
+  });
   it('prefetches active + K=3 with concurrency <= 2, shuffle safety, and requeue epoch', async () => {
     const db = memDb();
     const tags = ['alpha', 'bravo', 'charlie', 'delta', 'echo'] as const;
@@ -222,6 +266,10 @@ describe('syncRevisionPrefetch lookahead, shuffle, and requeue', () => {
     expect(got).toEqual([4, u1.id, true, 4]);
     const has = (k: string) => srv.reqs.some((b) => b.includes(k));
     expect([has('alpha'), has('echo')]).toEqual([true, false]);
+    await syncF(db, { activeCardId: u1.id, upcomingCardIds: ids }, opts);
+    expect(srv.reqs).toHaveLength(4);
+    await syncF(db, { activeCardId: d1.id, upcomingCardIds: ids.slice(1) }, opts);
+    expect(has('echo')).toBe(false);
     const q = { activeCardId: u3.id, upcomingCardIds: [u4.id, u2.id, u1.id] };
     expect([(await syncF(db, q, opts)).circuitPaused, srv.reqs.length]).toEqual([false, 4]);
     ok(await reviewCard(db, { id: u1.id, rating: 'forgot' }, opts));

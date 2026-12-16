@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Developer settings now control how many cloze exercises to prepare ahead (0–10, default 3) and how many can run at once (1–10, default 2). Set lookahead to 0 to generate only the current exercise.
+
+### Fixed
+
+- Repeated queue updates no longer generate extra cloze exercises beyond the selected window when nearby cards are already cached.
+
 ### Changed
 
 - Developer settings now use a number field with minus and plus buttons for the Sketch Engine excerpt limit (1–3).

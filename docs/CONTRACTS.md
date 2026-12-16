@@ -111,6 +111,8 @@ export type AppSettings = {
   readonly sketchEngineUrl: string;               // default: 'https://api.sketchengine.eu/bonito/run.cgi'
   readonly sketchEngineKey: string;               // default: '' (omitted from backup exports)
   readonly sketchEngineValidUntil: string;        // legacy only
+  readonly clozeLookahead: number;                // integer 0–10, default 3. Zero generates only the active card.
+  readonly clozeConcurrency: number;              // integer 1–10, default 2, includes manual retries
   readonly sketchExcerptCount: number;            // integer 1–3, default 1
   readonly sketchEnabled: boolean;                // default true
   readonly sketchCheckedAt: string;              // ISO timestamp or empty, excluded from backups

@@ -26,17 +26,20 @@ type PrefetchOptions = Readonly<{
   onEvent?: EventSink;
 }>;
 type QueuedTarget = Readonly<{
+  position: number;
   card: UsefulExpressionCard;
   epoch: number;
   db: DbHandle;
-  options?: PrefetchOptions;
+  options: PrefetchOptions | undefined;
 }>;
 
 const epochs = new Map<number, number>();
 const cache = new Map<number, RevisionClozeEntry>();
 const pendingQueue: QueuedTarget[] = [];
 const activeTasks = new Set<Promise<void>>();
-let activeWorkerCount = 0;
+let concurrency = CLOZE_PREFETCH_CONCURRENCY;
+let syncVersion = 0;
+const directQueue: (() => Promise<void>)[] = [];
 let circuitPaused = false;
 let pauseError: DomainError | undefined;
 
@@ -123,21 +126,24 @@ async function runPrefetchItem(item: QueuedTarget): Promise<void> {
 }
 
 function drainPrefetchQueue(): void {
-  while (
-    !circuitPaused &&
-    activeWorkerCount < CLOZE_PREFETCH_CONCURRENCY &&
-    pendingQueue.length > 0
-  ) {
-    const next = pendingQueue.shift();
-    if (next === undefined) break;
-    activeWorkerCount += 1;
-    const task = runPrefetchItem(next).then(() => {
-      activeWorkerCount -= 1;
+  while (activeTasks.size < concurrency) {
+    const direct = directQueue.shift();
+    const next = direct === undefined && !circuitPaused ? pendingQueue.shift() : undefined;
+    const job = direct?.() ?? (next === undefined ? undefined : runPrefetchItem(next));
+    if (job === undefined) break;
+    const task = job.finally(() => {
       activeTasks.delete(task);
       drainPrefetchQueue();
     });
     activeTasks.add(task);
   }
+}
+
+export function applyClozeLimits(settings: AppSettings): void {
+  concurrency = settings.clozeConcurrency;
+  const outside = pendingQueue.findIndex((item) => item.position > settings.clozeLookahead);
+  if (outside >= 0) pendingQueue.splice(outside);
+  drainPrefetchQueue();
 }
 
 export function invalidateClozeOnRequeue(cardId: number): void {
@@ -149,6 +155,8 @@ export function invalidateClozeOnRequeue(cardId: number): void {
 }
 
 export function resetPrefetchState(): void {
+  syncVersion += 1;
+  concurrency = CLOZE_PREFETCH_CONCURRENCY;
   epochs.clear();
   cache.clear();
   pendingQueue.length = 0;
@@ -178,6 +186,7 @@ export async function generateClozeForCard(
       message: msg,
     });
   }
+  const card = cardRes.value;
   const epoch = currentEpoch(cardId);
   const cached = cache.get(cardId);
   if (
@@ -190,7 +199,11 @@ export async function generateClozeForCard(
   }
   const cfgRes = await loadAppSettings(db);
   if (!cfgRes.ok) return cfgRes;
-  const res = await fetchClozeWithRetry(cardRes.value, cfgRes.value, options);
+  concurrency = cfgRes.value.clozeConcurrency;
+  const res = await new Promise<Result<ClozeOutput>>((resolve, reject) => {
+    directQueue.push(() => fetchClozeWithRetry(card, cfgRes.value, options).then(resolve, reject));
+    drainPrefetchQueue();
+  });
   if (res.ok) {
     storeEntry({ cardId, epoch, status: 'ready', cloze: res.value }, options?.onEvent);
   } else {
@@ -205,28 +218,38 @@ async function enqueueEligibleTargets(
   activeCardId: number | undefined,
   options?: PrefetchOptions,
 ): Promise<Result<void>> {
+  const version = ++syncVersion;
+  pendingQueue.length = 0;
   const candidateIds =
     activeCardId !== undefined ? [activeCardId, ...upcomingCardIds] : [...upcomingCardIds];
   const cardsRes = await listCards(db, { ids: [...new Set(candidateIds)] });
   if (!cardsRes.ok) return cardsRes;
+  const config = await loadAppSettings(db);
+  if (!config.ok) return config;
+  if (version !== syncVersion || circuitPaused) return ok(undefined);
+  concurrency = config.value.clozeConcurrency;
   const ueById = new Map<number, UsefulExpressionCard>();
   for (const card of cardsRes.value) {
     if (card.kind === 'useful_expression') ueById.set(card.id, card);
   }
   const targets = selectPrefetchTargets(
     upcomingCardIds,
-    (id) => ueById.has(id) && !isCachedAtCurrentEpoch(id),
+    (id) => ueById.has(id),
     activeCardId,
+    config.value.clozeLookahead,
   );
-  pendingQueue.length = 0;
-  for (const id of targets) {
+  // Cached cards occupy their window positions, even when generation failed.
+  const offset = targets[0] === activeCardId ? 0 : 1;
+  for (const [index, id] of targets.entries()) {
+    if (isCachedAtCurrentEpoch(id)) continue;
     const card = ueById.get(id);
     if (card !== undefined) {
       pendingQueue.push({
+        position: index + offset,
         card,
         epoch: currentEpoch(id),
         db,
-        ...(options !== undefined ? { options } : {}),
+        options,
       });
     }
   }
