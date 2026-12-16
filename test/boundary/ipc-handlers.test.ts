@@ -241,7 +241,7 @@ describe('taxonomy, settings, and backup round-trip', () => {
     const bMig = (await h.run('batch-migrate-glossary-tags', { mappings })).updatedCards;
     expect([...taxA, orph0, bMig]).toEqual([true, 2, 1, 1, 1, 1, 1]);
     const s0 = await h.run('get-settings');
-    const s1 = await h.run('save-settings', { theme: 'dark', rewriteDivider: 15 });
+    const s1 = await h.run('save-settings', { theme: 'dark', rewriteMaxCandidates: 150 });
     const exp = await h.run('export-data', {});
     const clr = await h.run('clear-data', { confirm: true });
     const empty = await h.run('get-cards', {});
@@ -277,7 +277,7 @@ describe('AI unconfigured errors and zod boundary payload validation', () => {
       'review-card': { id: 1, rating: 'excellent' },
       'clear-data': { confirm: false },
       'import-data': {},
-      'save-settings': { rewriteDivider: 999 },
+      'save-settings': { rewriteMaxCandidates: 999 },
       'practice-rewrite': { draft: '   ' },
       'probe-rewrite-card': { query: '', correctedDraft: 'x', validIntents: [], rawPassBEdits: [] },
       'pick-file': { mode: 'bad' },

@@ -340,6 +340,34 @@ describe('rewrite-service error propagation and offline record/replay', () => {
     expect([okVal(recorded).vocabularyEdits.length, stub.bodies.length]).toEqual([1, 2]);
     await stub.close();
     expect(await runTape('replay')).toStrictEqual(recorded);
+    const limits = { rewriteMaxCandidates: 200, rewriteMinSimilarity: 50 };
+    okVal(await setSettings(db, limits));
+    const noMatch: RS.EmbedBatchFn = (texts) => Promise.resolve(ok(texts.map(() => unitVec(1))));
+    await withRecordReplay({ fixturePath, mode: 'replay' }, async (h) => {
+      const filtered = okVal(await rw(DRAFT_A, { ...opts, embedBatch: noMatch }));
+      expect(h.getCallCount()).toBe(1);
+      expect(filtered.trace?.retrieval).toMatchObject({ limits, candidates: [] });
+      expect(filtered.trace?.passB.skipped).toBe(true);
+      expect(filtered.correctedDraft).toBe(CORR_DRAFT);
+    });
+    const request = {
+      query: 'shield',
+      correctedDraft: CORR_DRAFT,
+      validIntents: [INT_OK],
+      rawPassBEdits: [],
+    };
+    const probe = async (snapshot?: typeof limits) =>
+      okVal(
+        await RS.probeRewriteCard(
+          db,
+          { ...request, ...(snapshot ? { limits: snapshot } : {}) },
+          { embedBatch: noMatch },
+        ),
+      ).items[0]?.fate;
+    expect(await probe()).toBe('below_similarity_floor');
+    okVal(await setSettings(db, { rewriteMinSimilarity: null }));
+    expect(await probe()).toBe('not_selected_by_pass_b');
+    expect(await probe(limits)).toBe('below_similarity_floor');
   });
 
   it('probes specific cards against a rewrite run and validates probe inputs', async () => {

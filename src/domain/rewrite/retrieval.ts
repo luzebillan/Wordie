@@ -1,9 +1,10 @@
+import { DEFAULT_REWRITE_LIMITS } from '../../shared/contracts/settings';
 import type { CardKind } from '../../shared/contracts/cards';
 import { enLanguagePack } from '../../text/lang/en';
 import type { LanguagePack } from '../../text/lang/types';
 
 export const REWRITE_DENSE_TOP_K = 20;
-export const REWRITE_MAX_CANDIDATES = 100;
+export const REWRITE_MAX_CANDIDATES = DEFAULT_REWRITE_LIMITS.rewriteMaxCandidates;
 export const REWRITE_CARD_KIND = 'useful_expression';
 export const Q3_WINDOW_SIZES: readonly number[] = [4, 6, 8, 10];
 export const Q3_WINDOW_STRIDE = 2;

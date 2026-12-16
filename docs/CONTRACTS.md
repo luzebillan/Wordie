@@ -115,7 +115,10 @@ export type AppSettings = {
   readonly aiModel: string;                       // default: 'gemini-3.8-flash'
   // Retrieval & practice parameters (SET-3, zod range-validated; SRS timer knobs removed per ADR-0010)
   readonly semanticMatchDistance: number;         // default: 1.4, range [0.1, 2.0]
-  readonly rewriteDivider: number;                // default: 20, integer range [5, 30]
+  readonly developerMode: boolean;                // default false
+  readonly showPipelineInspector: boolean;        // default false, also requires developerMode
+  readonly rewriteMaxCandidates: number;          // integer 20–200, default 100
+  readonly rewriteMinSimilarity: number | null;  // integer percent 0–100, null disables (default)
   readonly practiceUsageCount: number;            // default: 0, integer >= 0 (PRAC-1)
   // Custom Prompt Overrides & Shortcuts (SET-4, SET-5, ADR-0005)
   readonly customPrompts: Partial<Record<PromptId, string>>;
@@ -215,7 +218,7 @@ Every `ipcRenderer.invoke` channel returns `Promise<Result<Res, DomainError>>` (
 | `practice-pure-listener` | `{ draft: string }` | Schema of `practice-pure-listener` (§3.2) | `PRAC-2`, `F-022` |
 | `practice-ai-version` | `{ draft: string }` | Schema of `practice-ai-version` (§3.2) | `PRAC-3`, `F-025` |
 | `practice-rewrite` | `{ draft: string }` | `PracticeRewriteResponse` (below) | `RW-1..25`, `F-023`, `F-028` |
-| `probe-rewrite-card` | `ProbeRewriteCardRequest` (`{ query, correctedDraft, validIntents, rawPassBEdits }`) | `ProbeRewriteCardResponse` (rank, score, overlap diagnostics and outcome within Useful Expressions only) | `RW-25` |
+| `probe-rewrite-card` | `ProbeRewriteCardRequest` (`{ query, correctedDraft, validIntents, rawPassBEdits, limits?: RewriteLimits }`) | `ProbeRewriteCardResponse` (rank, score, overlap diagnostics and outcome including below_similarity_floor within Useful Expressions only) | `RW-25` |
 
 ```ts
 export type CorrectionEdit = {
@@ -253,7 +256,7 @@ export type PracticeRewriteResponse = {
       readonly overlappingSpan: number;
     };
   };
-  readonly trace?: RewritePipelineTrace; // Useful Expressions only. P2 caps at 100, Q3 at 20.
+  readonly trace?: RewritePipelineTrace; // Useful Expressions only. retrieval.limits records rewriteMaxCandidates and rewriteMinSimilarity. Q3 caps at 20.
 };
 ```
 

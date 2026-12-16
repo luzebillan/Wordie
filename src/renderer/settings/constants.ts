@@ -1,12 +1,12 @@
 import type { DomainError } from '../../shared/contracts/errors';
 import type { AppSettings, PromptId, ShortcutId } from '../../shared/contracts/settings';
 import { matchesShortcutEvent, parseShortcutChord } from '../shell/shortcuts';
-import type { SettingsSlotProps } from '../shell/types';
+import type { SettingsSlotProps, SettingsTabId } from '../shell/types';
 
 export const formatSettingsError = (error: DomainError): string =>
   `[${error.code}] ${error.message}`;
 
-export type SettingsTabId = 'general' | 'api' | 'prompts' | 'shortcuts' | 'taxonomy' | 'data';
+export type { SettingsTabId };
 export type SettingsTabBaseProps = Pick<
   SettingsSlotProps,
   'client' | 'settings' | 'onSettingsSaved' | 'onReportResult' | 'onNotify'
@@ -19,6 +19,8 @@ export const SETTINGS_TABS: readonly (readonly [SettingsTabId, string])[] = [
   ['shortcuts', 'Shortcuts'],
   ['taxonomy', 'Taxonomy'],
   ['data', 'Data'],
+  ['developer', 'Developer'],
+  ['about', 'About'],
 ];
 export const THEME_OPTIONS: readonly (readonly [AppSettings['theme'], string])[] = [
   ['system', 'System'],

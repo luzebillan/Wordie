@@ -1,6 +1,8 @@
 import {
   AlertTriangle,
   Database,
+  Info,
+  SlidersHorizontal,
   FolderTree,
   Key,
   Keyboard,
@@ -20,7 +22,8 @@ import {
   type SettingsTabId,
 } from '../settings/constants';
 import { DataSettingsTab } from '../settings/DataSettingsTab';
-import { GeneralSettingsTab } from '../settings/GeneralSettingsTab';
+import { DeveloperSettingsTab } from '../settings/DeveloperSettingsTab';
+import { GeneralSettingsTab, AboutSettingsTab } from '../settings/GeneralSettingsTab';
 import { GlossaryTaxonomyManager } from '../settings/GlossaryTaxonomyManager';
 import { PromptsSettingsTab } from '../settings/PromptsSettingsTab';
 import { SETTINGS_ALERT_CLS } from '../settings/settingsStyles';
@@ -36,6 +39,8 @@ const EMPTY: Defaults = { prompts: null, shortcuts: null, loadError: null };
 
 const TAB_ICONS: Readonly<Record<SettingsTabId, LucideIcon>> = {
   general: Settings,
+  developer: SlidersHorizontal,
+  about: Info,
   api: Key,
   prompts: MessageSquareCode,
   shortcuts: Keyboard,
@@ -84,6 +89,13 @@ function ActivePanel({
   defaults: Defaults;
   onRefreshStats?: (() => Promise<void>) | undefined;
 }>): ReactElement {
+  if (activeTab === 'about') return <AboutSettingsTab {...base} />;
+  if (activeTab === 'developer')
+    return base.settings.developerMode ? (
+      <DeveloperSettingsTab {...base} />
+    ) : (
+      <AboutSettingsTab {...base} />
+    );
   if (activeTab === 'general') return <GeneralSettingsTab {...base} />;
   if (activeTab === 'api') return <ApiSettingsTab {...base} />;
   if (activeTab === 'prompts')
@@ -111,10 +123,12 @@ function ActivePanel({
 }
 
 function SettingsNavRail({
+  developerMode,
   activeTab,
   onSelect,
 }: Readonly<{
   activeTab: SettingsTabId;
+  developerMode: boolean;
   onSelect: (tab: SettingsTabId) => void;
 }>): ReactElement {
   return (
@@ -133,6 +147,7 @@ function SettingsNavRail({
         className="flex flex-col gap-1 flex-1 overflow-y-auto"
       >
         {SETTINGS_TABS.map(([id, label]) => {
+          if (id === 'developer' && !developerMode) return null;
           const Icon = TAB_ICONS[id];
           const isActive = activeTab === id;
           return (
@@ -143,7 +158,7 @@ function SettingsNavRail({
               id={`settings-tab-${id}`}
               aria-selected={isActive}
               aria-controls={`settings-panel-${id}`}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-all cursor-pointer text-left ${isActive ? TAB_ACTIVE_CLS : TAB_IDLE_CLS}`}
+              className={`${id === 'about' ? 'mt-auto' : ''} w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-all cursor-pointer text-left ${isActive ? TAB_ACTIVE_CLS : TAB_IDLE_CLS}`}
               onClick={() => {
                 onSelect(id);
               }}
@@ -174,7 +189,11 @@ function SettingsModal(props: SettingsSlotProps): ReactElement {
         className="w-[860px] max-w-[92vw] h-[640px] max-h-[86vh] bg-white dark:bg-[#1a1b23] border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl overflow-hidden flex animate-in zoom-in-95 duration-200"
         data-testid="settings-modal"
       >
-        <SettingsNavRail activeTab={activeTab} onSelect={setActiveTab} />
+        <SettingsNavRail
+          developerMode={props.settings.developerMode}
+          activeTab={activeTab}
+          onSelect={setActiveTab}
+        />
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
           <header className="px-6 py-3.5 border-b border-gray-100 dark:border-gray-800/80 flex items-center justify-between gap-3 shrink-0 bg-gray-50/30 dark:bg-white/[0.02]">
             <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">

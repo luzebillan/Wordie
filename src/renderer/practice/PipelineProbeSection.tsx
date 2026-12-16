@@ -36,6 +36,10 @@ const FATE_META: Readonly<Record<RewriteProbedCardFate, { label: string; cls: st
     label: 'Synonym match · Outside candidate pool',
     cls: 'bg-orange-100 text-orange-900 dark:bg-orange-950/50 dark:text-orange-300',
   },
+  below_similarity_floor: {
+    label: 'Below minimum similarity',
+    cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
+  },
   below_retrieval_cutoff: {
     label: 'Below Retrieval Cutoff',
     cls: 'bg-gray-200 text-gray-700 dark:bg-gray-800 dark:text-gray-300',

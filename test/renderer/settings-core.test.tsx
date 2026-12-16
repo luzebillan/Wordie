@@ -39,7 +39,10 @@ const S3 = {
 const S4 = {
   aiModel: 'gemini-3.8-flash',
   semanticMatchDistance: 1.4,
-  rewriteDivider: 20,
+  rewriteMaxCandidates: 100,
+  rewriteMinSimilarity: null,
+  developerMode: false,
+  showPipelineInspector: false,
   practiceUsageCount: 0,
 };
 const BASE: AppSettings = {
@@ -148,7 +151,7 @@ async function openSettings(preNav?: string) {
 
 afterEach(cleanup);
 
-it('SET-1 & SET-3: switches all 6 tabs, validates algorithm ranges, and saves general settings', async () => {
+it('SET-1 & SET-3: saves preferences immediately and shows retrieval settings in Developer Mode', async () => {
   const h = await openSettings();
   expect(screen.getAllByRole('tab').map((el) => el.textContent)).toEqual([
     'General',
@@ -157,36 +160,66 @@ it('SET-1 & SET-3: switches all 6 tabs, validates algorithm ranges, and saves ge
     'Shortcuts',
     'Taxonomy',
     'Data',
+    'About',
   ]);
   for (const name of ['Taxonomy', 'Data']) {
     tab(name);
     expect(screen.getByRole('tab', { name }).getAttribute('aria-selected')).toBe('true');
   }
   tab('General');
-  setVal(/Semantic match distance/, '2.5');
-  btn('Save General Settings');
-  expect(screen.getByRole('alert').textContent).toContain('0.1 and 2.0');
-  expect(payloads(h, 'save-settings')).toHaveLength(0);
-
   fireEvent.click(screen.getByLabelText('Skip startup splash screen'));
-  fireEvent.click(screen.getByLabelText('Automatically download updates'));
   pickOpt('Theme', 'Dark');
   pickOpt('Accent color', 'Emerald');
-  setVal(/Semantic match distance/, '1.1');
-  setVal(/Rewrite divider/, '15');
-  btn('Save General Settings');
-
   await waitFor(() => {
     expect(screen.getByTestId('app-shell').getAttribute('data-theme')).toBe('dark');
   });
   expect(screen.getByTestId('app-shell').getAttribute('data-theme-color')).toBe('emerald');
-  expect(payloads(h, 'save-settings')).toContainEqual({
-    skipSplashScreen: false,
-    autoDownloadUpdates: true,
-    theme: 'dark',
-    themeColor: 'emerald',
-    semanticMatchDistance: 1.1,
-    rewriteDivider: 15,
+  tab('About');
+  fireEvent.click(screen.getByLabelText('Automatically download updates'));
+  fireEvent.click(screen.getByLabelText('Developer Mode'));
+  await screen.findByRole('tab', { name: 'Developer' });
+  tab('Developer');
+  const commit = (label: RegExp, value: string) => {
+    setVal(label, value);
+    fireEvent.blur(screen.getByLabelText(label));
+  };
+  for (const [label, value] of [
+    [/Minimum Semantic/, '96'],
+    [/Candidate Limit/, '19'],
+    [/Minimum Rewrite/, '101'],
+  ] as const) {
+    commit(label, value);
+    expect(screen.getByLabelText(label).getAttribute('aria-invalid')).toBe('true');
+  }
+  expect(payloads(h, 'save-settings')).toHaveLength(5);
+  commit(/Minimum Semantic/, '45');
+  commit(/Candidate Limit/, '200');
+  commit(/Minimum Rewrite/, '48');
+  fireEvent.click(screen.getByLabelText('Show Rewrite Pipeline Inspector'));
+  await waitFor(() => {
+    expect(h.state.settings).toMatchObject({
+      skipSplashScreen: false,
+      autoDownloadUpdates: true,
+      theme: 'dark',
+      themeColor: 'emerald',
+      semanticMatchDistance: 1.1,
+      rewriteMaxCandidates: 200,
+      rewriteMinSimilarity: 48,
+      showPipelineInspector: true,
+    });
+  });
+  tab('About');
+  fireEvent.click(screen.getByLabelText('Developer Mode'));
+  await waitFor(() => {
+    expect(screen.queryByRole('tab', { name: 'Developer' })).toBeNull();
+  });
+  expect(h.state.settings.rewriteMinSimilarity).toBe(48);
+  fireEvent.click(screen.getByLabelText('Developer Mode'));
+  await screen.findByRole('tab', { name: 'Developer' });
+  tab('Developer');
+  commit(/Minimum Rewrite/, '');
+  await waitFor(() => {
+    expect(h.state.settings.rewriteMinSimilarity).toBeNull();
   });
 });
 
@@ -308,8 +341,9 @@ it('SET-5: blocks Escape/Ctrl+1 from useAppShell while recording, saves chords, 
   expect(payloads(h, 'save-settings').at(-1)).toEqual({ customShortcuts: DEFAULT_SHORTCUTS });
 });
 
-it('APP-4: checks for updates manually from General settings and displays current version', async () => {
+it('APP-4: checks for updates manually from About and displays current version', async () => {
   const h = await openSettings();
+  tab('About');
   expect(await screen.findByText(/Current version: v3\.0\.0/)).toBeTruthy();
   btn('Check for Updates');
   await waitFor(() => {

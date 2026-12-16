@@ -1,3 +1,4 @@
+import { rewriteLimitsSchema } from '../rewrite-limits';
 import { z } from 'zod';
 import { validateCreateCardInput } from '../../../domain/cards';
 import type { CreateCardInput } from '../../../shared/contracts/cards';
@@ -34,6 +35,7 @@ const probeRawEdit = obj({
   explanation: z.string(),
 });
 const probeCardReq = obj({
+  limits: rewriteLimitsSchema.optional(),
   query: req,
   correctedDraft: req,
   validIntents: z.array(probeIntent),

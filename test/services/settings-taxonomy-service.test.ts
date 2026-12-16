@@ -68,15 +68,20 @@ const startApiServer = async (): Promise<StubSrv> => {
 };
 
 describe('settings-service defaults (SET-1..5)', () => {
-  it('returns 15 DEFAULT_SETTINGS, 24 DEFAULT_SHORTCUTS, and 9 defaultPrompts', async () => {
+  it('returns 18 DEFAULT_SETTINGS, 24 DEFAULT_SHORTCUTS, and 9 defaultPrompts', async () => {
     const res: SS.GetSettingsResult = okVal(await SS.getSettings(openMem()));
     const [s, sc] = [SS.DEFAULT_SETTINGS, SS.DEFAULT_SHORTCUTS];
-    expect([Object.keys(s).length, Object.keys(sc).length]).toEqual([15, 24]);
+    expect([Object.keys(s).length, Object.keys(sc).length]).toEqual([18, 24]);
     expect([res.settings, res.defaultShortcuts]).toStrictEqual([s, sc]);
     const core = [s.skipSplashScreen, s.theme, s.themeColor, s.autoDownloadUpdates, s.aiUrl];
     expect(core).toEqual([false, 'system', 'monochrome', false, 'https://bak.cabo.lol/v1']);
-    const nums = [s.aiModel, s.semanticMatchDistance, s.rewriteDivider, s.practiceUsageCount];
-    expect(nums).toEqual(['gemini-3.8-flash', 1.4, 20, 0]);
+    const nums = [s.aiModel, s.semanticMatchDistance, s.rewriteMaxCandidates, s.practiceUsageCount];
+    expect(nums).toEqual(['gemini-3.8-flash', 1.4, 100, 0]);
+    expect([s.rewriteMinSimilarity, s.developerMode, s.showPipelineInspector]).toEqual([
+      null,
+      false,
+      false,
+    ]);
     const keys = [sc['revision.edit'], sc['revision.flip'], sc['nav.search'], sc['nav.settings']];
     expect(keys).toEqual(['Ctrl+E', 'Space', 'Ctrl+K', 'Ctrl+,']);
     expect(Object.values(res.defaultShortcuts).every((v) => v.length > 0)).toBe(true);
@@ -91,14 +96,22 @@ describe('settings-service save, config, and validators (SET-2..4)', () => {
       theme: 'dark',
       skipSplashScreen: true,
       semanticMatchDistance: 1.15,
-      rewriteDivider: 12,
+      rewriteMaxCandidates: 200,
+      rewriteMinSimilarity: 48,
       practiceUsageCount: 5,
       customPrompts: { 'generate-expression': 'Custom {{expression}}' },
     };
     const p1 = okVal(await SS.saveSettings(db, patch));
     const p2 = okVal(await SS.saveSettings(db, { aiModel: 'custom-model' }));
-    const got = [p1.theme, p2.theme, p2.aiModel, p2.semanticMatchDistance, p2.rewriteDivider];
-    expect(got).toEqual(['dark', 'dark', 'custom-model', 1.15, 12]);
+    const got = [
+      p1.theme,
+      p2.theme,
+      p2.aiModel,
+      p2.semanticMatchDistance,
+      p2.rewriteMaxCandidates,
+      p2.rewriteMinSimilarity,
+    ];
+    expect(got).toEqual(['dark', 'dark', 'custom-model', 1.15, 200, 48]);
     expect([p2.practiceUsageCount, p2.customPrompts['generate-expression']]).toEqual([
       5,
       'Custom {{expression}}',
@@ -106,9 +119,13 @@ describe('settings-service save, config, and validators (SET-2..4)', () => {
     const bad: readonly unknown[] = [
       { semanticMatchDistance: 0.05 },
       { semanticMatchDistance: 2.1 },
-      { rewriteDivider: 4 },
-      { rewriteDivider: 31 },
-      { rewriteDivider: 12.5 },
+      { rewriteMaxCandidates: 19 },
+      { rewriteMinSimilarity: -1 },
+      { rewriteMinSimilarity: 101 },
+      { rewriteMinSimilarity: 0.5 },
+      { rewriteDivider: 20 },
+      { rewriteMaxCandidates: 201 },
+      { rewriteMaxCandidates: 25.5 },
       { practiceUsageCount: -1 },
       { easyThreshold: 2 },
       { srsReward: 2.5 },

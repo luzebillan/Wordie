@@ -1,6 +1,6 @@
 import { Bug, Check, ChevronDown, ChevronRight, Copy } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
-import { REWRITE_DENSE_TOP_K, REWRITE_MAX_CANDIDATES } from '../../domain/rewrite/retrieval';
+import { REWRITE_DENSE_TOP_K } from '../../domain/rewrite/retrieval';
 import type { PracticeRewriteResponse } from '../../shared/contracts/ipc';
 import type { Result } from '../../shared/contracts/result';
 import type {
@@ -144,7 +144,10 @@ function RetrievalSection({
   onPreviewCard: (id: number) => void;
 }>): ReactElement {
   const limit =
-    retrieval.mode === 'q3_sliding_window' ? REWRITE_DENSE_TOP_K : REWRITE_MAX_CANDIDATES;
+    retrieval.mode === 'q3_sliding_window'
+      ? REWRITE_DENSE_TOP_K
+      : retrieval.limits.rewriteMaxCandidates;
+  const floor = retrieval.limits.rewriteMinSimilarity;
   return (
     <div className={SECTION_CLS} data-testid="trace-stage-retrieval">
       <div className={STAGE_TITLE_CLS}>
@@ -156,7 +159,7 @@ function RetrievalSection({
       <p className="text-[11px] text-gray-500 dark:text-gray-400 font-mono">
         {retrieval.mode === 'empty_bank'
           ? 'Add a Useful Expression to enable vocabulary suggestions.'
-          : `Top-${String(limit)} · ${String(retrieval.candidates.length)} selected for Pass B`}
+          : `Top-${String(limit)} · ${String(retrieval.candidates.length)} selected for Pass B · Minimum similarity ${floor === null ? 'off' : String(floor) + '%'}`}
       </p>
       <PerQueryMatchesDetails retrieval={retrieval} onPreviewCard={onPreviewCard} />
       {retrieval.candidates.length === 0 ? (

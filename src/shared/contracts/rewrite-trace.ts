@@ -1,3 +1,4 @@
+import type { RewriteLimits } from './settings';
 import type { CardKind } from './cards';
 
 export type RewriteRejectionReason =
@@ -77,6 +78,7 @@ export type RewritePoolCandidateTrace = Readonly<{
 }>;
 
 export type RewriteRetrievalTrace = Readonly<{
+  limits: RewriteLimits;
   mode: RewriteRetrievalMode;
   bankSize: number;
   bankByKind: Readonly<Record<CardKind, number>>;
@@ -113,6 +115,7 @@ export type RewritePipelineTrace = Readonly<{
 }>;
 
 export type ProbeRewriteCardRequest = Readonly<{
+  limits?: RewriteLimits;
   query: string;
   correctedDraft: string;
   validIntents: readonly RewriteIntentInput[];
@@ -124,6 +127,7 @@ export type RewriteProbedCardFate =
   | 'rejected_by_validator'
   | 'not_selected_by_pass_b'
   | 'synonym_overflow_cutoff'
+  | 'below_similarity_floor'
   | 'below_retrieval_cutoff'
   | 'excluded_by_lemma_overlap';
 

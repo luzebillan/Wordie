@@ -17,7 +17,14 @@ const SC = Object.fromEntries(
 const S1 = { skipSplashScreen: true, theme: 'light' as const, themeColor: 'indigo' };
 const S2 = { autoDownloadUpdates: false, sketchEngineUrl: '', sketchEngineKey: '' };
 const S3 = { sketchEngineValidUntil: '', aiUrl: 'https://x.test', aiKey: 'k', aiModel: 'm' };
-const S4 = { semanticMatchDistance: 1.4, rewriteDivider: 20, practiceUsageCount: 0 };
+const S4 = {
+  semanticMatchDistance: 1.4,
+  rewriteMaxCandidates: 100,
+  rewriteMinSimilarity: null,
+  developerMode: false,
+  showPipelineInspector: false,
+  practiceUsageCount: 0,
+};
 const SET: AppSettings = { ...S1, ...S2, ...S3, ...S4, customPrompts: {}, customShortcuts: SC };
 const D1 = '2026-12-01T00:00:00.000Z';
 const M1 = { languagePair: 'zh-en' as const, encounterCount: 1, useCount: 1 };

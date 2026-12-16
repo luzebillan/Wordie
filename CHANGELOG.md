@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Enable Developer Mode in Settings → About to configure Rewrite’s candidate limit (20–200, default 100), optional minimum similarity and Pipeline Inspector. The same minimum applies to synonyms, backfill and fallback retrieval. Leave it blank to preserve previous recall.
+
+### Changed
+
+- Replaced the inactive Rewrite divider. Similar-card search has a separate percentage control. General preferences now save immediately, and update controls moved to About.
+
 ## [3.2.0] - 2026-12-16
 
 ### Added

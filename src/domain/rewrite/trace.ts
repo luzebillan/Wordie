@@ -1,3 +1,4 @@
+import { DEFAULT_REWRITE_LIMITS, type RewriteLimits } from '../../shared/contracts/settings';
 import type { CardKind } from '../../shared/contracts/cards';
 import type {
   RewriteCandidateChannel,
@@ -14,7 +15,6 @@ import { cosineSimilarity } from '../search';
 import {
   REWRITE_CARD_KIND,
   REWRITE_DENSE_TOP_K,
-  REWRITE_MAX_CANDIDATES,
   hasLemmaOverlap,
   type Q3Chunk,
   type RawIntent,
@@ -55,6 +55,7 @@ type PoolSelection = Readonly<{
 }>;
 
 export type EvaluatedRetrieval = Readonly<{
+  limits: RewriteLimits;
   mode: RewriteRetrievalMode;
   bank: readonly RewriteCardCandidate[];
   queries: readonly RetrievalQuerySpec[];
@@ -250,6 +251,7 @@ function collectRoundRobin(
 function selectP2Pool(
   scored: readonly ScoredCardDetail[],
   perQuery: readonly (readonly QueryHit[])[],
+  maxCandidates: number,
 ): readonly PoolSelection[] {
   const detailById = new Map(scored.map((d) => [d.card.id, d]));
   const seen = new Set<number>();
@@ -260,7 +262,7 @@ function selectP2Pool(
     REWRITE_DENSE_TOP_K,
     REWRITE_PRIMARY_MIN_COSINE,
   ).map((detail) => ({ channel: 'dense_top20' as const, detail }));
-  const synSlots = REWRITE_MAX_CANDIDATES - primary.length;
+  const synSlots = maxCandidates - primary.length;
   const synPicked: Array<{ channel: 'synonym_union'; detail: ScoredCardDetail }> = [];
   for (const detail of scored) {
     if (synPicked.length >= synSlots) break;
@@ -268,14 +270,14 @@ function selectP2Pool(
     seen.add(detail.card.id);
     synPicked.push({ channel: 'synonym_union', detail });
   }
-  const remHi = REWRITE_MAX_CANDIDATES - primary.length - synPicked.length;
+  const remHi = maxCandidates - primary.length - synPicked.length;
   const hiOverflow =
     remHi > 0
       ? collectRoundRobin(perQuery, detailById, seen, remHi, REWRITE_PRIMARY_MIN_COSINE).map(
           (detail) => ({ channel: 'dense_fill' as const, detail }),
         )
       : [];
-  const remLo = REWRITE_MAX_CANDIDATES - primary.length - synPicked.length - hiOverflow.length;
+  const remLo = maxCandidates - primary.length - synPicked.length - hiOverflow.length;
   const loOverflow =
     remLo > 0
       ? collectRoundRobin(perQuery, detailById, seen, remLo, -Infinity).map((detail) => ({
@@ -295,10 +297,12 @@ export function evaluateRetrieval(
   cards: readonly RewriteCardCandidate[],
   queries: readonly RetrievalQuerySpec[],
   lang: LanguagePack = enLanguagePack,
+  limits: RewriteLimits = DEFAULT_REWRITE_LIMITS,
 ): EvaluatedRetrieval {
   const activeCards = cards.filter((card) => card.kind === REWRITE_CARD_KIND);
   if (activeCards.length === 0 || queries.length === 0 || mode === 'empty_bank') {
     return {
+      limits,
       mode: activeCards.length === 0 ? 'empty_bank' : mode,
       bank: activeCards,
       queries,
@@ -318,14 +322,24 @@ export function evaluateRetrieval(
   scored.sort((a, b) =>
     b.bestScore !== a.bestScore ? b.bestScore - a.bestScore : a.card.id - b.card.id,
   );
+  const floor = limits.rewriteMinSimilarity;
+  const eligible = floor === null ? scored : scored.filter((d) => d.bestScore >= floor / 100);
   const pool: readonly PoolSelection[] =
     mode === 'q3_sliding_window'
-      ? scored.slice(0, REWRITE_DENSE_TOP_K).map((detail, idx) => ({
+      ? eligible.slice(0, REWRITE_DENSE_TOP_K).map((detail, idx) => ({
           rank: idx + 1,
           channel: 'q3_dense_top20',
           detail,
         }))
-      : selectP2Pool(scored, rankCardsPerQuery(activeCards, cardLemmasById, queries));
+      : selectP2Pool(
+          eligible,
+          rankCardsPerQuery(
+            eligible.map((d) => d.card),
+            cardLemmasById,
+            queries,
+          ),
+          limits.rewriteMaxCandidates,
+        );
   const poolByCardId = new Map(pool.map((item) => [item.detail.card.id, item]));
   const candidates = pool.map(({ detail: { card } }) => ({
     id: card.id,
@@ -333,7 +347,7 @@ export function evaluateRetrieval(
     expression: card.expression,
     meaning: card.meaning,
   }));
-  return { mode, bank: activeCards, queries, scored, pool, poolByCardId, candidates };
+  return { limits, mode, bank: activeCards, queries, scored, pool, poolByCardId, candidates };
 }
 
 function buildSingleQueryTrace(
@@ -401,6 +415,7 @@ export function buildRetrievalTrace(
     cardLemmas: [...p.detail.cardLemmas],
   }));
   return {
+    limits: evaluated.limits,
     mode: evaluated.mode,
     bankSize: cards.length,
     bankByKind: countBankByKind(cards),

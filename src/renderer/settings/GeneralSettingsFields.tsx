@@ -1,10 +1,6 @@
 import { useId, type ChangeEvent, type ReactElement } from 'react';
 import { CustomSelect } from '../components/CustomSelect';
-import {
-  SETTINGS_INPUT_CLS,
-  SETTINGS_LABEL_CLS,
-  SETTINGS_TOGGLE_TRACK_CLS,
-} from './settingsStyles';
+import { SETTINGS_TOGGLE_TRACK_CLS } from './settingsStyles';
 
 export function ToggleRow(
   p: Readonly<{
@@ -69,38 +65,6 @@ export function SelectRow(
         onChange={p.onChange}
         className="w-44 shrink-0"
       />
-    </div>
-  );
-}
-
-export function NumberField(
-  p: Readonly<{
-    label: string;
-    hint: string;
-    value: string;
-    step: string;
-    min: string;
-    max: string;
-    onChange: (e: ChangeEvent<HTMLInputElement>) => void;
-  }>,
-): ReactElement {
-  const id = useId();
-  return (
-    <div>
-      <label htmlFor={id} className={SETTINGS_LABEL_CLS}>
-        {p.label}
-      </label>
-      <input
-        id={id}
-        type="number"
-        step={p.step}
-        min={p.min}
-        max={p.max}
-        value={p.value}
-        onChange={p.onChange}
-        className={SETTINGS_INPUT_CLS}
-      />
-      <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-1">{p.hint}</p>
     </div>
   );
 }

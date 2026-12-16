@@ -188,6 +188,7 @@ function PracticeTabPanel({ ws }: Readonly<{ ws: PracticeWorkspaceState }>): Rea
       <div className="flex-1 p-5 overflow-y-auto">
         {ws.activeTab === 'rewrite' ? (
           <RewritePanel
+            showInspector={ws.showInspector}
             result={ws.rewriteResult}
             error={ws.rewriteError}
             appliedKeys={ws.appliedKeys}

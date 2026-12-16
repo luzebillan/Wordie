@@ -1,3 +1,4 @@
+import type { RewriteLimits } from '../../shared/contracts/settings';
 import type { z } from 'zod';
 import {
   applyCorrections,
@@ -39,7 +40,12 @@ import type { DbHandle } from '../boundary/db/connection';
 import { listCardEmbeddings, type CardEmbeddingRow } from '../boundary/db/repos/cards-repo';
 import { embedBatch, type EmbedderOptions } from '../boundary/embedder';
 import { callStructured, type LlmGatewayConfig } from '../boundary/llm-gateway';
-import { buildLlmGatewayConfig, type SettingsServiceOptions } from './settings-service';
+import {
+  buildLlmGatewayConfig,
+  loadAppSettings,
+  llmConfigFor,
+  type SettingsServiceOptions,
+} from './settings-service';
 
 export type EmbedBatchFn = (texts: readonly string[]) => Promise<Result<readonly Float32Array[]>>;
 
@@ -149,6 +155,7 @@ async function evaluateRewriteRetrieval(
   cards: readonly CardEmbeddingRow[],
   correctedDraft: string,
   validIntents: readonly RawIntent[],
+  limits: RewriteLimits,
   options?: RewriteServiceOptions,
 ): Promise<Result<EvaluatedRetrievalOutcome>> {
   const clock = clockOf(options);
@@ -159,7 +166,7 @@ async function evaluateRewriteRetrieval(
     const embRes = await runEmbed(validIntents.map((intent) => intent.plainMeaning));
     if (!embRes.ok) return embRes;
     const queries = buildP2QuerySpecs(validIntents, embRes.value);
-    const evaluated = evaluateRetrieval('p2_union_synonyms', cards, queries);
+    const evaluated = evaluateRetrieval('p2_union_synonyms', cards, queries, undefined, limits);
     const retrievalTrace = buildRetrievalTrace(evaluated, elapsedMs(startedAt, clock));
     return ok({ evaluated, retrievalTrace });
   }
@@ -167,7 +174,7 @@ async function evaluateRewriteRetrieval(
   const embRes = await runEmbed(chunks.map((chunk) => chunk.text));
   if (!embRes.ok) return embRes;
   const queries = buildQ3QuerySpecs(chunks, embRes.value);
-  const evaluated = evaluateRetrieval('q3_sliding_window', cards, queries);
+  const evaluated = evaluateRetrieval('q3_sliding_window', cards, queries, undefined, limits);
   const retrievalTrace = buildRetrievalTrace(evaluated, elapsedMs(startedAt, clock));
   return ok({ evaluated, retrievalTrace, degraded: ['intent_extraction_empty'] });
 }
@@ -254,15 +261,18 @@ export async function practiceRewrite(
 ): Promise<Result<PracticeRewriteResponse>> {
   const draftRes = validateDraft(input.draft);
   if (!draftRes.ok) return draftRes;
-  const cfgRes = await buildLlmGatewayConfig(db, toLlmOptions(options));
-  if (!cfgRes.ok) return cfgRes;
+  const settings = await loadAppSettings(db);
+  if (!settings.ok) return settings;
+  const cfg = llmConfigFor(settings.value, toLlmOptions(options));
+  const { rewriteMaxCandidates, rewriteMinSimilarity } = settings.value;
+  const limits = { rewriteMaxCandidates, rewriteMinSimilarity };
   const clock = clockOf(options);
   const passAStarted = clock();
   const passARes = await callStructured(
     'rewrite-pass-a',
     { draft: draftRes.value },
     SCHEMAS['rewrite-pass-a'],
-    cfgRes.value,
+    cfg,
   );
   if (!passARes.ok) return passARes;
 
@@ -272,14 +282,14 @@ export async function practiceRewrite(
     passARes.value.data.intents,
   );
   const passATrace: RewritePassATrace = {
-    ...toLlmMeta(cfgRes.value.aiModel, elapsedMs(passAStarted, clock), passARes.value),
+    ...toLlmMeta(cfg.aiModel, elapsedMs(passAStarted, clock), passARes.value),
     intents: tracePassAIntents(correctedDraft, passARes.value.data.intents),
   };
   const base: RewriteBase = { originalDraft: draftRes.value, correctedDraft, corrections };
   const cardsRes = await listCardEmbeddings(db, REWRITE_CARD_KIND);
   if (!cardsRes.ok) return cardsRes;
   if (cardsRes.value.length === 0) {
-    const emptyEval = evaluateRetrieval('empty_bank', [], []);
+    const emptyEval = evaluateRetrieval('empty_bank', [], [], undefined, limits);
     const emptyTrace = buildShortCircuitTrace(passATrace, buildRetrievalTrace(emptyEval, 0));
     return ok(buildRewriteResponse(base, [], 0, ZERO_REJECTED, emptyTrace));
   }
@@ -288,6 +298,7 @@ export async function practiceRewrite(
     cardsRes.value,
     correctedDraft,
     validIntents,
+    limits,
     options,
   );
   if (!retRes.ok) return retRes;
@@ -302,7 +313,7 @@ export async function practiceRewrite(
     passATrace,
     retrievalTrace,
     evaluated.candidates,
-    cfgRes.value,
+    cfg,
     clock,
     degraded,
   );
@@ -324,6 +335,9 @@ export async function probeRewriteCard(
   if (cardsRes.value.length === 0) {
     return ok({ mode: 'empty_bank', bankSize: 0, totalMatchedInBank: 0, items: [] });
   }
+  const settings = input.limits ? ok(input.limits) : await loadAppSettings(db);
+  if (!settings.ok) return settings;
+  const { rewriteMaxCandidates, rewriteMinSimilarity } = settings.value;
   const validIntents = input.validIntents.filter(
     (intent) => intent.span.trim() !== '' && input.correctedDraft.includes(intent.span),
   );
@@ -331,6 +345,7 @@ export async function probeRewriteCard(
     cardsRes.value,
     input.correctedDraft,
     validIntents,
+    { rewriteMaxCandidates, rewriteMinSimilarity },
     options,
   );
   if (!retRes.ok) return retRes;

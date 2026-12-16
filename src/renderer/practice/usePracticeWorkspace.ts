@@ -119,6 +119,7 @@ async function invokeRewriteProbe(
     correctedDraft: rw.correctedDraft,
     validIntents,
     rawPassBEdits: trace.passB.rawEdits,
+    limits: trace.retrieval.limits,
   });
   props.onReportResult(res);
   return res;
@@ -188,6 +189,7 @@ export function usePracticeWorkspace(props: PageSlotProps) {
 
   return {
     ...data,
+    showInspector: props.settings?.developerMode === true && props.settings.showPipelineInspector,
     activeTab,
     setActiveTab,
     draft,

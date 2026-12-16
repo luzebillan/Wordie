@@ -29,6 +29,7 @@ type VocabEditActions = Readonly<{
 
 type RewritePanelProps = VocabEditActions &
   Readonly<{
+    showInspector: boolean;
     result: PracticeRewriteResponse | null;
     error: DomainError | null;
   }>;
@@ -214,7 +215,7 @@ export function RewritePanel(props: RewritePanelProps): ReactElement {
   );
   return (
     <div className="flex flex-col gap-4">
-      {result.trace !== undefined ? (
+      {props.showInspector && result.trace !== undefined ? (
         <PipelineInspector
           key={`${result.originalDraft}\0${String(result.trace.passA.latencyMs)}`}
           result={result}

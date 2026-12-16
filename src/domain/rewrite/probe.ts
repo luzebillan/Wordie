@@ -89,7 +89,7 @@ function collectQueryDiagnostics(
 function resolveCardFate(
   inFinalPool: boolean,
   detail: ScoredCardDetail | undefined,
-  isP2Mode: boolean,
+  evaluated: EvaluatedRetrieval,
   decisions: readonly RewriteValidatorDecision[],
 ): { fate: RewriteProbedCardFate; reason?: RewriteRejectionReason } {
   if (decisions.some((d) => d.accepted)) return { fate: 'accepted' };
@@ -99,7 +99,10 @@ function resolveCardFate(
   }
   if (inFinalPool) return { fate: 'not_selected_by_pass_b' };
   if (detail === undefined) return { fate: 'excluded_by_lemma_overlap' };
-  if (isP2Mode && detail.matchesSynonym) return { fate: 'synonym_overflow_cutoff' };
+  const floor = evaluated.limits.rewriteMinSimilarity;
+  if (floor !== null && detail.bestScore < floor / 100) return { fate: 'below_similarity_floor' };
+  if (evaluated.mode === 'p2_union_synonyms' && detail.matchesSynonym)
+    return { fate: 'synonym_overflow_cutoff' };
   return { fate: 'below_retrieval_cutoff' };
 }
 
@@ -122,7 +125,7 @@ function buildProbedItem(
   const { fate, reason } = resolveCardFate(
     poolEntry !== undefined,
     ranked?.detail,
-    evaluated.mode === 'p2_union_synonyms',
+    evaluated,
     cardDecisions,
   );
   return {

@@ -440,3 +440,42 @@ describe('rewrite pipeline trace and single-card probe', () => {
     expect(res.rejectedByValidator.rw21cCardMismatch).toBe(1);
   });
 });
+
+describe('Rewrite retrieval limits', () => {
+  const bank = [ca(1, 'peak', 0), ca(2, 'synonym', 1.4), ca(3, 'backfill', 1.5)];
+  const queries = buildP2QuerySpecs([itn('draft', 'meaning', ['synonym'])], [vec(0)]);
+  const limits = { rewriteMaxCandidates: 200, rewriteMinSimilarity: 100 };
+  it('keeps equality and blocks weak synonyms and backfill in both modes', () => {
+    expect(ids(evaluateRetrieval('p2_union_synonyms', bank, queries).candidates)).toEqual([
+      1, 2, 3,
+    ]);
+    for (const mode of ['p2_union_synonyms', 'q3_sliding_window'] as const) {
+      const ev = evaluateRetrieval(mode, bank, queries, enLanguagePack, limits);
+      expect(ids(ev.candidates)).toEqual([1]);
+      expect(buildRetrievalTrace(ev, 0).limits).toEqual(limits);
+      const probe = probeCardsInRetrieval({
+        query: 'synonym',
+        correctedDraft: 'draft',
+        evaluated: ev,
+        rawPassBEdits: [],
+      });
+      expect(probe.items[0]?.fate).toBe('below_similarity_floor');
+      expect(
+        evaluateRetrieval(mode, bank.slice(1), queries, enLanguagePack, limits).candidates,
+      ).toHaveLength(0);
+    }
+  });
+
+  it('keeps the priority threshold separate from the floor and honors both limits', () => {
+    const cards = Array.from({ length: 205 }, (_, i) => ca(i + 1, 'result', 1.2));
+    for (const rewriteMaxCandidates of [20, 73, 200]) {
+      const config = { rewriteMaxCandidates, rewriteMinSimilarity: 30 };
+      expect(
+        evaluateRetrieval('p2_union_synonyms', cards, queries, enLanguagePack, config).candidates,
+      ).toHaveLength(rewriteMaxCandidates);
+      expect(
+        evaluateRetrieval('q3_sliding_window', cards, queries, enLanguagePack, config).candidates,
+      ).toHaveLength(20);
+    }
+  });
+});

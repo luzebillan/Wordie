@@ -24,7 +24,14 @@ const PROMPTS = {} as Record<PromptId, string>;
 const S1 = { skipSplashScreen: true, theme: 'light' as const, themeColor: 'monochrome' };
 const S2 = { autoDownloadUpdates: false, sketchEngineUrl: '', sketchEngineKey: '' };
 const S3 = { sketchEngineValidUntil: '', aiUrl: 'https://bboluo.com/v1', aiKey: 'k' };
-const S4 = { aiModel: 'gemini-3.8-flash', semanticMatchDistance: 1.4, rewriteDivider: 20 };
+const S4 = {
+  aiModel: 'gemini-3.8-flash',
+  semanticMatchDistance: 1.4,
+  rewriteMaxCandidates: 100,
+  rewriteMinSimilarity: null,
+  developerMode: false,
+  showPipelineInspector: false,
+};
 const S5 = { practiceUsageCount: 0, customPrompts: {}, customShortcuts: SHORTCUTS };
 const SETTINGS: AppSettings = { ...S1, ...S2, ...S3, ...S4, ...S5 };
 const ISO = '2026-11-01T00:00:00.000Z';

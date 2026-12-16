@@ -164,11 +164,14 @@ describe('migration-service pure helpers', () => {
     const wA = { theme: 'light', themeColor: 'monochrome', aiUrl: sqlA.aiUrl, ...keys };
     const wB = { aiModel: cfgA.aiModel, sketchEngineUrl: skUrl };
     const wC = { sketchEngineValidUntil: '2026-09-20', semanticMatchDistance: 1.4 };
-    const wD = { rewriteDivider: 18, skipSplashScreen: true, autoDownloadUpdates: false };
+    const wD = { skipSplashScreen: true, autoDownloadUpdates: false };
     expect(got).toStrictEqual({ ...wA, ...wB, ...wC, ...wD, practiceUsageCount: 4 });
     const natA = { skipSplashScreen: false, autoDownloadUpdates: true, practiceUsageCount: 7 };
     const natB = { semanticMatchDistance: 1.2, rewriteDivider: 25 };
-    expect(M.mergeV2Settings({}, { ...natA, ...natB })).toStrictEqual({ ...natA, ...natB });
+    expect(M.mergeV2Settings({}, { ...natA, ...natB })).toStrictEqual({
+      ...natA,
+      semanticMatchDistance: 1.2,
+    });
   });
 });
 
@@ -443,7 +446,8 @@ describe('upgradeV2UserDataDir atomic startup upgrade', () => {
     expect(appSettings).toMatchObject({
       theme: 'dark',
       aiKey: 'sk-v2',
-      rewriteDivider: 20,
+      rewriteMaxCandidates: 100,
+      rewriteMinSimilarity: null,
       semanticMatchDistance: 1.4,
     });
     expect([

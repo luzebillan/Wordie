@@ -66,7 +66,10 @@ const makeSettings = (practiceUsageCount: number): AppSettings => ({
   aiKey: 'k',
   aiModel: 'gemini-3.8-flash',
   semanticMatchDistance: 1.4,
-  rewriteDivider: 20,
+  rewriteMaxCandidates: 100,
+  rewriteMinSimilarity: null,
+  developerMode: false,
+  showPipelineInspector: false,
   practiceUsageCount,
   customPrompts: {},
   customShortcuts: DEFAULT_SHORTCUTS,
@@ -119,6 +122,7 @@ const SAMPLE_TRACE: RewritePipelineTrace = {
     ],
   },
   retrieval: {
+    limits: { rewriteMaxCandidates: 137, rewriteMinSimilarity: 35 },
     mode: 'p2_union_synonyms',
     bankSize: 4,
     bankByKind: { useful_expression: 4, daily_word: 0, glossary: 0, ready_version: 0 },
@@ -278,11 +282,19 @@ const STATIC_HANDLERS: Partial<Record<IpcChannel, Result<unknown>>> = {
   'probe-rewrite-card': ok(PROBE_OK),
 };
 
-type Opts = Readonly<{ usageCount?: number; rewrite?: Result<PracticeRewriteResponse> }>;
+type Opts = Readonly<{
+  inspector?: boolean;
+  usageCount?: number;
+  rewrite?: Result<PracticeRewriteResponse>;
+}>;
 
 function createHarness(opts?: Opts) {
   const calls: Array<{ channel: IpcChannel; payload: unknown }> = [];
-  let settings = makeSettings(opts?.usageCount ?? 0);
+  let settings = {
+    ...makeSettings(opts?.usageCount ?? 0),
+    developerMode: opts?.inspector === true,
+    showPipelineInspector: opts?.inspector === true,
+  };
   const sub = () => () => undefined;
   const dispatch = (ch: IpcChannel, p: unknown): Result<unknown> => {
     if (ch === 'get-settings')
@@ -336,6 +348,7 @@ describe('RW-25: Rewrite chips, CardPreviewModal, and Apply useCount', () => {
     const h = await openPractice();
     runRewrite(REWRITE_OK.originalDraft);
     await findId('rewrite-preview-text');
+    expect(queryId('pipeline-inspector-toggle')).toBeNull();
     const corr = document.querySelector('[data-edit-kind="correction"]');
     expect(corr?.textContent).toContain('Teams meet');
     const chip = screen.getByRole('button', { name: /start talks/ });
@@ -359,6 +372,7 @@ describe('RW-23 & RW-24: Empty-fit, degraded banner, and explicit errors', () =>
     const trace: RewritePipelineTrace = {
       ...SAMPLE_TRACE,
       retrieval: {
+        limits: SAMPLE_TRACE.retrieval.limits,
         mode: 'empty_bank',
         bankSize: 0,
         latencyMs: 0,
@@ -455,7 +469,7 @@ describe('Pipeline Inspector: funnel trace, single-card probe, and Copy JSON', (
         },
       },
     });
-    const h = await openPractice();
+    const h = await openPractice({ inspector: true });
     runRewrite(REWRITE_OK.originalDraft);
     const toggle = await findId('pipeline-inspector-toggle');
     expect(toggle.textContent).toContain('1/1 intents');
@@ -464,7 +478,8 @@ describe('Pipeline Inspector: funnel trace, single-card probe, and Copy JSON', (
     fireEvent.click(toggle);
     expect(await findId('trace-stage-pass-a')).toBeTruthy();
     expect((await findId('trace-stage-retrieval')).textContent).toContain('4 Useful Expressions');
-    expect((await findId('trace-stage-retrieval')).textContent).toContain('Top-100');
+    expect((await findId('trace-stage-retrieval')).textContent).toContain('Top-137');
+    expect((await findId('trace-stage-retrieval')).textContent).toContain('35%');
     expect(await findId('trace-stage-pass-b')).toBeTruthy();
 
     const probeInput = screen.getByRole('textbox', { name: 'Probe card in bank' });
@@ -472,7 +487,9 @@ describe('Pipeline Inspector: funnel trace, single-card probe, and Copy JSON', (
     clickBtn('Probe');
     const probeCard = await findId('probe-result-card-101');
     expect(probeCard.textContent).toContain('Accepted');
-    expect(h.calls.some((c) => c.channel === 'probe-rewrite-card')).toBe(true);
+    expect(h.calls.find((c) => c.channel === 'probe-rewrite-card')?.payload).toMatchObject({
+      limits: SAMPLE_TRACE.retrieval.limits,
+    });
 
     fireEvent.click(screen.getByTestId('pipeline-copy-json'));
     await waitFor(() => {

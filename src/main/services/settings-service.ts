@@ -1,3 +1,5 @@
+import { DEFAULT_REWRITE_LIMITS } from '../../shared/contracts/settings';
+import { rewriteLimitsSchema } from '../boundary/rewrite-limits';
 import { z } from 'zod';
 import { err, ok, type Result } from '../../shared/contracts/result';
 import type { AppSettings, PromptId, ShortcutId } from '../../shared/contracts/settings';
@@ -52,7 +54,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   aiKey: '',
   aiModel: 'gemini-3.8-flash',
   semanticMatchDistance: 1.4,
-  rewriteDivider: 20,
+  ...DEFAULT_REWRITE_LIMITS,
+  developerMode: false,
+  showPipelineInspector: false,
   practiceUsageCount: 0,
   customPrompts: {},
   customShortcuts: DEFAULT_SHORTCUTS,
@@ -78,7 +82,9 @@ const patchSchema = z
     aiKey: optStr,
     aiModel: optStr,
     semanticMatchDistance: z.number().finite().min(0.1).max(2.0).optional(),
-    rewriteDivider: z.number().int().min(5).max(30).optional(),
+    ...rewriteLimitsSchema.partial().shape,
+    developerMode: z.boolean().optional(),
+    showPipelineInspector: z.boolean().optional(),
     practiceUsageCount: z.number().int().min(0).optional(),
     customPrompts: recShape(ALL_PROMPT_IDS, optStr).optional(),
     customShortcuts: recShape(ALL_SHORTCUT_IDS, scVal).optional(),
@@ -123,7 +129,7 @@ function applyPatch(base: AppSettings, patch: Patch): AppSettings {
   );
   return out as unknown as AppSettings;
 }
-async function loadAppSettings(db: DbHandle): Promise<Result<AppSettings>> {
+export async function loadAppSettings(db: DbHandle): Promise<Result<AppSettings>> {
   const raw = await getAllSettings(db);
   if (!raw.ok) return raw;
   const known: Record<string, unknown> = {};
@@ -169,15 +175,20 @@ export async function buildLlmGatewayConfig(
 ): Promise<Result<Gw.LlmGatewayConfig>> {
   const res = await loadAppSettings(db);
   if (!res.ok) return res;
-  const { aiUrl, aiKey, aiModel, customPrompts } = res.value;
-  return ok({
+  return ok(llmConfigFor(res.value, opts));
+}
+export function llmConfigFor(
+  { aiUrl, aiKey, aiModel, customPrompts }: AppSettings,
+  opts?: SettingsServiceOptions,
+): Gw.LlmGatewayConfig {
+  return {
     aiUrl,
     aiKey,
     aiModel,
     customPrompts,
     ...(opts?.promptsDir !== undefined ? { promptsDir: opts.promptsDir } : {}),
     ...(opts?.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
-  });
+  };
 }
 export const validateSettingsAiApi = (
   i: Gw.ValidateAiApiInput,

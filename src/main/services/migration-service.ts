@@ -79,7 +79,6 @@ const coerceNumericSetting = (key: string, val: unknown): number | undefined => 
   const n = parseFiniteNumber(val);
   if (n === undefined) return undefined;
   if (key === 'semanticMatchDistance') return n >= 0.1 && n <= 2.0 ? n : undefined;
-  if (key === 'rewriteDivider') return Number.isInteger(n) && n >= 5 && n <= 30 ? n : undefined;
   if (key === 'practiceUsageCount') return Number.isInteger(n) && n >= 0 ? n : undefined;
   return undefined;
 };

@@ -29,7 +29,10 @@ const mkSettings = (submit = 'Ctrl+Enter'): AppSettings => ({
   aiKey: 'k',
   aiModel: 'gemini-3.8-flash',
   semanticMatchDistance: 1.4,
-  rewriteDivider: 20,
+  rewriteMaxCandidates: 100,
+  rewriteMinSimilarity: null,
+  developerMode: false,
+  showPipelineInspector: false,
   practiceUsageCount: 0,
   customPrompts: {},
   customShortcuts: {

@@ -33,23 +33,34 @@ export type ShortcutId =
   | 'tab.dailyWords'
   | 'tab.glossary'
   | 'tab.readyVersions';
-export type AppSettings = Readonly<{
-  skipSplashScreen: boolean;
-  theme: 'system' | 'light' | 'dark';
-  themeColor: string;
-  autoDownloadUpdates: boolean;
-  sketchEngineUrl: string;
-  sketchEngineKey: string;
-  sketchEngineValidUntil: string;
-  aiUrl: string;
-  aiKey: string;
-  aiModel: string;
-  semanticMatchDistance: number;
-  rewriteDivider: number;
-  practiceUsageCount: number;
-  customPrompts: Partial<Record<PromptId, string>>;
-  customShortcuts: Record<ShortcutId, string>;
+export type RewriteLimits = Readonly<{
+  rewriteMaxCandidates: number;
+  rewriteMinSimilarity: number | null;
 }>;
+export const DEFAULT_REWRITE_LIMITS: RewriteLimits = {
+  rewriteMaxCandidates: 100,
+  rewriteMinSimilarity: null,
+};
+
+export type AppSettings = RewriteLimits &
+  Readonly<{
+    skipSplashScreen: boolean;
+    theme: 'system' | 'light' | 'dark';
+    themeColor: string;
+    autoDownloadUpdates: boolean;
+    sketchEngineUrl: string;
+    sketchEngineKey: string;
+    sketchEngineValidUntil: string;
+    aiUrl: string;
+    aiKey: string;
+    aiModel: string;
+    semanticMatchDistance: number;
+    developerMode: boolean;
+    showPipelineInspector: boolean;
+    practiceUsageCount: number;
+    customPrompts: Partial<Record<PromptId, string>>;
+    customShortcuts: Record<ShortcutId, string>;
+  }>;
 export type V2SkippedCardReason =
   'image_only_missing_asset' | 'reversed_language_fields' | 'malformed_v2_card';
 export type V2ImportReport = Readonly<{
