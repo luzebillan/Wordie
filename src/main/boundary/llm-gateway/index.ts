@@ -44,11 +44,12 @@ export type ValidateAiApiInput = Readonly<{
   timeoutMs?: number;
 }>;
 export type ValidateAiApiResult = Readonly<{ model: string; latencyMs: number }>;
-export type ListAiModelsInput = Readonly<{
+type ProviderInput = Readonly<{
   url: string;
   apiKey: string;
   timeoutMs?: number;
 }>;
+export type ListAiModelsInput = ProviderInput;
 export type ListAiModelsResult = Readonly<{ models: readonly string[] }>;
 
 const errDetail = (cause: unknown): string =>
@@ -320,6 +321,59 @@ export async function listAiModels(input: ListAiModelsInput): Promise<Result<Lis
   );
   if (!fetched.ok) return fetched;
   return parseModelsEnvelope(fetched.value.body, endpoint, fetched.value.status);
+}
+
+async function readBilling<T>(
+  credentials: Readonly<{ baseUrl: string; apiKey: string }>,
+  resource: 'subscription' | 'usage',
+  schema: z.ZodType<T>,
+  timeoutMs: number,
+): Promise<Result<T>> {
+  const endpoint = credentials.baseUrl + '/dashboard/billing/' + resource;
+  const fetched = await fetchTextWithTimeout(
+    endpoint,
+    {
+      method: 'GET',
+      redirect: 'error',
+      headers: { Authorization: 'Bearer ' + credentials.apiKey, 'Cache-Control': 'no-store' },
+    },
+    timeoutMs,
+  );
+  if (!fetched.ok) return fetched;
+  const body = parseJsonBody(fetched.value.body, endpoint, fetched.value.status);
+  if (!body.ok) return body;
+  const parsed = schema.safeParse(body.value);
+  return parsed.success
+    ? ok(parsed.data)
+    : unreachable(endpoint, 'This provider did not return valid New API billing data.');
+}
+
+export async function checkAiBalance(input: ProviderInput): Promise<Result<{ remaining: number }>> {
+  const creds = validateBaseCredentials(input.url, input.apiKey);
+  if (!creds.ok) return creds;
+  const timeout = input.timeoutMs ?? DEFAULT_MODELS_TIMEOUT_MS;
+  const limit = await readBilling(
+    creds.value,
+    'subscription',
+    z.object({ hard_limit_usd: z.number().finite().nonnegative() }),
+    timeout,
+  );
+  if (!limit.ok) return limit;
+  // New API uses a sentinel for unlimited keys and reports usage in hundredths of site units.
+  if (limit.value.hard_limit_usd === 100_000_000) {
+    return unreachable(
+      creds.value.baseUrl,
+      'This key has no spending limit. Account balance is unavailable.',
+    );
+  }
+  const usage = await readBilling(
+    creds.value,
+    'usage',
+    z.object({ total_usage: z.number().finite().nonnegative() }),
+    timeout,
+  );
+  if (!usage.ok) return usage;
+  return ok({ remaining: limit.value.hard_limit_usd - usage.value.total_usage / 100 });
 }
 
 export async function validateAiApi(

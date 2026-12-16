@@ -282,6 +282,7 @@ export type PracticeRewriteResponse = {
 | `save-settings` | `Partial<AppSettings>` | `AppSettings` | `SET-1..5`, `F-039..045` |
 | `validate-sketch-engine` | `{ url: string; apiKey: string }` | `{ checkedAt: string }` | `SET-2`, `F-041` |
 | `validate-ai-api` | `{ url: string; apiKey: string; model: string }` | `{ model: string; latencyMs: number }` | `SET-2`, `F-042` |
+| `check-ai-balance` | `{ url: string; apiKey: string }` | `{ remaining: number }` in site units, scoped by provider to account or key. New API unlimited keys and unsupported billing data return an error. | `SET-2` |
 | `list-ai-models` | `{ url: string; apiKey: string }` | `{ models: readonly string[] }` | `SET-2`, `F-042` |
 | `get-taxonomy-counts` | `void` | `ReadonlyArray<{ domain: string; field: string; sortOrder: number; cardCount: number }>` | `GLOS-2`, `SET-6`, `F-034`, `F-046` |
 | `upsert-taxonomy-field` | `{ domain: string; field: string; sortOrder?: number }` | `{ domain: string; field: string }` | `GLOS-2`, `SET-6`, `F-034`, `F-046` |

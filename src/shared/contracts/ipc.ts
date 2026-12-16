@@ -155,6 +155,7 @@ export type IpcChannelMap = Readonly<{
     { model: string; latencyMs: number }
   >;
   'list-ai-models': Ipc<{ url: string; apiKey: string }, { models: readonly string[] }>;
+  'check-ai-balance': Ipc<{ url: string; apiKey: string }, { remaining: number }>;
   'get-taxonomy-counts': Ipc<void, readonly (TaxItem & Readonly<{ cardCount: number }>)[]>;
   'upsert-taxonomy-field': Ipc<TaxonomyTag & { sortOrder?: number }, TaxonomyTag>;
   'delete-taxonomy-field': Ipc<{ domain: string; field?: string }, { deletedCount: number }>;

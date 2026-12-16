@@ -18,7 +18,7 @@ const EXPECTED_CHANNELS = (
   'generate-expression generate-daily-word generate-glossary generate-ready-version ' +
   'generate-revision-cloze practice-essentials practice-ai-version practice-rewrite ' +
   'probe-rewrite-card ' +
-  'get-settings save-settings validate-sketch-engine validate-ai-api list-ai-models ' +
+  'get-settings save-settings validate-sketch-engine validate-ai-api list-ai-models check-ai-balance ' +
   'get-taxonomy-counts ' +
   'upsert-taxonomy-field delete-taxonomy-field reorder-taxonomy-fields migrate-glossary-domain ' +
   'migrate-glossary-field get-orphaned-glossary-tags batch-migrate-glossary-tags ' +
@@ -109,9 +109,9 @@ function createHarness(embedBatch?: H.IpcHandlerDeps['embedBatch'], filePicker?:
   return { db, handlers, call, run, fail, winState: drv.winState, pushed, tempDir, dispose, drv };
 }
 describe('IPC registration, ping, window, and updater controls', () => {
-  it('registers all 52 channels verbatim, omits legacy channels, and disposes cleanly', () => {
+  it('registers all 53 channels verbatim, omits legacy channels, and disposes cleanly', () => {
     const h = createHarness();
-    expect([H.IPC_CHANNELS.length, h.handlers.size]).toEqual([52, 52]);
+    expect([H.IPC_CHANNELS.length, h.handlers.size]).toEqual([53, 53]);
     expect([...H.IPC_CHANNELS].sort()).toStrictEqual([...EXPECTED_CHANNELS].sort());
     const p0 = { windowMaximized: 'window-maximized', updaterEvent: 'updater-event' };
     expect(H.PUSH_CHANNELS).toStrictEqual({ ...p0, revisionClozeEvent: 'revision-cloze-event' });
@@ -265,6 +265,7 @@ describe('AI unconfigured errors and zod boundary payload validation', () => {
       'generate-glossary': { term: 'quantum annealing' },
       'generate-ready-version': { text: '清晨漫步' },
       'validate-ai-api': aiApi,
+      'check-ai-balance': { url: aiApi.url, apiKey: '' },
       'list-ai-models': { url: aiApi.url, apiKey: '' },
     };
     const sk = { url: 'https://api.sketchengine.eu/bonito/run.cgi', apiKey: '' };

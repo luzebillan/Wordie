@@ -49,6 +49,7 @@ const ALLOWED_CHANNEL_MAP: Readonly<Record<IpcChannel, true>> = {
   'validate-sketch-engine': true,
   'validate-ai-api': true,
   'list-ai-models': true,
+  'check-ai-balance': true,
   'get-taxonomy-counts': true,
   'upsert-taxonomy-field': true,
   'delete-taxonomy-field': true,

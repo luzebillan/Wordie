@@ -214,6 +214,7 @@ export const validateSettingsAiApi = (
 export const listSettingsAiModels = (
   i: Gw.ListAiModelsInput,
 ): Promise<Result<Gw.ListAiModelsResult>> => Gw.listAiModels(i);
+export const checkAiBalance = Gw.checkAiBalance;
 export const validateSettingsSketchEngine = (
   i: Sketch.ValidateSketchEngineInput,
 ): Promise<Result<Sketch.ValidateSketchEngineResult>> => Sketch.validateSketchEngine(i);

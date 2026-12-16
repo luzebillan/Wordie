@@ -140,6 +140,7 @@ const CHANNEL_SCHEMAS = {
   'validate-sketch-engine': obj({ url: req, apiKey: req }),
   'validate-ai-api': obj({ url: z.string(), apiKey: z.string(), model: z.string() }),
   'list-ai-models': obj({ url: z.string(), apiKey: z.string() }),
+  'check-ai-balance': obj({ url: z.string(), apiKey: z.string() }),
   'get-taxonomy-counts': empty,
   'upsert-taxonomy-field': obj({ domain: req, field: req, sortOrder: nn.optional() }),
   'delete-taxonomy-field': obj({ domain: req, field: optReq }),

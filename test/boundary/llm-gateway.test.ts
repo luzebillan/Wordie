@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   callStructured,
+  checkAiBalance,
   listAiModels,
   validateAiApi,
   type ListAiModelsResult,
@@ -43,6 +44,30 @@ const clozeData: ClozeOut = { sentenceWithBlank: 'It ___ here.', answer: 'pave',
 const validCloze = JSON.stringify(clozeData);
 const badCloze = '{"sentenceWithBlank":"No blank here.","answer":"act","hintZh":"行动"}';
 const servers: StubSrv[] = [];
+it('reads only New API billing endpoints and converts usage hundredths to site units', async () => {
+  const srv = await startServer((_, i) => ({
+    status: 200,
+    body: i === 0 ? '{"hard_limit_usd":25}' : '{"total_usage":325}',
+  }));
+  const input = { url: srv.baseUrl + '/v1/', apiKey: 'billing-test' };
+  expect(okVal(await checkAiBalance(input))).toEqual({ remaining: 21.75 });
+  expect(srv.reqs.map((r) => [r.method, r.url, r.headers.authorization])).toEqual([
+    ['GET', '/v1/dashboard/billing/subscription', 'Bearer billing-test'],
+    ['GET', '/v1/dashboard/billing/usage', 'Bearer billing-test'],
+  ]);
+});
+it('never shows an unlimited key sentinel or malformed usage as a balance', async () => {
+  const srv = await startServer((_, i) => ({
+    status: 200,
+    body:
+      ['{"hard_limit_usd":100000000}', '{"hard_limit_usd":10}', '{"error":"unsupported"}'][i] ??
+      '{}',
+  }));
+  const input = { url: srv.baseUrl + '/v1', apiKey: 'billing-test' };
+  expect(errVal(await checkAiBalance(input)).message).toContain('no spending limit');
+  expect(errVal(await checkAiBalance(input)).message).toContain('billing data');
+  expect(srv.reqs).toHaveLength(3);
+});
 const tempDirs: string[] = [];
 afterEach(async () => {
   for (const s of servers.splice(0)) await s.close();

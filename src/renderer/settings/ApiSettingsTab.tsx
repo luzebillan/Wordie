@@ -21,13 +21,14 @@ import {
   SETTINGS_LABEL_CLS,
   SETTINGS_MONO_INPUT_CLS,
   SETTINGS_SECTION_HEADER_CLS,
+  SETTINGS_SECONDARY_BTN_CLS,
 } from './settingsStyles';
 
 type ApiDraft = Pick<
   AppSettings,
   'sketchEngineUrl' | 'sketchEngineKey' | 'aiUrl' | 'aiKey' | 'aiModel'
 >;
-type ApiBusy = 'sketch' | 'ai' | null;
+type ApiBusy = 'sketch' | 'ai' | 'balance' | null;
 type Outcome = Readonly<{ ok: true; status: string } | { ok: false; error: string }>;
 type FieldDef = readonly [keyof ApiDraft, string, 'text' | 'password', string, boolean];
 
@@ -68,11 +69,21 @@ async function checkSketch(props: SettingsTabBaseProps, d: ApiDraft): Promise<Ou
     : { ok: false, error: res.error.message };
 }
 async function runApiCheck(
-  kind: 'sketch' | 'ai',
+  kind: NonNullable<ApiBusy>,
   props: SettingsTabBaseProps,
   d: ApiDraft,
 ): Promise<Outcome> {
   if (kind === 'sketch') return checkSketch(props, d);
+  if (kind === 'balance') {
+    const balance = await props.client.invoke('check-ai-balance', {
+      url: d.aiUrl.trim(),
+      apiKey: d.aiKey.trim(),
+    });
+    props.onReportResult(balance);
+    if (!balance.ok) return { ok: false, error: 'Balance unavailable. ' + balance.error.message };
+    const value = balance.value.remaining.toLocaleString('en-US', { maximumFractionDigits: 8 });
+    return { ok: true, status: 'Remaining: ' + value + ' provider units (account or key)' };
+  }
   const res = await props.client.invoke('validate-ai-api', {
     url: d.aiUrl.trim(),
     apiKey: d.aiKey.trim(),
@@ -98,6 +109,7 @@ type ApiGroupProps = Readonly<{
   dotCls: string;
   fields: readonly FieldDef[];
   extraField?: ReactNode;
+  extraAction?: ReactNode;
   draft: ApiDraft;
   onBlur: () => void;
   bind: (k: keyof ApiDraft) => (e: ChangeEvent<HTMLInputElement>) => void;
@@ -149,6 +161,7 @@ function ApiGroup(p: ApiGroupProps): ReactElement {
         >
           {p.btnLabel}
         </button>
+        {p.extraAction}
         {p.status !== null ? (
           <span role="status" data-testid={p.testId} className={STATUS_PILL_CLS}>
             <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -208,6 +221,15 @@ function useAiModelCatalog(props: SettingsTabBaseProps, aiUrl: string, aiKey: st
   return { models, loading, errorText, canFetch, onRefresh };
 }
 
+function savedSketchNote(draft: ApiDraft, settings: AppSettings): string | null {
+  const saved =
+    draft.sketchEngineKey === settings.sketchEngineKey &&
+    draft.sketchEngineUrl === settings.sketchEngineUrl
+      ? settings.sketchCheckedAt
+      : '';
+  return saved.length > 0 ? verified(saved) : null;
+}
+
 function useApiActions(props: SettingsTabBaseProps) {
   const [draft, setDraft] = useState<ApiDraft>(() => toDraft(props.settings));
   const [busy, setBusy] = useState<ApiBusy>(null);
@@ -244,18 +266,20 @@ function useApiActions(props: SettingsTabBaseProps) {
     change('aiModel', aiModel);
     if (selected) save('ai', { ...draft, aiModel });
   };
-  const check = (kind: 'sketch' | 'ai') => () => {
+  const check = (kind: NonNullable<ApiBusy>) => () => {
     if (busy !== null) return;
+    const group = kind === 'balance' ? 'ai' : kind;
     setBusy(kind);
     setErrorText(null);
-    setStatus((p) => ({ ...p, [kind]: null }));
+    setStatus((p) => ({ ...p, [group]: null }));
     void runApiCheck(kind, props, draft).then((out) => {
       setBusy(null);
-      if (out.ok) setStatus((p) => ({ ...p, [kind]: out.status }));
+      if (out.ok) setStatus((p) => ({ ...p, [group]: out.status }));
       else setErrorText(out.error);
     });
   };
   return {
+    sketchNote: status.sketch ?? savedSketchNote(draft, props.settings),
     draft,
     busy,
     status,
@@ -278,18 +302,13 @@ function useApiActions(props: SettingsTabBaseProps) {
     },
     onSketch: check('sketch'),
     onAi: check('ai'),
+    onBalance: check('balance'),
   };
 }
 
 export function ApiSettingsTab(props: SettingsTabBaseProps): ReactElement {
   const modelFieldId = useId();
   const api = useApiActions(props);
-  const saved =
-    api.draft.sketchEngineKey === props.settings.sketchEngineKey &&
-    api.draft.sketchEngineUrl === props.settings.sketchEngineUrl
-      ? props.settings.sketchCheckedAt
-      : '';
-  const sketchNote = api.status.sketch ?? (saved.length > 0 ? verified(saved) : null);
   return (
     <div className="space-y-5">
       <p className="text-xs text-gray-500">
@@ -319,13 +338,24 @@ export function ApiSettingsTab(props: SettingsTabBaseProps): ReactElement {
         btnLabel={api.busy === 'sketch' ? 'Validating...' : 'Validate Sketch Engine'}
         disabled={api.busy !== null}
         onValidate={api.onSketch}
-        status={sketchNote}
+        status={api.sketchNote}
         testId="sketch-check"
       />
       <ApiGroup
         legend="OpenAI-Compatible AI API"
         dotCls="bg-blue-500"
         fields={AI_FIELDS}
+        extraAction={
+          <button
+            type="button"
+            className={SETTINGS_SECONDARY_BTN_CLS}
+            disabled={api.busy !== null || !api.catalog.canFetch}
+            title="Check the provider’s New API billing endpoints without generating text."
+            onClick={api.onBalance}
+          >
+            {api.busy === 'balance' ? 'Checking…' : 'Check balance'}
+          </button>
+        }
         onBlur={api.onAiBlur}
         extraField={
           <AiModelCombobox

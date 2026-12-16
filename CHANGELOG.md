@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- AI & Models can check the remaining account or key balance on New API providers without generating text.
 - Developer settings now control how many cloze exercises to prepare ahead (0–10, default 3) and how many can run at once (1–10, default 2). Set lookahead to 0 to generate only the current exercise.
 
 ### Fixed

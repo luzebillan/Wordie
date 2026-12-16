@@ -101,6 +101,7 @@ function createHarness() {
       state.failAi
         ? err({ code: 'LLM_UNREACHABLE', endpoint: 'https://bak.cabo.lol/v1', message: 'API down' })
         : ok({ model: (p as { model: string }).model, latencyMs: 142 }),
+    'check-ai-balance': () => ok({ remaining: 21.75 }),
     'list-ai-models': () =>
       state.failModels
         ? err({
@@ -308,6 +309,20 @@ it('shows the corpus limit only in Developer and saves it immediately', async ()
     { sketchExcerptCount: 2 },
     { sketchExcerptCount: 1 },
   ]);
+});
+it('checks provider balance only on demand and clears it on credential edits', async () => {
+  const h = await openSettings();
+  tab('AI & Models');
+  setVal('AI API Key', 'billing-test');
+  expect(payloads(h, 'check-ai-balance')).toHaveLength(0);
+  btn('Check balance');
+  await waitText('ai-api-status', '21.75 provider units');
+  expect(payloads(h, 'check-ai-balance')).toEqual([
+    { url: 'https://bak.cabo.lol/v1', apiKey: 'billing-test' },
+  ]);
+  expect(payloads(h, 'validate-ai-api')).toHaveLength(0);
+  setVal('AI API Base URL', 'https://example.org/v1');
+  expect(screen.queryByTestId('ai-api-status')).toBeNull();
 });
 it('SET-2: validates Sketch Engine (saving last check), validates AI API, and reports errors', async () => {
   const h = await openSettings();

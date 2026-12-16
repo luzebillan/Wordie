@@ -163,6 +163,7 @@ const buildSettingsAndTaxonomyHandlers = (c: HandlerContext) => ({
     Settings.validateSettingsSketchEngine(p),
   'validate-ai-api': (p: P['validate-ai-api']) => Settings.validateSettingsAiApi(p),
   'list-ai-models': (p: P['list-ai-models']) => Settings.listSettingsAiModels(p),
+  'check-ai-balance': (p: P['check-ai-balance']) => Settings.checkAiBalance(p),
   'get-taxonomy-counts': () => Tax.getTaxonomyCounts(c.db),
   'upsert-taxonomy-field': (p: P['upsert-taxonomy-field']) =>
     Tax.upsertTaxonomyField(c.db, {
