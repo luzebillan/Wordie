@@ -52,7 +52,6 @@ const SEED: readonly CardEntity[] = [
     expression: 'break new ground',
     meaning: 'Pioneer a fresh approach',
     definition: 'Pioneer a fresh approach',
-    examples: ['They broke new ground.'],
     style: 'Formal',
   },
   {
@@ -195,7 +194,6 @@ describe('SRCH-1: global Ctrl+K quick-search popup', () => {
       expression: `item phrase ${String(i + 1)}`,
       meaning: `Meaning ${String(i + 1)}`,
       definition: `Meaning ${String(i + 1)}`,
-      examples: [],
       style: 'General',
     }));
     const h = await mountApp({ seed: many });

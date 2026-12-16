@@ -40,16 +40,6 @@ const renderPillList = (items: readonly string[], prefix: string): ReactElement 
   </ul>
 );
 
-const renderNoteList = (items: readonly string[], prefix: string): ReactElement => (
-  <ul className="list-none m-0 p-0 flex flex-col gap-1.5 w-full max-w-xl text-left">
-    {items.map((item, idx) => (
-      <li key={`${prefix}-${String(idx)}`} className={SUB_BOX_CLS}>
-        {item}
-      </li>
-    ))}
-  </ul>
-);
-
 function ClozeErrorPanel(
   p: Readonly<{
     style: string;
@@ -223,7 +213,6 @@ export function RevisionCardFace({
                 {`Cloze answer: ${clozeAns}`}
               </p>
             ) : null}
-            {c.examples.length > 0 ? renderNoteList(c.examples, 'ex') : null}
           </div>,
         ]
       : nonUeFaces(c, rev.s.reversed);

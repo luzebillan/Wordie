@@ -125,16 +125,26 @@ function useDailyWordForm(props: NewCardFormProps) {
     resetDraft('daily_word');
     setError(null);
   };
+  const canGenerate = draft.promptZh.trim().length > 0 || draft.imageFilename !== null;
   const runAi = () => {
     const promptZh = draft.promptZh.trim();
-    if (promptZh.length === 0 || busy !== null) return;
+    if (!canGenerate || busy !== null) return;
     const context = draft.context.trim();
-    const req = { promptZh, ...(context.length > 0 ? { context } : {}) };
+    const req = {
+      promptZh,
+      ...(draft.imageFilename !== null ? { imageFilename: draft.imageFilename } : {}),
+      ...(context.length > 0 ? { context } : {}),
+    };
     void run(
       'ai',
       () => props.client.invoke('generate-daily-word', req),
       (val) => {
-        patch({ rows: val.candidates.map((c) => ({ id: allocId(), ...c })) });
+        const suggestions = val.candidates.map((c) => ({ id: allocId(), ...c }));
+        setDraft('daily_word', (prev) => ({
+          ...prev,
+          suggestions,
+          rows: [...suggestions.slice(0, 1), ...prev.rows.slice(1)],
+        }));
       },
     );
   };
@@ -148,7 +158,7 @@ function useDailyWordForm(props: NewCardFormProps) {
   const hasBack = draft.rows.some((r) => r.expression.trim().length > 0);
   const shortcutSubmit = () => {
     if (busy !== null) return;
-    if (!hasBack && draft.promptZh.trim().length > 0) runAi();
+    if (!hasBack && canGenerate) runAi();
     else submit();
   };
   return {
@@ -156,6 +166,7 @@ function useDailyWordForm(props: NewCardFormProps) {
     busy,
     error,
     hasBack,
+    canGenerate,
     allocId,
     patch,
     onField,
@@ -211,13 +222,18 @@ export function DailyWordsForm(props: NewCardFormProps): ReactElement {
       <div>
         <AiAssistButton
           busy={f.busy === 'ai'}
-          disabled={f.draft.promptZh.trim().length === 0 || f.busy !== null}
+          disabled={!f.canGenerate || f.busy !== null}
           idleLabel="Back Side"
           busyLabel="Generating..."
           shortcutHint={!f.hasBack ? hint : undefined}
           onClick={f.runAi}
         />
       </div>
+      {f.draft.imageFilename !== null ? (
+        <p className="text-xs text-gray-500">
+          Back Side sends the attached image to your configured AI model.
+        </p>
+      ) : null}
       <CandidatesSection draft={f.draft} busy={f.busy} allocId={f.allocId} patch={f.patch} />
     </CardFormShell>
   );

@@ -29,7 +29,7 @@ const EXPECTED_CHANNELS = (
 const LEGACY =
   'ai-rewrite-practice open-win get-card-entity get-card-entities import-v2-archive'.split(' ');
 const UE_A = { kind: 'useful_expression', expression: 'break new ground', definition: 'pioneer' };
-const UE_CARD = { ...UE_A, examples: ['Break new ground.'], style: 'Formal' } as CreateCardInput;
+const UE_CARD = { ...UE_A, style: 'Formal' } as CreateCardInput;
 const GL_A = { kind: 'glossary', termCn: '量子退火', termEn: 'quantum annealing', defCn: '量子' };
 const GL_TAG = { domain: 'Physics', field: 'Computing' };
 const GLOSS_CARD = { ...GL_A, defEn: 'quantum opt', tags: [GL_TAG] } as CreateCardInput;

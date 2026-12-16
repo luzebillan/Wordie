@@ -77,10 +77,9 @@ function useReadyVersionForm(props: NewCardFormProps) {
       'ai',
       () => props.client.invoke('generate-ready-version', { text: aiText }),
       (v) => {
-        setDraft({
+        patch({
           sourceZh: v.sourceZh,
           rows: v.translationsEn.map((text) => ({ id: allocId(), text })),
-          syntacticCategory: v.syntacticCategory,
         });
       },
     );

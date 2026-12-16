@@ -25,7 +25,6 @@ export interface UsefulExpressionCard extends CardBase {
   readonly kind: 'useful_expression';
   readonly definition: string;
   readonly nuance?: string;
-  readonly examples: readonly string[];
   readonly style: RegisterStyle;
 }
 export interface DailyWordCard extends CardBase {
@@ -50,8 +49,8 @@ export interface ReadyVersionCard extends CardBase {
 }
 export type CardEntity = UsefulExpressionCard | DailyWordCard | GlossaryCard | ReadyVersionCard;
 export type CreateCardInput =
-  | (Omit<UsefulExpressionCard, keyof CardBase | 'examples'> &
-      Readonly<{ expression: string; examples?: readonly string[]; languagePair?: LanguagePair }>)
+  | (Omit<UsefulExpressionCard, keyof CardBase> &
+      Readonly<{ expression: string; languagePair?: LanguagePair }>)
   | (Omit<DailyWordCard, keyof CardBase> & Readonly<{ languagePair?: LanguagePair }>)
   | (Omit<GlossaryCard, keyof CardBase> & Readonly<{ languagePair?: LanguagePair }>)
   | (Omit<ReadyVersionCard, keyof CardBase> & Readonly<{ languagePair?: LanguagePair }>);

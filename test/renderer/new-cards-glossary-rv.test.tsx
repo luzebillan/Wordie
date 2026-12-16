@@ -94,7 +94,6 @@ const BASE: UsefulExpressionCard = {
   updatedAt: '2026-11-01T00:00:00.000Z',
   kind: 'useful_expression',
   definition: 'Baseline',
-  examples: [],
   style: 'General',
 };
 const STATIC: Partial<Record<IpcChannel, Result<unknown>>> = {
@@ -264,6 +263,9 @@ describe('GLOS-1: GlossaryForm AI assist, validation, shortcuts, and LLM error s
     fill('Chinese term', '量化宽松');
     fireEvent.click(screen.getByRole('button', { name: /^Back Side/ }));
     expect(await screen.findByDisplayValue('QE')).toBeTruthy();
+    expect(calls.find((c) => c.channel === 'generate-glossary')?.payload).toMatchObject({
+      context: 'Taxonomy: Finance / Markets',
+    });
     expect(screen.queryByRole('button', { name: 'Policy' })).toBeNull();
     expect(screen.queryByTestId('new-tag-badge')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Save Card/ }));
@@ -283,7 +285,7 @@ describe('RV-1 & RV-2: ReadyVersionsForm and FuzzyMatchList sync', () => {
     fill('Chinese source', '循序渐进');
     fireEvent.click(screen.getByRole('button', { name: /^Back Side/ }));
     expect(await screen.findByDisplayValue('step by step')).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Verb Phrase' }).getAttribute('aria-checked')).toBe(
+    expect(screen.getByRole('radio', { name: 'Noun Phrase' }).getAttribute('aria-checked')).toBe(
       'true',
     );
     expect(await screen.findByText('match')).toBeTruthy();

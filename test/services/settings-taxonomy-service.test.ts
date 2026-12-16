@@ -82,6 +82,7 @@ describe('settings-service defaults (SET-1..5)', () => {
       false,
       false,
     ]);
+    expect([sc['tab.glossary'], sc['tab.dailyWords']]).toEqual(['Alt+2', 'Alt+3']);
     const keys = [sc['revision.edit'], sc['revision.flip'], sc['nav.search'], sc['nav.settings']];
     expect(keys).toEqual(['Ctrl+E', 'Space', 'Ctrl+K', 'Ctrl+,']);
     expect(Object.values(res.defaultShortcuts).every((v) => v.length > 0)).toBe(true);

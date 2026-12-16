@@ -13,8 +13,8 @@ import type { DashboardStats, PageSlotProps } from '../shell/types';
 
 const TABS: ReadonlyArray<readonly [CardKind, string, ShortcutId, string]> = [
   ['useful_expression', 'Useful Expressions', 'tab.usefulExpressions', 'Alt+1'],
-  ['daily_word', 'Daily Words', 'tab.dailyWords', 'Alt+2'],
-  ['glossary', 'Glossary', 'tab.glossary', 'Alt+3'],
+  ['glossary', 'Glossary', 'tab.glossary', 'Alt+2'],
+  ['daily_word', 'Daily Words', 'tab.dailyWords', 'Alt+3'],
   ['ready_version', 'Ready Versions', 'tab.readyVersions', 'Alt+4'],
 ];
 
@@ -106,7 +106,6 @@ function ProgressHeader(
 function TabBar(
   p: Readonly<{
     active: CardKind;
-    stats: DashboardStats | null;
     dirtyByKind: Readonly<Record<CardKind, boolean>>;
     onSelect: (k: CardKind) => void;
   }>,
@@ -114,7 +113,6 @@ function TabBar(
   return (
     <div className="flex flex-wrap items-center gap-2 pb-1" role="tablist" aria-label="Card kinds">
       {TABS.map(([kind, label]) => {
-        const c = p.stats !== null ? p.stats.byKind[kind] : null;
         const selected = p.active === kind;
         const dirty = p.dirtyByKind[kind];
         return (
@@ -139,14 +137,6 @@ function TabBar(
                 />
               ) : null}
             </span>
-            {c !== null ? (
-              <small
-                className="text-[11px] font-normal opacity-75"
-                data-testid={`tab-counts-${kind}`}
-              >
-                Reviewed {c.reviewedToday} · Due {c.due}
-              </small>
-            ) : null}
           </button>
         );
       })}
@@ -202,7 +192,7 @@ export function NewCardsPage(props: PageSlotProps): ReactElement {
     >
       <h1 className="sr-only">New Cards</h1>
       <ProgressHeader active={active} stats={props.stats} />
-      <TabBar active={active} stats={props.stats} dirtyByKind={dirtyByKind} onSelect={selectTab} />
+      <TabBar active={active} dirtyByKind={dirtyByKind} onSelect={selectTab} />
       <div className="flex flex-col lg:flex-row gap-8 flex-1 min-h-0 items-start">
         <div className="flex-1 min-w-0 w-full" role="tabpanel">
           {renderActiveForm(active, formProps)}

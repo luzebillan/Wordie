@@ -246,7 +246,7 @@ describe('card row mappers', () => {
     const g = { kind: 'glossary', termCn: '术', termEn: 't', defCn: '义', defEn: 'g', tags: [TAG] };
     const rvBase = { kind: 'ready_version', sourceZh: '短语', translationsEn: ['a', 'b'] };
     const drafts = [
-      draftOf({ ...USEFUL, nuance: 'warm', examples: ['A.'], style: 'Formal' }),
+      draftOf({ ...USEFUL, nuance: 'warm', style: 'Formal' }),
       draftOf(USEFUL),
       draftOf({ kind: 'daily_word', promptZh: '概念', candidates: ['cup', 'mug'] }),
       draftOf({ kind: 'daily_word', imageFilename: IMG, candidates: ['spoon'] }),

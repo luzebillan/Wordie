@@ -1,6 +1,6 @@
 import { rewriteLimitsSchema } from '../rewrite-limits';
 import { z } from 'zod';
-import { validateCreateCardInput } from '../../../domain/cards';
+import { isValidImageFilename, validateCreateCardInput } from '../../../domain/cards';
 import type { CreateCardInput } from '../../../shared/contracts/cards';
 import type { IpcChannel } from '../../../shared/contracts/ipc';
 import { err, ok, type Result } from '../../../shared/contracts/result';
@@ -113,7 +113,14 @@ const CHANNEL_SCHEMAS = {
   }),
   'get-dashboard-stats': empty,
   'generate-expression': obj({ expression: req, context: optStr }),
-  'generate-daily-word': obj({ promptZh: req, context: optStr }),
+  'generate-daily-word': obj({
+    promptZh: z.string().trim(),
+    imageFilename: req.refine(isValidImageFilename).optional(),
+    context: optStr,
+  }).refine(
+    (p) => p.promptZh.length > 0 || p.imageFilename !== undefined,
+    'Provide a concept or image',
+  ),
   'generate-glossary': obj({ term: req, context: optStr }),
   'generate-ready-version': obj({ text: req }),
   'generate-revision-cloze': obj({ cardId: pos, forceRegenerate: optBool }),

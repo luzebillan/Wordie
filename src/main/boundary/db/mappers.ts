@@ -26,7 +26,6 @@ const payloadSchema = z
       expression: str,
       definition: str,
       nuance: str.optional(),
-      examples: z.array(str).default([]),
       style: z.enum(STYLES),
     }),
     strictObj({
@@ -149,9 +148,9 @@ const buildEntity = (m: CardMeta, p: CardPayload, tags: readonly TaxonomyTag[]):
   if (p.kind === 'glossary') return { ...base, ...p, tags };
   if (p.kind === 'ready_version') return { ...base, ...p };
   if (p.kind === 'useful_expression') {
-    const { kind, definition, examples, style, nuance } = p;
+    const { kind, definition, style, nuance } = p;
     const opt = nuance !== undefined ? { nuance } : {};
-    return { ...base, kind, definition, examples, style, ...opt };
+    return { ...base, kind, definition, style, ...opt };
   }
   const { kind, candidates, promptZh, imageFilename } = p;
   const pOpt = promptZh !== undefined ? { promptZh } : {};
@@ -161,8 +160,8 @@ const buildEntity = (m: CardMeta, p: CardPayload, tags: readonly TaxonomyTag[]):
 
 export const serializeCardPayload = (d: NormalizedCardDraft): string => {
   if (d.kind === 'useful_expression') {
-    const { kind, expression, definition, nuance, examples, style } = d;
-    return JSON.stringify({ kind, expression, definition, nuance, examples, style });
+    const { kind, expression, definition, nuance, style } = d;
+    return JSON.stringify({ kind, expression, definition, nuance, style });
   }
   if (d.kind === 'daily_word') {
     const { kind, promptZh, candidates, imageFilename } = d;

@@ -9,8 +9,6 @@ export const PROMPT_RESPONSE_SCHEMAS = {
   'generate-expression': z.object({
     definition: s,
     nuance: z.string().optional(),
-    examples: z.array(s).min(1).max(4),
-    style: z.enum(['General', 'Formal', 'Informal']),
   }),
   'generate-daily-word': z.object({ candidates: z.array(dailyItem).min(1).max(4) }),
   'generate-glossary': z.object({

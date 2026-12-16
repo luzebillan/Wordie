@@ -20,6 +20,7 @@ export type DailyDraft = Readonly<{
   promptZh: string;
   context: string;
   rows: readonly DailyRow[];
+  suggestions: readonly DailyRow[];
   localPath: string;
   imageUrl: string;
   imageFilename: string | null;
@@ -30,7 +31,6 @@ export type UsefulExpressionDraft = Readonly<{
   context: string;
   definition: string;
   nuance: string;
-  examplesText: string;
   style: RegisterStyle;
 }>;
 
@@ -68,7 +68,6 @@ const EMPTY_EXPRESSION: UsefulExpressionDraft = {
   context: '',
   definition: '',
   nuance: '',
-  examplesText: '',
   style: 'General',
 };
 
@@ -85,6 +84,7 @@ const emptyDailyDraft = (id: number): DailyDraft => ({
   promptZh: '',
   context: '',
   rows: [{ id, expression: '', nuance: '' }],
+  suggestions: [],
   localPath: '',
   imageUrl: '',
   imageFilename: null,
@@ -111,7 +111,6 @@ function isExpressionDirty(d: UsefulExpressionDraft): boolean {
     hasText(d.context) ||
     hasText(d.definition) ||
     hasText(d.nuance) ||
-    hasText(d.examplesText) ||
     d.style !== 'General'
   );
 }

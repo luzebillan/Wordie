@@ -106,12 +106,11 @@ describe('validateCreateCardInput common rules', () => {
 });
 
 describe('validateCreateCardInput useful_expression', () => {
-  it('trims fields, defaults examples, omits blank nuance, and accepts all three styles', () => {
-    const empty: readonly string[] = [];
-    const base = { ...USEFUL, languagePair: LP, meaning: 'glow', examples: empty };
+  it('trims fields, omits blank nuance, and accepts all three styles', () => {
+    const base = { ...USEFUL, languagePair: LP, meaning: 'glow' };
     const pad = { expression: ' amber ', definition: ' glow ', nuance: ' note ' };
-    const full = parseOk({ ...USEFUL, ...pad, examples: [' A. ', ' B. '], style: 'Formal' });
-    const want = { ...base, nuance: 'note', examples: ['A.', 'B.'], style: 'Formal' };
+    const full = parseOk({ ...USEFUL, ...pad, style: 'Formal' });
+    const want = { ...base, nuance: 'note', style: 'Formal' };
     expect(full).toStrictEqual(want);
     for (const style of STYLES) {
       const s: RegisterStyle = style;
@@ -120,12 +119,12 @@ describe('validateCreateCardInput useful_expression', () => {
     }
   });
 
-  it('rejects blank or multiline expression, blank definition, invalid style, and blank examples', () => {
+  it('rejects blank or multiline expression, blank definition, invalid style, and retired examples', () => {
     const bad = badFields(USEFUL, {
       expression: ['', '   ', 'a\nb', 'a\rb'],
       definition: ['', ' \t '],
       style: ['Slang', 'Academic', 'Spoken', 'Written'],
-      examples: [['ok', '   '], ['']],
+      examples: [['retired'], ['']],
     });
     expect(allInvalid(bad)).toBe(true);
   });
@@ -251,7 +250,7 @@ describe('createNewCardDefaults', () => {
 describe('incrementCardCounter', () => {
   it('immutably increments only the requested counter and updates updatedAt', () => {
     const next = '2026-11-23T08:00:00.000Z';
-    const base = { id: 7, languagePair: LP, meaning: 'glow', examples: ['A.'] };
+    const base = { id: 7, languagePair: LP, meaning: 'glow' };
     const cnt = { encounterCount: 2, useCount: 5, manualReviewCount: 3 };
     const srs = { state: 2 as const, repetitions: 4, intervalDays: 12, easeFactor: 2.3, lapses: 1 };
     const t0 = '2026-11-01T00:00:00.000Z';

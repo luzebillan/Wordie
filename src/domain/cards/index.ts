@@ -59,7 +59,6 @@ const usefulExpressionSchema = z
     expression: singleLineText,
     definition: nonEmptyTrimmed,
     nuance: optionalTrimmed,
-    examples: z.array(nonEmptyTrimmed).default([]),
     style: z.enum(STYLES),
   })
   .strict();

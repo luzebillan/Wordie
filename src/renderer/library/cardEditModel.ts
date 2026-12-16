@@ -20,7 +20,6 @@ export type CardEditDraft =
         expression: string;
         definition: string;
         nuance: string;
-        examplesText: string;
         style: RegisterStyle;
       }>)
   | (Base &
@@ -77,7 +76,6 @@ export function createEditDraft(card: CardEntity): CardEditDraft {
       expression,
       definition,
       nuance: card.nuance ?? '',
-      examplesText: card.examples.join('\n'),
       style,
     };
   }
@@ -113,11 +111,7 @@ export const initialEntryNextId = (draft: CardEditDraft): number =>
 function toRawCardInput(draft: CardEditDraft): Readonly<Record<string, unknown>> {
   if (draft.kind === 'useful_expression') {
     const { kind, languagePair, expression, definition, nuance, style } = draft;
-    const examples = draft.examplesText
-      .split('\n')
-      .map((l) => l.trim())
-      .filter((l) => l.length > 0);
-    return { kind, languagePair, expression, definition, nuance, examples, style };
+    return { kind, languagePair, expression, definition, nuance, style };
   }
   if (draft.kind === 'daily_word') {
     const imageFilename = draft.imageFilename.trim();
@@ -141,13 +135,12 @@ function toRawCardInput(draft: CardEditDraft): Readonly<Record<string, unknown>>
 
 function toCreateCardInput(n: NormalizedCardDraft): CreateCardInput {
   if (n.kind === 'useful_expression') {
-    const { kind, languagePair, expression, definition, nuance, examples, style } = n;
+    const { kind, languagePair, expression, definition, nuance, style } = n;
     return {
       kind,
       languagePair,
       expression,
       definition,
-      examples,
       style,
       ...(nuance !== undefined ? { nuance } : {}),
     };
@@ -207,7 +200,6 @@ const isExpressionDirty = (
   a.expression !== b.expression ||
   a.definition !== b.definition ||
   a.nuance !== b.nuance ||
-  a.examplesText !== b.examplesText ||
   a.style !== b.style;
 
 const isDailyWordDirty = (a: DraftOf<'daily_word'>, b: DraftOf<'daily_word'>): boolean =>

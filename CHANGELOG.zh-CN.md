@@ -14,6 +14,9 @@
 
 ### Changed
 
+- 调整 New Cards 标签页顺序，恢复多行 Context。Useful Expressions 保留用户选择的 Style 和可选 Nuance。升级时从当前数据库和全文索引移除历史 Examples，导入旧备份时也会忽略该字段。
+- Daily Words 支持纯图片或图文生成，可点选推荐并追加候选。Glossary 将已选标签用于生成，Ready Versions 保留用户选择的类型。
+
 - 恢复侧栏导航顺序和今日首次作答正确率。已完成卡片按张去重，重启后保留当天待重背的卡片，凌晨 3 点自动换日。统计通过索引聚合，无需加载卡片正文。
 
 - AI & Models 分开保存两组连接配置，验证 Sketch 时保留尚未保存的 AI Key。强调色在浅色和深色主题下均生效。Escape 固定关闭弹窗，快捷键提示跟随自定义绑定。

@@ -1,3 +1,4 @@
+import { zhLanguagePack } from '../../../text/lang/zh';
 import type Database from 'better-sqlite3';
 import { err, ok, type Result } from '../../../shared/contracts/result';
 import { createLogger } from '../../../shared/logger';
@@ -146,6 +147,29 @@ const LEGACY_STYLE_MAP: Readonly<Record<string, 'Formal' | 'Informal'>> = {
   Spoken: 'Informal',
 };
 
+function retireExamples(sqlite: Database.Database): void {
+  const key = 'retired_useful_examples';
+  if (sqlite.prepare('SELECT 1 FROM db_meta WHERE key=?').get(key) !== undefined) return;
+  sqlite.transaction(() => {
+    const rows = sqlite
+      .prepare<[], { id: number; expression: string; meaning: string; nuance: string | null }>(
+        "SELECT id,expression,meaning,json_extract(payload_json,'$.nuance') AS nuance FROM cards WHERE kind='useful_expression' AND json_type(payload_json,'$.examples') IS NOT NULL",
+      )
+      .all();
+    const strip = sqlite.prepare(
+      "UPDATE cards SET payload_json=json_remove(payload_json,'$.examples') WHERE id=?",
+    );
+    const reindex = sqlite.prepare(
+      'INSERT OR REPLACE INTO cards_fts(rowid,segmented_text) VALUES (?,?)',
+    );
+    for (const row of rows) {
+      strip.run(row.id);
+      const content = [row.expression, row.meaning, row.nuance].join(' ');
+      reindex.run(row.id, zhLanguagePack.ftsTokens(content).join(' '));
+    }
+    sqlite.prepare('INSERT INTO db_meta(key,value) VALUES (?,?)').run(key, '1');
+  })();
+}
 const ensureReviewIndex = (sqlite: Database.Database): void => {
   sqlite.exec(
     'CREATE INDEX IF NOT EXISTS idx_review_logs_day ON review_logs(reviewed_at,card_id,rating)',
@@ -202,6 +226,7 @@ export const runMigrations = (sqlite: Database.Database): Result<MigrationReport
         writeDataVersion(sqlite, LATEST_DATA_VERSION);
       })();
       ensureReviewIndex(sqlite);
+      retireExamples(sqlite);
       normalizeLegacyRegisterStyles(sqlite);
       return ok({
         fromVersion: LATEST_DATA_VERSION,
@@ -212,6 +237,7 @@ export const runMigrations = (sqlite: Database.Database): Result<MigrationReport
     const startVer = info.kind === 'fresh' ? 0 : info.dataVersion;
     const report = applyPendingMigrations(sqlite, startVer);
     ensureReviewIndex(sqlite);
+    retireExamples(sqlite);
     if (info.kind === 'v3') normalizeLegacyRegisterStyles(sqlite);
     return ok(report);
   } catch (cause: unknown) {

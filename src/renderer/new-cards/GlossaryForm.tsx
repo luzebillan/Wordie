@@ -74,7 +74,12 @@ function useGlossaryForm(props: NewCardFormProps) {
   const aiTerm = draft.termEn.trim().length > 0 ? draft.termEn.trim() : draft.termCn.trim();
   const runAi = () => {
     if (aiTerm.length === 0 || busy !== null) return;
-    const context = draft.context.trim();
+    const context = [
+      draft.context.trim(),
+      ...draft.tags.map((t) => 'Taxonomy: ' + t.domain + ' / ' + t.field),
+    ]
+      .filter(Boolean)
+      .join('\n');
     const req = { term: aiTerm, ...(context.length > 0 ? { context } : {}) };
     void run(
       'ai',

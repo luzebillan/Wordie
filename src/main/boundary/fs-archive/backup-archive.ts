@@ -188,7 +188,7 @@ const parseCard = (raw: unknown): Result<CardEntity> => {
   const { expression, meaning, ...persisted } = meta.data;
   const isU = rec.data['kind'] === 'useful_expression';
   const keep = ([k]: [string, unknown]) =>
-    !(k in persisted) && k !== 'meaning' && (isU || k !== 'expression');
+    !(k in persisted) && k !== 'meaning' && (isU ? k !== 'examples' : k !== 'expression');
   const draft = validateCreateCardInput(Object.fromEntries(Object.entries(rec.data).filter(keep)));
   if (!draft.ok) return draft;
   return draft.value.expression === expression && draft.value.meaning === meaning

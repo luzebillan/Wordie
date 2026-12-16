@@ -39,7 +39,6 @@ export type UsefulExpressionCard = CardBase & {
   readonly kind: 'useful_expression';
   readonly definition: string;
   readonly nuance?: string;
-  readonly examples: readonly string[]; // Normalized to [] when omitted on input (ADR-0009, BANK-3)
   readonly style: RegisterStyle;
 };
 
@@ -69,7 +68,7 @@ export type ReadyVersionCard = CardBase & {
 export type CardEntity = UsefulExpressionCard | DailyWordCard | GlossaryCard | ReadyVersionCard;
 
 export type CreateCardInput =
-  | (Omit<UsefulExpressionCard, keyof CardBase | 'examples'> & { readonly expression: string; readonly examples?: readonly string[]; readonly languagePair?: LanguagePair })
+  | (Omit<UsefulExpressionCard, keyof CardBase> & { readonly expression: string; readonly languagePair?: LanguagePair })
   | (Omit<DailyWordCard, keyof CardBase> & { readonly languagePair?: LanguagePair })
   | (Omit<GlossaryCard, keyof CardBase> & { readonly languagePair?: LanguagePair })
   | (Omit<ReadyVersionCard, keyof CardBase> & { readonly languagePair?: LanguagePair });
@@ -149,9 +148,13 @@ export type V2ImportReport = {
 export async function callStructured<T>(
   promptId: PromptId,
   input: Record<string, unknown>,
-  schema: z.ZodType<T>
+  schema: z.ZodType<T>,
+  config: LlmGatewayConfig,
+  imageUrl?: string
 ): Promise<Result<{ readonly data: T; readonly attempts: 1 | 2; readonly tokensUsed: number; readonly isCustomPrompt: boolean }, DomainError>>;
 ```
+
+Daily Words accepts an empty prompt only with a managed image filename. The main process loads validated bytes as a data URL and includes the image in the user message, including during schema repair (ADR-0014).
 
 **Gateway invariants:**
 1. Resolves prompt template from `settings.customPrompts[promptId]` if non-empty (`isCustomPrompt = true`), otherwise reads locked `prompts/${promptId}.txt` (`isCustomPrompt = false`).
@@ -163,7 +166,7 @@ export async function callStructured<T>(
 
 | `PromptId` (`prompts/<id>.txt`) | Input Payload | Fixed `zod` Response Schema (`T`) |
 |---|---|---|
-| `generate-expression` (`NEW-2`, `F-030`) | `{ expression: string; context?: string }` | `z.object({ definition: z.string().min(1), nuance: z.string().optional(), examples: z.array(z.string().min(1)).min(1).max(4), style: z.enum(['General', 'Formal', 'Informal', 'Academic', 'Spoken', 'Written']) })` |
+| `generate-expression` (`NEW-2`, `F-030`) | `{ expression: string; context?: string }` | `z.object({ definition: z.string().min(1), nuance: z.string().optional() })` |
 | `generate-daily-word` (`DW-1`, `F-031`) | `{ promptZh: string; context?: string }` | `z.object({ candidates: z.array(z.object({ expression: z.string().min(1), nuance: z.string().min(1) })).min(1).max(4) })` |
 | `generate-glossary` (`GLOS-1`, `F-033`) | `{ term: string; context?: string; existingDomains: string[]; existingTaxonomy: string }` | `z.object({ termCn: z.string().min(1), termEn: z.string().min(1), defCn: z.string().min(1), defEn: z.string().min(1), suggestedTags: z.array(z.object({ domain: z.string().trim().min(1), field: z.string().trim().min(1) })) })` |
 | `generate-ready-version` (`RV-2`, `F-036`) | `{ text: string }` | `z.object({ sourceZh: z.string().min(1), translationsEn: z.array(z.string().min(1)).min(1).max(3), syntacticCategory: z.enum(['Noun Phrase', 'Verb Phrase', 'Adjective Phrase', 'Sentence']) })` |
@@ -212,7 +215,7 @@ Every `ipcRenderer.invoke` channel returns `Promise<Result<Res, DomainError>>` (
 | Channel | Request (`Req`) | Response (`Res` inside `Result<Res>`) | Spec / Feature IDs |
 |---|---|---|---|
 | `generate-expression` | `{ expression: string; context?: string }` | Schema of `generate-expression` (§3.2) | `NEW-2`, `F-030` |
-| `generate-daily-word` | `{ promptZh: string; context?: string }` | Schema of `generate-daily-word` (§3.2) | `DW-1`, `F-031` |
+| `generate-daily-word` | `{ promptZh: string; imageFilename?: string; context?: string }` | Schema of `generate-daily-word` (§3.2) | `DW-1`, `F-031` |
 | `generate-glossary` | `{ term: string; context?: string }` | Schema of `generate-glossary` (§3.2) | `GLOS-1`, `F-033` |
 | `generate-ready-version` | `{ text: string }` | Schema of `generate-ready-version` (§3.2) | `RV-2`, `F-036` |
 | `generate-revision-cloze` | `{ cardId: number; forceRegenerate?: boolean }` | Schema of `generate-revision-cloze` (§3.2) | `REV-5`, `ADR-0010`, `F-018` |

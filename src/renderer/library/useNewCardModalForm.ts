@@ -10,7 +10,6 @@ export type NewCardFormValues = Readonly<{
   context: string;
   definition: string;
   nuance: string;
-  examplesText: string;
   style: RegisterStyle;
 }>;
 export type NewCardModalProps = Readonly<{
@@ -26,15 +25,10 @@ const INITIAL: NewCardFormValues = {
   context: '',
   definition: '',
   nuance: '',
-  examplesText: '',
   style: 'General',
 };
 
 function buildInput(v: NewCardFormValues): CreateCardInput {
-  const examples = v.examplesText
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0);
   const nuance = v.nuance.trim();
   return {
     kind: 'useful_expression',
@@ -42,7 +36,6 @@ function buildInput(v: NewCardFormValues): CreateCardInput {
     definition: v.definition.trim(),
     style: v.style,
     ...(nuance.length > 0 ? { nuance } : {}),
-    ...(examples.length > 0 ? { examples } : {}),
   };
 }
 
@@ -92,8 +85,6 @@ export function useNewCardModalForm(props: NewCardModalProps) {
         ...p,
         definition: res.value.definition,
         nuance: res.value.nuance ?? '',
-        examplesText: res.value.examples.join('\n'),
-        style: res.value.style,
       }));
   };
   const onSubmit = async (e: SyntheticEvent<HTMLFormElement>): Promise<void> => {
@@ -114,7 +105,6 @@ export function useNewCardModalForm(props: NewCardModalProps) {
     values.context !== INITIAL.context ||
     values.definition !== INITIAL.definition ||
     values.nuance !== INITIAL.nuance ||
-    values.examplesText !== INITIAL.examplesText ||
     values.style !== INITIAL.style;
 
   return { values, busy, formError, isDirty, onText, onStyle, onAiFill, onSubmit };

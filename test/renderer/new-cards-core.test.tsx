@@ -98,7 +98,6 @@ const RANDOM_CARD: UsefulExpressionCard = {
   updatedAt: '2026-11-01T00:00:00.000Z',
   kind: 'useful_expression',
   definition: 'Random sample',
-  examples: ['Sample.'],
   style: 'General',
 };
 const SIM: UsefulExpressionCard = {
@@ -124,8 +123,6 @@ const STATIC: Partial<Record<IpcChannel, Result<unknown>>> = {
   'generate-expression': ok({
     definition: 'Do something innovative',
     nuance: 'Positive',
-    examples: ['Ex.'],
-    style: 'Formal' as const,
   }),
   'generate-daily-word': ok({
     candidates: [
@@ -195,8 +192,13 @@ afterEach(cleanup);
 describe('NEW-1 & NEW-2: tabs, shortcuts, and UsefulExpressionsForm', () => {
   it('shows counts, switches tabs, AI-fills, clears, saves via Ctrl+Enter, and survives LLM error', async () => {
     const { calls } = await openNewCards();
-    expect(byId('tab-counts-useful_expression').textContent).toBe('Reviewed 4 · Due 5');
-    expect(byId('tab-counts-daily_word').textContent).toBe('Reviewed 3 · Due 4');
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+      'Useful Expressions',
+      'Glossary',
+      'Daily Words',
+      'Ready Versions',
+    ]);
+    expect(screen.queryByLabelText(/Examples/)).toBeNull();
     altTab('3');
     expect(screen.getByRole('tab', { name: /Glossary/ }).getAttribute('aria-selected')).toBe(
       'true',
@@ -206,24 +208,23 @@ describe('NEW-1 & NEW-2: tabs, shortcuts, and UsefulExpressionsForm', () => {
       'true',
     );
     altTab('1');
-    const expr = screen.getByLabelText<HTMLInputElement>('Expression');
-    fill('Expression', 'break new ground');
+    const expr = screen.getByLabelText<HTMLInputElement>('Front Side');
+    fireEvent.click(screen.getByRole('radio', { name: 'Formal' }));
+    fill('Front Side', 'break new ground');
     fill('Context (optional)', 'research');
     fireEvent.keyDown(expr, { key: 'Enter', ctrlKey: true });
     expect(await screen.findByDisplayValue('Do something innovative')).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Formal' }).getAttribute('aria-checked')).toBe('true');
     fireEvent.keyDown(expr, { key: 'l', ctrlKey: true });
     expect(expr.value).toBe('');
-    fill('Expression', 'cut corners');
-    fill('Definition', 'Skip steps');
-    fill('Examples (one per line)', 'Ex 1.\nEx 2.');
+    fill('Front Side', 'cut corners');
+    fill('Back Side', 'Skip steps');
     fireEvent.keyDown(expr, { key: 'Enter', ctrlKey: true });
     const usefulCard = {
       kind: 'useful_expression',
       expression: 'cut corners',
       definition: 'Skip steps',
       style: 'General',
-      examples: ['Ex 1.', 'Ex 2.'],
     };
     await expectCreated(calls, usefulCard);
     expect(expr.value).toBe('');
@@ -235,10 +236,10 @@ describe('NEW-1 & NEW-2: tabs, shortcuts, and UsefulExpressionsForm', () => {
       message: 'Offline',
     });
     const h2 = await openNewCards({ genExpr: fail });
-    fill('Expression', 'hand in hand');
+    fill('Front Side', 'hand in hand');
     fireEvent.click(screen.getByRole('button', { name: /^Back Side/ }));
     expect((await findId('new-card-form-error')).textContent).toContain('LLM_UNREACHABLE');
-    fill('Definition', 'Linked');
+    fill('Back Side', 'Linked');
     fireEvent.click(screen.getByRole('radio', { name: 'Informal' }));
     fireEvent.click(screen.getByRole('button', { name: /^Save Card/ }));
     const manualCard = {
@@ -255,7 +256,7 @@ describe('DW-1..2 & NEW-3..4: DailyWordsForm and FuzzyMatchList', () => {
   it('handles candidates, images, random/similar search, degraded banner, and +1 counters', async () => {
     const { calls } = await openNewCards({ degraded: true });
     expect(await screen.findByText('sample random phrase')).toBeTruthy();
-    fill('Expression', 'break new ground');
+    fill('Front Side', 'break new ground');
     expect(await screen.findByText('break new ground')).toBeTruthy();
     expect(screen.getByText(/embedder_unavailable/)).toBeTruthy();
     for (const [label, next] of [
@@ -277,8 +278,12 @@ describe('DW-1..2 & NEW-3..4: DailyWordsForm and FuzzyMatchList', () => {
     expect(await screen.findByDisplayValue('commute')).toBeTruthy();
     expect(screen.getByText('Daily trip')).toBeTruthy();
     click('Add Candidate');
-    fill('Candidate 3', 'work trip');
-    click('Remove candidate 2');
+    fill('Candidate 2', 'work trip');
+    fireEvent.click(screen.getByRole('button', { name: /daily trek/ }));
+    expect(screen.getByLabelText<HTMLInputElement>('Candidate 1').value).toBe('daily trek');
+    fireEvent.click(screen.getByRole('button', { name: /commute/ }));
+    click('Add Candidate');
+    click('Remove candidate 3');
     fill('Local image path', 'C:\\photos\\train.png');
     click('Upload Local Image');
     expect((await findId('daily-word-image')).textContent).toContain('deadbeef.png');
@@ -307,8 +312,8 @@ describe('NEW-5: draft persistence across tabs, views, and in-flight AI requests
     expect(screen.queryByTestId('nav-new-cards-draft-dot')).toBeNull();
     expect(screen.queryByTestId('tab-draft-dot-useful_expression')).toBeNull();
 
-    fill('Expression', 'on the same page');
-    fill('Definition', 'Sharing the same understanding');
+    fill('Front Side', 'on the same page');
+    fill('Back Side', 'Sharing the same understanding');
     expect(byId('tab-draft-dot-useful_expression')).toBeTruthy();
     expect(byId('nav-new-cards-draft-dot')).toBeTruthy();
 
@@ -335,8 +340,8 @@ describe('NEW-5: draft persistence across tabs, views, and in-flight AI requests
     fill('Candidate 3', 'work run');
 
     altTab('1');
-    expect(screen.getByLabelText<HTMLInputElement>('Expression').value).toBe('on the same page');
-    expect(screen.getByLabelText<HTMLTextAreaElement>('Definition').value).toBe(
+    expect(screen.getByLabelText<HTMLInputElement>('Front Side').value).toBe('on the same page');
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Back Side').value).toBe(
       'Sharing the same understanding',
     );
 
@@ -364,7 +369,7 @@ describe('NEW-5: draft persistence across tabs, views, and in-flight AI requests
       },
     );
     await openNewCards({ genExprPromise });
-    fill('Expression', 'break new ground');
+    fill('Front Side', 'break new ground');
     fireEvent.click(screen.getByRole('button', { name: /^Back Side/ }));
     expect(screen.getByRole('button', { name: 'Generating...' }).hasAttribute('disabled')).toBe(
       true,
@@ -381,8 +386,6 @@ describe('NEW-5: draft persistence across tabs, views, and in-flight AI requests
       ok({
         definition: 'Innovate meaningfully',
         nuance: 'Positive',
-        examples: ['They broke new ground.'],
-        style: 'Formal',
       }),
     );
     await Promise.resolve();
@@ -390,4 +393,32 @@ describe('NEW-5: draft persistence across tabs, views, and in-flight AI requests
     expect(await screen.findByDisplayValue('Innovate meaningfully')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Back Side' })).toBeTruthy();
   });
+});
+
+it('generates from an image alone, submits only the first recommendation, and accepts text with an image', async () => {
+  const { calls } = await openNewCards();
+  altTab('2');
+  fill('Local image path', 'train.png');
+  click('Upload Local Image');
+  await findId('daily-word-image');
+  const imageFilename = 'img_1730000000000_deadbeef.png';
+  const submit = () => fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+  submit();
+  await screen.findByDisplayValue('commute');
+  expect(calls).toContainEqual({
+    channel: 'generate-daily-word',
+    payload: { promptZh: '', imageFilename },
+  });
+  expect(screen.queryByLabelText('Candidate 2')).toBeNull();
+  fill('Chinese concept prompt', 'train');
+  fireEvent.click(screen.getByRole('button', { name: /^Back Side/ }));
+  await waitFor(() => {
+    expect(calls).toContainEqual({
+      channel: 'generate-daily-word',
+      payload: { promptZh: 'train', imageFilename },
+    });
+  });
+  fill('Chinese concept prompt', '');
+  submit();
+  await expectCreated(calls, { kind: 'daily_word', imageFilename, candidates: ['commute'] });
 });

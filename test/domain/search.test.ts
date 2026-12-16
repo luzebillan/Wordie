@@ -45,7 +45,6 @@ const USEFUL: UsefulExpressionCard = {
   expression: 'weather the storm',
   meaning: 'endure a difficult period',
   definition: 'endure a difficult period',
-  examples: ['The team weathered the storm.'],
   style: 'General',
 };
 const q = (extra: Partial<ParsedSearchQuery> = {}): ParsedSearchQuery => ({

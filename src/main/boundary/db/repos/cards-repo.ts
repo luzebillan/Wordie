@@ -223,7 +223,6 @@ export const buildCardFtsText = (c: NormalizedCardDraft | CardEntity): string =>
   const parts: string[] = [c.expression, c.meaning];
   if (c.kind === 'useful_expression') {
     if (c.nuance !== undefined) parts.push(c.nuance);
-    parts.push(...c.examples);
   } else if (c.kind === 'glossary') {
     parts.push(c.termCn, c.defCn, ...c.tags.flatMap((t) => [t.domain, t.field]));
   }

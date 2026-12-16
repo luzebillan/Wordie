@@ -41,7 +41,7 @@ const mk = <T extends object>(id: number, state: 0 | 2, x: T) => ({
   ...x,
 });
 const U1 = { kind: 'useful_expression' as const, meaning: 'Pioneer', definition: 'Pioneer' };
-const U2 = { expression: 'break new ground', examples: [], style: 'Formal' as const };
+const U2 = { expression: 'break new ground', style: 'Formal' as const };
 const UE1: UsefulExpressionCard = mk(1, 2, { ...U1, ...U2 });
 const UE4: UsefulExpressionCard = { ...UE1, id: 4, expression: 'brush off', definition: 'Dismiss' };
 const G1 = { kind: 'glossary' as const, expression: 'yield curve', meaning: 'Bond return' };
@@ -112,7 +112,7 @@ function makeRpc(st: Store): Partial<Record<ipc.IpcChannel, (p: unknown) => Resu
     'undo-review': (p) => ok(put(st.logs.get((p as { reviewLogId: number }).reviewLogId) ?? UE1)),
     'update-card': (p) => {
       const { id, patch } = p as ipc.IpcChannelMap['update-card']['req'];
-      return ok(put({ ...(byId(id) ?? UE1), ...patch } as CardEntity));
+      return ok(put({ ...(byId(id) ?? UE1), ...patch }));
     },
   };
 }

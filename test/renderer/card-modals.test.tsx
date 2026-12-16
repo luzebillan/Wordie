@@ -30,7 +30,6 @@ const USEFUL_CARD: UsefulExpressionCard = {
   kind: 'useful_expression',
   definition: 'just before it is too late',
   nuance: 'conveys relief after a narrow escape',
-  examples: ['She reached the station in the nick of time.'],
   style: 'Informal',
 };
 const OTHER_CARDS: readonly [CardEntity, CardEntity, CardEntity] = [
@@ -224,19 +223,18 @@ describe('NewCardModal: validation, AI fill, and close', () => {
           : ok({
               definition: 'assess carefully',
               nuance: 'careful',
-              examples: ['Ex.'],
-              style: 'Formal',
             }),
     });
     openNewCard(h.client);
-    setField('Expression', ' take stock of ');
+    fireEvent.click(screen.getByRole('radio', { name: 'Formal' }));
+    setField('Front Side', ' take stock of ');
     setField('Context (optional)', 'review');
     clickBtn('Back Side');
     expect((await screen.findByRole('alert')).textContent).toBe('[LLM_UNREACHABLE] Offline');
     fail = false;
     clickBtn('Back Side');
     await waitFor(() => {
-      expect(getField('Definition')).toBe('assess carefully');
+      expect(getField('Back Side')).toBe('assess carefully');
     });
     expect(getField('Nuance (optional)')).toBe('careful');
     expect(screen.getByRole('radio', { name: 'Formal' }).getAttribute('aria-checked')).toBe('true');
@@ -257,11 +255,10 @@ describe('NewCardModal: create-card submit and error handling', () => {
           : ok(USEFUL_CARD),
     });
     const { onClose, onNotify, onRefreshStats, onReportResult } = openNewCard(h.client);
-    setField('Expression', ' in the nick of time ');
+    setField('Front Side', ' in the nick of time ');
     fireEvent.click(screen.getByRole('radio', { name: 'Informal' }));
-    setField('Definition', ' just before it is too late ');
+    setField('Back Side', ' just before it is too late ');
     setField('Nuance (optional)', ' conveys relief ');
-    setField('Examples (one per line)', 'First line.\n\n  Second line.  ');
     clickBtn('Save Card');
     expect((await screen.findByRole('alert')).textContent).toBe('[CONFLICT_ERROR] Already exists');
     expect(onClose).not.toHaveBeenCalled();
@@ -280,7 +277,6 @@ describe('NewCardModal: create-card submit and error handling', () => {
         definition: 'just before it is too late',
         style: 'Informal',
         nuance: 'conveys relief',
-        examples: ['First line.', 'Second line.'],
       },
     });
   });

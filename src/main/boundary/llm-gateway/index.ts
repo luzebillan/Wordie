@@ -18,7 +18,12 @@ const openAiModelsEnvelopeSchema = z.object({
   data: z.array(z.object({ id: z.string().trim().min(1) })),
 });
 
-type ChatMessage = Readonly<{ role: 'user' | 'assistant'; content: string }>;
+type ChatMessage = Readonly<{
+  role: 'user' | 'assistant';
+  content:
+    | string
+    | readonly [{ type: 'text'; text: string }, { type: 'image_url'; image_url: { url: string } }];
+}>;
 type ValidatedConfig = Readonly<{ endpoint: string; apiKey: string; model: string }>;
 type CompletionReply = Readonly<{ content: string; tokensUsed: number }>;
 type CompletionRequest = ValidatedConfig &
@@ -238,6 +243,7 @@ export async function callStructured<T>(
   input: Readonly<Record<string, unknown>>,
   schema: z.ZodType<T>,
   config: LlmGatewayConfig,
+  imageUrl?: string,
 ): Promise<Result<CallStructuredSuccess<T>>> {
   const cfg = validateConfig(config.aiUrl, config.aiKey, config.aiModel);
   if (!cfg.ok) return cfg;
@@ -250,7 +256,17 @@ export async function callStructured<T>(
 
   const { isCustomPrompt, template } = resolved.value;
   const timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const userTurn: ChatMessage = { role: 'user', content: renderPromptTemplate(template, input) };
+  const text = renderPromptTemplate(template, input);
+  const userTurn: ChatMessage = {
+    role: 'user',
+    content:
+      imageUrl === undefined
+        ? text
+        : [
+            { type: 'text', text },
+            { type: 'image_url', image_url: { url: imageUrl } },
+          ],
+  };
   const first = await sendChatCompletion({ ...cfg.value, messages: [userTurn], timeoutMs });
   if (!first.ok) return first;
 

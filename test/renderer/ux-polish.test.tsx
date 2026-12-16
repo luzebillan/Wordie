@@ -56,7 +56,6 @@ const CARD: UsefulExpressionCard = {
   expression: 'in the nick of time',
   meaning: 'just before it is too late',
   definition: 'just before it is too late',
-  examples: ['She reached the gate in the nick of time.'],
   style: 'Informal',
 };
 

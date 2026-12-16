@@ -28,7 +28,7 @@ Wordie is a personal, offline-first desktop app for building and actively using 
   - Spaced-repetition state (`state`: `0` New, `1` Learning, `2` Review, `3` Relearning; `repetitions`; `interval` in days; `easeFactor`; `lapses`; `nextReviewDate` in UTC ISO-8601).
   - Local vector embedding stored as a `Float32` `BLOB` column in the same SQLite transaction boundary (ADR-0003; no separate LanceDB store).
 - **BANK-3** Card-kind structural invariants (enforced by zod at every boundary):
-  - *Useful Expressions*: target-language expression (`en`, non-empty single line), target-language explanation/definition (`en`), optional nuance/examples, and mandatory register `style` (`'General' | 'Formal' | 'Informal' | 'Academic' | 'Spoken' | 'Written'`).
+  - *Useful Expressions*: target-language expression (`en`, non-empty single line), target-language explanation/definition (`en`), optional nuance, and mandatory register `style` (`'General' | 'Formal' | 'Informal'`).
   - *Daily Words*: source-language concept prompt (`zh`, optional only when an image asset is attached), 1..N distinct target-language candidate expressions stored as structured list items (never slash-delimited text), and optional local image filename (`img_<13-digit-ts>_<8-hex>.(png|jpg|jpeg|webp)`). At least one of text prompt or valid local image file must be present; placeholder strings such as `"[Image Only]"` are rejected.
   - *Glossary*: source-language term (`termCn`), target-language term (`termEn`), source-language definition (`defCn`), target-language definition (`defEn`), and 0..N hierarchical `(domain, field)` tags stored relationally in `card_tags` as the single source of truth.
   - *Ready Versions*: source-language phrase or sentence (`zh`), 1..N target-language translations (`en`), and mandatory syntactic category (`'Noun Phrase' | 'Verb Phrase' | 'Adjective Phrase' | 'Sentence'`).
@@ -58,8 +58,8 @@ Wordie is a personal, offline-first desktop app for building and actively using 
 
 ## 4. New-card creation flows (`NEW`)
 
-- **NEW-1** The New Cards workspace (`nav.newCards`) provides a top tab bar switching among `Useful Expressions`, `Daily Words`, `Glossary`, and `Ready Versions`, displaying daily reviewed/unreviewed counts per card kind (`F-029`) and supporting two-stage `Ctrl+Enter` (`card.submit`: generate **Back Side** when back fields are empty, save card once populated) and `card.clear` to reset the active form.
-- **NEW-2** Useful Expressions creation (`F-030`) accepts a target-language expression and optional context, calls `generate-expression` through the structured LLM gateway to propose a definition, nuance note, examples, and register style (`General`, `Formal`, `Informal`), and saves the validated card. Manual entry works when the LLM is unreachable.
+- **NEW-1** The New Cards workspace (`nav.newCards`) provides a top tab bar switching among `Useful Expressions`,  `Glossary`, `Daily Words`, and `Ready Versions`, showing unsaved draft dots and a separate progress header for the active kind (`F-029`) and supporting two-stage `Ctrl+Enter` (`card.submit`: generate **Back Side** when back fields are empty, save card once populated) and `card.clear` to reset the active form.
+- **NEW-2** Useful Expressions creation (`F-030`) accepts a target-language expression and optional context, calls `generate-expression` through the structured LLM gateway to propose a definition and optional nuance. The user selects register independently. Existing example lists are retired on database upgrade and backup restore (ADR-0014). Manual entry works when the LLM is unreachable.
 - **NEW-3** As the user types in any creation form, a live similarity panel (`FuzzyMatchList`) queries FTS5 and vector search (`find-similar-cards`) to surface existing near-duplicate cards, or shows a random sample (`get-random-cards`) when the input is blank (`F-037`).
 - **NEW-4** Each card in the similarity panel provides one-click counter buttons (`+1`) to increment `encounterCount`, `manualReviewCount`, or `useCount` on the existing card instead of creating a duplicate (`F-038`).
 
@@ -107,14 +107,14 @@ Wordie is a personal, offline-first desktop app for building and actively using 
 
 ## 6. Daily Words, Glossary, Ready Versions (`DW`, `GLOS`, `RV`)
 
-- **DW-1** Daily Words creation (`F-031`) accepts a source Chinese concept prompt and optional context, calls `generate-daily-word` to return 2–3 structured English candidate expressions with nuance notes, and stores the chosen candidates as discrete array items on the card.
+- **DW-1** Daily Words creation (`F-031`) accepts a Chinese concept, an attached image, or both with optional context, calls `generate-daily-word` to return 2–3 structured English candidate expressions with nuance notes, and selects the first recommendation. Selecting another replaces the first editable row and preserves additional rows. Only edited or selected entries are saved.
 - **DW-2** Daily Words supports attaching a visual image via local file upload (`upload-local-image`) or remote URL download (`download-image`), validating image type (`.png`, `.jpg`, `.jpeg`, `.webp`) and caching the file in app data `images/` as `img_<13-digit-ts>_<8-hex>.<ext>` (`F-032`).
-- **GLOS-1** Glossary creation (`F-033`) accepts a Chinese or English term, generates structured bilingual terms (`termCn`, `termEn`) and bilingual technical definitions (`defCn`, `defEn`) via `generate-glossary`, and assigns one or more hierarchical `(domain, field)` tags.
+- **GLOS-1** Glossary creation (`F-033`) accepts a Chinese or English term, generates structured bilingual terms (`termCn`, `termEn`) and bilingual technical definitions (`defCn`, `defEn`) via `generate-glossary`, and includes selected taxonomy tags in the generation context. Suggested tags are applied only when no tags were selected. The user assigns one or more hierarchical `(domain, field)` tags.
 - **GLOS-2** `GlossaryTaxonomySelector` and `TaxonomyTagBadge` allow selecting existing `Domain / Field` tags or creating new fields under a domain inline during card creation and editing (`F-034`).
   - Suggestions, card saves, and manual additions reuse the stored spelling of a matching domain and field, ignoring capitalization. A new field inherits the existing domain spelling. New names retain their capitalization and repeated suggestions collapse to one tag.
   - Existing case variants stay distinct. Exact matches take priority. If a match remains ambiguous, the user can choose an exact spelling or merge categories in Settings → Taxonomy. Explicit migrations may change capitalization.
 - **RV-1** Ready Versions creation (`F-035`) captures curated bilingual phrase/sentence pairs (`zh` source and `en` translations) with a mandatory syntactic category (`Noun Phrase`, `Verb Phrase`, `Adjective Phrase`, `Sentence`).
-- **RV-2** Ready Versions exposes AI translation pair generation (`generate-ready-version`) in the UI so users can draft idiomatic translation candidates and category tags via the structured LLM gateway before saving (`F-036`).
+- **RV-2** AI generation preserves the chosen syntactic category. Ready Versions exposes AI translation pair generation (`generate-ready-version`) in the UI so users can draft idiomatic translation candidates and category tags via the structured LLM gateway before saving (`F-036`).
 
 ## 7. Settings and data backup (`SET`, `DATA`)
 

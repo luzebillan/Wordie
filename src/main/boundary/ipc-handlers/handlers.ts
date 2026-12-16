@@ -118,8 +118,12 @@ const buildRevisionAndAiHandlers = (c: HandlerContext) => ({
   'generate-daily-word': (p: P['generate-daily-word']) =>
     Card.generateDailyWord(
       c.db,
-      { promptZh: p.promptZh, ...opt('context', p.context) },
-      c.cardOptions,
+      {
+        promptZh: p.promptZh,
+        ...opt('imageFilename', p.imageFilename),
+        ...opt('context', p.context),
+      },
+      { ...c.cardOptions, imagesDir: c.imagesDir },
     ),
   'generate-glossary': (p: P['generate-glossary']) =>
     Card.generateGlossary(c.db, { term: p.term, ...opt('context', p.context) }, c.cardOptions),

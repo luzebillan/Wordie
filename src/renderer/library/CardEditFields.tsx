@@ -60,7 +60,6 @@ function renderUseful(d: DraftOf<'useful_expression'>, dis: boolean, onChange: O
       {renderEditSelect('Register style', d.style, STYLE_SEL, dis, set('style'))}
       {renderEditText('Definition', d.definition, dis, set('definition'), 3)}
       {renderEditText('Nuance (optional)', d.nuance, dis, set('nuance'))}
-      {renderEditText('Examples (one per line)', d.examplesText, dis, set('examplesText'), 3)}
     </>
   );
 }

@@ -65,7 +65,6 @@ const SEED: readonly CardEntity[] = [
     expression: 'alpha idiom',
     meaning: 'Open a dialogue',
     definition: 'Open a dialogue',
-    examples: ['Sample.'],
     style: 'Informal' as const,
   }),
   CARD_DW,

@@ -16,7 +16,7 @@ const TAG_DB: TaxonomyTag = { domain: 'Systems', field: 'Storage' };
 const CTRS: readonly CardCounter[] = ['encounterCount', 'useCount', 'manualReviewCount'];
 const [D0, S0, S2]: [NewCardDefaults, SrsState, SrsState] = [createNewCardDefaults(T0), 0, 2];
 const U_A = { kind: 'useful_expression', expression: 'café racer', definition: 'vintage bike' };
-const U_IN = { ...U_A, nuance: 'résumé note', examples: ['A café racer parked.'], style: 'Formal' };
+const U_IN = { ...U_A, nuance: 'résumé note', style: 'Formal' };
 const D_IN = { kind: 'daily_word', promptZh: '咖啡杯', candidates: ['mug'], imageFilename: IMG };
 const G_A = { kind: 'glossary', termCn: '人工智能', termEn: 'artificial intelligence' };
 const G_IN = { ...G_A, defCn: '机器模拟', defEn: 'machine mind', tags: [TAG_ML] };
@@ -169,7 +169,7 @@ describe('FTS5 CJK unigram, Latin diacritic, and syncCardsFts', () => {
     const [uCard, gCard] = [await seed(db, U_IN), await seed(db, G_IN)];
     const uToks = C.buildCardFtsText(draftOf(U_IN)).toLowerCase().split(/\s+/);
     const gToks = C.buildCardFtsText(gCard).toLowerCase().split(/\s+/);
-    expect(uToks).toEqual(expect.arrayContaining(['cafe', 'vintage', 'resume', 'parked']));
+    expect(uToks).toEqual(expect.arrayContaining(['cafe', 'vintage', 'resume', 'racer']));
     expect(gToks).toEqual(expect.arrayContaining(['人', '智', '机', 'machine', 'compsci', 'ml']));
     const fts = async (p: C.FtsSearchParams) =>
       okVal(await C.searchCardsFts(db, p)).map((c) => c.id);

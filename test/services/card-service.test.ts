@@ -23,7 +23,7 @@ const [T0, T1] = ['2026-11-26T08:00:00.000Z', '2026-11-26T09:00:00.000Z'];
 const [T2, TS] = ['2026-11-26T10:00:00.000Z', 1700000001234];
 const PNG = Buffer.from('89504e470d0a1a0a0000000d494844520102', 'hex');
 const [dbs, dirs, srvs]: [DbHandle[], string[], StubSrv[]] = [[], [], []];
-const EXP: P['generate-expression'] = { definition: 'current', examples: ['A.'], style: 'Formal' };
+const EXP: P['generate-expression'] = { definition: 'current' };
 const DW: P['generate-daily-word'] = { candidates: [{ expression: 'flask', nuance: 'daily' }] };
 const GLOS: P['generate-glossary'] = {
   termCn: '凸性',
@@ -190,6 +190,8 @@ describe('card-service images and AI generation helpers (DW-2, NEW-2, DW-1, GLOS
     const GLOS_EMPTY_TAGS: P['generate-glossary'] = { ...GLOS, suggestedTags: [] };
     const srv = await startServer((b) => {
       if (b.length === 0) return { status: 200, ct: 'image/png', body: PNG };
+      if (b.includes('image_url'))
+        return { status: 422, ct: 'application/json', body: Buffer.from('{}') };
       if (b.includes('amber tide')) return aiReply(EXP);
       if (b.includes('保温杯')) return aiReply(DW);
       if (b.includes('untagged term')) return aiReply(GLOS_EMPTY_TAGS);
@@ -204,6 +206,21 @@ describe('card-service images and AI generation helpers (DW-2, NEW-2, DW-1, GLOS
     const o: CS.CardServiceOptions = { timeoutMs: 2000 };
     const g1 = okVal(await CS.generateExpression(db, { expression: 'amber tide' }, o));
     const g2 = okVal(await CS.generateDailyWord(db, { promptZh: '保温杯' }, o));
+    const imageInput = { imageFilename: fn1, promptZh: '' };
+    const picture = await CS.generateDailyWord(db, imageInput, { ...o, imagesDir: imgDir });
+    expect(errVal(picture).code).toBe('LLM_UNREACHABLE');
+    expect(srv.reqs.find((r) => r.includes('image_url'))).toContain(
+      'data:image/png;base64,' + PNG.toString('base64'),
+    );
+    expect(
+      errVal(
+        await CS.generateDailyWord(
+          db,
+          { ...imageInput, imageFilename: '../bad.png' },
+          { imagesDir: imgDir },
+        ),
+      ).code,
+    ).toBe('VALIDATION_ERROR');
     const g3 = okVal(await CS.generateGlossary(db, { term: 'convexity' }, o));
     const g3Empty = okVal(await CS.generateGlossary(db, { term: 'untagged term' }, o));
     const g4 = okVal(await CS.generateReadyVersion(db, { text: '保持冷静' }, o));

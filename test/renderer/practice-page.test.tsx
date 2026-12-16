@@ -93,7 +93,6 @@ const ALPHA_CARD: UsefulExpressionCard = {
   kind: 'useful_expression',
   definition: 'To start talks smoothly',
   nuance: 'Friendly',
-  examples: ['Sample usage.'],
   style: 'Informal',
 };
 const K = { total: 1, due: 1, reviewedToday: 0 };
@@ -279,7 +278,7 @@ const STATIC_HANDLERS: Partial<Record<IpcChannel, Result<unknown>>> = {
   }),
   'find-similar-cards': ok([{ card: SIM_CARD, similarity: 0.87 }]),
   'increment-card-counter': ok({ ...ALPHA_CARD, useCount: 3 }),
-  'generate-expression': ok({ definition: 'Generated def', examples: ['Ex.'], style: 'Formal' }),
+  'generate-expression': ok({ definition: 'Generated def', style: 'Formal' }),
   'create-card': ok({ ...ALPHA_CARD, id: 200 }),
   'probe-rewrite-card': ok(PROBE_OK),
 };
@@ -502,7 +501,7 @@ describe('PRAC-1..4 & workspaceRouter: Companion modes, milestone, shortcuts, Ne
     clickTab('Pure Listener');
     expect(queryId('pure-listener-result')).toBeNull();
     fireEvent.keyDown(window, { key: 'n', ctrlKey: true });
-    fireEvent.change(screen.getByLabelText('Expression'), { target: { value: 'alpha idiom' } });
+    fireEvent.change(screen.getByLabelText('Front Side'), { target: { value: 'alpha idiom' } });
     clickBtn('Back Side');
     expect(await screen.findByDisplayValue('Generated def')).toBeTruthy();
     clickBtn('Save Card');

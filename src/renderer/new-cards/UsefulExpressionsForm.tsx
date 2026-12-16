@@ -17,10 +17,6 @@ import type { NewCardFormProps } from './formHelpers';
 const STYLES: readonly RegisterStyle[] = ['General', 'Formal', 'Informal'];
 
 function buildPayload(d: UsefulExpressionDraft): CreateCardInput {
-  const examples = d.examplesText
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean);
   const nuance = d.nuance.trim();
   return {
     kind: 'useful_expression',
@@ -28,7 +24,6 @@ function buildPayload(d: UsefulExpressionDraft): CreateCardInput {
     definition: d.definition.trim(),
     style: d.style,
     ...(nuance.length > 0 ? { nuance } : {}),
-    ...(examples.length > 0 ? { examples } : {}),
   };
 }
 
@@ -69,8 +64,6 @@ function useExpressionForm(props: NewCardFormProps) {
           ...p,
           definition: v.definition,
           nuance: v.nuance ?? '',
-          examplesText: v.examples.join('\n'),
-          style: v.style,
         }));
       },
     );
@@ -95,30 +88,20 @@ type ExpressionModel = ReturnType<typeof useExpressionForm>;
 function ExpressionBackFields({ f }: Readonly<{ f: ExpressionModel }>): ReactElement {
   return (
     <>
-      <FormField label="Definition">
-        <textarea
-          rows={4}
-          className={FORM_TEXTAREA_CLS}
-          placeholder="AI explanation or your own definition"
-          value={f.draft.definition}
-          onChange={f.onText('definition')}
-        />
-      </FormField>
+      <textarea
+        aria-label="Back Side"
+        rows={4}
+        className={FORM_TEXTAREA_CLS}
+        placeholder="AI explanation or your own definition"
+        value={f.draft.definition}
+        onChange={f.onText('definition')}
+      />
       <FormField label="Nuance (optional)">
         <input
           className={FORM_INPUT_CLS}
           placeholder="Tone, register, or usage nuance"
           value={f.draft.nuance}
           onChange={f.onText('nuance')}
-        />
-      </FormField>
-      <FormField label="Examples (one per line)">
-        <textarea
-          rows={3}
-          className={FORM_TEXTAREA_CLS}
-          placeholder="One example sentence per line"
-          value={f.draft.examplesText}
-          onChange={f.onText('examplesText')}
         />
       </FormField>
     </>
@@ -139,17 +122,10 @@ export function UsefulExpressionsForm(props: NewCardFormProps): ReactElement {
       saveShortcutHint={f.hasBack ? hint : undefined}
       onClear={f.reset}
     >
-      <FormField label="Expression">
-        <input
-          className={FORM_INPUT_CLS}
-          placeholder="Enter target word or phrase"
-          value={f.draft.expression}
-          onChange={f.onText('expression')}
-        />
-      </FormField>
       <FormField label="Context (optional)">
-        <input
-          className={FORM_INPUT_CLS}
+        <textarea
+          rows={3}
+          className={FORM_TEXTAREA_CLS}
           placeholder="Enter context or sentence"
           value={f.draft.context}
           onChange={f.onText('context')}
@@ -162,6 +138,14 @@ export function UsefulExpressionsForm(props: NewCardFormProps): ReactElement {
         disabled={f.busy !== null}
         onChange={f.onStyle}
       />
+      <FormField label="Front Side">
+        <input
+          className={FORM_INPUT_CLS}
+          placeholder="Enter target word or phrase"
+          value={f.draft.expression}
+          onChange={f.onText('expression')}
+        />
+      </FormField>
       <div>
         <AiAssistButton
           busy={f.busy === 'ai'}

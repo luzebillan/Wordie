@@ -79,12 +79,12 @@ export async function verifyNewCardsFlow(page: Page): Promise<void> {
   }
 
   const form = page.getByRole('form', { name: 'Useful expression form' });
-  await form.getByLabel('Expression').fill('copper hearth warmth');
-  await form.getByLabel('Definition').fill('Cozy firelight warmth beside a fireplace.');
+  await form.getByLabel('Front Side').fill('copper hearth warmth');
+  await form.getByLabel('Back Side').fill('Cozy firelight warmth beside a fireplace.');
   await form.getByRole('button', { name: 'Save Card' }).click();
-  await expect(form.getByLabel('Expression')).toHaveValue('', { timeout: 20_000 });
+  await expect(form.getByLabel('Front Side')).toHaveValue('', { timeout: 20_000 });
 
-  await form.getByLabel('Expression').fill('amber lantern');
+  await form.getByLabel('Front Side').fill('amber lantern');
   const fuzzy = page.getByRole('complementary', { name: 'Similar cards' });
   await expect(fuzzy.getByRole('heading', { name: 'Similar Cards' })).toBeVisible();
   const matchCard = fuzzy.getByTestId('fuzzy-card-10');

@@ -25,30 +25,20 @@ type FormModel = ReturnType<typeof useNewCardModalForm>;
 function BackFields({ f }: Readonly<{ f: FormModel }>): ReactElement {
   return (
     <>
-      <FormField label="Definition">
-        <textarea
-          rows={3}
-          className={FORM_TEXTAREA_CLS}
-          placeholder="AI explanation or your own definition"
-          value={f.values.definition}
-          onChange={f.onText('definition')}
-        />
-      </FormField>
+      <textarea
+        aria-label="Back Side"
+        rows={3}
+        className={FORM_TEXTAREA_CLS}
+        placeholder="AI explanation or your own definition"
+        value={f.values.definition}
+        onChange={f.onText('definition')}
+      />
       <FormField label="Nuance (optional)">
         <input
           className={FORM_INPUT_CLS}
           placeholder="Tone, register, or usage nuance"
           value={f.values.nuance}
           onChange={f.onText('nuance')}
-        />
-      </FormField>
-      <FormField label="Examples (one per line)">
-        <textarea
-          rows={2}
-          className={FORM_TEXTAREA_CLS}
-          placeholder="One example sentence per line"
-          value={f.values.examplesText}
-          onChange={f.onText('examplesText')}
         />
       </FormField>
     </>
@@ -63,17 +53,10 @@ function NewCardForm({ f }: Readonly<{ f: FormModel }>): ReactElement {
         void f.onSubmit(e);
       }}
     >
-      <FormField label="Expression">
-        <input
-          className={FORM_INPUT_CLS}
-          placeholder="Enter target word or phrase"
-          value={f.values.expression}
-          onChange={f.onText('expression')}
-        />
-      </FormField>
       <FormField label="Context (optional)">
-        <input
-          className={FORM_INPUT_CLS}
+        <textarea
+          rows={3}
+          className={FORM_TEXTAREA_CLS}
           placeholder="Enter context or sentence"
           value={f.values.context}
           onChange={f.onText('context')}
@@ -86,6 +69,14 @@ function NewCardForm({ f }: Readonly<{ f: FormModel }>): ReactElement {
         disabled={f.busy !== null}
         onChange={f.onStyle}
       />
+      <FormField label="Front Side">
+        <input
+          className={FORM_INPUT_CLS}
+          placeholder="Enter target word or phrase"
+          value={f.values.expression}
+          onChange={f.onText('expression')}
+        />
+      </FormField>
       <div>
         <AiAssistButton
           busy={f.busy === 'ai'}

@@ -11,7 +11,11 @@ import type { DbHandle } from '../boundary/db/connection';
 import * as Repo from '../boundary/db/repos/cards-repo';
 import { listTaxonomyCounts, type TaxonomyCountItem } from '../boundary/db/repos/taxonomy-repo';
 import * as Emb from '../boundary/embedder';
-import { saveLocalImageFromPath } from '../boundary/fs-archive/images';
+import {
+  saveLocalImageFromPath,
+  readLocalImage,
+  detectImageExtension,
+} from '../boundary/fs-archive/images';
 import { downloadRemoteImage } from '../boundary/http-sketch';
 import { callStructured } from '../boundary/llm-gateway';
 import { buildLlmGatewayConfig, type SettingsServiceOptions } from './settings-service';
@@ -24,6 +28,7 @@ export type CardServiceOptions = Readonly<{
   promptsDir?: string;
   timeoutMs?: number;
   timestampMs?: number;
+  imagesDir?: string;
 }>;
 export type GetCardsInput = Readonly<{
   kind?: C.CardKind;
@@ -36,7 +41,7 @@ type Opts = CardServiceOptions;
 type IdsIn = Readonly<{ ids: readonly number[] }>;
 type ImgOut = Readonly<{ imageFilename: string }>;
 type ExprIn = Readonly<{ expression: string; context?: string }>;
-type DwIn = Readonly<{ promptZh: string; context?: string }>;
+type DwIn = Readonly<{ promptZh: string; imageFilename?: string; context?: string }>;
 type GlosIn = Readonly<{ term: string; context?: string }>;
 type CardPrompt =
   'generate-expression' | 'generate-daily-word' | 'generate-glossary' | 'generate-ready-version';
@@ -75,10 +80,11 @@ async function runPrompt<K extends CardPrompt>(
   payload: Readonly<Record<string, unknown>>,
   schema: z.ZodType<P[K]>,
   o?: Opts,
+  imageUrl?: string,
 ): Res<P[K]> {
   const cfg = await buildLlmGatewayConfig(db, llmOpts(o));
   if (!cfg.ok) return cfg;
-  const res = await callStructured(id, payload, schema, cfg.value);
+  const res = await callStructured(id, payload, schema, cfg.value, imageUrl);
   return res.ok ? ok(res.value.data) : res;
 }
 export const getCards = (db: DbHandle, input?: GetCardsInput): Res<readonly C.CardEntity[]> =>
@@ -172,10 +178,30 @@ export async function generateDailyWord(
   i: DwIn,
   o?: Opts,
 ): Res<P['generate-daily-word']> {
-  const p = reqText(i.promptZh, 'promptZh');
-  if (!p.ok) return p;
-  const body = { promptZh: p.value, ...optCtx(i.context) };
-  return runPrompt(db, 'generate-daily-word', body, SCH['generate-daily-word'], o);
+  const promptZh = i.promptZh.trim();
+  if (!promptZh && i.imageFilename === undefined)
+    return valErr('promptZh', 'Provide a concept or attach an image.');
+  let imageUrl: string | undefined;
+  if (i.imageFilename !== undefined) {
+    if (o?.imagesDir === undefined) return valErr('imageFilename', 'Missing image directory');
+    const image = await readLocalImage(o.imagesDir, i.imageFilename);
+    if (!image.ok) return image;
+    const ext = detectImageExtension(image.value.bytes);
+    if (ext === null) return valErr('imageFilename', 'Unsupported image');
+    imageUrl =
+      'data:image/' +
+      (ext === 'jpg' ? 'jpeg' : ext) +
+      ';base64,' +
+      image.value.bytes.toString('base64');
+  }
+  return runPrompt(
+    db,
+    'generate-daily-word',
+    { promptZh, ...optCtx(i.context) },
+    SCH['generate-daily-word'],
+    o,
+    imageUrl,
+  );
 }
 const formatExistingTaxonomy = (items: readonly TaxonomyCountItem[]): string => {
   if (items.length === 0) return '(none)';

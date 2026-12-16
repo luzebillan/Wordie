@@ -122,7 +122,10 @@ export type IpcChannelMap = Readonly<{
     }
   >;
   'generate-expression': Ipc<{ expression: string; context?: string }, P['generate-expression']>;
-  'generate-daily-word': Ipc<{ promptZh: string; context?: string }, P['generate-daily-word']>;
+  'generate-daily-word': Ipc<
+    { promptZh: string; imageFilename?: string; context?: string },
+    P['generate-daily-word']
+  >;
   'generate-glossary': Ipc<{ term: string; context?: string }, P['generate-glossary']>;
   'generate-ready-version': Ipc<{ text: string }, P['generate-ready-version']>;
   'generate-revision-cloze': Ipc<

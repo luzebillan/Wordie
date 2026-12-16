@@ -35,9 +35,9 @@ const stripSecrets = (entries: Readonly<Record<string, unknown>>) =>
 
 const toCreateInput = (c: CardEntity): CreateCardInput => {
   if (c.kind === 'useful_expression') {
-    const { kind, languagePair, expression, definition, examples, style, nuance } = c;
+    const { kind, languagePair, expression, definition, style, nuance } = c;
     const opt = nuance !== undefined ? { nuance } : {};
-    return { kind, languagePair, expression, definition, examples, style, ...opt };
+    return { kind, languagePair, expression, definition, style, ...opt };
   }
   if (c.kind === 'daily_word') {
     const { kind, languagePair, candidates, promptZh, imageFilename } = c;

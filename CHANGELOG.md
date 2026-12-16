@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Reordered New Cards tabs and restored multiline context. Useful Expressions keeps your style and optional nuance. Existing example lists are removed from the active database and search index during upgrade and ignored on backup restore.
+- Daily Words supports image-only or combined AI input, selectable recommendations and editable candidates. Glossary uses selected tags as context and Ready Versions preserves the selected type.
+
 - Restored sidebar navigation order and daily retention. Today counts completed cards once, keeps retries in the queue across restarts and refreshes at 03:00. Indexed statistics avoid loading card content.
 
 - AI & Models saves connections separately so Sketch verification preserves pending AI keys. Accent colors now apply in light and dark themes. Escape stays fixed and shortcut hints reflect custom bindings.

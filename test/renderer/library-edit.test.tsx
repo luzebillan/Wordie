@@ -67,7 +67,6 @@ const SEED: readonly CardEntity[] = [
     kind: 'useful_expression',
     expression: 'alpha idiom',
     definition: 'Open a dialogue',
-    examples: ['Start.'],
     style: 'Informal',
   }),
   seed(2, { kind: 'daily_word', promptZh: '清凉', candidates: ['brisk', 'crisp'] }),
@@ -213,7 +212,6 @@ describe('LIB-5: UsefulExpression & DailyWord editing', () => {
       Expression: 'break the ice',
       Definition: 'Ease tension',
       'Nuance (optional)': 'Warm',
-      'Examples (one per line)': 'First.\n\nSecond.',
     });
     pick(dlg, 'Register style', 'Formal');
     fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
@@ -224,7 +222,6 @@ describe('LIB-5: UsefulExpression & DailyWord editing', () => {
       expression: 'break the ice',
       definition: 'Ease tension',
       nuance: 'Warm',
-      examples: ['First.', 'Second.'],
       style: 'Formal',
     });
     expect(screen.getByText('break the ice')).toBeTruthy();

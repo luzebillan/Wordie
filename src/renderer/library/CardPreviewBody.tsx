@@ -24,15 +24,6 @@ function UsefulDetails({ card }: Readonly<{ card: UsefulExpressionCard }>): Reac
       {card.nuance !== undefined ? (
         <p className={`${SUB_BOX} text-xs m-0`}>Nuance: {card.nuance}</p>
       ) : null}
-      {card.examples.length > 0 ? (
-        <ul className="list-none m-0 p-0 space-y-1.5 text-left">
-          {card.examples.map((ex, i) => (
-            <li key={`ex-${String(i)}`} className={`${SUB_BOX} text-xs`}>
-              {ex}
-            </li>
-          ))}
-        </ul>
-      ) : null}
     </div>
   );
 }

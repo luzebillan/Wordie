@@ -38,8 +38,8 @@ export const DEFAULT_SHORTCUTS: Readonly<Record<ShortcutId, string>> = {
   'revision.save': 'Ctrl+S',
   'revision.cancel': 'Escape',
   'tab.usefulExpressions': 'Alt+1',
-  'tab.dailyWords': 'Alt+2',
-  'tab.glossary': 'Alt+3',
+  'tab.dailyWords': 'Alt+3',
+  'tab.glossary': 'Alt+2',
   'tab.readyVersions': 'Alt+4',
 };
 export const DEFAULT_SETTINGS: AppSettings = {

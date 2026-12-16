@@ -9,6 +9,7 @@ import * as C from '../../src/main/boundary/db/repos/cards-repo';
 import * as R from '../../src/main/boundary/db/repos/review-logs-repo';
 import * as S from '../../src/main/boundary/db/repos/settings-repo';
 import * as T from '../../src/main/boundary/db/repos/taxonomy-repo';
+import { runMigrations } from '../../src/main/boundary/db/migrations';
 import { packZip, readBackupArchive } from '../../src/main/boundary/fs-archive/backup-archive';
 import * as I from '../../src/main/boundary/fs-archive/images';
 import * as B from '../../src/main/services/backup-service';
@@ -25,7 +26,6 @@ const U_A = { kind: 'useful_expression', expression: 'café racer', definition: 
 const U_IN = {
   ...U_A,
   nuance: 'retro note',
-  examples: ['A café racer passed.'],
   style: 'Informal',
 };
 const G_A = { kind: 'glossary', termCn: '量子干涉', termEn: 'quantum interference' };
@@ -189,4 +189,46 @@ describe('backup-service clearData', () => {
     expect([tagRow?.n, readdirSync(imgDir)]).toStrictEqual([0, []]);
     expect(okVal(await S.getAllSettings(db))).toStrictEqual(SRC_SET);
   });
+});
+
+it('removes retired examples atomically and restores older backups without reindexing them', async () => {
+  const db = openMem(),
+    dir = mkDir(),
+    file = join(dir, 'before.zip');
+  const original = await seedCard(db, U_IN, 0.25, D0);
+  const sql = db.sqlite;
+  sql.exec(
+    "DELETE FROM db_meta WHERE key='retired_useful_examples';UPDATE cards SET payload_json=json_set(payload_json,'$.examples',json_array('obsoleteword'));UPDATE cards_fts SET segmented_text='obsoleteword';",
+  );
+  const search = async (query: string) => okVal(await C.searchCardsFts(db, { query }));
+  sql.exec(
+    "CREATE TRIGGER fail_cleanup BEFORE UPDATE ON cards BEGIN SELECT RAISE(ABORT,'blocked'); END;",
+  );
+  expect(runMigrations(sql).ok).toBe(false);
+  expect(
+    sql.prepare("SELECT json_extract(payload_json,'$.examples[0]') AS word FROM cards").get(),
+  ).toEqual({ word: 'obsoleteword' });
+  sql.exec('DROP TRIGGER fail_cleanup');
+  okVal(runMigrations(sql));
+  okVal(runMigrations(sql));
+  expect(await search('obsoleteword')).toEqual([]);
+  expect(await search('retro')).toEqual([original]);
+  okVal(await B.exportBackup(db, dir, file, T4));
+  const { manifest, data } = okVal(await readBackupArchive(file));
+  const cards = data.cards.map((row) => ({
+    ...row,
+    card: { ...row.card, examples: ['obsoleteword'] },
+  }));
+  writeFileSync(
+    file,
+    packZip([
+      { name: 'manifest.json', data: Buffer.from(JSON.stringify(manifest)) },
+      { name: 'data.json', data: Buffer.from(JSON.stringify({ ...data, cards })) },
+    ]),
+  );
+  const dst = openMem();
+  okVal(await B.importBackup(dst, mkDir(), file));
+  expect(okVal(await C.listCards(dst))).toEqual([original]);
+  expect(okVal(await C.listCardEmbeddings(dst))).toEqual(okVal(await C.listCardEmbeddings(db)));
+  expect(okVal(await C.searchCardsFts(dst, { query: 'obsoleteword' }))).toEqual([]);
 });

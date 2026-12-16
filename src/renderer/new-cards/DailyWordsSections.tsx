@@ -63,15 +63,36 @@ function CandidateRowItem(
           <Trash2 className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
-      {p.row.nuance.length > 0 ? (
-        <small className="block text-xs text-gray-500 dark:text-gray-400 pl-8">
-          {p.row.nuance}
-        </small>
-      ) : null}
     </div>
   );
 }
 
+function Recommendations({
+  draft,
+  busy,
+  patch,
+}: Pick<SectionsProps, 'draft' | 'busy' | 'patch'>): ReactElement | null {
+  if (draft.suggestions.length === 0) return null;
+  return (
+    <div role="group" aria-label="Recommendations" className="grid gap-2 sm:grid-cols-2">
+      {draft.suggestions.map((item) => (
+        <button
+          type="button"
+          disabled={busy !== null}
+          key={item.id}
+          className="rounded-xl border border-gray-200 dark:border-gray-700 p-3 text-left aria-pressed:border-purple-500 aria-pressed:bg-purple-50 dark:aria-pressed:bg-purple-950/40 cursor-pointer"
+          aria-pressed={draft.rows[0]?.expression === item.expression}
+          onClick={() => {
+            patch({ rows: [item, ...draft.rows.slice(1)] });
+          }}
+        >
+          <span className="block font-semibold">{item.expression}</span>
+          <span className="text-xs text-gray-500 dark:text-gray-400">{item.nuance}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
 export function CandidatesSection({
   draft,
   busy,
@@ -93,6 +114,7 @@ export function CandidatesSection({
     <fieldset className="border-0 p-0 m-0 space-y-2">
       <legend className={FORM_LABEL_CLS}>English candidates</legend>
       <div className={FORM_SECTION_CLS}>
+        <Recommendations draft={draft} busy={busy} patch={patch} />
         {draft.rows.map((row, i) => (
           <CandidateRowItem
             key={row.id}
