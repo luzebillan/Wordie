@@ -238,14 +238,46 @@ it('shows the corpus limit only in Developer and saves it immediately', async ()
   fireEvent.click(screen.getByLabelText('Developer Mode'));
   await screen.findByRole('tab', { name: 'Developer' });
   tab('Developer');
-  expect(screen.getByLabelText('Corpus excerpts per exercise').textContent).toContain('1 excerpt');
-  pickOpt('Corpus excerpts per exercise', '2 excerpts');
+  const input = screen.getByRole<HTMLInputElement>('spinbutton', {
+    name: 'Corpus excerpts per exercise',
+  });
+  const down = screen.getByRole<HTMLButtonElement>('button', { name: 'Decrease corpus limit' });
+  const up = screen.getByRole<HTMLButtonElement>('button', { name: 'Increase corpus limit' });
+  expect(input.value).toBe('1');
+  expect(down.disabled).toBe(true);
+  fireEvent.click(up);
   await waitFor(() => {
     expect(h.state.settings.sketchExcerptCount).toBe(2);
+  });
+  await waitFor(() => {
+    expect(input.value).toBe('2');
+  });
+  fireEvent.click(up);
+  await waitFor(() => {
+    expect(input.value).toBe('3');
+  });
+  expect(up.disabled).toBe(true);
+  fireEvent.click(down);
+  await waitFor(() => {
+    expect(input.value).toBe('2');
+  });
+  fireEvent.change(input, { target: { value: '4' } });
+  fireEvent.blur(input);
+  expect(screen.getByText('Enter a whole number from 1 to 3.')).toBeTruthy();
+  fireEvent.keyDown(input, { key: 'Escape' });
+  expect(input.value).toBe('2');
+  input.focus();
+  fireEvent.change(input, { target: { value: '1' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  await waitFor(() => {
+    expect(h.state.settings.sketchExcerptCount).toBe(1);
   });
   expect(payloads(h, 'save-settings')).toEqual([
     { developerMode: true },
     { sketchExcerptCount: 2 },
+    { sketchExcerptCount: 3 },
+    { sketchExcerptCount: 2 },
+    { sketchExcerptCount: 1 },
   ]);
 });
 it('SET-2: validates Sketch Engine (saving last check), validates AI API, and reports errors', async () => {

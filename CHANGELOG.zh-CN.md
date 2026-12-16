@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- 开发者设置中的 Sketch Engine 语料条数上限改用带加减按钮的数字框，范围仍为 1～3 条。
+
 ### Removed
 
 - 移除复习时填空题就绪的提示音。

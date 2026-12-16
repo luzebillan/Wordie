@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Developer settings now use a number field with minus and plus buttons for the Sketch Engine excerpt limit (1–3).
+
 ### Removed
 
 - Removed the chime that played when a cloze exercise appeared in Revision.
