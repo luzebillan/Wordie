@@ -22,6 +22,7 @@ export const ALL_PROMPT_IDS: readonly PromptId[] = [
   'practice-ai-version',
   'rewrite-pass-a',
   'rewrite-pass-b',
+  'refine-draft-matches',
 ] as const;
 
 const readErr = (path: string, message: string) =>

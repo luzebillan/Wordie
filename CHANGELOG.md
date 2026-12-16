@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- New Cards pins exact matches, shows local text results while typing and adds semantic results after generation. Preview matches or record an encounter directly. Optional LLM Refinement is off by default.
+
 - Reordered New Cards tabs and restored multiline context. Useful Expressions keeps your style and optional nuance. Existing example lists are removed from the active database and search index during upgrade and ignored on backup restore.
 - Daily Words supports image-only or combined AI input, selectable recommendations and editable candidates. Glossary uses selected tags as context and Ready Versions preserves the selected type.
 

@@ -7,10 +7,11 @@ import { openDatabase, type DbHandle } from '../../src/main/boundary/db/connecti
 import { insertCard } from '../../src/main/boundary/db/repos/cards-repo';
 import { setSettings } from '../../src/main/boundary/db/repos/settings-repo';
 import * as E from '../../src/main/boundary/embedder';
+import { matchDraft, refineMatches } from '../../src/main/services/draft-matches';
 import * as S from '../../src/main/services/search-service';
 import type { CardEntity, CardKind } from '../../src/shared/contracts/cards';
 import type { DomainError } from '../../src/shared/contracts/errors';
-import { ok, type Result } from '../../src/shared/contracts/result';
+import { err, ok, type Result } from '../../src/shared/contracts/result';
 
 const HF = 'C:\\Users\\luzeb\\Documents\\wordie-spike-cache\\hf';
 const M1 = join(HF, 'Xenova/paraphrase-multilingual-MiniLM-L12-v2/onnx/model_quantized.onnx');
@@ -237,4 +238,56 @@ describe('search-service real offline M1 q8 ONNX similarity', () => {
     expect(res.value[0]?.card.id).toBe(rel.id);
     expect(res.value[0]?.similarity).toBeGreaterThan(0.3);
   }, 30_000);
+});
+
+it('pins exact translations ahead of same-kind prefixes and only embeds after generation', async () => {
+  const db = openMem();
+  await seedBank(db);
+  await seed(db, ue('morning stroll through town', 'walk'), uVec(1, 0), 5);
+  await seed(
+    db,
+    { kind: 'daily_word', promptZh: 'walk', candidates: ['walk', 'morning stroll'] },
+    uVec(1, 0),
+    6,
+  );
+  const req = {
+    kind: 'useful_expression' as const,
+    terms: ['MORNING STROLL'],
+    text: 'morning stroll exercise',
+    semantic: false,
+  };
+  let count = 0;
+  const options = {
+    embedQuery: () => {
+      count++;
+      return Promise.resolve(ok(uVec(1, 0)));
+    },
+  };
+  const local = okVal(await matchDraft(db, req, options));
+  expect(local.map((m) => [m.card.id, m.exact])).toEqual([
+    [6, true],
+    [4, true],
+    [5, false],
+  ]);
+  expect(count).toBe(0);
+  const failed = await matchDraft(
+    db,
+    { ...req, semantic: true },
+    {
+      embedQuery: () =>
+        Promise.resolve(
+          err({ code: 'EMBEDDER_ERROR', modelId: 'M1', cause: 'offline', message: 'offline' }),
+        ),
+    },
+  );
+  expect(failed).toEqual(ok(local, ['semantic_matches_unavailable']));
+  const semantic = okVal(await matchDraft(db, { ...req, semantic: true }, options));
+  expect(count).toBe(1);
+  expect(semantic.map((m) => m.card.id).slice(0, 3)).toEqual([6, 4, 5]);
+  expect(new Set(semantic.map((m) => m.card.id)).size).toBe(semantic.length);
+  const ids = [5, 6];
+  okVal(await setSettings(db, { llmRefinement: true }));
+  expect(await refineMatches(db, { ids, text: req.text })).toEqual(
+    ok(ids, ['refinement_unavailable']),
+  );
 });

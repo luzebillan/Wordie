@@ -59,6 +59,7 @@ const makeSettings = (overrides?: Partial<AppSettings>): AppSettings => ({
   rewriteMinSimilarity: null,
   developerMode: false,
   showPipelineInspector: false,
+  llmRefinement: false,
   practiceUsageCount: 0,
   customPrompts: {},
   customShortcuts: SHORTCUTS,

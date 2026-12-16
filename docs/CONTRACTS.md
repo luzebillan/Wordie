@@ -90,6 +90,7 @@ export type PromptId =
   | 'practice-pure-listener'    // PRAC-2 (F-022)
   | 'practice-ai-version'       // PRAC-3 (F-025)
   | 'rewrite-pass-a'            // RW-10..12 + Q4-Syn intents (ADR-0002, ADR-0007)
+  | 'refine-draft-matches'
   | 'rewrite-pass-b';           // RW-20..25 polish edits (ADR-0002, ADR-0007)
 
 export type ShortcutId =
@@ -116,6 +117,7 @@ export type AppSettings = {
   // Retrieval & practice parameters (SET-3, zod range-validated; SRS timer knobs removed per ADR-0010)
   readonly semanticMatchDistance: number;         // default: 1.4, range [0.1, 2.0]
   readonly developerMode: boolean;                // default false
+  readonly llmRefinement: boolean; // default false
   readonly showPipelineInspector: boolean;        // default false, also requires developerMode
   readonly rewriteMaxCandidates: number;          // integer 20–200, default 100
   readonly rewriteMinSimilarity: number | null;  // integer percent 0–100, null disables (default)
@@ -174,6 +176,7 @@ Daily Words accepts an empty prompt only with a managed image filename. The main
 | `practice-pure-listener` (`PRAC-2`, `F-022`) | `{ draft: string }` | `z.object({ comprehensionSummary: z.string().min(1), clarityIssues: z.array(z.object({ span: z.string().min(1), note: z.string().min(1) })), toneFeedback: z.string().min(1) })` |
 | `practice-ai-version` (`PRAC-3`, `F-025`) | `{ draft: string }` | `z.object({ rewrittenText: z.string().min(1), keyImprovements: z.array(z.object({ original: z.string().min(1), improved: z.string().min(1), reason: z.string().min(1) })) })` |
 | `rewrite-pass-a` (`RW-10..12`, `ADR-0002`, `ADR-0007`) | `{ draft: string }` | `z.object({ corrections: z.array(z.object({ span: z.string().min(1), replacement: z.string().min(1), explanation: z.string().min(1) })), intents: z.array(z.object({ span: z.string().min(1), plainMeaning: z.string().min(1), synonyms: z.array(z.string().min(1)).min(1).max(6) })) })` |
+| `refine-draft-matches` | `{ text: string; candidates: { id: number; expression: string; meaning: string }[] }` | `{ ids: number[] }` ordered unique subset of candidate IDs (0–6) |
 | `rewrite-pass-b` (`RW-20..25`, `ADR-0002`, `ADR-0011`) | `{ correctedDraft: string; candidates: ReadonlyArray<{ id: number; kind: 'useful_expression'; expression: string; meaning: string; suggestedFor: string }> }` | `z.object({ edits: z.array(z.object({ span: z.string().min(1), replacement: z.string().min(1), cardId: z.number().int().positive(), explanation: z.string().min(1) })) })` |
 
 ---
@@ -195,7 +198,9 @@ Every `ipcRenderer.invoke` channel returns `Promise<Result<Res, DomainError>>` (
 | `reset-cards-progress` | `{ ids: readonly [number, ...number[]] }` | `{ resetCount: number }` | `LIB-3`, `SRCH-3`, `F-004`, `F-005`, `F-011` |
 | `search-cards` | `{ query: string; limit?: number }` | `readonly CardEntity[]` | `SRCH-1..2`, `F-009..010` |
 | `find-similar-cards` | `{ text: string; limit?: number; excludeId?: number }` | `ReadonlyArray<{ card: CardEntity; similarity: number }>` | `LIB-4`, `NEW-3`, `F-006`, `F-037` |
-| `get-random-cards` | `{ limit: number; kind?: CardKind }` | `readonly CardEntity[]` | `NEW-3`, `F-037` |
+| `match-draft` | `{ kind: CardKind; terms: readonly string[]; text: string; semantic: boolean }` | `ReadonlyArray<{ card: CardEntity; exact: boolean; similarity: number \| null }>` | NEW-3, text results survive semantic failure (`semantic_matches_unavailable`) |
+| `refine-draft-matches` | `{ text: string; ids: readonly number[] }` | `readonly number[]` | NEW-3, on `refinement_unavailable` preserve original IDs |
+| `get-random-cards` | `{ limit: number; kind?: CardKind }` | `readonly CardEntity[]` | Retained for compatibility |
 | `increment-card-counter` | `{ id: number; counter: 'encounterCount' \| 'useCount' \| 'manualReviewCount' }` | `CardEntity` | `NEW-4`, `LIB-4`, `RW-25`, `F-038` (manual increments only) |
 | `upload-local-image` | `{ sourcePath: string }` | `{ imageFilename: string }` | `DW-2`, `F-032` |
 | `download-image` | `{ url: string }` | `{ imageFilename: string }` | `DW-2`, `F-032` |

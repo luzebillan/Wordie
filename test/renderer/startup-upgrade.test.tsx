@@ -19,7 +19,7 @@ const DEFAULT_SHORTCUTS = Object.fromEntries(
 ) as Record<ShortcutId, string>;
 
 const DEFAULT_PROMPTS = Object.fromEntries(
-  'generate-expression|generate-daily-word|generate-glossary|generate-ready-version|generate-revision-cloze|practice-pure-listener|practice-ai-version|rewrite-pass-a|rewrite-pass-b'
+  'generate-expression|generate-daily-word|generate-glossary|generate-ready-version|generate-revision-cloze|practice-pure-listener|practice-ai-version|rewrite-pass-a|rewrite-pass-b|refine-draft-matches'
     .split('|')
     .map((id) => [id, `Default ${id}`]),
 ) as Record<PromptId, string>;
@@ -55,6 +55,7 @@ const SETTINGS: AppSettings = {
   rewriteMinSimilarity: null,
   developerMode: false,
   showPipelineInspector: false,
+  llmRefinement: false,
   practiceUsageCount: 0,
   customPrompts: {},
   customShortcuts: { ...DEFAULT_SHORTCUTS },

@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import type { ChangeEvent, ReactElement } from 'react';
 import type { CreateCardInput, RegisterStyle } from '../../shared/contracts/cards';
 import { useNewCardDrafts, type UsefulExpressionDraft } from './draftStore';
@@ -8,7 +7,6 @@ import {
   FORM_INPUT_CLS,
   FORM_TEXTAREA_CLS,
   FormField,
-  joinQuery,
   PillRadioGroup,
   useCardFormRunner,
 } from './formHelpers';
@@ -36,9 +34,6 @@ function useExpressionForm(props: NewCardFormProps) {
     setStoreDraft('useful_expression', next);
   };
   const { busy, error, setError, run, saveCard } = useCardFormRunner('useful_expression', props);
-  useEffect(() => {
-    props.onQueryChange(joinQuery([draft.expression, draft.definition]));
-  }, [draft.expression, draft.definition, props.onQueryChange]);
   const onText =
     (f: Exclude<keyof UsefulExpressionDraft, 'style'>) =>
     (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {

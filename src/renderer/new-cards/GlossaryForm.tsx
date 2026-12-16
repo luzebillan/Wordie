@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import type { ChangeEvent, ReactElement } from 'react';
 import type { CreateCardInput, TaxonomyTag } from '../../shared/contracts/cards';
 import { GlossaryTaxonomySelector } from '../components/GlossaryTaxonomySelector';
@@ -10,7 +9,6 @@ import {
   FORM_INPUT_CLS,
   FORM_TEXTAREA_CLS,
   FormField,
-  joinQuery,
   useCardFormRunner,
 } from './formHelpers';
 import type { NewCardFormProps } from './formHelpers';
@@ -56,10 +54,6 @@ function useGlossaryForm(props: NewCardFormProps) {
     setStoreDraft('glossary', next);
   };
   const { busy, error, setError, run, saveCard } = useCardFormRunner('glossary', props);
-
-  useEffect(() => {
-    props.onQueryChange(joinQuery([draft.termEn, draft.termCn, draft.defEn]));
-  }, [draft.termEn, draft.termCn, draft.defEn, props.onQueryChange]);
 
   const onText = (f: StrField) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setDraft((p) => ({ ...p, [f]: e.target.value }));

@@ -115,7 +115,7 @@ Per `ADR-0003` and `GUARDRAILS.md` W12, **only one extension interface exists in
 2. **Save & Embed:** On `Ctrl+Enter` (`card.submit`), `card-service` validates the card via `domain/cards`, builds the `C3` string (`${expression} — ${meaning}` for all four card kinds, `ADR-0007`), computes the `384`-d `Float32` vector via `boundary/embedder`, and writes the card row, `card_tags` rows, FTS5 index entry, and `1,536`-byte embedding `BLOB` inside **one SQLite transaction** (`boundary/db`, `ADR-0003`).
 
 ### 6.2 Live Similarity & Global Search (`NEW-3`, `LIB-2`, `LIB-4`, `SRCH-1..3`)
-- **Live Similarity (`NEW-3`, `LIB-4`):** `search-service` embeds the query string with `M1`, loads in-memory `C3` card vectors from `boundary/db`, ranks cards by brute-force cosine similarity (`domain/search`), and returns top matches in `< 15 ms` with zero network calls.
+- **Draft matches (NEW-3, ADR-0015)** use SQLite equality and FTS5 during typing. After generation the main process merges local M1 cosine matches with text results. Only opt-in refinement sends draft text and non-exact candidate expressions and meanings to the configured model. The renderer ignores replies for superseded drafts. Library similarity stays local (LIB-4).
 - **Global & Full Search (`SRCH-1..2`, `LIB-2`):** `domain/search` parses filter tokens (`is:due`, `tag:<field>`, `type:<kind>`) and passes remaining text tokens (segmented via `LanguagePack.ftsTokens`) to SQLite FTS5 (`boundary/db`).
 - **Library browsing (`LIB-1..2`):** The grid and table request sorted pages via `query-library-cards` and render a window of rows around the viewport. SQLite applies filters, counts matches by review stage, and fetches the requested page without loading embedding vectors.
 

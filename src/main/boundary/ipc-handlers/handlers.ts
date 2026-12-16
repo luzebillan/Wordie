@@ -9,6 +9,7 @@ import * as Backup from '../../services/backup-service';
 import * as Card from '../../services/card-service';
 import * as Rev from '../../services/revision-service';
 import * as Rewrite from '../../services/rewrite-service';
+import * as Draft from '../../services/draft-matches';
 import * as Search from '../../services/search-service';
 import * as Settings from '../../services/settings-service';
 import * as Tax from '../../services/taxonomy-service';
@@ -79,6 +80,9 @@ const buildCardHandlers = (c: HandlerContext) => ({
   'reset-cards-progress': (p: P['reset-cards-progress']) => Card.resetCardsProgress(c.db, p),
   'search-cards': (p: P['search-cards']) =>
     Search.searchCards(c.db, { query: p.query, ...opt('limit', p.limit) }, c.searchOptions),
+  'match-draft': (p: P['match-draft']) => Draft.matchDraft(c.db, p, c.searchOptions),
+  'refine-draft-matches': (p: P['refine-draft-matches']) =>
+    Draft.refineMatches(c.db, p, c.settingsOptions),
   'find-similar-cards': (p: P['find-similar-cards']) =>
     Search.findSimilarCards(
       c.db,

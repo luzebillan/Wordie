@@ -52,6 +52,7 @@ const DEFAULT_PROMPTS: Record<PromptId, string> = {
   'practice-pure-listener': '',
   'practice-ai-version': '',
   'rewrite-pass-a': '',
+  'refine-draft-matches': '',
   'rewrite-pass-b': '',
 };
 const makeSettings = (practiceUsageCount: number): AppSettings => ({
@@ -70,6 +71,7 @@ const makeSettings = (practiceUsageCount: number): AppSettings => ({
   rewriteMinSimilarity: null,
   developerMode: false,
   showPipelineInspector: false,
+  llmRefinement: false,
   practiceUsageCount,
   customPrompts: {},
   customShortcuts: DEFAULT_SHORTCUTS,

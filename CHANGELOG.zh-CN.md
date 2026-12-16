@@ -14,6 +14,8 @@
 
 ### Changed
 
+- 新建卡片时优先显示完全匹配项，输入时仅查本地文字，生成后补充语义匹配。可点击预览或直接记录一次遇见。LLM 精筛默认关闭。
+
 - 调整 New Cards 标签页顺序，恢复多行 Context。Useful Expressions 保留用户选择的 Style 和可选 Nuance。升级时从当前数据库和全文索引移除历史 Examples，导入旧备份时也会忽略该字段。
 - Daily Words 支持纯图片或图文生成，可点选推荐并追加候选。Glossary 将已选标签用于生成，Ready Versions 保留用户选择的类型。
 

@@ -13,7 +13,7 @@ import { err, ok, type Result } from '../../src/shared/contracts/result';
 
 const EXPECTED_CHANNELS = (
   'get-cards query-library-cards get-card create-card update-card delete-cards reset-cards-progress search-cards ' +
-  'find-similar-cards get-random-cards increment-card-counter upload-local-image download-image ' +
+  'match-draft refine-draft-matches find-similar-cards get-random-cards increment-card-counter upload-local-image download-image ' +
   'get-due-cards review-card undo-review sync-revision-prefetch get-dashboard-stats ' +
   'generate-expression generate-daily-word generate-glossary generate-ready-version ' +
   'generate-revision-cloze practice-pure-listener practice-ai-version practice-rewrite ' +
@@ -109,9 +109,9 @@ function createHarness(embedBatch?: H.IpcHandlerDeps['embedBatch'], filePicker?:
   return { db, handlers, call, run, fail, winState: drv.winState, pushed, tempDir, dispose, drv };
 }
 describe('IPC registration, ping, window, and updater controls', () => {
-  it('registers all 50 channels verbatim, omits legacy channels, and disposes cleanly', () => {
+  it('registers all 52 channels verbatim, omits legacy channels, and disposes cleanly', () => {
     const h = createHarness();
-    expect([H.IPC_CHANNELS.length, h.handlers.size]).toEqual([50, 50]);
+    expect([H.IPC_CHANNELS.length, h.handlers.size]).toEqual([52, 52]);
     expect([...H.IPC_CHANNELS].sort()).toStrictEqual([...EXPECTED_CHANNELS].sort());
     const p0 = { windowMaximized: 'window-maximized', updaterEvent: 'updater-event' };
     expect(H.PUSH_CHANNELS).toStrictEqual({ ...p0, revisionClozeEvent: 'revision-cloze-event' });

@@ -98,6 +98,13 @@ const CHANNEL_SCHEMAS = {
   'delete-cards': ids,
   'reset-cards-progress': ids,
   'search-cards': obj({ query: z.string(), limit: optPos }),
+  'match-draft': obj({
+    kind,
+    terms: z.array(req).min(1).max(24),
+    text: req,
+    semantic: z.boolean(),
+  }),
+  'refine-draft-matches': obj({ text: req, ids: z.array(pos).min(1).max(6) }),
   'find-similar-cards': obj({ text: z.string(), limit: optPos, excludeId: optPos }),
   'get-random-cards': obj({ limit: pos, kind: kind.optional() }),
   'increment-card-counter': obj({ id: pos, counter: counters }),

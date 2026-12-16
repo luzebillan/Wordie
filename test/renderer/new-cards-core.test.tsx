@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../../src/renderer/App';
 import type { IpcClient } from '../../src/renderer/boundary/ipc-client';
@@ -44,6 +44,7 @@ const DEFAULT_PROMPTS: Record<PromptId, string> = {
   'practice-pure-listener': '',
   'practice-ai-version': '',
   'rewrite-pass-a': '',
+  'refine-draft-matches': '',
   'rewrite-pass-b': '',
 };
 const SETTINGS: AppSettings = {
@@ -62,6 +63,7 @@ const SETTINGS: AppSettings = {
   rewriteMinSimilarity: null,
   developerMode: false,
   showPipelineInspector: false,
+  llmRefinement: false,
   practiceUsageCount: 0,
   customPrompts: {},
   customShortcuts: DEFAULT_SHORTCUTS,
@@ -138,6 +140,7 @@ const STATIC: Partial<Record<IpcChannel, Result<unknown>>> = {
 type Opts = Readonly<{
   genExpr?: Result<IpcChannelMap['generate-expression']['res']>;
   genExprPromise?: Promise<Result<IpcChannelMap['generate-expression']['res']>>;
+  refinePromise?: Promise<Result<readonly number[]>>;
   degraded?: boolean;
 }>;
 type Call = Readonly<{ channel: IpcChannel; payload: unknown }>;
@@ -148,8 +151,19 @@ function createHarness(opts?: Opts) {
   const noop = () => () => undefined;
   const resolve = (ch: IpcChannel, p: unknown): Result<unknown> => {
     if (ch === 'generate-expression' && opts?.genExpr !== undefined) return opts.genExpr;
-    if (ch === 'find-similar-cards') {
-      const items = [{ card: sim, similarity: 0.84 }];
+    if (ch === 'save-settings') return ok({ ...SETTINGS, ...(p as Partial<AppSettings>) });
+    if (ch === 'refine-draft-matches')
+      return ok((p as { ids: number[] }).ids, ['refinement_unavailable']);
+
+    if (ch === 'match-draft') {
+      const req = p as IpcChannelMap['match-draft']['req'];
+      const items = [
+        {
+          card: sim,
+          exact: req.terms.includes(sim.expression),
+          similarity: req.semantic ? 0.84 : null,
+        },
+      ];
       return opts?.degraded === true ? ok(items, ['embedder_unavailable']) : ok(items);
     }
     if (ch === 'increment-card-counter') {
@@ -160,6 +174,8 @@ function createHarness(opts?: Opts) {
   };
   const invoke: IpcClient['invoke'] = (ch, ...args) => {
     calls.push({ channel: ch, payload: args[0] });
+    if (ch === 'refine-draft-matches' && opts?.refinePromise !== undefined)
+      return opts.refinePromise;
     if (ch === 'generate-expression' && opts?.genExprPromise !== undefined) {
       return opts.genExprPromise;
     }
@@ -184,7 +200,7 @@ const expectCreated = (calls: readonly Call[], payload: unknown) =>
 async function openNewCards(opts?: Opts) {
   const h = createHarness(opts);
   render(<App client={h.client} renderPage={renderWorkspacePage} />);
-  await screen.findByText('sample random phrase');
+  await screen.findByText('Start typing to check for similar cards.');
   return h;
 }
 afterEach(cleanup);
@@ -253,25 +269,25 @@ describe('NEW-1 & NEW-2: tabs, shortcuts, and UsefulExpressionsForm', () => {
 });
 
 describe('DW-1..2 & NEW-3..4: DailyWordsForm and FuzzyMatchList', () => {
-  it('handles candidates, images, random/similar search, degraded banner, and +1 counters', async () => {
+  it('handles candidates, images, local matching, preview, degraded banner, and Encounter +1', async () => {
     const { calls } = await openNewCards({ degraded: true });
-    expect(await screen.findByText('sample random phrase')).toBeTruthy();
+    expect(calls.some((c) => c.channel === 'get-random-cards')).toBe(false);
+    expect(screen.queryByText('Random Cards')).toBeNull();
     fill('Front Side', 'break new ground');
     expect(await screen.findByText('break new ground')).toBeTruthy();
     expect(screen.getByText(/embedder_unavailable/)).toBeTruthy();
-    for (const [label, next] of [
-      ['Encounter', 5],
-      ['Review', 3],
-      ['Use', 2],
-    ] as const) {
-      click(`${label} +1 for break new ground`);
-      expect(await screen.findByText(`${label} ${String(next)} +1`)).toBeTruthy();
-    }
+    expect(screen.getByText('Exact match')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Use \+1 for/ })).toBeNull();
+    click('Preview break new ground');
+    expect(await screen.findByRole('dialog', { name: 'Card preview' })).toBeTruthy();
+    click('Close');
+    click('Encounter +1 for break new ground');
+    expect(await screen.findByText('Encounter 5 +1')).toBeTruthy();
     const bumped = calls
       .filter((c) => c.channel === 'increment-card-counter')
       .map((c) => c.payload);
     const inc = (counter: string) => ({ id: 20, counter });
-    expect(bumped).toEqual([inc('encounterCount'), inc('manualReviewCount'), inc('useCount')]);
+    expect(bumped).toEqual([inc('encounterCount')]);
     altTab('2');
     fill('Chinese concept prompt', '通勤');
     fireEvent.click(screen.getByRole('button', { name: /^Back Side/ }));
@@ -421,4 +437,64 @@ it('generates from an image alone, submits only the first recommendation, and ac
   fill('Chinese concept prompt', '');
   submit();
   await expectCreated(calls, { kind: 'daily_word', imageFilename, candidates: ['commute'] });
+});
+
+it('keeps refinement opt-in, runs once per generation and preserves local matches on failure', async () => {
+  const { calls } = await openNewCards();
+  const toggle = screen.getByRole<HTMLInputElement>('switch', { name: 'LLM Refinement' });
+  const requests = () => calls.filter((c) => c.channel === 'refine-draft-matches');
+  expect(toggle.checked).toBe(false);
+  fill('Front Side', 'pioneer');
+  await findId('fuzzy-card-20');
+  expect(calls.find((c) => c.channel === 'match-draft')?.payload).toMatchObject({
+    semantic: false,
+  });
+  fireEvent.click(toggle);
+  await screen.findByText(/Refinement unavailable/);
+  expect(requests()).toHaveLength(1);
+  expect(calls).toContainEqual({ channel: 'save-settings', payload: { llmRefinement: true } });
+  expect(byId('fuzzy-card-20')).toBeTruthy();
+  fill('Front Side', 'pioneering');
+  await findId('fuzzy-card-20');
+  expect(requests()).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: /^Back Side/ }));
+  await screen.findByText(/Refinement unavailable/);
+  expect(requests()).toHaveLength(2);
+  expect(calls.filter((c) => c.channel === 'match-draft').at(-1)?.payload).toMatchObject({
+    semantic: true,
+  });
+  fill('Front Side', 'break new ground');
+  await screen.findByText('Exact match');
+  fireEvent.click(toggle);
+  await waitFor(() => {
+    expect(toggle.checked).toBe(false);
+  });
+  fireEvent.click(toggle);
+  await waitFor(() => {
+    expect(toggle.checked).toBe(true);
+  });
+  expect(requests()).toHaveLength(2);
+  fireEvent.click(screen.getByRole('button', { name: /^Save Card/ }));
+  await screen.findByText('Start typing to check for similar cards.');
+  expect(calls.some((c) => c.channel === 'get-random-cards')).toBe(false);
+});
+
+it('ignores late refinement after editing the draft', async () => {
+  let release!: (v: Result<readonly number[]>) => void;
+  const refinePromise = new Promise<Result<readonly number[]>>((resolve) => {
+    release = resolve;
+  });
+  const { calls } = await openNewCards({ refinePromise });
+  fill('Front Side', 'pioneer');
+  await findId('fuzzy-card-20');
+  fireEvent.click(screen.getByRole('switch', { name: 'LLM Refinement' }));
+  await screen.findByRole('status', { name: 'Refining' });
+  fill('Front Side', 'pioneers');
+  await findId('fuzzy-card-20');
+  await act(async () => {
+    release(ok([20], ['refinement_unavailable']));
+    await refinePromise;
+  });
+  expect(screen.queryByText(/Refinement unavailable/)).toBeNull();
+  expect(calls.filter((c) => c.channel === 'refine-draft-matches')).toHaveLength(1);
 });

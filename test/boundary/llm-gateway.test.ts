@@ -144,7 +144,7 @@ const startServer = async (handler: (req: Req, index: number) => Reply): Promise
 
 describe('llm-gateway parser: prompt registry, overrides, and rendering', () => {
   it('loads all 9 built-in default prompts and reports missing promptsDir', async () => {
-    expect(ALL_PROMPT_IDS).toHaveLength(9);
+    expect(ALL_PROMPT_IDS).toHaveLength(10);
     const all = okVal(await loadAllDefaultPrompts());
     for (const id of ALL_PROMPT_IDS) expect(all[id].trim().length).toBeGreaterThan(0);
     expect(okVal(await loadDefaultPrompt('rewrite-pass-a'))).toContain('{{draft}}');

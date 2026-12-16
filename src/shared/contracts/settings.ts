@@ -7,6 +7,7 @@ export type PromptId =
   | 'practice-pure-listener'
   | 'practice-ai-version'
   | 'rewrite-pass-a'
+  | 'refine-draft-matches'
   | 'rewrite-pass-b';
 export type ShortcutId =
   | 'nav.newCards'
@@ -57,6 +58,7 @@ export type AppSettings = RewriteLimits &
     semanticMatchDistance: number;
     developerMode: boolean;
     showPipelineInspector: boolean;
+    llmRefinement: boolean;
     practiceUsageCount: number;
     customPrompts: Partial<Record<PromptId, string>>;
     customShortcuts: Record<ShortcutId, string>;

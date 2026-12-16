@@ -1,6 +1,10 @@
 import type { DomainError } from './errors';
 
-export type DegradedReason = 'intent_extraction_empty' | 'embedder_unavailable';
+export type DegradedReason =
+  | 'semantic_matches_unavailable'
+  | 'refinement_unavailable'
+  | 'intent_extraction_empty'
+  | 'embedder_unavailable';
 export type OkResult<T> = Readonly<{ ok: true; value: T; degraded?: readonly DegradedReason[] }>;
 export type ErrResult<E = DomainError> = Readonly<{ ok: false; error: E }>;
 export type Result<T, E = DomainError> = OkResult<T> | ErrResult<E>;

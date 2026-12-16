@@ -42,6 +42,7 @@ export const PROMPT_ITEMS: readonly (readonly [PromptId, string])[] = [
   ['practice-pure-listener', 'Practice: Pure Listener'],
   ['practice-ai-version', 'Practice: AI Version'],
   ['rewrite-pass-a', 'Rewrite: Pass A (Auto-Correct)'],
+  ['refine-draft-matches', 'New Cards: Refine Matches'],
   ['rewrite-pass-b', 'Rewrite: Pass B (Vocabulary Polish)'],
 ];
 export const SHORTCUT_ITEMS: readonly (readonly [ShortcutId, string])[] = [

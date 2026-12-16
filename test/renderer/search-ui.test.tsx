@@ -30,6 +30,7 @@ const S4 = {
   rewriteMinSimilarity: null,
   developerMode: false,
   showPipelineInspector: false,
+  llmRefinement: false,
 };
 const S5 = { practiceUsageCount: 0, customPrompts: {}, customShortcuts: SHORTCUTS };
 const SETTINGS: AppSettings = { ...S1, ...S2, ...S3, ...S4, ...S5 };

@@ -23,6 +23,7 @@ const S4 = {
   rewriteMinSimilarity: null,
   developerMode: false,
   showPipelineInspector: false,
+  llmRefinement: false,
   practiceUsageCount: 0,
 };
 const SET: AppSettings = { ...S1, ...S2, ...S3, ...S4, customPrompts: {}, customShortcuts: SC };

@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import type { ChangeEvent, ReactElement } from 'react';
 import type { CreateCardInput } from '../../shared/contracts/cards';
 import { CandidatesSection, ImageSection } from './DailyWordsSections';
@@ -10,7 +9,6 @@ import {
   FORM_INPUT_CLS,
   FORM_SURFACE_CLS,
   FormField,
-  joinQuery,
   useCardFormRunner,
 } from './formHelpers';
 import type { NewCardFormProps } from './formHelpers';
@@ -111,9 +109,6 @@ function useDailyWordForm(props: NewCardFormProps) {
   const draft = drafts.daily_word;
   const runner = useCardFormRunner('daily_word', props);
   const { busy, error, setError, run, saveCard } = runner;
-  useEffect(() => {
-    props.onQueryChange(joinQuery([draft.promptZh, ...draft.rows.map((r) => r.expression)]));
-  }, [draft.promptZh, draft.rows, props.onQueryChange]);
 
   const patch = (p: Partial<DailyDraft>) => {
     setDraft('daily_word', (prev) => ({ ...prev, ...p }));

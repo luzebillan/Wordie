@@ -49,6 +49,7 @@ function useNewCardsShortcuts(
       return c !== null ? [[c, run] as const] : [];
     });
     const onKeyDown = (event: KeyboardEvent): void => {
+      if (document.querySelector('[role="dialog"]') !== null) return;
       const hit = bindings.find(([c]) => matchesShortcutEvent(c, event));
       if (hit === undefined) return;
       event.preventDefault();
@@ -159,12 +160,12 @@ function renderActiveForm(active: CardKind, formProps: NewCardFormProps): ReactE
 
 export function NewCardsPage(props: PageSlotProps): ReactElement {
   const { activeTab: active, setActiveTab, dirtyByKind } = useNewCardDrafts();
-  const [queryText, setQueryText] = useState('');
+
+  const [generated, setGenerated] = useState<Partial<Record<CardKind, number>>>({});
   const [signals, setSignals] = useState({ submit: 0, clear: 0 });
   const selectTab = useCallback(
     (kind: CardKind) => {
       setActiveTab(kind);
-      setQueryText('');
     },
     [setActiveTab],
   );
@@ -179,7 +180,9 @@ export function NewCardsPage(props: PageSlotProps): ReactElement {
   const submitShortcutHint = props.settings?.customShortcuts['card.submit'] ?? 'Ctrl+Enter';
   const formProps: NewCardFormProps = {
     ...props,
-    onQueryChange: setQueryText,
+    onGenerated: () => {
+      setGenerated((prev) => ({ ...prev, [active]: (prev[active] ?? 0) + 1 }));
+    },
     onOpenSettings: props.onOpenSettings,
     submitShortcutHint,
     submitSignal: signals.submit,
@@ -197,11 +200,7 @@ export function NewCardsPage(props: PageSlotProps): ReactElement {
         <div className="flex-1 min-w-0 w-full" role="tabpanel">
           {renderActiveForm(active, formProps)}
         </div>
-        <FuzzyMatchList
-          client={props.client}
-          query={queryText}
-          onReportResult={props.onReportResult}
-        />
+        <FuzzyMatchList key={active} page={props} generation={generated[active] ?? 0} />
       </div>
     </section>
   );

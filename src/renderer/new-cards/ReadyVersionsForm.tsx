@@ -1,5 +1,4 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { useEffect } from 'react';
 import type { ChangeEvent, ReactElement } from 'react';
 import type { CreateCardInput, SyntacticCategory } from '../../shared/contracts/cards';
 import { useNewCardDrafts, type ReadyDraft } from './draftStore';
@@ -13,7 +12,6 @@ import {
   FORM_SECTION_CLS,
   FORM_TEXTAREA_CLS,
   FormField,
-  joinQuery,
   PillRadioGroup,
   useCardFormRunner,
 } from './formHelpers';
@@ -57,10 +55,6 @@ function useReadyVersionForm(props: NewCardFormProps) {
     setStoreDraft('ready_version', next);
   };
   const { busy, error, setError, run, saveCard } = useCardFormRunner('ready_version', props);
-
-  useEffect(() => {
-    props.onQueryChange(joinQuery([draft.sourceZh, ...draft.rows.map((r) => r.text)]));
-  }, [draft.sourceZh, draft.rows, props.onQueryChange]);
 
   const patch = (p: Partial<ReadyDraft>) => {
     setDraft((prev) => ({ ...prev, ...p }));

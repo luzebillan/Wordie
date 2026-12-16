@@ -92,6 +92,11 @@ export type IpcChannelMap = Readonly<{
   'delete-cards': Ipc<Ids, { deletedCount: number }>;
   'reset-cards-progress': Ipc<Ids, { resetCount: number }>;
   'search-cards': Ipc<{ query: string; limit?: number }, readonly CardEntity[]>;
+  'match-draft': Ipc<
+    { kind: CardKind; terms: readonly string[]; text: string; semantic: boolean },
+    readonly { card: CardEntity; exact: boolean; similarity: number | null }[]
+  >;
+  'refine-draft-matches': Ipc<{ text: string; ids: readonly number[] }, readonly number[]>;
   'find-similar-cards': Ipc<
     { text: string; limit?: number; excludeId?: number },
     readonly Readonly<{ card: CardEntity; similarity: number }>[]

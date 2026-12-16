@@ -59,6 +59,9 @@ export type SettingsSlotProps = Readonly<{
 }>;
 
 export const DEGRADED_MESSAGES: Readonly<Record<DegradedReason, string>> = {
+  semantic_matches_unavailable: 'Semantic search failed. Showing local text matches.',
+  refinement_unavailable:
+    'LLM refinement unavailable. Showing local matches. Check AI & Models or try again.',
   embedder_unavailable:
     'Degraded mode (embedder_unavailable): Local embedding model is offline; lexical search only.',
   intent_extraction_empty:

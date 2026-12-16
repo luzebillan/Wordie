@@ -52,6 +52,7 @@ const SETTINGS: AppSettings = {
   rewriteMinSimilarity: null,
   developerMode: false,
   showPipelineInspector: false,
+  llmRefinement: false,
   practiceUsageCount: 2,
   customPrompts: {},
   customShortcuts: SHORTCUTS,

@@ -24,6 +24,8 @@ const ALLOWED_CHANNEL_MAP: Readonly<Record<IpcChannel, true>> = {
   'reset-cards-progress': true,
   'search-cards': true,
   'find-similar-cards': true,
+  'match-draft': true,
+  'refine-draft-matches': true,
   'get-random-cards': true,
   'increment-card-counter': true,
   'upload-local-image': true,

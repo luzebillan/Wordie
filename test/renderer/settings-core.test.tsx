@@ -14,7 +14,7 @@ const DEFAULT_SHORTCUTS = Object.fromEntries(
     .map((e) => e.split('=')),
 ) as Record<ShortcutId, string>;
 const DEFAULT_PROMPTS = Object.fromEntries(
-  'generate-expression|generate-daily-word|generate-glossary|generate-ready-version|generate-revision-cloze|practice-pure-listener|practice-ai-version|rewrite-pass-a|rewrite-pass-b'
+  'generate-expression|generate-daily-word|generate-glossary|generate-ready-version|generate-revision-cloze|practice-pure-listener|practice-ai-version|rewrite-pass-a|rewrite-pass-b|refine-draft-matches'
     .split('|')
     .map((id) => [id, `Default ${id} template`]),
 ) as Record<PromptId, string>;
@@ -45,6 +45,7 @@ const S4 = {
   rewriteMinSimilarity: null,
   developerMode: false,
   showPipelineInspector: false,
+  llmRefinement: false,
   practiceUsageCount: 0,
 };
 const BASE: AppSettings = {
@@ -300,7 +301,7 @@ it('SET-2b: fetches AI models into searchable combobox, selects a model, and deg
   });
 });
 
-it('SET-4: shows zod warning banner, lists all 9 prompts, saves override, and resets to default', async () => {
+it('SET-4: shows zod warning banner, lists all 10 prompts, saves override, and resets to default', async () => {
   const h = await openSettings();
   tab('Prompts');
   expect(screen.getByLabelText<HTMLTextAreaElement>('Prompt template').readOnly).toBe(true);
@@ -322,7 +323,7 @@ it('SET-4: shows zod warning banner, lists all 9 prompts, saves override, and re
   expect(banner.toLowerCase()).toContain('edit with care');
   const select = screen.getByLabelText('Prompt template selector');
   fireEvent.click(select);
-  expect(screen.getAllByRole('option')).toHaveLength(9);
+  expect(screen.getAllByRole('option')).toHaveLength(10);
   fireEvent.click(screen.getByRole('option', { name: 'Rewrite: Pass B (Vocabulary Polish)' }));
   const editor = screen.getByLabelText<HTMLTextAreaElement>('Prompt template');
   await waitFor(() => {

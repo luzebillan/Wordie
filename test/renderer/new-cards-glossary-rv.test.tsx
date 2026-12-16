@@ -45,6 +45,7 @@ const DEFAULT_PROMPTS: Record<PromptId, string> = {
   'practice-pure-listener': '',
   'practice-ai-version': '',
   'rewrite-pass-a': '',
+  'refine-draft-matches': '',
   'rewrite-pass-b': '',
 };
 const SETTINGS: AppSettings = {
@@ -63,6 +64,7 @@ const SETTINGS: AppSettings = {
   rewriteMinSimilarity: null,
   developerMode: false,
   showPipelineInspector: false,
+  llmRefinement: false,
   practiceUsageCount: 0,
   customPrompts: {},
   customShortcuts: DEFAULT_SHORTCUTS,
@@ -106,7 +108,9 @@ const STATIC: Partial<Record<IpcChannel, Result<unknown>>> = {
   'get-dashboard-stats': ok(STATS),
   'window-control': ok({ isMaximized: false }),
   'get-random-cards': ok([BASE]),
-  'find-similar-cards': ok([{ card: { ...BASE, id: 22, expression: 'match' }, similarity: 0.91 }]),
+  'match-draft': ok([
+    { exact: false, card: { ...BASE, id: 22, expression: 'match' }, similarity: 0.91 },
+  ]),
   'get-taxonomy-counts': ok([
     { domain: 'Finance', field: 'Markets', sortOrder: 0, cardCount: 3 },
     { domain: 'Law', field: 'IP', sortOrder: 1, cardCount: 1 },
@@ -184,7 +188,7 @@ const created = (calls: readonly Call[], payload: unknown) =>
 async function openTab(key: '3' | '4', opts?: Opts) {
   const h = createHarness(opts);
   render(<App client={h.client} renderPage={renderWorkspacePage} />);
-  await screen.findByText('baseline card');
+  await screen.findByText('Start typing to check for similar cards.');
   fireEvent.keyDown(window, { key, altKey: true });
   return h;
 }

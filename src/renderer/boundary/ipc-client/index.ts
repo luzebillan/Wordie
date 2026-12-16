@@ -23,7 +23,12 @@ const domainErrorCodeSchema = z.enum([
   'UPDATER_ERROR',
 ]);
 
-const degradedReasonSchema = z.enum(['intent_extraction_empty', 'embedder_unavailable']);
+const degradedReasonSchema = z.enum([
+  'semantic_matches_unavailable',
+  'refinement_unavailable',
+  'intent_extraction_empty',
+  'embedder_unavailable',
+]);
 
 const okEnvelopeSchema = z.object({
   ok: z.literal(true),

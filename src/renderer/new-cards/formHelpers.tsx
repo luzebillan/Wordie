@@ -13,7 +13,7 @@ export type NewCardFormProps = Readonly<{
   onReportResult: <T>(result: Result<T>) => void;
   onNotify: (kind: ToastKind, message: string) => void;
   onRefreshStats: () => Promise<void>;
-  onQueryChange: (query: string) => void;
+  onGenerated: () => void;
   onOpenSettings?: ((tab?: SettingsTabId) => void) | undefined;
   submitShortcutHint?: string;
   submitSignal: number;
@@ -54,11 +54,6 @@ const CLEAR_BTN_CLS =
   'inline-flex items-center gap-2 px-4 py-2.5 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer';
 
 export const formatError = (e: DomainError): string => `[${e.code}] ${e.message}`;
-export const joinQuery = (parts: readonly string[]): string =>
-  parts
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .join(' ');
 
 export function FormField(p: Readonly<{ label: string; children: ReactNode }>): ReactElement {
   return (
@@ -157,7 +152,10 @@ export function useCardFormRunner(kind: CardKind, props: NewCardFormProps) {
     props.onReportResult(res);
     setStoreBusy(kind, null);
     if (!res.ok) setStoreError(kind, formatError(res.error));
-    else onOk(res.value);
+    else {
+      onOk(res.value);
+      if (mode === 'ai') props.onGenerated();
+    }
   };
   const saveCard = (input: CreateCardInput, onSaved: () => void) => {
     void run(

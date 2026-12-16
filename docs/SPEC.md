@@ -60,8 +60,8 @@ Wordie is a personal, offline-first desktop app for building and actively using 
 
 - **NEW-1** The New Cards workspace (`nav.newCards`) provides a top tab bar switching among `Useful Expressions`,  `Glossary`, `Daily Words`, and `Ready Versions`, showing unsaved draft dots and a separate progress header for the active kind (`F-029`) and supporting two-stage `Ctrl+Enter` (`card.submit`: generate **Back Side** when back fields are empty, save card once populated) and `card.clear` to reset the active form.
 - **NEW-2** Useful Expressions creation (`F-030`) accepts a target-language expression and optional context, calls `generate-expression` through the structured LLM gateway to propose a definition and optional nuance. The user selects register independently. Existing example lists are retired on database upgrade and backup restore (ADR-0014). Manual entry works when the LLM is unreachable.
-- **NEW-3** As the user types in any creation form, a live similarity panel (`FuzzyMatchList`) queries FTS5 and vector search (`find-similar-cards`) to surface existing near-duplicate cards, or shows a random sample (`get-random-cards`) when the input is blank (`F-037`).
-- **NEW-4** Each card in the similarity panel provides one-click counter buttons (`+1`) to increment `encounterCount`, `manualReviewCount`, or `useCount` on the existing card instead of creating a duplicate (`F-038`).
+- **NEW-3** Blank drafts show a hint. Typing searches local text only. Successful generation adds semantic matches. Show up to six cards, pin exact matches and favor the same kind. Optional LLM Refinement filters non-exact candidates on enable and after generation. Ignore stale replies and keep local results visible on failure without blocking save (F-037).
+- **NEW-4** Open a match to preview the card or use Encounter +1 directly in the list (F-038).
 
 ## 5. Practice → Rewrite (`RW`)
 

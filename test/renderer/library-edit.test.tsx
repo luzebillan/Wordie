@@ -33,6 +33,7 @@ const mkSettings = (submit = 'Ctrl+Enter'): AppSettings => ({
   rewriteMinSimilarity: null,
   developerMode: false,
   showPipelineInspector: false,
+  llmRefinement: false,
   practiceUsageCount: 0,
   customPrompts: {},
   customShortcuts: {

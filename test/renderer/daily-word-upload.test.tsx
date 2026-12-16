@@ -42,7 +42,7 @@ function createDailyWordHarness() {
         client={client}
         submitSignal={0}
         clearSignal={0}
-        onQueryChange={() => undefined}
+        onGenerated={() => undefined}
         onReportResult={() => undefined}
         onNotify={() => undefined}
         onRefreshStats={() => Promise.resolve()}

@@ -68,10 +68,12 @@ const startApiServer = async (): Promise<StubSrv> => {
 };
 
 describe('settings-service defaults (SET-1..5)', () => {
-  it('returns 18 DEFAULT_SETTINGS, 24 DEFAULT_SHORTCUTS, and 9 defaultPrompts', async () => {
+  it('returns 19 DEFAULT_SETTINGS, 24 DEFAULT_SHORTCUTS, and all defaultPrompts', async () => {
     const res: SS.GetSettingsResult = okVal(await SS.getSettings(openMem()));
     const [s, sc] = [SS.DEFAULT_SETTINGS, SS.DEFAULT_SHORTCUTS];
-    expect([Object.keys(s).length, Object.keys(sc).length]).toEqual([18, 24]);
+    expect([Object.keys(s).length, Object.keys(sc).length]).toEqual([19, 24]);
+    expect(s.llmRefinement).toBe(false);
+    expect(res.defaultPrompts['refine-draft-matches']).toContain('{{candidates}}');
     expect([res.settings, res.defaultShortcuts]).toStrictEqual([s, sc]);
     const core = [s.skipSplashScreen, s.theme, s.themeColor, s.autoDownloadUpdates, s.aiUrl];
     expect(core).toEqual([false, 'system', 'monochrome', false, 'https://bak.cabo.lol/v1']);

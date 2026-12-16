@@ -43,6 +43,7 @@ export const PROMPT_RESPONSE_SCHEMAS = {
     corrections: z.array(correctionItem),
     intents: z.array(z.object({ span: s, plainMeaning: s, synonyms: z.array(s).min(1).max(6) })),
   }),
+  'refine-draft-matches': z.object({ ids: z.array(z.number().int().positive()).max(6) }),
   'rewrite-pass-b': z.object({
     edits: z.array(correctionItem.extend({ cardId: z.number().int().positive() })),
   }),
@@ -69,6 +70,10 @@ export type PromptInputMap = Readonly<{
   'practice-pure-listener': Readonly<{ draft: string }>;
   'practice-ai-version': Readonly<{ draft: string }>;
   'rewrite-pass-a': Readonly<{ draft: string }>;
+  'refine-draft-matches': Readonly<{
+    text: string;
+    candidates: readonly { id: number; expression: string; meaning: string }[];
+  }>;
   'rewrite-pass-b': Readonly<{ correctedDraft: string; candidates: readonly Candidate[] }>;
 }>;
 export type PromptOutputMap = {
