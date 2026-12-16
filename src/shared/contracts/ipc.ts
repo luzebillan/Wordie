@@ -3,6 +3,11 @@ import type { TaxonomyTag, UpdateCardInput } from './cards';
 import type { DomainError } from './errors';
 import type { PromptOutputMap as P } from './prompts';
 import type { Result } from './result';
+import type {
+  ProbeRewriteCardRequest,
+  ProbeRewriteCardResponse,
+  RewritePipelineTrace,
+} from './rewrite-trace';
 import type { AppSettings, PromptId, ShortcutId, V2ImportReport } from './settings';
 
 type EditBase = Readonly<{
@@ -30,6 +35,7 @@ export type PracticeRewriteResponse = Readonly<{
       overlappingSpan: number;
     }>;
   }>;
+  trace?: RewritePipelineTrace;
 }>;
 export type ReviewRating = 'forgot' | 'hard' | 'good' | 'easy';
 export type RevisionClozeEntry =
@@ -116,6 +122,7 @@ export type IpcChannelMap = Readonly<{
   'practice-pure-listener': Ipc<{ draft: string }, P['practice-pure-listener']>;
   'practice-ai-version': Ipc<{ draft: string }, P['practice-ai-version']>;
   'practice-rewrite': Ipc<{ draft: string }, PracticeRewriteResponse>;
+  'probe-rewrite-card': Ipc<ProbeRewriteCardRequest, ProbeRewriteCardResponse>;
   'get-settings': Ipc<
     void,
     {

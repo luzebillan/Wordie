@@ -11,6 +11,10 @@ import type {
   PracticeRewriteResponse,
 } from '../../src/shared/contracts/ipc';
 import { err, ok, type Result } from '../../src/shared/contracts/result';
+import type {
+  ProbeRewriteCardResponse,
+  RewritePipelineTrace,
+} from '../../src/shared/contracts/rewrite-trace';
 import type { AppSettings, PromptId, ShortcutId } from '../../src/shared/contracts/settings';
 
 const DEFAULT_SHORTCUTS: Record<ShortcutId, string> = {
@@ -96,6 +100,127 @@ const STATS: DashboardStats = {
   totalCards: 4,
   byKind: { useful_expression: K, daily_word: K, glossary: K, ready_version: K },
 };
+const SIM_CARD = { ...ALPHA_CARD, id: 103, expression: 'gamma term' };
+const SAMPLE_TRACE: RewritePipelineTrace = {
+  passA: {
+    model: 'gemini-3.8-flash',
+    latencyMs: 120,
+    tokensUsed: 410,
+    attempts: 1,
+    isCustomPrompt: false,
+    intents: [
+      {
+        span: 'start talks',
+        plainMeaning: 'initiate a discussion',
+        synonyms: ['alpha idiom'],
+        status: 'kept',
+        spanLemmas: ['start', 'talk'],
+      },
+    ],
+  },
+  retrieval: {
+    mode: 'p2_union_synonyms',
+    bankSize: 4,
+    bankByKind: { useful_expression: 4, daily_word: 0, glossary: 0, ready_version: 0 },
+    latencyMs: 15,
+    perQueryTopMatches: [
+      {
+        queryIndex: 0,
+        querySpan: 'start talks',
+        embeddedText: 'initiate a discussion',
+        synonyms: ['alpha idiom'],
+        excludedByOverlapCount: 0,
+        topMatches: [
+          {
+            id: 101,
+            kind: 'useful_expression',
+            expression: 'alpha idiom',
+            meaning: 'synthetic meaning',
+            score: 0.8921,
+            matchesSynonym: true,
+            selectedInFinalPool: true,
+            finalPoolRank: 1,
+          },
+        ],
+      },
+    ],
+    candidates: [
+      {
+        rank: 1,
+        channel: 'dense_top20',
+        id: 101,
+        kind: 'useful_expression',
+        expression: 'alpha idiom',
+        meaning: 'synthetic meaning',
+        bestScore: 0.8921,
+        bestQueryIndex: 0,
+        bestQuerySpan: 'start talks',
+        matchesSynonym: true,
+        cardLemmas: ['alpha', 'idiom'],
+      },
+    ],
+  },
+  passB: {
+    skipped: false,
+    llm: {
+      model: 'gemini-3.8-flash',
+      latencyMs: 180,
+      tokensUsed: 620,
+      attempts: 1,
+      isCustomPrompt: false,
+    },
+    rawEdits: [
+      {
+        span: 'start talks',
+        replacement: 'use an alpha idiom',
+        cardId: 101,
+        explanation: 'Saved',
+      },
+    ],
+  },
+  validation: {
+    decisions: [
+      {
+        edit: {
+          span: 'start talks',
+          replacement: 'use an alpha idiom',
+          cardId: 101,
+          explanation: 'Saved',
+        },
+        cardExpression: 'alpha idiom',
+        accepted: true,
+        spanLemmas: ['start', 'talk'],
+        replacementLemmas: ['use', 'alpha', 'idiom'],
+        cardLemmas: ['alpha', 'idiom'],
+      },
+    ],
+  },
+};
+const PROBE_OK: ProbeRewriteCardResponse = {
+  mode: 'p2_union_synonyms',
+  bankSize: 4,
+  totalMatchedInBank: 1,
+  items: [
+    {
+      id: 101,
+      kind: 'useful_expression',
+      expression: 'alpha idiom',
+      meaning: 'synthetic meaning',
+      cardLemmas: ['alpha', 'idiom'],
+      fate: 'accepted',
+      globalEligibleRank: 1,
+      totalEligibleCards: 4,
+      finalPoolRank: 1,
+      channel: 'dense_top20',
+      bestScore: 0.8921,
+      bestQuerySpan: 'start talks',
+      bestQueryEmbeddedText: 'initiate a discussion',
+      matchesSynonym: true,
+      matchedSynonyms: ['alpha idiom'],
+      excludedQuerySpans: [],
+    },
+  ],
+};
 const REWRITE_OK: PracticeRewriteResponse = {
   originalDraft: 'Team meet often to start talks.',
   correctedDraft: 'Teams meet often to start talks.',
@@ -130,8 +255,8 @@ const REWRITE_OK: PracticeRewriteResponse = {
       overlappingSpan: 0,
     },
   },
+  trace: SAMPLE_TRACE,
 };
-const SIM_CARD = { ...ALPHA_CARD, id: 103, expression: 'gamma term' };
 const STATIC_HANDLERS: Partial<Record<IpcChannel, Result<unknown>>> = {
   ping: ok('pong'),
   'get-dashboard-stats': ok(STATS),
@@ -150,6 +275,7 @@ const STATIC_HANDLERS: Partial<Record<IpcChannel, Result<unknown>>> = {
   'increment-card-counter': ok({ ...ALPHA_CARD, useCount: 3 }),
   'generate-expression': ok({ definition: 'Generated def', examples: ['Ex.'], style: 'Formal' }),
   'create-card': ok({ ...ALPHA_CARD, id: 200 }),
+  'probe-rewrite-card': ok(PROBE_OK),
 };
 
 type Opts = Readonly<{ usageCount?: number; rewrite?: Result<PracticeRewriteResponse> }>;
@@ -229,6 +355,35 @@ describe('RW-25: Rewrite chips, CardPreviewModal, and Apply useCount', () => {
 });
 
 describe('RW-23 & RW-24: Empty-fit, degraded banner, and explicit errors', () => {
+  it('explains the Useful Expressions requirement when the eligible bank is empty', async () => {
+    const trace: RewritePipelineTrace = {
+      ...SAMPLE_TRACE,
+      retrieval: {
+        mode: 'empty_bank',
+        bankSize: 0,
+        latencyMs: 0,
+        bankByKind: { useful_expression: 0, daily_word: 0, glossary: 0, ready_version: 0 },
+        perQueryTopMatches: [],
+        candidates: [],
+      },
+      passB: { skipped: true, rawEdits: [] },
+      validation: { decisions: [] },
+    };
+    await openPractice({
+      rewrite: ok({
+        ...REWRITE_OK,
+        vocabularyEdits: [],
+        trace,
+        emptyReason: 'no_matching_cards_in_bank',
+        diagnostics: { ...REWRITE_OK.diagnostics, candidateCount: 0 },
+      }),
+    });
+    runRewrite('Draft A.');
+    expect((await findId('rewrite-empty-fit')).textContent).toContain(
+      'Add a card to Useful Expressions',
+    );
+  });
+
   it('separates empty-fit + degraded banner from errors without saving usage', async () => {
     const empty = ok(
       { ...REWRITE_OK, vocabularyEdits: [], emptyReason: 'no_matching_cards_in_bank' as const },
@@ -285,5 +440,45 @@ describe('PRAC-1..4 & workspaceRouter: Companion modes, milestone, shortcuts, Ne
     expect(h.calls.some((c) => c.channel === 'create-card')).toBe(true);
     clickBtn('Library');
     expect(screen.getByRole('region', { name: 'Library' }).textContent).toContain('Total cards: 4');
+  });
+});
+
+describe('Pipeline Inspector: funnel trace, single-card probe, and Copy JSON', () => {
+  it('expands funnel stages, probes a card in bank, and copies full trace JSON', async () => {
+    const copied: string[] = [];
+    Object.defineProperty(globalThis.navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: (text: string) => {
+          copied.push(text);
+          return Promise.resolve();
+        },
+      },
+    });
+    const h = await openPractice();
+    runRewrite(REWRITE_OK.originalDraft);
+    const toggle = await findId('pipeline-inspector-toggle');
+    expect(toggle.textContent).toContain('1/1 intents');
+    expect(queryId('pipeline-inspector-body')).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(await findId('trace-stage-pass-a')).toBeTruthy();
+    expect((await findId('trace-stage-retrieval')).textContent).toContain('4 Useful Expressions');
+    expect((await findId('trace-stage-retrieval')).textContent).toContain('Top-100');
+    expect(await findId('trace-stage-pass-b')).toBeTruthy();
+
+    const probeInput = screen.getByRole('textbox', { name: 'Probe card in bank' });
+    fireEvent.change(probeInput, { target: { value: 'alpha' } });
+    clickBtn('Probe');
+    const probeCard = await findId('probe-result-card-101');
+    expect(probeCard.textContent).toContain('Accepted');
+    expect(h.calls.some((c) => c.channel === 'probe-rewrite-card')).toBe(true);
+
+    fireEvent.click(screen.getByTestId('pipeline-copy-json'));
+    await waitFor(() => {
+      expect(copied).toHaveLength(1);
+    });
+    expect(copied[0]).toContain('"probedQueries"');
+    expect(copied[0]).toContain('"p2_union_synonyms"');
   });
 });

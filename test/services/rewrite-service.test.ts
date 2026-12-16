@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createNewCardDefaults, validateCreateCardInput } from '../../src/domain/cards';
 import { openDatabase, type DbHandle } from '../../src/main/boundary/db/connection';
-import { insertCard } from '../../src/main/boundary/db/repos/cards-repo';
+import { insertCard, listCardEmbeddings } from '../../src/main/boundary/db/repos/cards-repo';
 import { setSettings } from '../../src/main/boundary/db/repos/settings-repo';
 import * as Emb from '../../src/main/boundary/embedder';
 import * as RS from '../../src/main/services/rewrite-service';
@@ -130,10 +130,23 @@ const setup = async (
     batches.push([...texts]);
     return Promise.resolve(ok(texts.map(() => unitVec(0))));
   };
+  const now = () => 1000;
   const rw = (draft: string, o?: RS.RewriteServiceOptions) =>
-    RS.practiceRewrite(db, { draft }, o ?? { embedBatch });
-  return { db, ids, stub, batches, embedBatch, rw };
+    RS.practiceRewrite(db, { draft }, o !== undefined ? { now, ...o } : { embedBatch, now });
+  return { db, ids, stub, batches, embedBatch, now, rw };
 };
+
+async function addDailyWord(db: DbHandle) {
+  const draft = okVal(
+    validateCreateCardInput({
+      kind: 'daily_word',
+      promptZh: '例子',
+      candidates: ['excluded example'],
+    }),
+  );
+  const embeddingBlob = okVal(Emb.float32ToBlob(unitVec(0)));
+  return okVal(await insertCard(db, { draft, embeddingBlob, nowIso: NOW }));
+}
 
 describe('rewrite-service validation and companion practice modes', () => {
   it('rejects unconfigured LLM, blank drafts, and missing promptsDir with 0 HTTP calls', async () => {
@@ -187,6 +200,8 @@ describe('rewrite-service primary pipeline, validator diagnostics, and empty Pas
     const opts: RS.RewriteServiceOptions = { embedBatch, embedder: EMB_OPTS, timeoutMs: 2000 };
     const res = await rw(DRAFT_A, opts);
     const good = edit('protect plants', 'shield crops', ids[0] ?? 0, 'Natural');
+    const actual = okVal(res);
+    const { trace, ...core } = actual;
     const expected: PracticeRewriteResponse = {
       originalDraft: DRAFT_A,
       correctedDraft: CORR_DRAFT,
@@ -194,7 +209,17 @@ describe('rewrite-service primary pipeline, validator diagnostics, and empty Pas
       vocabularyEdits: [{ kind: 'vocabulary', start: 8, end: 22, ...good }],
       diagnostics: diag(2, { rw21bNoOp: 1, rw21cCardMismatch: 1, rw22AlreadyUsed: 1 }),
     };
-    expect(okVal(res)).toStrictEqual(expected);
+    expect(core).toStrictEqual(expected);
+    expect(trace?.passA.intents.map((i) => i.status)).toStrictEqual([
+      'kept',
+      'dropped_span_not_in_corrected_draft',
+    ]);
+    expect([
+      trace?.retrieval.mode,
+      trace?.retrieval.candidates.length,
+      trace?.passB.skipped,
+      trace?.validation.decisions.length,
+    ]).toStrictEqual(['p2_union_synonyms', 2, false, 4]);
     expect([deg(res), batches, stub.bodies.length]).toStrictEqual([
       undefined,
       [['guard crops']],
@@ -220,8 +245,23 @@ describe('rewrite-service primary pipeline, validator diagnostics, and empty Pas
 describe('rewrite-service zero-candidate short-circuit and Q3 degraded fallback', () => {
   it('skips embedding and Pass B on empty bank, and skips Pass B on all-RW-22 exclusion', async () => {
     const s1 = await setup([], () => passA([INT_OK], [CORR]));
+    const daily = await addDailyWord(s1.db);
+    const probe = okVal(
+      await RS.probeRewriteCard(
+        s1.db,
+        {
+          query: `#${String(daily.id)}`,
+          correctedDraft: CORR_DRAFT,
+          validIntents: [],
+          rawPassBEdits: [],
+        },
+        { embedBatch: s1.embedBatch },
+      ),
+    );
+    expect(probe).toMatchObject({ mode: 'empty_bank', bankSize: 0, items: [] });
     const r1 = await s1.rw(DRAFT_A);
-    expect(okVal(r1)).toStrictEqual({
+    const { trace: t1, ...core1 } = okVal(r1);
+    expect(core1).toStrictEqual({
       originalDraft: DRAFT_A,
       correctedDraft: CORR_DRAFT,
       corrections: [CORR_OUT],
@@ -229,6 +269,7 @@ describe('rewrite-service zero-candidate short-circuit and Q3 degraded fallback'
       emptyReason: EMPTY,
       diagnostics: diag(0),
     });
+    expect([t1?.retrieval.mode, t1?.passB.skipped]).toStrictEqual(['empty_bank', true]);
     expect([deg(r1), s1.batches.length, s1.stub.bodies.length]).toEqual([undefined, 0, 1]);
     const s2 = await setup([C_GARDEN], () => passA([INT_OK]));
     expect(snap(await s2.rw(CORR_DRAFT))).toStrictEqual([[], EMPTY, diag(0), undefined]);
@@ -269,11 +310,18 @@ describe('rewrite-service error propagation and offline record/replay', () => {
   });
 
   it('records a two-call practiceRewrite exchange and replays it identically offline', async () => {
-    const { stub, embedBatch, rw } = await setup([C_SHIELD], (_b, idx, ids) =>
+    const extra = Array.from({ length: 100 }, (_, i): CardSeed => [
+      `phrase ${String(i)}`,
+      'alternative wording',
+      0,
+    ]);
+    const { db, stub, embedBatch, rw } = await setup([C_SHIELD, ...extra], (_b, idx, ids) =>
       idx === 0
         ? passA([INT_OK], [CORR])
         : passB([edit('protect plants', 'shield crops', ids[0] ?? 0, 'Tape')]),
     );
+    await addDailyWord(db);
+    expect(okVal(await listCardEmbeddings(db))).toHaveLength(102);
     const fixturePath = join(mkDir(), 'rewrite-tape.json');
     const opts: RS.RewriteServiceOptions = { embedBatch, timeoutMs: 2000 };
     const runTape = (mode: 'record' | 'replay') =>
@@ -283,8 +331,42 @@ describe('rewrite-service error propagation and offline record/replay', () => {
         return res;
       });
     const recorded = await runTape('record');
+    expect(okVal(recorded).trace?.retrieval.bankSize).toBe(101);
+    expect(okVal(recorded).trace?.retrieval.candidates[99]?.channel).toBe('dense_fill');
+    expect(okVal(recorded).diagnostics.candidateCount).toBe(100);
+    expect(stub.bodies[1]).toContain('phrase 98');
+    expect(stub.bodies[1]).not.toContain('phrase 99');
+    expect(stub.bodies[1]).not.toContain('excluded example');
     expect([okVal(recorded).vocabularyEdits.length, stub.bodies.length]).toEqual([1, 2]);
     await stub.close();
     expect(await runTape('replay')).toStrictEqual(recorded);
+  });
+
+  it('probes specific cards against a rewrite run and validates probe inputs', async () => {
+    const { db, ids, embedBatch } = await setup([C_SHIELD, C_PRUNE, C_GARDEN], () => passA([]));
+    const badQ = await RS.probeRewriteCard(db, {
+      query: '  ',
+      correctedDraft: CORR_DRAFT,
+      validIntents: [],
+      rawPassBEdits: [],
+    });
+    expect(errVal(badQ).code).toBe('VALIDATION_ERROR');
+    const probed = okVal(
+      await RS.probeRewriteCard(
+        db,
+        {
+          query: 'shield',
+          correctedDraft: CORR_DRAFT,
+          validIntents: [INT_OK],
+          rawPassBEdits: [edit('protect plants', 'shield crops', ids[0] ?? 0, 'Natural')],
+        },
+        { embedBatch },
+      ),
+    );
+    expect([probed.mode, probed.totalMatchedInBank, probed.items[0]?.fate]).toStrictEqual([
+      'p2_union_synonyms',
+      1,
+      'accepted',
+    ]);
   });
 });

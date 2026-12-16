@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import type { CardKind } from './cards';
 import type { PromptId } from './settings';
 
 const s = z.string().min(1);
@@ -51,7 +50,13 @@ export const PROMPT_RESPONSE_SCHEMAS = {
   }),
 } as const satisfies Record<PromptId, z.ZodType<unknown>>;
 
-type Candidate = Readonly<{ id: number; kind: CardKind; expression: string; meaning: string }>;
+type Candidate = Readonly<{
+  id: number;
+  kind: 'useful_expression';
+  expression: string;
+  meaning: string;
+  suggestedFor: string;
+}>;
 export type PromptInputMap = Readonly<{
   'generate-expression': Readonly<{ expression: string; context?: string }>;
   'generate-daily-word': Readonly<{ promptZh: string; context?: string }>;

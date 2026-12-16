@@ -40,6 +40,7 @@ const ALLOWED_CHANNEL_MAP: Readonly<Record<IpcChannel, true>> = {
   'practice-pure-listener': true,
   'practice-ai-version': true,
   'practice-rewrite': true,
+  'probe-rewrite-card': true,
   'get-settings': true,
   'save-settings': true,
   'validate-sketch-engine': true,

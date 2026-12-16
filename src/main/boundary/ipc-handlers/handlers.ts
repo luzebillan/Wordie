@@ -126,6 +126,8 @@ const buildRevisionAndAiHandlers = (c: HandlerContext) => ({
     Rewrite.practiceAiVersion(c.db, p, c.rewriteOptions),
   'practice-rewrite': (p: P['practice-rewrite']) =>
     Rewrite.practiceRewrite(c.db, p, c.rewriteOptions),
+  'probe-rewrite-card': (p: P['probe-rewrite-card']) =>
+    Rewrite.probeRewriteCard(c.db, p, c.rewriteOptions),
 });
 
 const buildSettingsAndTaxonomyHandlers = (c: HandlerContext) => ({

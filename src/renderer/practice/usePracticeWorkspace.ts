@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { VocabularyEdit } from '../../shared/contracts/ipc';
+import type { PracticeRewriteResponse, VocabularyEdit } from '../../shared/contracts/ipc';
+import { err, type Result } from '../../shared/contracts/result';
+import type { ProbeRewriteCardResponse } from '../../shared/contracts/rewrite-trace';
 import type { AppSettings } from '../../shared/contracts/settings';
 import { matchesShortcutEvent, parseShortcutChord } from '../shell/shortcuts';
 import type { PageSlotProps } from '../shell/types';
@@ -96,6 +98,32 @@ async function incrementEditUseCount(props: PageSlotProps, cardId: number): Prom
   return res.ok;
 }
 
+async function invokeRewriteProbe(
+  props: PageSlotProps,
+  rw: PracticeRewriteResponse | null,
+  query: string,
+): Promise<Result<ProbeRewriteCardResponse>> {
+  const trace = rw?.trace;
+  if (rw === null || trace === undefined) {
+    return err({
+      code: 'VALIDATION_ERROR',
+      issues: [{ path: 'trace', message: 'No active rewrite trace' }],
+      message: 'No active rewrite trace',
+    });
+  }
+  const validIntents = trace.passA.intents
+    .filter((i) => i.status === 'kept')
+    .map(({ span, plainMeaning, synonyms }) => ({ span, plainMeaning, synonyms }));
+  const res = await props.client.invoke('probe-rewrite-card', {
+    query,
+    correctedDraft: rw.correctedDraft,
+    validIntents,
+    rawPassBEdits: trace.passB.rawEdits,
+  });
+  props.onReportResult(res);
+  return res;
+}
+
 export function usePracticeWorkspace(props: PageSlotProps) {
   const { practice, setPractice } = useWorkspaceState();
   const { activeTab, draft, loadingTab, applyingKey, data } = practice;
@@ -132,6 +160,7 @@ export function usePracticeWorkspace(props: PageSlotProps) {
   const openNewCard = useCallback(() => {
     setNewCardOpen(true);
   }, []);
+  const probeRewriteCard = (query: string) => invokeRewriteProbe(props, data.rewriteResult, query);
   usePracticeShortcuts(props.settings, clearAll, openNewCard);
 
   const runActiveTab = async (): Promise<void> => {
@@ -152,12 +181,7 @@ export function usePracticeWorkspace(props: PageSlotProps) {
       ...prev,
       applyingKey: null,
       ...(succeeded
-        ? {
-            data: {
-              ...prev.data,
-              appliedKeys: new Set([...prev.data.appliedKeys, key]),
-            },
-          }
+        ? { data: { ...prev.data, appliedKeys: new Set([...prev.data.appliedKeys, key]) } }
         : {}),
     }));
   };
@@ -178,5 +202,6 @@ export function usePracticeWorkspace(props: PageSlotProps) {
     clearAll,
     runActiveTab,
     applyVocabularyEdit,
+    probeRewriteCard,
   };
 }

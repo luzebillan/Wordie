@@ -10,11 +10,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Added a collapsible **Inspect Pipeline** diagnostic panel (`PipelineInspector`) and one-click **Copy JSON** export in Practice → Rewrite: traces all four stages of each Rewrite run (Pass A LLM metadata and kept vs. span-mismatched intents, Useful Expressions count, per-query top-5 matches, final candidate pool with cosine scores and channels, raw Pass B LLM edits, and per-edit validator lemma verdicts), plus an inline **Why Not Card X?** single-card probe (`probe-rewrite-card` IPC channel) to check a Useful Expression's rank, closest query, synonym/overlap status, and funnel fate.
 - Persisted main window size, position, and maximized state in `userData/window-state.json` (`src/main/boundary/fs-archive/window-state.ts`), clamping restored dimensions to minimum bounds and recentering automatically when saved coordinates fall outside current displays.
+
+### Changed
+
+- Rewrite now selects only Useful Expressions. The primary candidate limit increased from 30 to 100. The fallback still selects up to 20. With no Useful Expressions, Rewrite keeps grammar corrections and skips vocabulary polishing.
+- Upgraded Practice → Rewrite candidate retrieval and polishing (`rewrite-pass-a.txt`, `rewrite-pass-b.txt`, `src/domain/rewrite/trace.ts`): Pass A now extracts de-contextualized dictionary-style intent glosses (stripping draft topic nouns into generic placeholders so domain-agnostic idioms are not drowned out by concrete nouns); candidate selection allocates slots via per-intent round-robin with strict phrase-coverage synonym matching (`>= 60%` card lemma coverage and `>= 50%` synonym coverage, eliminating single-word collisions such as `harm → self-harm` and `effect → Base Effect`); and Pass B encourages natural idiomatic and register upgrades while retaining surface-word collision and factual fidelity guards.
 
 ### Fixed
 
 - Fixed Glossary suggestions, card saves, and manual tag creation so capitalization differences reuse the existing domain and field spelling. Ambiguous matches now prompt you to resolve the duplicate in Settings → Taxonomy.
+- Fixed English lemmatization (`src/text/lang/en.ts`) and validator fallback (`src/domain/rewrite/trace.ts`): preserved inherent double-letter stems (`missing → miss`, `calling → call`, `passing → pass`), expanded irregular verb lemmatization, and added surface-token validation fallback so stopword-only phrasal cards (e.g. `back-to-back`, `come up with`) are no longer unconditionally rejected as `rw21cCardMismatch`.
 
 ## [3.1.3] - 2026-12-15
 

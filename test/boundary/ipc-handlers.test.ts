@@ -17,6 +17,7 @@ const EXPECTED_CHANNELS = (
   'get-due-cards review-card undo-review sync-revision-prefetch get-dashboard-stats ' +
   'generate-expression generate-daily-word generate-glossary generate-ready-version ' +
   'generate-revision-cloze practice-pure-listener practice-ai-version practice-rewrite ' +
+  'probe-rewrite-card ' +
   'get-settings save-settings validate-sketch-engine validate-ai-api list-ai-models ' +
   'get-taxonomy-counts ' +
   'upsert-taxonomy-field delete-taxonomy-field reorder-taxonomy-fields migrate-glossary-domain ' +
@@ -108,9 +109,9 @@ function createHarness(embedBatch?: H.IpcHandlerDeps['embedBatch'], filePicker?:
   return { db, handlers, call, run, fail, winState: drv.winState, pushed, tempDir, dispose, drv };
 }
 describe('IPC registration, ping, window, and updater controls', () => {
-  it('registers all 48 channels verbatim, omits legacy channels, and disposes cleanly', () => {
+  it('registers all 49 channels verbatim, omits legacy channels, and disposes cleanly', () => {
     const h = createHarness();
-    expect([H.IPC_CHANNELS.length, h.handlers.size]).toEqual([48, 48]);
+    expect([H.IPC_CHANNELS.length, h.handlers.size]).toEqual([49, 49]);
     expect([...H.IPC_CHANNELS].sort()).toStrictEqual([...EXPECTED_CHANNELS].sort());
     const p0 = { windowMaximized: 'window-maximized', updaterEvent: 'updater-event' };
     expect(H.PUSH_CHANNELS).toStrictEqual({ ...p0, revisionClozeEvent: 'revision-cloze-event' });
@@ -278,10 +279,20 @@ describe('AI unconfigured errors and zod boundary payload validation', () => {
       'import-data': {},
       'save-settings': { rewriteDivider: 999 },
       'practice-rewrite': { draft: '   ' },
+      'probe-rewrite-card': { query: '', correctedDraft: 'x', validIntents: [], rawPassBEdits: [] },
       'pick-file': { mode: 'bad' },
     };
     for (const [ch, p] of Object.entries(u)) expect(await h.fail(ch, p)).toBe('LLM_UNCONFIGURED');
     for (const [ch, p] of Object.entries(bad)) expect(await h.fail(ch, p)).toBe('VALIDATION_ERROR');
+    const probed = okVal(
+      await h.call('probe-rewrite-card', {
+        query: 'quantum',
+        correctedDraft: 'Quantum computing scales rapidly.',
+        validIntents: [],
+        rawPassBEdits: [],
+      }),
+    );
+    expect(probed).toMatchObject({ mode: 'empty_bank', bankSize: 0 });
     for (const ch of ['delete-cards', 'reset-cards-progress'])
       expect(await h.fail(ch, { ids: [] })).toBe('VALIDATION_ERROR');
     for (const ch of ['window-control', 'updater-control'])

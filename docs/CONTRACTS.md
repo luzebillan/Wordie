@@ -167,7 +167,7 @@ export async function callStructured<T>(
 | `practice-pure-listener` (`PRAC-2`, `F-022`) | `{ draft: string }` | `z.object({ comprehensionSummary: z.string().min(1), clarityIssues: z.array(z.object({ span: z.string().min(1), note: z.string().min(1) })), toneFeedback: z.string().min(1) })` |
 | `practice-ai-version` (`PRAC-3`, `F-025`) | `{ draft: string }` | `z.object({ rewrittenText: z.string().min(1), keyImprovements: z.array(z.object({ original: z.string().min(1), improved: z.string().min(1), reason: z.string().min(1) })) })` |
 | `rewrite-pass-a` (`RW-10..12`, `ADR-0002`, `ADR-0007`) | `{ draft: string }` | `z.object({ corrections: z.array(z.object({ span: z.string().min(1), replacement: z.string().min(1), explanation: z.string().min(1) })), intents: z.array(z.object({ span: z.string().min(1), plainMeaning: z.string().min(1), synonyms: z.array(z.string().min(1)).min(1).max(6) })) })` |
-| `rewrite-pass-b` (`RW-20..25`, `ADR-0002`, `ADR-0007`) | `{ correctedDraft: string; candidates: ReadonlyArray<{ id: number; kind: CardKind; expression: string; meaning: string }> }` | `z.object({ edits: z.array(z.object({ span: z.string().min(1), replacement: z.string().min(1), cardId: z.number().int().positive(), explanation: z.string().min(1) })) })` |
+| `rewrite-pass-b` (`RW-20..25`, `ADR-0002`, `ADR-0011`) | `{ correctedDraft: string; candidates: ReadonlyArray<{ id: number; kind: 'useful_expression'; expression: string; meaning: string; suggestedFor: string }> }` | `z.object({ edits: z.array(z.object({ span: z.string().min(1), replacement: z.string().min(1), cardId: z.number().int().positive(), explanation: z.string().min(1) })) })` |
 
 ---
 
@@ -214,6 +214,7 @@ Every `ipcRenderer.invoke` channel returns `Promise<Result<Res, DomainError>>` (
 | `practice-pure-listener` | `{ draft: string }` | Schema of `practice-pure-listener` (§3.2) | `PRAC-2`, `F-022` |
 | `practice-ai-version` | `{ draft: string }` | Schema of `practice-ai-version` (§3.2) | `PRAC-3`, `F-025` |
 | `practice-rewrite` | `{ draft: string }` | `PracticeRewriteResponse` (below) | `RW-1..25`, `F-023`, `F-028` |
+| `probe-rewrite-card` | `ProbeRewriteCardRequest` (`{ query, correctedDraft, validIntents, rawPassBEdits }`) | `ProbeRewriteCardResponse` (rank, score, overlap diagnostics and outcome within Useful Expressions only) | `RW-25` |
 
 ```ts
 export type CorrectionEdit = {
@@ -251,6 +252,7 @@ export type PracticeRewriteResponse = {
       readonly overlappingSpan: number;
     };
   };
+  readonly trace?: RewritePipelineTrace; // Useful Expressions only. P2 caps at 100, Q3 at 20.
 };
 ```
 

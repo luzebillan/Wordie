@@ -10,11 +10,18 @@
 
 ### Added
 
+- 在 Practice → Rewrite 结果面板新增可折叠的 **Inspect Pipeline（流水线诊断）** 面板与一键 **Copy JSON** 导出功能（`PipelineInspector`）：完整追踪并展示每次 Rewrite 的四阶段漏斗明细（Pass A 模型耗时/Token 及保留或因跨纠错失配被丢弃的 `intents`、Useful Expressions 卡片总数与单 Query Top-5 命中、最终候选池的卡片得分与召回通道、Pass B 原始输出，以及后置校验器的词元比对判决），并内置 **Why Not Card X?（单卡反查探针，`probe-rewrite-card` IPC 通道）**，支持按表达、中文释义或 `#id` 即时反查Useful Expressions 卡片在本次检索中的排名、最近意图、同义词/词面重叠情况及落选阶段。
 - 新增主窗口大小、位置与最大化状态持久化（`userData/window-state.json`、`src/main/boundary/fs-archive/window-state.ts`）：启动时自动恢复上次窗口尺寸与状态，钳制最小宽高，并在外接显示器移除导致坐标越界时自动居中回退。
+
+### Changed
+
+- Rewrite 只从 Useful Expressions 中挑选候选卡片。主检索的候选上限从 30 提高到 100，备用检索仍为 20。没有此类卡片时，保留语法纠错并跳过词汇润色。
+- 全面升级 Practice → Rewrite 的候选词召回与润色策略（`rewrite-pass-a.txt`、`rewrite-pass-b.txt`、`src/domain/rewrite/trace.ts`）：Pass A 改为输出**去语境化的词典风格释义**（剥离草稿主题名词，避免实物名词淹没跨领域通用表达）；检索池改为**按 Intent 轮询保底（Round-Robin）**分配名额，并将同义词补充通道收紧为**单条同义词高词元覆盖率匹配**（消除 `harm → self-harm`、`effect → Base Effect` 等单词撞词噪声）；Pass B 在守住防字面撞词与事实保真红线的基础上，鼓励对平白表述进行地道习语与语域升级。
 
 ### Fixed
 
 - 修复 Glossary 因大小写差异重复创建分类的问题。AI 推荐、保存卡片和手动新增分类时会沿用已有分类的拼写。若多个历史分类匹配且无法确定唯一结果，会提示前往「设置 → 分类」处理。
+- 修复英文词元器（`src/text/lang/en.ts`）与后置校验器（`src/domain/rewrite/trace.ts`）缺陷：保留固有双写字母词干（如 `missing → miss`、`calling → call`、`passing → pass`），补全常用英语不规则动词词形还原表，并为纯停用词构成的短语卡（如 `back-to-back`、`come up with`）增加词面 Token 校验兜底，消除 `rw21cCardMismatch` 死锁。
 
 ## [3.1.3] - 2026-12-15
 

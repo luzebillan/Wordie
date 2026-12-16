@@ -42,7 +42,7 @@ Every file is capped at `≤ 300` lines (`≤ 250` for UI components) and `≤ 6
 | `src/text/lang/**` | Language extension | Language-pack interface + `en` and `zh` implementations (`ADR-0003`). The **only** folder permitted to use language-detection or character-script regexes (`GUARDRAILS.md` W4). |
 | `src/domain/cards/` | Pure domain | Card structural invariants, C3 embedding text builder (`${expr} — ${gloss}`, `ADR-0007`), and counter rules (`BANK-1..3`, `DW-1`, `GLOS-1..2`, `RV-1`, `NEW-4`). |
 | `src/domain/srs/` | Pure domain | Standard Anki SM-2 4-rating scheduler (`REV-2`, `ADR-0010`), 03:00 logical day cutoff, deterministic fuzz, session queue & cloze prefetch lookahead state, undo state restoration (`REV-3`), and reset-to-New (`LIB-3`, `SRCH-3`). |
-| `src/domain/rewrite/` | Pure domain | Deterministic Pass A / Pass B edit-list validator (`RW-10..12`, `RW-20..23`), `RW-21a..c` + any-overlap `RW-22` filter (`ADR-0007`), non-overlapping span resolver, and two-channel candidate set union (`P2` dense top-20 $\cup$ synonym-lemma match up to 30). |
+| `src/domain/rewrite/` | Pure domain | Deterministic Pass A / Pass B edit-list validator (`RW-10..12`, `RW-20..23`), `RW-21a..c` + any-overlap `RW-22` filter (`ADR-0007`), non-overlapping span resolver, and Useful Expressions retrieval (up to 20 initial dense picks, synonym matches and dense backfill up to 100 total, `ADR-0011`). |
 | `src/domain/search/` | Pure domain | Structured search query parser (`is:due`, `tag:<field>`, `type:<kind>`, `SRCH-2`, `LIB-2`) and cosine similarity top-$K$ ranker (`NEW-3`, `LIB-4`). |
 | `src/main/boundary/ipc-handlers/` | Main boundary | Registers `ipcMain.handle` channels, parses incoming payloads with `zod`, invokes main services, and returns `Result<T, DomainError>` (`APP-1`, `APP-5`). |
 | `src/main/boundary/llm-gateway/` | Main boundary | Single LLM entry point `callStructured(promptId, input, zodSchema)`: resolves built-in or user-overridden prompt (`SET-4`), calls OpenAI-compatible `/chat/completions`, parses JSON (`W3`), runs at most 1 schema-repair retry with the validation error, and returns typed `Result` (`ADR-0002`, `ADR-0005`, `RW-24`). |
@@ -138,13 +138,16 @@ sequenceDiagram
     Svc->>GW: 1. callStructured('rewrite-pass-a', draft, PassASchema)
     GW-->>Svc: { corrections: CorrectionEdit[], intents: ReplaceableIntent[] }
     Svc->>Dom: applyCorrections(draft, corrections) -> correctedDraft + validIntents
+    Svc->>DB: listCardEmbeddings(db, 'useful_expression')
+    break No Useful Expressions
+        Svc-->>UI: Return corrections and no vocabulary edits
+    end
     alt validIntents.length > 0 (Primary Path)
         Svc->>Emb: embedBatch(validIntents.map(i => i.plainMeaning))
-        Svc->>DB: loadAllCardVectorsAndLemmas()
-        Svc->>Dom: rankP2UnionSynonyms(cards, intents, intentVecs) -> top <= 30 candidates
+        Svc->>Dom: evaluateRetrieval(p2_union_synonyms, cards, queries) -> up to 100 candidates
     else validIntents.length === 0 (Declared Degraded Fallback)
         Svc->>Emb: embedBatch(Q3 sentences + 4/6/8/10-word windows)
-        Svc->>Dom: rankDenseQ3(cards, q3Vecs) -> top 20 + degraded: ['intent_extraction_empty']
+        Svc->>Dom: evaluateRetrieval(q3_sliding_window, cards, queries) -> top 20 + degraded: ['intent_extraction_empty']
     end
     Svc->>GW: 2. callStructured('rewrite-pass-b', { correctedDraft, candidates }, PassBSchema)
     GW-->>Svc: { edits: RawPolishEdit[] }

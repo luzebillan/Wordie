@@ -5,10 +5,17 @@ import {
   REWRITE_DENSE_TOP_K,
   REWRITE_MAX_CANDIDATES,
   applyCorrections,
+  buildP2QuerySpecs,
   buildQ3Chunks,
+  buildQ3QuerySpecs,
+  buildRetrievalTrace,
+  evaluateRetrieval,
   hasLemmaOverlap,
+  probeCardsInRetrieval,
   rankDenseQ3,
   rankP2UnionSynonyms,
+  tracePassAIntents,
+  tracePassBValidation,
   validatePassBEdits,
   type ApplyCorrectionsResult,
   type Q3Chunk,
@@ -61,9 +68,9 @@ const tieBank = (hi: number, lo: number): readonly RewriteCardCandidate[] =>
   );
 
 describe('rewrite constants and hasLemmaOverlap', () => {
-  it('exports ADR-0007 constants and evaluates lemma set overlap', () => {
+  it('exports retrieval limits and evaluates lemma set overlap', () => {
     expect([REWRITE_DENSE_TOP_K, REWRITE_MAX_CANDIDATES, Q3_WINDOW_STRIDE]).toStrictEqual([
-      20, 30, 2,
+      20, 100, 2,
     ]);
     expect(Q3_WINDOW_SIZES).toStrictEqual([4, 6, 8, 10]);
     const has = (a: string[], b: string[]): boolean => hasLemmaOverlap(new Set(a), new Set(b));
@@ -128,7 +135,7 @@ describe('applyCorrections', () => {
 });
 
 describe('rankP2UnionSynonyms Channel 1 dense and RW-22', () => {
-  it('guards empty/mismatched inputs, enforces per-intent RW-22, and caps top-20 with id tie-break', () => {
+  it('guards empty/mismatched inputs, enforces per-intent RW-22, and breaks ties by id', () => {
     const first = itn('neglected warnings in China', 'ignored alerts', ['skip']);
     const intents = [first, itn('quiet harbor', 'calm port', ['haven'])];
     const vecs = [vec(0), vec(Math.PI / 2)];
@@ -137,7 +144,7 @@ describe('rankP2UnionSynonyms Channel 1 dense and RW-22', () => {
       ca(1, 'neglect duty', 0),
       ca(3, 'neglected harbor', 0),
       ca(4, 'anchor firmly', 0.5),
-      ca(5, 'foster peace', 1.2, 'daily_word'),
+      ca(5, 'foster peace', 1.2),
     ];
     expect([
       rankP2UnionSynonyms([], intents, vecs),
@@ -146,20 +153,20 @@ describe('rankP2UnionSynonyms Channel 1 dense and RW-22', () => {
       rankP2UnionSynonyms(probe, [first], vecs),
     ]).toStrictEqual([[], [], [], []]);
     const filtered = rankP2UnionSynonyms(probe, intents, vecs);
-    expect(ids(filtered)).toStrictEqual([5, 4, 1, 2]);
-    expect(filtered[0]).toStrictEqual(cd(5, 'foster peace', 'daily_word'));
+    expect(ids(filtered)).toStrictEqual([4, 5, 1, 2]);
+    expect(filtered[0]).toStrictEqual(cd(4, 'anchor firmly'));
     expect(filtered[0] !== undefined && 'embedding' in filtered[0]).toBe(false);
     const single = [itn('plain text', 'ordinary wording', ['standard'])];
-    const top20 = rankP2UnionSynonyms(tieBank(90, 10), single, [vec(0)]);
-    expect(top20).toHaveLength(20);
-    expect(ids(top20.slice(0, 3))).toStrictEqual([10, 90, 22]);
+    const topCands = rankP2UnionSynonyms(tieBank(90, 10), single, [vec(0)]);
+    expect(topCands).toHaveLength(25);
+    expect(ids(topCands.slice(0, 3))).toStrictEqual([10, 90, 22]);
   });
 });
 
 describe('rankP2UnionSynonyms Channel 2 synonym union', () => {
-  it('unions Channel 1 top-20 with RW-22-eligible Channel 2 synonyms ordered by dense score <= 30', () => {
+  it('unions 20 dense hits with strict phrase-coverage synonyms up to 100 distinct candidates', () => {
     const intents = [
-      itn('stale routine', 'old habit', ['boosting growth', 'clarifies']),
+      itn('stale routine', 'old habit', ['boost morale', 'clarify point', 'exposed to harm']),
       itn('cold wind', 'chilly breeze', ['breezy']),
     ];
     const top20 = Array.from({ length: 20 }, (_, i) =>
@@ -167,20 +174,24 @@ describe('rankP2UnionSynonyms Channel 2 synonym union', () => {
     );
     const extras = [
       ca(201, 'neutral phrase', 0.45),
-      ca(202, 'steady drift', 0.46),
+      ca(202, 'self-harm', 0.46),
       ca(203, 'stale boost', Math.PI - 0.5),
     ];
-    const synIds = [301, 302, 303, 305, 304, 306, 307, 308, 309, 310, 311, 312];
+    const synIds = Array.from({ length: 82 }, (_, i) => 301 + i);
     const synCards = synIds.map((id, i) => {
-      const expr = i % 2 === 0 ? `boosted term ${String(id)}` : `clarify point ${String(id)}`;
-      return ca(id, expr, id === 304 || id === 305 ? 0.62 : 0.5 + i * 0.03, 'glossary');
+      const expr = i % 2 === 0 ? 'boosted morale' : 'clarifies points';
+      return ca(id, expr, 0.5 + i * 0.01);
     });
     const all = [...top20, ...extras, ...synCards];
-    const out = rankP2UnionSynonyms(all, intents, [vec(0), vec(Math.PI)], enLanguagePack);
-    expect(out).toHaveLength(30);
-    expect(ids(out.slice(0, 20))).toStrictEqual(ids(top20));
-    expect(ids(out.slice(20))).toStrictEqual([301, 302, 303, 304, 305, 306, 307, 308, 309, 310]);
-    expect(out.some((c) => c.id === 201 || c.id === 202 || c.id === 203)).toBe(false);
+    const specs = buildP2QuerySpecs(intents, [vec(0), vec(0.05)], enLanguagePack);
+    const ev = evaluateRetrieval('p2_union_synonyms', all, specs, enLanguagePack);
+    expect(ev.candidates).toHaveLength(100);
+    expect(new Set(ids(ev.candidates)).size).toBe(100);
+    expect(ev.pool[99]?.detail.card.id).toBe(380);
+    expect(ev.scored.find((s) => s.card.id === 202)?.matchesSynonym).toBe(false);
+    expect(ev.candidates.some((c) => c.id === 202)).toBe(false);
+    expect(ev.candidates.some((c) => c.id === 203)).toBe(false);
+    expect(ev.candidates.some((c) => c.id === 301)).toBe(true);
   });
 });
 
@@ -287,5 +298,145 @@ describe('validatePassBEdits diagnostics and RW-E1 regression', () => {
     expect(diag.vocabularyEdits).toStrictEqual([]);
     const dg = diag.rejectedByValidator;
     expect(dg).toStrictEqual({ ...ZERO, rw21aSpanMissing: 2, rw21bNoOp: 2, rw21cCardMismatch: 2 });
+  });
+});
+
+describe('rewrite pipeline trace and single-card probe', () => {
+  it('excludes all other kinds before scoring, including synonym hits, fallback and probes', () => {
+    const draft = 'They ignore warnings.';
+    const bank = [
+      ca(1, 'brush off', 0, 'daily_word'),
+      ca(2, 'brush off', 0, 'glossary'),
+      ca(3, 'brush off', 0, 'ready_version'),
+      ca(4, 'pay no heed', 0.8),
+    ];
+    const intent = itn('ignore', 'disregard', ['brush off']);
+    const p2 = buildP2QuerySpecs([intent], [vec(0)]);
+    const q3 = buildQ3QuerySpecs(buildQ3Chunks(draft), [vec(0)]);
+    for (const evaluated of [
+      evaluateRetrieval('p2_union_synonyms', bank, p2),
+      evaluateRetrieval('q3_sliding_window', bank, q3),
+    ]) {
+      expect(ids(evaluated.candidates)).toEqual([4]);
+      const trace = buildRetrievalTrace(evaluated, 5);
+      expect(trace.perQueryTopMatches[0]?.topMatches.map((c) => c.id)).toEqual([4]);
+      const probe = probeCardsInRetrieval({
+        query: '#1',
+        correctedDraft: draft,
+        evaluated,
+        rawPassBEdits: [],
+      });
+      expect([probe.bankSize, probe.totalMatchedInBank]).toEqual([1, 0]);
+    }
+    expect(evaluateRetrieval('p2_union_synonyms', bank.slice(0, 3), p2).mode).toBe('empty_bank');
+  });
+
+  it('traces Pass A intent survival, P2/Q3 retrieval funnel, and validator lemma decisions', () => {
+    const draft = 'We cannot neglect air quality.';
+    const mainIntent = itn('neglect', 'ignore something important', ['brush off']);
+    const intents = [mainIntent, itn('   ', 'blank', []), itn('absent span', 'absent', [])];
+    const traced = tracePassAIntents(draft, intents, enLanguagePack);
+    expect(traced.map((t) => [t.status, t.spanLemmas])).toStrictEqual([
+      ['kept', ['neglect']],
+      ['dropped_empty_span', []],
+      ['dropped_span_not_in_corrected_draft', ['absent', 'span']],
+    ]);
+
+    const bank = [
+      ca(1, 'brush off', 0.05),
+      ca(2, 'neglect duty', 0),
+      ca(3, 'fresh breeze', 0.4, 'daily_word'),
+    ];
+    const specs = buildP2QuerySpecs([mainIntent], [vec(0)], enLanguagePack);
+    const ev = evaluateRetrieval('p2_union_synonyms', bank, specs, enLanguagePack);
+    const rTrace = buildRetrievalTrace(ev, 12, enLanguagePack);
+    expect(rTrace.bankSize).toBe(2);
+    expect(rTrace.bankByKind).toStrictEqual({
+      useful_expression: 2,
+      daily_word: 0,
+      glossary: 0,
+      ready_version: 0,
+    });
+    expect(rTrace.perQueryTopMatches[0]?.excludedByOverlapCount).toBe(1);
+    expect(rTrace.candidates.map((c) => [c.id, c.channel, c.matchesSynonym])).toStrictEqual([
+      [1, 'dense_top20', true],
+    ]);
+
+    const q3Specs = buildQ3QuerySpecs(buildQ3Chunks(draft), [vec(0), vec(0.1)], enLanguagePack);
+    const q3Ev = evaluateRetrieval('q3_sliding_window', bank, q3Specs, enLanguagePack);
+    expect(q3Ev.pool[0]?.channel).toBe('q3_dense_top20');
+
+    const val = tracePassBValidation(
+      draft,
+      [ed('neglect', 'brush off', 1), ed('neglect', 'ignore', 1)],
+      ev.candidates,
+      enLanguagePack,
+    );
+    expect(val.validationTrace.decisions.map((d) => [d.accepted, d.rejectionReason])).toStrictEqual(
+      [
+        [true, undefined],
+        [false, 'rw21cCardMismatch'],
+      ],
+    );
+  });
+
+  it('classifies all 6 single-card probe fates and matches by #id, expression, and meaning', () => {
+    const draft = 'We cannot neglect air quality.';
+    const intents = [itn('neglect', 'ignore threat', ['dismissal note', 'overflowing tide'])];
+    const top20 = Array.from({ length: 20 }, (_, i) =>
+      ca(
+        10 + i,
+        i === 0 ? 'brush off' : i === 1 ? 'shrug aside' : `dense phrase ${String(i)}`,
+        i * 0.01,
+      ),
+    );
+    const synFill = Array.from({ length: 80 }, (_, i) =>
+      ca(100 + i, 'dismissal note', 0.3 + i * 0.005),
+    );
+    const synOverflow = ca(90, 'overflowing tide', 0.8);
+    const belowCutoff = { ...ca(91, 'distant expression', 1.4), meaning: '遥远释义' };
+    const excludedCard = ca(92, 'neglected habit', 0);
+    const bank = [...top20, ...synFill, synOverflow, belowCutoff, excludedCard];
+
+    const specs = buildP2QuerySpecs(intents, [vec(0)], enLanguagePack);
+    const evaluated = evaluateRetrieval('p2_union_synonyms', bank, specs, enLanguagePack);
+    const rawPassBEdits = [ed('neglect', 'brush off', 10), ed('neglect', 'completely ignore', 11)];
+    const probe = (query: string) =>
+      probeCardsInRetrieval({
+        query,
+        correctedDraft: draft,
+        evaluated,
+        rawPassBEdits,
+      });
+
+    expect(probe('#10').items[0]?.fate).toBe('accepted');
+    expect([
+      probe('11').items[0]?.fate,
+      probe('11').items[0]?.validatorRejectionReason,
+    ]).toStrictEqual(['rejected_by_validator', 'rw21cCardMismatch']);
+    expect(probe('dense phrase 2').items[0]?.fate).toBe('not_selected_by_pass_b');
+    expect(probe('overflowing tide').items[0]?.fate).toBe('synonym_overflow_cutoff');
+    expect(probe('遥远释义').items[0]?.fate).toBe('below_retrieval_cutoff');
+    expect([
+      probe('neglected').items[0]?.fate,
+      probe('neglected').items[0]?.excludedQuerySpans,
+    ]).toStrictEqual(['excluded_by_lemma_overlap', ['neglect']]);
+    expect(probe('nonexistent').totalMatchedInBank).toBe(0);
+  });
+
+  it('validates stopword-only phrasal cards via surface tokens without rw21c deadlock', () => {
+    const draft = 'We held consecutive meetings all week.';
+    const res = validatePassBEdits(
+      draft,
+      [
+        ed('consecutive', 'back-to-back', 2041, 'Idiomatic'),
+        ed('meetings', 'unrelated', 2041, 'Mismatch'),
+      ],
+      [cd(2041, 'back-to-back')],
+      enLanguagePack,
+    );
+    expect(res.vocabularyEdits).toHaveLength(1);
+    expect(res.vocabularyEdits[0]?.replacement).toBe('back-to-back');
+    expect(res.rejectedByValidator.rw21cCardMismatch).toBe(1);
   });
 });

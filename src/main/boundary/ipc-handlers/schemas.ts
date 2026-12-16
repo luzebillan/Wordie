@@ -19,6 +19,23 @@ const state = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
 const tag = obj({ domain: req, field: req });
 const ids = obj({ ids: z.array(pos).min(1) });
 const draft = obj({ draft: req });
+const probeIntent = obj({
+  span: z.string(),
+  plainMeaning: z.string(),
+  synonyms: z.array(z.string()),
+});
+const probeRawEdit = obj({
+  span: z.string(),
+  replacement: z.string(),
+  cardId: z.number().int(),
+  explanation: z.string(),
+});
+const probeCardReq = obj({
+  query: req,
+  correctedDraft: req,
+  validIntents: z.array(probeIntent),
+  rawPassBEdits: z.array(probeRawEdit),
+});
 const empty = z.undefined();
 const taxItem = obj({ domain: req, field: req, sortOrder: nn });
 const counters = z.enum(['encounterCount', 'useCount', 'manualReviewCount']);
@@ -84,6 +101,7 @@ const CHANNEL_SCHEMAS = {
   'practice-pure-listener': draft,
   'practice-ai-version': draft,
   'practice-rewrite': draft,
+  'probe-rewrite-card': probeCardReq,
   'get-settings': empty,
   'save-settings': z.record(z.unknown()),
   'validate-sketch-engine': obj({ url: req, apiKey: req }),

@@ -5,6 +5,7 @@ import type {
 } from '../../shared/contracts/ipc';
 import { enLanguagePack } from '../../text/lang/en';
 import type { LanguagePack } from '../../text/lang/types';
+import { probeCardsInRetrieval } from './probe';
 import {
   Q3_WINDOW_SIZES,
   Q3_WINDOW_STRIDE,
@@ -12,23 +13,36 @@ import {
   REWRITE_MAX_CANDIDATES,
   buildQ3Chunks,
   hasLemmaOverlap,
-  rankDenseQ3,
-  rankP2UnionSynonyms,
   type Q3Chunk,
   type RawIntent,
   type RetrievedCandidate,
   type RewriteCardCandidate,
 } from './retrieval';
+import {
+  buildP2QuerySpecs,
+  buildQ3QuerySpecs,
+  buildRetrievalTrace,
+  evaluateRetrieval,
+  tracePassAIntents,
+  type EvaluatedRetrieval,
+} from './trace';
+import { tracePassBValidation } from './validate';
 
 export {
   Q3_WINDOW_SIZES,
   Q3_WINDOW_STRIDE,
   REWRITE_DENSE_TOP_K,
   REWRITE_MAX_CANDIDATES,
+  buildP2QuerySpecs,
   buildQ3Chunks,
+  buildQ3QuerySpecs,
+  buildRetrievalTrace,
+  evaluateRetrieval,
   hasLemmaOverlap,
-  rankDenseQ3,
-  rankP2UnionSynonyms,
+  probeCardsInRetrieval,
+  tracePassAIntents,
+  tracePassBValidation,
+  type EvaluatedRetrieval,
   type Q3Chunk,
   type RawIntent,
   type RetrievedCandidate,
@@ -62,7 +76,6 @@ export type ValidatePassBResult = Readonly<{
 }>;
 
 type TextRange = Readonly<{ start: number; end: number }>;
-type RejectionReason = keyof RejectedDiagnostics;
 
 function overlapsAny(start: number, end: number, occupied: readonly TextRange[]): boolean {
   return occupied.some((range) => start < range.end && range.start < end);
@@ -121,28 +134,30 @@ export function applyCorrections(
   return { correctedDraft, corrections: accepted, validIntents };
 }
 
-function checkPassBEdit(
-  correctedDraft: string,
-  edit: RawPolishEdit,
-  cardLemmasById: ReadonlyMap<number, ReadonlySet<string>>,
-  occupied: readonly TextRange[],
-  lang: LanguagePack,
-): TextRange | RejectionReason {
-  const spanTrimmed = edit.span.trim();
-  if (spanTrimmed === '' || !correctedDraft.includes(edit.span)) return 'rw21aSpanMissing';
-  const replacementTrimmed = edit.replacement.trim();
-  if (replacementTrimmed === '' || replacementTrimmed.toLowerCase() === spanTrimmed.toLowerCase()) {
-    return 'rw21bNoOp';
+export function rankP2UnionSynonyms(
+  cards: readonly RewriteCardCandidate[],
+  intents: readonly RawIntent[],
+  intentEmbeddings: readonly Float32Array[],
+  lang: LanguagePack = enLanguagePack,
+): readonly RetrievedCandidate[] {
+  if (cards.length === 0 || intents.length === 0 || intents.length !== intentEmbeddings.length) {
+    return [];
   }
-  const cardLemmas = cardLemmasById.get(edit.cardId);
-  if (
-    cardLemmas === undefined ||
-    !hasLemmaOverlap(lang.contentLemmas(edit.replacement), cardLemmas)
-  ) {
-    return 'rw21cCardMismatch';
+  const queries = buildP2QuerySpecs(intents, intentEmbeddings, lang);
+  return evaluateRetrieval('p2_union_synonyms', cards, queries, lang).candidates;
+}
+
+export function rankDenseQ3(
+  cards: readonly RewriteCardCandidate[],
+  chunks: readonly Q3Chunk[],
+  chunkEmbeddings: readonly Float32Array[],
+  lang: LanguagePack = enLanguagePack,
+): readonly RetrievedCandidate[] {
+  if (cards.length === 0 || chunks.length === 0 || chunks.length !== chunkEmbeddings.length) {
+    return [];
   }
-  if (hasLemmaOverlap(lang.contentLemmas(edit.span), cardLemmas)) return 'rw22AlreadyUsed';
-  return findNonOverlappingSpan(correctedDraft, edit.span, occupied) ?? 'overlappingSpan';
+  const queries = buildQ3QuerySpecs(chunks, chunkEmbeddings, lang);
+  return evaluateRetrieval('q3_sliding_window', cards, queries, lang).candidates;
 }
 
 export function validatePassBEdits(
@@ -151,32 +166,11 @@ export function validatePassBEdits(
   candidates: readonly RetrievedCandidate[],
   lang: LanguagePack = enLanguagePack,
 ): ValidatePassBResult {
-  const cardLemmasById = new Map<number, ReadonlySet<string>>(
-    candidates.map((card) => [card.id, lang.contentLemmas(card.expression)]),
+  const { vocabularyEdits, rejectedByValidator } = tracePassBValidation(
+    correctedDraft,
+    rawEdits,
+    candidates,
+    lang,
   );
-  const rejected = {
-    rw21aSpanMissing: 0,
-    rw21bNoOp: 0,
-    rw21cCardMismatch: 0,
-    rw22AlreadyUsed: 0,
-    overlappingSpan: 0,
-  };
-  const vocabularyEdits: VocabularyEdit[] = [];
-  for (const edit of rawEdits) {
-    const outcome = checkPassBEdit(correctedDraft, edit, cardLemmasById, vocabularyEdits, lang);
-    if (typeof outcome === 'string') {
-      rejected[outcome] += 1;
-      continue;
-    }
-    vocabularyEdits.push({
-      kind: 'vocabulary',
-      span: edit.span,
-      start: outcome.start,
-      end: outcome.end,
-      replacement: edit.replacement,
-      cardId: edit.cardId,
-      explanation: edit.explanation,
-    });
-  }
-  return { vocabularyEdits, rejectedByValidator: rejected };
+  return { vocabularyEdits, rejectedByValidator };
 }

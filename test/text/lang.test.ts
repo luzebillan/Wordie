@@ -53,6 +53,9 @@ describe('enLanguagePack.contentLemmas', () => {
       enLanguagePack.contentLemmas('working playing eating running stopping planning bring seeing'),
     ).toEqual(lemmaSet('work play eat run stop plan bring see'));
     expect(
+      enLanguagePack.contentLemmas('missing calling passing telling buzzing staffed wore broke'),
+    ).toEqual(lemmaSet('miss call pass tell buzz staff wear break'));
+    expect(
       enLanguagePack.contentLemmas('walked played acted stopped planned pinned used need added'),
     ).toEqual(lemmaSet('walk play act stop plan pin used need add'));
     expect(

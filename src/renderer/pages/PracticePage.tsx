@@ -196,6 +196,7 @@ function PracticeTabPanel({ ws }: Readonly<{ ws: PracticeWorkspaceState }>): Rea
             onApplyEdit={(edit) => {
               void ws.applyVocabularyEdit(edit);
             }}
+            onProbeCard={ws.probeRewriteCard}
           />
         ) : ws.activeTab === 'pure-listener' ? (
           <PureListenerPanel result={ws.pureListenerResult} error={ws.pureListenerError} />

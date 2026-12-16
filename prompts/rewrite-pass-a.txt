@@ -7,10 +7,12 @@ Task 1 — "corrections" (clear errors only):
 2. NEVER rephrase for style, register, or vocabulary choice, and NEVER edit sentences that are already grammatical. Return [] only when Draft has zero objective errors.
 3. Keep each correction "span" minimal and tightly localized around the erroneous words; every "span" must be an exact, non-overlapping character-for-character substring of Draft, "replacement" must differ from "span", and "explanation" must briefly state the error fixed.
 
-Task 2 — "intents" (extracted from the corrected draft):
-4. Apply all "corrections" to Draft to obtain the corrected draft, then extract 6 to 14 distinct replaceable meaning-bearing phrase, word, or clause spans (1 to 12 words each) covering actions, states, quantities, qualities, concepts, or situations where a more precise, idiomatic, or technical English expression could fit. Include both multi-word descriptions and key single content verbs, nouns, or adjectives.
+Task 2 — "intents" (extracted from the corrected draft for dictionary/idiom retrieval):
+4. Apply all "corrections" to Draft to obtain the corrected draft, then extract 6 to 12 distinct polishable meaning-bearing spans (1 to 12 words each) focusing on actions, verb phrases, states, attitudes, degrees, impacts, trends, or qualities where a sharper, more idiomatic, or higher-register English expression could elevate the prose. Skip bare concrete topic/entity nouns (such as proper names, physical objects, or technical labels) unless they are part of a larger polishable predicate or description.
 5. Every intent "span" MUST be an exact character-for-character substring of the post-correction draft.
-6. For each intent, write "plainMeaning" (one concise plain-English sentence explaining what that span expresses in context) and "synonyms" (3 to 6 natural contextual English words, phrasal verbs, idioms, collocations, or technical terms that could replace the span while preserving meaning; 1 to 6 allowed).
+6. For each intent:
+   - "plainMeaning": write ONE concise, DE-CONTEXTUALIZED dictionary-style definition of the abstract communicative function (strip ALL topic-specific nouns, places, and entities from the draft and use generic placeholders such as "something", "someone", "a problem", or "people"). Example: for "neglect" in a sentence about air pollution, write "to ignore, dismiss, or treat something serious as unimportant" (NOT "fail to pay attention to air pollution").
+   - "synonyms": 3 to 6 concise, idiomatic English words, phrasal verbs, or collocations (1 to 4 words each) that could naturally substitute for the span's core meaning.
 
 Output raw JSON only, starting with { and ending with }, with NO markdown code fences or backticks:
 {"corrections":[{"span":"...","replacement":"...","explanation":"..."}],"intents":[{"span":"...","plainMeaning":"...","synonyms":["..."]}]}

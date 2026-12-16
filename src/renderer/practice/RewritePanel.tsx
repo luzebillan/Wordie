@@ -2,6 +2,8 @@ import { Check, Edit3 } from 'lucide-react';
 import type { ReactElement } from 'react';
 import type { DomainError } from '../../shared/contracts/errors';
 import type { PracticeRewriteResponse, VocabularyEdit } from '../../shared/contracts/ipc';
+import type { Result } from '../../shared/contracts/result';
+import type { ProbeRewriteCardResponse } from '../../shared/contracts/rewrite-trace';
 import {
   PRACTICE_CARD_CLS,
   PRACTICE_HEADING_CLS,
@@ -15,12 +17,14 @@ import {
   buildVocabularySegments,
   vocabEditKey,
 } from './diffSegments';
+import { PipelineInspector } from './PipelineInspector';
 
 type VocabEditActions = Readonly<{
   appliedKeys: ReadonlySet<string>;
   applyingKey: string | null;
   onPreviewCard: (cardId: number) => void;
   onApplyEdit: (edit: VocabularyEdit) => void;
+  onProbeCard?: (query: string) => Promise<Result<ProbeRewriteCardResponse>>;
 }>;
 
 type RewritePanelProps = VocabEditActions &
@@ -154,7 +158,9 @@ function VocabularyBlock(
         role="status"
         data-testid="rewrite-empty-fit"
       >
-        No expressions in your bank fit this draft.
+        {result.trace?.retrieval.mode === 'empty_bank'
+          ? 'Add a card to Useful Expressions to get vocabulary suggestions.'
+          : 'No expressions from Useful Expressions fit this draft.'}
       </div>
     );
   }
@@ -208,6 +214,15 @@ export function RewritePanel(props: RewritePanelProps): ReactElement {
   );
   return (
     <div className="flex flex-col gap-4">
+      {result.trace !== undefined ? (
+        <PipelineInspector
+          key={`${result.originalDraft}\0${String(result.trace.passA.latencyMs)}`}
+          result={result}
+          trace={result.trace}
+          onPreviewCard={props.onPreviewCard}
+          {...(props.onProbeCard !== undefined ? { onProbeCard: props.onProbeCard } : {})}
+        />
+      ) : null}
       <CorrectionsBlock result={result} />
       <VocabularyBlock {...props} result={result} />
       <section className={PRACTICE_CARD_CLS} aria-label="Rewritten preview">

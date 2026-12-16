@@ -281,9 +281,13 @@ export const searchCardsFts = (db: DbHandle, p: FtsSearchParams): CardsRes => {
     ? Promise.resolve(ok([]))
     : queryAndHydrate(db, 'search_cards_fts', p, toks.map((t) => `"${t}"*`).join(' '));
 };
-export const listCardEmbeddings = (db: DbHandle): Res<readonly CardEmbeddingRow[]> =>
+export const listCardEmbeddings = (
+  db: DbHandle,
+  filterKind?: CardKind,
+): Res<readonly CardEmbeddingRow[]> =>
   tryRes('list_card_embeddings', async () => {
-    const q = db.kysely.selectFrom('cards').select(EMB_COLS);
+    let q = db.kysely.selectFrom('cards').select(EMB_COLS);
+    if (filterKind !== undefined) q = q.where('kind', '=', filterKind);
     const out: CardEmbeddingRow[] = [];
     for (const r of await q.orderBy('id').execute()) {
       const kind = KINDS[r.kind];
