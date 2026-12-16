@@ -27,7 +27,7 @@ export async function verifySettingsAndDataRoundTrip(page: Page, workDir: string
   const modal = page.getByTestId('settings-modal');
   await expect(modal).toBeVisible();
 
-  for (const label of ['General', 'API', 'Prompts', 'Shortcuts', 'Taxonomy', 'Data']) {
+  for (const label of ['General', 'AI & Models', 'Prompts', 'Shortcuts', 'Taxonomy', 'Data']) {
     await modal.getByRole('tab', { name: label }).click();
     if (label === 'Prompts') {
       await expect(page.getByTestId('prompts-warning-banner')).toBeVisible();

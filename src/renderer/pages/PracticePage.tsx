@@ -75,7 +75,7 @@ function PracticeTabActions({ ws }: Readonly<{ ws: PracticeWorkspaceState }>): R
         type="button"
         className={NEW_CARD_BTN_CLS}
         aria-label="New Card"
-        title="New Card (Ctrl+N)"
+        title={'New Card (' + ws.newHint + ')'}
         onClick={() => {
           ws.setNewCardOpen(true);
         }}
@@ -83,21 +83,21 @@ function PracticeTabActions({ ws }: Readonly<{ ws: PracticeWorkspaceState }>): R
         <Plus className="w-3.5 h-3.5" aria-hidden="true" />
         <span>New Card</span>
         <span className="text-[11px] opacity-60 font-mono" aria-hidden="true">
-          Ctrl+N
+          {ws.newHint}
         </span>
       </button>
       <button
         type="button"
         className={CLEAR_BTN_CLS}
         aria-label="Clear"
-        title="Clear (Ctrl+Q)"
+        title={'Clear (' + ws.clearHint + ')'}
         disabled={ws.loadingTab !== null}
         onClick={ws.clearAll}
       >
         <Eraser className="w-3.5 h-3.5" aria-hidden="true" />
         <span>Clear</span>
         <span className="text-[11px] opacity-60 font-mono" aria-hidden="true">
-          Ctrl+Q
+          {ws.clearHint}
         </span>
       </button>
     </div>

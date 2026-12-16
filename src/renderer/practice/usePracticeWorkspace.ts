@@ -164,6 +164,8 @@ export function usePracticeWorkspace(props: PageSlotProps) {
 
   return {
     ...data,
+    newHint: props.settings?.customShortcuts['card.new'] ?? 'Ctrl+N',
+    clearHint: props.settings?.customShortcuts['practice.clear'] ?? 'Ctrl+Q',
     showInspector: props.settings?.developerMode === true && props.settings.showPipelineInspector,
     activeTab,
     setActiveTab,

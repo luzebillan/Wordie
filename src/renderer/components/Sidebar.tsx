@@ -103,7 +103,7 @@ function SearchForm({ shell, onOpen, onClose, onSubmit }: SearchFormProps): Reac
         ref={shell.searchInputRef}
         type="search"
         aria-label="Quick search"
-        placeholder="Search cards (Ctrl+K)"
+        placeholder={`Search cards (${shell.settings?.customShortcuts['nav.search'] ?? 'Ctrl+K'})`}
         value={shell.searchQuery}
         onFocus={onOpen}
         onChange={(e) => {

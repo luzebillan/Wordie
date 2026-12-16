@@ -90,6 +90,19 @@ describe('settings-service defaults (SET-1..5)', () => {
 });
 
 describe('settings-service save, config, and validators (SET-2..4)', () => {
+  it('maps legacy Colorful to Violet and keeps Escape fixed', async () => {
+    const db = openMem();
+    okVal(
+      await SS.saveSettings(db, {
+        themeColor: 'colorful',
+        customShortcuts: { 'modal.close': 'Ctrl+T' },
+      }),
+    );
+    expect(okVal(await SS.loadAppSettings(db))).toMatchObject({
+      themeColor: 'violet',
+      customShortcuts: { 'modal.close': 'Escape' },
+    });
+  });
   it('merges partial updates and rejects out-of-range or removed v2 SRS keys', async () => {
     const db = openMem();
     const patch = {

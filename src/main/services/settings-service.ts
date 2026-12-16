@@ -73,7 +73,7 @@ const patchSchema = z
   .object({
     skipSplashScreen: z.boolean().optional(),
     theme: z.enum(['system', 'light', 'dark']).optional(),
-    themeColor: scVal,
+    themeColor: scVal.transform((value) => (value === 'colorful' ? 'violet' : value)),
     autoDownloadUpdates: z.boolean().optional(),
     sketchEngineUrl: optStr,
     sketchEngineKey: optStr,
@@ -121,12 +121,10 @@ function applyPatch(base: AppSettings, patch: Patch): AppSettings {
     if (v !== undefined && k !== 'customPrompts' && k !== 'customShortcuts') out[k] = v;
   }
   out['customPrompts'] = mergeMap(base.customPrompts, PROMPT_SET, true, patch.customPrompts);
-  out['customShortcuts'] = mergeMap(
-    base.customShortcuts,
-    SHORTCUT_SET,
-    false,
-    patch.customShortcuts,
-  );
+  out['customShortcuts'] = {
+    ...mergeMap(base.customShortcuts, SHORTCUT_SET, false, patch.customShortcuts),
+    'modal.close': 'Escape',
+  };
   return out as unknown as AppSettings;
 }
 export async function loadAppSettings(db: DbHandle): Promise<Result<AppSettings>> {

@@ -8,7 +8,6 @@ import {
   type ChangeEvent,
   type ReactElement,
   type ReactNode,
-  type SyntheticEvent,
 } from 'react';
 import type { AppSettings } from '../../shared/contracts/settings';
 import { AiModelCombobox } from './AiModelCombobox';
@@ -20,7 +19,6 @@ import {
   SETTINGS_INPUT_CLS,
   SETTINGS_LABEL_CLS,
   SETTINGS_MONO_INPUT_CLS,
-  SETTINGS_PRIMARY_BTN_CLS,
   SETTINGS_SECTION_HEADER_CLS,
 } from './settingsStyles';
 
@@ -28,7 +26,7 @@ type ApiDraft = Pick<
   AppSettings,
   'sketchEngineUrl' | 'sketchEngineKey' | 'aiUrl' | 'aiKey' | 'aiModel'
 >;
-type ApiBusy = 'save' | 'sketch' | 'ai' | null;
+type ApiBusy = 'sketch' | 'ai' | null;
 type Outcome = Readonly<{ ok: true; status: string } | { ok: false; error: string }>;
 type FieldDef = readonly [keyof ApiDraft, string, 'text' | 'password', string, boolean];
 
@@ -81,18 +79,26 @@ async function runApiCheck(
   });
   props.onReportResult(res);
   if (!res.ok) return { ok: false, error: `[${res.error.code}] ${res.error.message}` };
+  const error = await saveSettingsPatch(props, aiPatch(d), 'AI connection verified and saved.');
+  if (error !== null) return { ok: false, error };
   return {
     ok: true,
     status: `Connected to ${res.value.model} (${String(res.value.latencyMs)} ms)`,
   };
 }
 
+const aiPatch = (d: ApiDraft) => ({
+  aiUrl: d.aiUrl.trim(),
+  aiKey: d.aiKey.trim(),
+  aiModel: d.aiModel.trim(),
+});
 type ApiGroupProps = Readonly<{
   legend: string;
   dotCls: string;
   fields: readonly FieldDef[];
   extraField?: ReactNode;
   draft: ApiDraft;
+  onBlur: () => void;
   bind: (k: keyof ApiDraft) => (e: ChangeEvent<HTMLInputElement>) => void;
   btnLabel: string;
   disabled: boolean;
@@ -124,6 +130,8 @@ function ApiGroup(p: ApiGroupProps): ReactElement {
               type={type}
               value={p.draft[k]}
               placeholder={placeholder}
+              disabled={p.disabled}
+              onBlur={p.onBlur}
               onChange={p.bind(k)}
               className={isMono ? SETTINGS_MONO_INPUT_CLS : SETTINGS_INPUT_CLS}
             />
@@ -182,9 +190,15 @@ function useAiModelCatalog(props: SettingsTabBaseProps, aiUrl: string, aiKey: st
     [props.client],
   );
 
+  const initial = useRef(props.settings);
   useEffect(() => {
-    fetchModels(props.settings.aiUrl, props.settings.aiKey);
-  }, [fetchModels, props.settings.aiUrl, props.settings.aiKey]);
+    seqRef.current++;
+    setModels([]);
+    setLoading(false);
+    setErrorText(null);
+    if (initial.current.aiKey === aiKey && initial.current.aiUrl === aiUrl)
+      fetchModels(aiUrl, aiKey);
+  }, [aiUrl, aiKey, fetchModels]);
 
   const onRefresh = () => {
     fetchModels(aiUrl, aiKey);
@@ -202,15 +216,32 @@ function useApiActions(props: SettingsTabBaseProps) {
   });
   const [errorText, setErrorText] = useState<string | null>(null);
   const catalog = useAiModelCatalog(props, draft.aiUrl, draft.aiKey);
-  useEffect(() => {
-    setDraft(toDraft(props.settings));
-  }, [props.settings]);
-
-  const bind = (k: keyof ApiDraft) => (e: ChangeEvent<HTMLInputElement>) => {
-    setDraft((p) => ({ ...p, [k]: e.target.value }));
+  const change = (key: keyof ApiDraft, value: string) => {
+    setErrorText(null);
+    setStatus((p) => ({ ...p, [key.startsWith('ai') ? 'ai' : 'sketch']: null }));
+    setDraft((p) => ({ ...p, [key]: value }));
   };
-  const setAiModel = (aiModel: string) => {
-    setDraft((p) => ({ ...p, aiModel }));
+  const bind = (key: keyof ApiDraft) => (e: ChangeEvent<HTMLInputElement>) => {
+    change(key, e.target.value);
+  };
+  const save = (kind: 'ai' | 'sketch', current = draft) => {
+    const patch =
+      kind === 'ai'
+        ? aiPatch(current)
+        : {
+            sketchEngineUrl: current.sketchEngineUrl.trim(),
+            sketchEngineKey: current.sketchEngineKey.trim(),
+          };
+    if (Object.entries(patch).every(([k, v]) => props.settings[k as keyof ApiDraft] === v)) return;
+    void saveSettingsPatch(
+      props,
+      kind === 'ai' ? patch : { ...patch, sketchEngineValidUntil: '' },
+      'Connection settings saved.',
+    ).then(setErrorText);
+  };
+  const setAiModel = (aiModel: string, selected = false) => {
+    change('aiModel', aiModel);
+    if (selected) save('ai', { ...draft, aiModel });
   };
   const check = (kind: 'sketch' | 'ai') => () => {
     if (busy !== null) return;
@@ -223,23 +254,6 @@ function useApiActions(props: SettingsTabBaseProps) {
       else setErrorText(out.error);
     });
   };
-  const onSave = (event: SyntheticEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (busy !== null) return;
-    setBusy('save');
-    setErrorText(null);
-    const patch: Partial<AppSettings> = {
-      sketchEngineUrl: draft.sketchEngineUrl.trim(),
-      sketchEngineKey: draft.sketchEngineKey.trim(),
-      aiUrl: draft.aiUrl.trim(),
-      aiKey: draft.aiKey.trim(),
-      aiModel: draft.aiModel.trim(),
-    };
-    void saveSettingsPatch(props, patch, 'API settings saved.').then((err) => {
-      setBusy(null);
-      setErrorText(err);
-    });
-  };
   return {
     draft,
     busy,
@@ -248,7 +262,12 @@ function useApiActions(props: SettingsTabBaseProps) {
     catalog,
     bind,
     setAiModel,
-    onSave,
+    onAiBlur: () => {
+      save('ai');
+    },
+    onSketchBlur: () => {
+      save('sketch');
+    },
     onSketch: check('sketch'),
     onAi: check('ai'),
   };
@@ -257,10 +276,17 @@ function useApiActions(props: SettingsTabBaseProps) {
 export function ApiSettingsTab(props: SettingsTabBaseProps): ReactElement {
   const modelFieldId = useId();
   const api = useApiActions(props);
-  const saved = props.settings.sketchEngineValidUntil;
+  const saved =
+    api.draft.sketchEngineKey === props.settings.sketchEngineKey &&
+    api.draft.sketchEngineUrl === props.settings.sketchEngineUrl
+      ? props.settings.sketchEngineValidUntil
+      : '';
   const sketchNote = api.status.sketch ?? (saved.length > 0 ? `Valid until: ${saved}` : null);
   return (
-    <form className="space-y-5" onSubmit={api.onSave}>
+    <div className="space-y-5">
+      <p className="text-xs text-gray-500">
+        Changes save when you leave a field. Validate each connection separately.
+      </p>
       {api.errorText !== null ? (
         <div className={SETTINGS_ALERT_CLS} role="alert">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
@@ -271,6 +297,7 @@ export function ApiSettingsTab(props: SettingsTabBaseProps): ReactElement {
         legend="Sketch Engine"
         dotCls="bg-purple-500"
         fields={SKETCH_FIELDS}
+        onBlur={api.onSketchBlur}
         draft={api.draft}
         bind={api.bind}
         btnLabel={api.busy === 'sketch' ? 'Validating...' : 'Validate Sketch Engine'}
@@ -283,6 +310,7 @@ export function ApiSettingsTab(props: SettingsTabBaseProps): ReactElement {
         legend="OpenAI-Compatible AI API"
         dotCls="bg-blue-500"
         fields={AI_FIELDS}
+        onBlur={api.onAiBlur}
         extraField={
           <AiModelCombobox
             id={modelFieldId}
@@ -293,6 +321,7 @@ export function ApiSettingsTab(props: SettingsTabBaseProps): ReactElement {
             errorText={api.catalog.errorText}
             canFetch={api.catalog.canFetch}
             onChange={api.setAiModel}
+            onBlur={api.onAiBlur}
             onRefresh={api.catalog.onRefresh}
           />
         }
@@ -304,12 +333,6 @@ export function ApiSettingsTab(props: SettingsTabBaseProps): ReactElement {
         status={api.status.ai}
         testId="ai-api-status"
       />
-      <div className="flex justify-end pt-1">
-        <button type="submit" className={SETTINGS_PRIMARY_BTN_CLS} disabled={api.busy !== null}>
-          <Check className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>{api.busy === 'save' ? 'Saving...' : 'Save API Settings'}</span>
-        </button>
-      </div>
-    </form>
+    </div>
   );
 }

@@ -244,6 +244,13 @@ function useViewNav() {
   };
 }
 
+function commitFocusedSetting(): void {
+  // Keyboard dismissal can unmount the field before the browser fires blur.
+  const active = document.activeElement;
+  if (active instanceof HTMLInputElement && active.closest('[role=dialog][aria-label=Settings]'))
+    active.blur();
+}
+
 export function useAppShell(client: IpcClient) {
   const { openSearchInLibrary, ...nav } = useViewNav();
   const [searchQuery, setSearchQuery] = useState('');
@@ -258,9 +265,15 @@ export function useAppShell(client: IpcClient) {
     if (boot.settings === null || boot.showSplash) return;
     const shortcuts = boot.settings.customShortcuts;
     const onKeyDown = (event: KeyboardEvent): void => {
+      if (
+        event.defaultPrevented ||
+        (event.key === 'Escape' && document.querySelector('[role=alertdialog]') !== null)
+      )
+        return;
       const hit = matchGlobalShortcut(shortcuts, event);
       if (hit === null) return;
       event.preventDefault();
+      if (hit === 'modal.close' || hit === 'nav.settings') commitFocusedSetting();
       const view = SHORTCUT_VIEWS[hit];
       if (view !== undefined) nav.setActiveView(view);
       else if (hit === 'nav.search') searchInputRef.current?.focus();

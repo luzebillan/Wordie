@@ -18,7 +18,8 @@ export type AiModelComboboxProps = Readonly<{
   disabled: boolean;
   errorText: string | null;
   canFetch: boolean;
-  onChange: (model: string) => void;
+  onBlur: () => void;
+  onChange: (model: string, selected?: boolean) => void;
   onRefresh: () => void;
 }>;
 
@@ -86,6 +87,9 @@ function ModelOptionRow(
       role="option"
       aria-label={p.model}
       aria-selected={p.selected}
+      onMouseDown={(event) => {
+        event.preventDefault();
+      }}
       onMouseEnter={p.onHover}
       onClick={() => {
         p.onSelect(p.model);
@@ -192,7 +196,7 @@ function ModelStatusNote(p: Readonly<{ errorText: string | null }>): ReactElemen
 function useComboboxController(
   value: string,
   models: readonly string[],
-  onChange: (model: string) => void,
+  onChange: (model: string, selected?: boolean) => void,
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -213,7 +217,7 @@ function useComboboxController(
   }, [open]);
 
   const selectModel = (model: string): void => {
-    onChange(model);
+    onChange(model, true);
     setOpen(false);
     setFiltering(false);
     setActiveIdx(-1);
@@ -294,6 +298,7 @@ export function AiModelCombobox(p: AiModelComboboxProps): ReactElement {
             placeholder="gemini-3.8-flash"
             disabled={p.disabled}
             onFocus={c.onFocus}
+            onBlur={p.onBlur}
             onChange={c.onInputChange}
             onKeyDown={c.onKeyDown}
             className={`${SETTINGS_MONO_INPUT_CLS} pr-9`}

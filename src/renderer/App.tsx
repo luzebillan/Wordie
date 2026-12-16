@@ -30,6 +30,7 @@ function useDocumentThemeSync(theme: 'system' | 'light' | 'dark', themeColor: st
     const apply = (): void => {
       const isDark = theme === 'dark' || (theme === 'system' && mediaQuery.matches);
       document.documentElement.classList.toggle('dark', isDark);
+      document.documentElement.dataset['accent'] = themeColor;
       document.documentElement.classList.toggle('monochrome', themeColor === 'monochrome');
     };
     apply();

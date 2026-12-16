@@ -155,7 +155,7 @@ it('SET-1 & SET-3: saves preferences immediately and shows retrieval settings in
   const h = await openSettings();
   expect(screen.getAllByRole('tab').map((el) => el.textContent)).toEqual([
     'General',
-    'API',
+    'AI & Models',
     'Prompts',
     'Shortcuts',
     'Taxonomy',
@@ -174,6 +174,7 @@ it('SET-1 & SET-3: saves preferences immediately and shows retrieval settings in
     expect(screen.getByTestId('app-shell').getAttribute('data-theme')).toBe('dark');
   });
   expect(screen.getByTestId('app-shell').getAttribute('data-theme-color')).toBe('emerald');
+  expect(document.documentElement.dataset['accent']).toBe('emerald');
   tab('About');
   fireEvent.click(screen.getByLabelText('Automatically download updates'));
   fireEvent.click(screen.getByLabelText('Developer Mode'));
@@ -225,7 +226,7 @@ it('SET-1 & SET-3: saves preferences immediately and shows retrieval settings in
 
 it('SET-2: validates Sketch Engine (saving validUntil), validates AI API, and reports errors', async () => {
   const h = await openSettings();
-  tab('API');
+  tab('AI & Models');
   setVal('Sketch Engine API Key', 'sk-123');
   btn('Validate Sketch Engine');
   await waitText('sketch-valid-until', '2027-03-15');
@@ -239,6 +240,10 @@ it('SET-2: validates Sketch Engine (saving validUntil), validates AI API, and re
     sketchEngineKey: 'sk-123',
     sketchEngineValidUntil: '2027-03-15',
   });
+  setVal('Sketch Engine API Key', 'changed');
+  expect(screen.queryByTestId('sketch-valid-until')).toBeNull();
+  fireEvent.blur(screen.getByLabelText('Sketch Engine API Key'));
+  expect(h.state.settings.sketchEngineValidUntil).toBe('');
   setVal('AI API Key', 'ai-key');
   setVal('AI Model', 'gemini-3.8-flash');
   btn('Validate AI API');
@@ -248,15 +253,15 @@ it('SET-2: validates Sketch Engine (saving validUntil), validates AI API, and re
   await waitFor(() => {
     expect(screen.getAllByRole('alert').some((a) => a.textContent.includes('API down'))).toBe(true);
   });
-  btn('Save API Settings');
+  expect(h.state.settings.aiKey).toBe('ai-key');
   await waitFor(() => {
-    expect(payloads(h, 'save-settings')).toHaveLength(2);
+    expect(payloads(h, 'save-settings')).toHaveLength(3);
   });
 });
 
 it('SET-2b: fetches AI models into searchable combobox, selects a model, and degrades cleanly on fetch error', async () => {
   const h = await openSettings();
-  tab('API');
+  tab('AI & Models');
   const fetchBtn = screen.getByRole('button', { name: 'Fetch AI models' });
   expect((fetchBtn as HTMLButtonElement).disabled).toBe(true);
 
@@ -285,7 +290,7 @@ it('SET-2b: fetches AI models into searchable combobox, selects a model, and deg
   await waitText('ai-models-error', 'LLM HTTP 404');
 
   fireEvent.change(modelInput, { target: { value: 'custom-local-model' } });
-  btn('Save API Settings');
+  fireEvent.blur(modelInput);
   await waitFor(() => {
     expect(payloads(h, 'save-settings')).toContainEqual(
       expect.objectContaining({ aiModel: 'custom-local-model' }),
@@ -295,6 +300,20 @@ it('SET-2b: fetches AI models into searchable combobox, selects a model, and deg
 
 it('SET-4: shows zod warning banner, lists all 9 prompts, saves override, and resets to default', async () => {
   const h = await openSettings();
+  tab('Prompts');
+  expect(screen.getByLabelText<HTMLTextAreaElement>('Prompt template').readOnly).toBe(true);
+  expect(screen.queryByText('Save Prompt')).toBeNull();
+  expect(screen.queryByText('Reset All Prompts')).toBeNull();
+  btn('Reset to Default');
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(screen.getByTestId('settings-modal')).toBeTruthy();
+  btn('Reset to Default');
+  btn('Cancel');
+  expect(payloads(h, 'save-settings')).toHaveLength(0);
+  tab('About');
+  fireEvent.click(screen.getByLabelText('Developer Mode'));
+  await screen.findByRole('tab', { name: 'Developer' });
   tab('Prompts');
   const banner = screen.getByTestId('prompts-warning-banner').textContent;
   expect(banner).toContain('zod');
@@ -314,16 +333,25 @@ it('SET-4: shows zod warning banner, lists all 9 prompts, saves override, and re
     customPrompts: { 'rewrite-pass-b': 'Custom pass B prompt' },
   });
   btn('Reset to Default');
+  btn('Restore');
   await waitFor(() => {
     expect(editor.value).toBe(DEFAULT_PROMPTS['rewrite-pass-b']);
   });
   expect(payloads(h, 'save-settings')).toContainEqual({ customPrompts: { 'rewrite-pass-b': '' } });
+  fireEvent.change(editor, { target: { value: 'Another override' } });
+  btn('Save Prompt');
+  await waitText('prompt-override-status', 'Custom override');
+  btn('Reset All Prompts');
+  btn('Restore');
+  await waitText('prompt-override-status', 'Built-in default');
+  expect(h.state.settings.customPrompts).toEqual({});
 });
 
 it('SET-5: blocks Escape/Ctrl+1 from useAppShell while recording, saves chords, and resets', async () => {
   const h = await openSettings('Library');
   expect(screen.getByRole('main').getAttribute('data-view')).toBe('library');
   tab('Shortcuts');
+  expect(screen.queryByLabelText('Record Close Modal')).toBeNull();
   btn('Record Open Practice');
   fireEvent.keyDown(window, { key: 'Escape' });
   expect(screen.getByTestId('settings-modal')).toBeTruthy();
@@ -350,4 +378,30 @@ it('APP-4: checks for updates manually from About and displays current version',
     expect(payloads(h, 'updater-control')).toContainEqual({ action: 'check' });
   });
   expect(await screen.findByText('Wordie v3.0.0 is up to date.')).toBeTruthy();
+});
+
+it('preserves pending AI key after Sketch verification', async () => {
+  await openSettings();
+  tab('AI & Models');
+  setVal('AI API Key', 'pending-ai');
+  setVal('Sketch Engine API Key', 'test-sketch');
+  btn('Validate Sketch Engine');
+  await waitText('sketch-valid-until', '2027-03-15');
+  expect(screen.getByLabelText<HTMLInputElement>('AI API Key').value).toBe('pending-ai');
+});
+
+it('flushes the focused AI field on Escape and keeps the saved key on reopen', async () => {
+  const h = await openSettings();
+  tab('AI & Models');
+  const key = screen.getByLabelText<HTMLInputElement>('AI API Key');
+  key.focus();
+  setVal('AI API Key', 'test-only');
+  fireEvent.keyDown(key, { key: 'Escape' });
+  await waitFor(() => {
+    expect(h.state.settings.aiKey).toBe('test-only');
+  });
+  expect(screen.queryByTestId('settings-modal')).toBeNull();
+  btn('Settings');
+  tab('AI & Models');
+  expect(screen.getByLabelText<HTMLInputElement>('AI API Key').value).toBe('test-only');
 });

@@ -101,12 +101,18 @@ function ShortcutRow(
         </kbd>
         <button
           type="button"
-          aria-label={p.isRec ? `Cancel recording ${p.label}` : `Record ${p.label}`}
-          disabled={!p.isRec && p.busy}
+          aria-label={
+            p.id === 'modal.close'
+              ? 'Fixed Escape'
+              : p.isRec
+                ? `Cancel recording ${p.label}`
+                : `Record ${p.label}`
+          }
+          disabled={p.id === 'modal.close' || (!p.isRec && p.busy)}
           onClick={p.onToggle}
           className={SETTINGS_ROW_BTN_CLS}
         >
-          {p.isRec ? 'Cancel' : 'Record'}
+          {p.id === 'modal.close' ? 'Fixed' : p.isRec ? 'Cancel' : 'Record'}
         </button>
       </div>
     </li>

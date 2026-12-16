@@ -72,7 +72,7 @@ export function RevisionInlineEdit(p: EditProps): ReactElement {
           aria-hidden="true"
         />
         <h2 className="text-base font-bold tracking-normal leading-snug text-gray-900 dark:text-white m-0">
-          {`Edit ${CARD_KIND_LABELS[p.card.kind]} (Ctrl+S / Esc)`}
+          {`Edit ${CARD_KIND_LABELS[p.card.kind]} (${p.props.settings?.customShortcuts['revision.save'] ?? 'Ctrl+S'} / ${p.props.settings?.customShortcuts['revision.cancel'] ?? 'Escape'})`}
         </h2>
       </div>
       {c.error !== null ? (

@@ -104,9 +104,10 @@ export type AppSettings = {
   // General & Updater (SET-1, APP-2, APP-4)
   readonly skipSplashScreen: boolean;             // default: false
   readonly theme: 'system' | 'light' | 'dark';    // default: 'system'
-  readonly themeColor: string;                    // default: 'monochrome'
+  readonly themeColor: string;                    // default 'monochrome', legacy 'colorful' maps to 'violet'
   readonly autoDownloadUpdates: boolean;          // default: false
-  // External APIs (SET-2)
+  // modal.close is normalized to Escape. Developer Mode gates prompt editing in the UI.
+  // External APIs (SET-2). AI and Sketch send independent patches. Sketch credential edits clear the saved validity date.
   readonly sketchEngineUrl: string;               // default: 'https://api.sketchengine.eu/bonito/run.cgi'
   readonly sketchEngineKey: string;               // default: '' (omitted from backup exports)
   readonly sketchEngineValidUntil: string;        // default: ''

@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- AI & Models saves connections separately so Sketch verification preserves pending AI keys. Accent colors now apply in light and dark themes. Escape stays fixed and shortcut hints reflect custom bindings.
+- Copy prompts or confirm a single reset in normal mode. Enable Developer Mode to edit templates or restore all defaults.
+
 - Rewrite displays one complete draft. Compare changes inline, copy the clean text and open cards from highlighted expressions. Use the preview’s +1 buttons to record encounters, uses and manual reviews.
 - Replaced the inactive Rewrite divider. Similar-card search has a separate percentage control. General preferences now save immediately, and update controls moved to About.
 

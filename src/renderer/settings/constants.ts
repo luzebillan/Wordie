@@ -14,7 +14,7 @@ export type SettingsTabBaseProps = Pick<
 
 export const SETTINGS_TABS: readonly (readonly [SettingsTabId, string])[] = [
   ['general', 'General'],
-  ['api', 'API'],
+  ['api', 'AI & Models'],
   ['prompts', 'Prompts'],
   ['shortcuts', 'Shortcuts'],
   ['taxonomy', 'Taxonomy'],
@@ -29,7 +29,7 @@ export const THEME_OPTIONS: readonly (readonly [AppSettings['theme'], string])[]
 ];
 export const THEME_COLOR_OPTIONS: readonly (readonly [string, string])[] = [
   ['monochrome', 'Monochrome'],
-  ['colorful', 'Colorful'],
+  ['violet', 'Violet'],
   ['indigo', 'Indigo'],
   ['emerald', 'Emerald'],
 ];

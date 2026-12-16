@@ -8,6 +8,8 @@ import {
   type SyntheticEvent,
 } from 'react';
 import type { PromptId } from '../../shared/contracts/settings';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { copyTextToClipboard } from '../boundary/ipc-client/clipboard';
 import { CustomSelect } from '../components/CustomSelect';
 import {
   parsePromptId,
@@ -48,17 +50,26 @@ function usePromptEditor(props: PromptsTabProps) {
     setErrorText(null);
   }, [selectedId, customOverride, defaultTemplate, hasOverride]);
 
-  const apply = (kind: 'save' | 'reset', value: string, msg: string) => {
+  const apply = (kind: 'save' | 'reset', value: string, msg: string, all = false) => {
     if (busy !== null) return;
     setBusy(kind);
     setErrorText(null);
-    void saveSettingsPatch(props, { customPrompts: { [selectedId]: value } }, msg).then((err) => {
+    void saveSettingsPatch(
+      props,
+      {
+        customPrompts: all
+          ? Object.fromEntries(PROMPT_ITEMS.map(([id]) => [id, '']))
+          : { [selectedId]: value },
+      },
+      msg,
+    ).then((err) => {
       setBusy(null);
       setErrorText(err);
       if (err === null && kind === 'reset') setDraftText(defaultTemplate);
     });
   };
   const onSelect = (raw: string) => {
+    if (busy !== null) return;
     const next = parsePromptId(raw);
     if (next !== null) setSelectedId(next);
   };
@@ -67,16 +78,22 @@ function usePromptEditor(props: PromptsTabProps) {
   };
   const onSave = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!settings.developerMode) return;
     if (draftText.trim().length === 0) {
       setErrorText('Prompt template cannot be empty. Use Reset to Default instead.');
       return;
     }
     apply('save', draftText, `Saved prompt override for ${selectedId}.`);
   };
-  const onReset = () => {
+  const onReset = (all: boolean) => {
+    if (all) {
+      if (settings.developerMode) apply('reset', '', 'Restored all built-in prompts.', true);
+      return;
+    }
     apply('reset', '', `Reset ${selectedId} prompt to default.`);
   };
   return {
+    editable: settings.developerMode,
     selectedId,
     draftText,
     busy,
@@ -113,33 +130,86 @@ function PromptsCautionBanner(): ReactElement {
   );
 }
 
-function PromptCardActions(
-  p: Readonly<{ busy: 'save' | 'reset' | null; disabled: boolean; onReset: () => void }>,
-): ReactElement {
+function PromptCardActions({
+  ed,
+  disabled,
+}: {
+  ed: ReturnType<typeof usePromptEditor>;
+  disabled: boolean;
+}): ReactElement {
+  const [reset, setReset] = useState<'single' | 'all' | null>(null);
+  const [copy, setCopy] = useState('Copy');
+  useEffect(() => {
+    setCopy('Copy');
+  }, [ed.draftText]);
   return (
-    <div className="flex items-center justify-end gap-2.5 pt-1">
+    <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
       <button
-        type="button"
-        disabled={p.disabled}
-        onClick={p.onReset}
         className={SETTINGS_SECONDARY_BTN_CLS}
+        type="button"
+        disabled={disabled}
+        onClick={() => {
+          void copyTextToClipboard(ed.draftText).then((ok) => {
+            setCopy(ok ? 'Copied' : 'Copy failed');
+          });
+        }}
       >
-        <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-        <span>{p.busy === 'reset' ? 'Resetting...' : 'Reset to Default'}</span>
+        {copy}
       </button>
-      <button type="submit" className={SETTINGS_PRIMARY_BTN_CLS} disabled={p.disabled}>
-        <Check className="w-3.5 h-3.5" aria-hidden="true" />
-        <span>{p.busy === 'save' ? 'Saving...' : 'Save Prompt'}</span>
+      <button
+        className={SETTINGS_SECONDARY_BTN_CLS}
+        type="button"
+        disabled={disabled}
+        onClick={() => {
+          setReset('single');
+        }}
+      >
+        <RotateCcw className="size-4" />
+        Reset to Default
       </button>
+      {ed.editable ? (
+        <>
+          <button
+            className={SETTINGS_SECONDARY_BTN_CLS}
+            type="button"
+            disabled={disabled}
+            onClick={() => {
+              setReset('all');
+            }}
+          >
+            Reset All Prompts
+          </button>
+          <button type="submit" className={SETTINGS_PRIMARY_BTN_CLS} disabled={disabled}>
+            <Check className="size-4" />
+            Save Prompt
+          </button>
+        </>
+      ) : null}
+      {reset !== null ? (
+        <ConfirmDialog
+          title={reset === 'all' ? 'Reset all prompts?' : 'Restore built-in prompt?'}
+          description={
+            reset === 'all'
+              ? 'This removes every custom prompt and discards unsaved changes.'
+              : 'This replaces the selected template and discards any unsaved changes.'
+          }
+          confirmLabel="Restore"
+          onCancel={() => {
+            setReset(null);
+          }}
+          onConfirm={() => {
+            ed.onReset(reset === 'all');
+            setReset(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
-
 function PromptEditorCard(
   p: Readonly<{
     ed: ReturnType<typeof usePromptEditor>;
     disabled: boolean;
-    loadingDefaults: boolean;
   }>,
 ): ReactElement {
   const selectId = useId();
@@ -180,11 +250,12 @@ function PromptEditorCard(
           rows={10}
           className="w-full px-3.5 py-2.5 bg-white dark:bg-[#1f2028] border border-gray-200 dark:border-gray-700 rounded-lg text-xs font-mono leading-relaxed text-gray-800 dark:text-gray-200 outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all resize-y disabled:opacity-50"
           value={ed.draftText}
-          disabled={p.loadingDefaults}
+          readOnly={!ed.editable}
+          disabled={p.disabled}
           onChange={ed.onDraftChange}
         />
       </div>
-      <PromptCardActions busy={ed.busy} disabled={p.disabled} onReset={ed.onReset} />
+      <PromptCardActions key={ed.selectedId} ed={ed} disabled={p.disabled} />
     </section>
   );
 }
@@ -197,13 +268,16 @@ export function PromptsSettingsTab(props: PromptsTabProps): ReactElement {
   return (
     <form className="space-y-5" onSubmit={ed.onSave}>
       <PromptsCautionBanner />
+      {!ed.editable ? (
+        <p className="text-sm text-gray-500">Enable Developer Mode in About to edit templates.</p>
+      ) : null}
       {ed.errorText !== null ? (
         <div className={SETTINGS_ALERT_CLS} role="alert">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           <span>{ed.errorText}</span>
         </div>
       ) : null}
-      <PromptEditorCard ed={ed} disabled={disabled} loadingDefaults={loadingDefaults} />
+      <PromptEditorCard ed={ed} disabled={disabled} />
     </form>
   );
 }
