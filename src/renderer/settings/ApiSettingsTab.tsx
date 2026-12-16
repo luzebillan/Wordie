@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { AppSettings } from '../../shared/contracts/settings';
-import { SelectRow, ToggleRow } from './GeneralSettingsFields';
+import { ToggleRow } from './GeneralSettingsFields';
 import { AiModelCombobox } from './AiModelCombobox';
 import { saveSettingsPatch, type SettingsTabBaseProps } from './constants';
 import {
@@ -269,13 +269,6 @@ function useApiActions(props: SettingsTabBaseProps) {
     onSketchBlur: () => {
       save('sketch');
     },
-    setExcerptCount: (value: string) => {
-      void saveSettingsPatch(
-        props,
-        { sketchExcerptCount: Number(value) },
-        'Corpus excerpt limit saved.',
-      ).then(setErrorText);
-    },
     toggleSketch: (e: ChangeEvent<HTMLInputElement>) => {
       void saveSettingsPatch(
         props,
@@ -286,34 +279,6 @@ function useApiActions(props: SettingsTabBaseProps) {
     onSketch: check('sketch'),
     onAi: check('ai'),
   };
-}
-
-function SketchPreferences({
-  settings,
-  api,
-}: Readonly<{ settings: AppSettings; api: ReturnType<typeof useApiActions> }>): ReactElement {
-  return (
-    <>
-      <ToggleRow
-        label="Use Sketch Engine in Revision"
-        description="Send the expression to Sketch Engine and matching excerpts to your AI model for cloze exercises."
-        checked={settings.sketchEnabled}
-        onChange={api.toggleSketch}
-      />
-      <SelectRow
-        bordered
-        label="Corpus excerpts per exercise"
-        description="Maximum number sent to your AI model for each new cloze exercise."
-        value={String(settings.sketchExcerptCount)}
-        options={[
-          ['1', '1 excerpt'],
-          ['2', '2 excerpts'],
-          ['3', '3 excerpts'],
-        ]}
-        onChange={api.setExcerptCount}
-      />
-    </>
-  );
 }
 
 export function ApiSettingsTab(props: SettingsTabBaseProps): ReactElement {
@@ -340,7 +305,14 @@ export function ApiSettingsTab(props: SettingsTabBaseProps): ReactElement {
         legend="Sketch Engine"
         dotCls="bg-purple-500"
         fields={SKETCH_FIELDS}
-        extraField={<SketchPreferences settings={props.settings} api={api} />}
+        extraField={
+          <ToggleRow
+            label="Use Sketch Engine in Revision"
+            description="Send the expression to Sketch Engine and matching excerpts to your AI model for cloze exercises."
+            checked={props.settings.sketchEnabled}
+            onChange={api.toggleSketch}
+          />
+        }
         onBlur={api.onSketchBlur}
         draft={api.draft}
         bind={api.bind}

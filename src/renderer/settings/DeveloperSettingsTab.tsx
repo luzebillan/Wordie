@@ -1,12 +1,18 @@
 import { useId, useState, type ReactElement } from 'react';
 import { saveSettingsPatch, type SettingsTabBaseProps } from './constants';
-import { ToggleRow } from './GeneralSettingsFields';
+import { SelectRow, ToggleRow } from './GeneralSettingsFields';
 import {
   SETTINGS_CARD_CLS,
   SETTINGS_INPUT_CLS,
   SETTINGS_LABEL_CLS,
   SETTINGS_SECTION_HEADER_CLS,
 } from './settingsStyles';
+
+const EXCERPT_OPTIONS = [
+  ['1', '1 excerpt'],
+  ['2', '2 excerpts'],
+  ['3', '3 excerpts'],
+] as const;
 
 type NumericPreference = Readonly<{
   label: string;
@@ -123,6 +129,22 @@ export function DeveloperSettingsTab(props: SettingsTabBaseProps): ReactElement 
               'Similar-card minimum saved.',
             )
           }
+        />
+      </section>
+      <section className={SETTINGS_CARD_CLS}>
+        <h3 className={SETTINGS_SECTION_HEADER_CLS}>Sketch Engine</h3>
+        <SelectRow
+          label="Corpus excerpts per exercise"
+          description="Maximum number sent to your AI model for each new cloze exercise."
+          value={String(s.sketchExcerptCount)}
+          options={EXCERPT_OPTIONS}
+          onChange={(value) => {
+            void saveSettingsPatch(
+              props,
+              { sketchExcerptCount: Number(value) },
+              'Corpus excerpt limit saved.',
+            );
+          }}
         />
       </section>
     </div>
