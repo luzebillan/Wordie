@@ -87,7 +87,7 @@ function Recommendations({
           }}
         >
           <span className="block font-semibold">{item.expression}</span>
-          <span className="text-xs text-gray-500 dark:text-gray-400">{item.nuance}</span>
+          <span className="text-sm text-gray-500 dark:text-gray-400">{item.nuance}</span>
         </button>
       ))}
     </div>

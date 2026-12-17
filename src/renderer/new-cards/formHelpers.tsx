@@ -31,10 +31,9 @@ type ShellProps = Readonly<{
   children: ReactNode;
 }>;
 
-export const FORM_LABEL_CLS =
-  'block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider';
+export const FORM_LABEL_CLS = 'block text-lg font-bold text-gray-900 dark:text-white';
 export const FORM_INPUT_CLS =
-  'w-full px-4 py-2.5 bg-gray-50 dark:bg-[#1f2028] border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-800 dark:text-gray-200 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:bg-white dark:focus:bg-[#1f2028] focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 outline-none transition-all shadow-2xs disabled:opacity-50';
+  'w-full p-4 bg-white dark:bg-[#1f2028] border border-gray-200 dark:border-gray-700 rounded-2xl text-base text-gray-800 dark:text-gray-200 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:bg-white dark:focus:bg-[#1f2028] focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 outline-none transition-all shadow-2xs disabled:opacity-50';
 export const FORM_TEXTAREA_CLS = `${FORM_INPUT_CLS} resize-none leading-relaxed`;
 export const FORM_SURFACE_CLS =
   'p-4 bg-gray-50/70 dark:bg-[#1a1b23]/60 rounded-2xl border border-gray-200/80 dark:border-gray-800 shadow-2xs';
@@ -47,11 +46,11 @@ export const FORM_REMOVE_BTN_CLS =
   'inline-flex items-center justify-center p-2 rounded-xl text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed shrink-0';
 
 const AI_BTN_CLS =
-  'inline-flex items-center gap-2 px-5 py-2.5 bg-purple-600 hover:bg-purple-700 dark:bg-purple-500 dark:hover:bg-purple-400 monochrome:bg-gray-800 monochrome:hover:bg-black dark:monochrome:bg-gray-100 dark:monochrome:hover:bg-white text-white dark:monochrome:text-gray-900 rounded-xl text-sm font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-md cursor-pointer shrink-0';
+  'inline-flex items-center gap-2 px-5 py-2.5 bg-purple-600 hover:bg-purple-700 dark:bg-purple-500 dark:hover:bg-purple-400 monochrome:bg-gray-800 monochrome:hover:bg-black dark:monochrome:bg-gray-100 dark:monochrome:hover:bg-white text-white dark:monochrome:text-gray-900 rounded-xl text-base font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-md cursor-pointer shrink-0';
 const SAVE_BTN_CLS =
-  'inline-flex items-center gap-2 px-6 py-2.5 bg-gray-800 hover:bg-gray-900 dark:bg-gray-700 dark:hover:bg-gray-600 text-white rounded-xl text-sm font-semibold transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
+  'inline-flex items-center gap-2 px-6 py-2.5 bg-gray-800 hover:bg-gray-900 dark:bg-gray-700 dark:hover:bg-gray-600 text-white rounded-xl text-base font-semibold transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
 const CLEAR_BTN_CLS =
-  'inline-flex items-center gap-2 px-4 py-2.5 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer';
+  'inline-flex items-center gap-2 px-4 py-2.5 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl text-base font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer';
 
 export const formatError = (e: DomainError): string => `[${e.code}] ${e.message}`;
 
@@ -64,14 +63,10 @@ export function FormField(p: Readonly<{ label: string; children: ReactNode }>): 
   );
 }
 
-const PILL_ACTIVE_CLS =
-  'bg-purple-600 text-white border-purple-600 shadow-xs monochrome:bg-gray-900 monochrome:border-gray-900 dark:monochrome:bg-gray-100 dark:monochrome:text-gray-900 dark:monochrome:border-gray-100';
-const PILL_IDLE_CLS =
-  'bg-white dark:bg-[#1f2028] text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-purple-300 dark:hover:border-purple-700 hover:text-purple-700 dark:hover:text-purple-300';
-
 export function PillRadioGroup<T extends string>(
   p: Readonly<{
     label: string;
+    vertical?: boolean;
     value: T;
     options: readonly T[];
     disabled?: boolean;
@@ -80,33 +75,34 @@ export function PillRadioGroup<T extends string>(
 ): ReactElement {
   const labelId = useId();
   return (
-    <div className="space-y-1.5">
-      <span id={labelId} className={FORM_LABEL_CLS}>
+    <div className={p.vertical === true ? 'rounded-2xl bg-gray-50 dark:bg-gray-800/50 p-4' : ''}>
+      <span id={labelId} className={p.vertical === true ? FORM_LABEL_CLS + ' mb-3' : 'sr-only'}>
         {p.label}
       </span>
       <div
         role="radiogroup"
         aria-labelledby={labelId}
-        className="flex flex-wrap items-center gap-2"
+        className={p.vertical === true ? 'flex flex-col gap-3' : 'flex flex-wrap gap-6'}
       >
-        {p.options.map((opt) => {
-          const checked = p.value === opt;
-          return (
-            <button
-              key={opt}
-              type="button"
-              role="radio"
-              aria-checked={checked}
+        {p.options.map((opt) => (
+          <label
+            key={opt}
+            className="flex items-center gap-3 cursor-pointer text-base font-medium text-gray-800 dark:text-gray-200"
+          >
+            <input
+              type="radio"
+              name={labelId}
+              checked={p.value === opt}
+              aria-checked={p.value === opt}
               disabled={p.disabled}
-              onClick={() => {
+              onChange={() => {
                 p.onChange(opt);
               }}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${checked ? PILL_ACTIVE_CLS : PILL_IDLE_CLS}`}
-            >
-              {opt}
-            </button>
-          );
-        })}
+              className="w-5 h-5 appearance-none rounded border border-gray-300 checked:border-purple-600 checked:bg-purple-600 checked:shadow-[inset_0_0_0_3px_white] cursor-pointer"
+            />
+            {opt}
+          </label>
+        ))}
       </div>
     </div>
   );
@@ -192,7 +188,7 @@ export function CardFormShell(p: ShellProps): ReactElement {
   };
   return (
     <form
-      className="flex flex-col gap-5 pb-6 animate-in fade-in duration-300"
+      className="flex flex-col gap-6 pb-8 animate-in fade-in duration-300"
       aria-label={p.label}
       onSubmit={onSubmit}
     >

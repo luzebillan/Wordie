@@ -174,6 +174,7 @@ export function ReadyVersionsForm(props: NewCardFormProps): ReactElement {
       onClear={f.reset}
     >
       <PillRadioGroup
+        vertical
         label="Syntactic category"
         value={f.draft.syntacticCategory}
         options={CATEGORIES}

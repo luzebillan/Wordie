@@ -196,8 +196,8 @@ export function NewCardsPage(props: PageSlotProps): ReactElement {
       <h1 className="sr-only">New Cards</h1>
       <ProgressHeader active={active} stats={props.stats} />
       <TabBar active={active} dirtyByKind={dirtyByKind} onSelect={selectTab} />
-      <div className="flex flex-col lg:flex-row gap-8 flex-1 min-h-0 items-start">
-        <div className="flex-1 min-w-0 w-full" role="tabpanel">
+      <div className="flex flex-col lg:flex-row gap-8 flex-1 min-h-0 items-start lg:overflow-hidden">
+        <div className="flex-1 min-w-0 w-full lg:h-full lg:overflow-y-auto p-1" role="tabpanel">
           {renderActiveForm(active, formProps)}
         </div>
         <FuzzyMatchList key={active} page={props} generation={generated[active] ?? 0} />

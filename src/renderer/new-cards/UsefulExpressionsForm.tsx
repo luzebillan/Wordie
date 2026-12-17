@@ -12,7 +12,7 @@ import {
 } from './formHelpers';
 import type { NewCardFormProps } from './formHelpers';
 
-const STYLES: readonly RegisterStyle[] = ['General', 'Formal', 'Informal'];
+const STYLES: readonly RegisterStyle[] = ['Informal', 'Formal', 'General'];
 
 function buildPayload(d: UsefulExpressionDraft): CreateCardInput {
   const nuance = d.nuance.trim();
@@ -86,7 +86,7 @@ function ExpressionBackFields({ f }: Readonly<{ f: ExpressionModel }>): ReactEle
       <textarea
         aria-label="Back Side"
         rows={4}
-        className={FORM_TEXTAREA_CLS}
+        className={FORM_TEXTAREA_CLS + ' h-48'}
         placeholder="AI explanation or your own definition"
         value={f.draft.definition}
         onChange={f.onText('definition')}
@@ -120,7 +120,7 @@ export function UsefulExpressionsForm(props: NewCardFormProps): ReactElement {
       <FormField label="Context (optional)">
         <textarea
           rows={3}
-          className={FORM_TEXTAREA_CLS}
+          className={FORM_TEXTAREA_CLS + ' h-32'}
           placeholder="Enter context or sentence"
           value={f.draft.context}
           onChange={f.onText('context')}
@@ -141,7 +141,7 @@ export function UsefulExpressionsForm(props: NewCardFormProps): ReactElement {
           onChange={f.onText('expression')}
         />
       </FormField>
-      <div>
+      <div className="-mb-4">
         <AiAssistButton
           busy={f.busy === 'ai'}
           disabled={f.draft.expression.trim().length === 0 || f.busy !== null}

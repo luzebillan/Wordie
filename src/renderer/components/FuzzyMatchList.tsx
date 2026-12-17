@@ -102,7 +102,7 @@ export function FuzzyMatchList({
   const [preview, setPreview] = useState<CardEntity | null>(null);
   return (
     <aside
-      className="w-full lg:w-80 shrink-0 bg-gray-100/60 dark:bg-[#16171d] text-gray-800 dark:text-gray-200 rounded-2xl p-4 flex flex-col gap-3 border border-gray-200 dark:border-gray-800"
+      className="w-full lg:w-80 lg:max-h-full shrink-0 bg-gray-100/60 dark:bg-[#16171d] text-gray-800 dark:text-gray-200 rounded-2xl p-4 flex flex-col gap-3 border border-gray-200 dark:border-gray-800"
       aria-label="Similar cards"
     >
       <header className="flex items-center gap-2">
@@ -116,7 +116,7 @@ export function FuzzyMatchList({
           />
         ) : null}
       </header>
-      <div className="min-h-44 lg:max-h-[52vh] overflow-y-auto">
+      <div className="min-h-44 lg:flex-1 overflow-y-auto">
         {st.error !== null ? (
           <p role="alert" className="text-sm text-red-600">
             {st.error}
