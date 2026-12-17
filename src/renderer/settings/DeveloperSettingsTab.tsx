@@ -128,18 +128,7 @@ export function DeveloperSettingsTab(props: SettingsTabBaseProps): ReactElement 
       </section>
       <ClozeLimits {...props} />
 
-      <section className={SETTINGS_CARD_CLS}>
-        <h3 className={SETTINGS_SECTION_HEADER_CLS}>Sketch Engine</h3>
-        <LimitStepper
-          {...props}
-          field="sketchExcerptCount"
-          label="Corpus excerpts per exercise"
-          name="corpus limit"
-          min={1}
-          max={3}
-          hint="Maximum excerpts sent to your AI model for each new cloze exercise (1–3)."
-        />
-      </section>
+      <SketchSettings {...props} />
     </div>
   );
 }
@@ -165,6 +154,35 @@ function ClozeLimits(props: SettingsTabBaseProps): ReactElement {
         min={1}
         max={10}
         hint="Run 1–10 cloze jobs at a time, including the current exercise."
+      />
+    </section>
+  );
+}
+function SketchSettings(props: SettingsTabBaseProps): ReactElement {
+  const s = props.settings;
+  return (
+    <section className={SETTINGS_CARD_CLS}>
+      <h3 className={SETTINGS_SECTION_HEADER_CLS}>Sketch Engine</h3>
+      <ToggleRow
+        label="Allow AI-only fallback"
+        description="If Sketch Engine cannot supply an example, let AI write the exercise without one."
+        checked={s.allowAiOnlyFallback}
+        onChange={(e) => {
+          void saveSettingsPatch(
+            props,
+            { allowAiOnlyFallback: e.target.checked },
+            'Fallback preference saved.',
+          );
+        }}
+      />
+      <LimitStepper
+        {...props}
+        field="sketchExcerptCount"
+        label="Corpus excerpts per exercise"
+        name="corpus limit"
+        min={1}
+        max={3}
+        hint="Maximum excerpts sent to your AI model for each new cloze exercise (1–3)."
       />
     </section>
   );

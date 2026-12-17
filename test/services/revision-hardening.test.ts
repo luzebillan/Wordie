@@ -65,7 +65,14 @@ const clozeRes = (tag: string, delayMs = 0): Reply => {
   return { status: 200, delayMs, body: JSON.stringify({ choices, usage: { total_tokens: 25 } }) };
 };
 const setLlm = (db: DbHandle, aiUrl: string, aiKey = 'k-hardening') =>
-  setSettings(db, { aiUrl, aiKey, aiModel: 'm-hardening' }).then(ok);
+  setSettings(db, {
+    aiUrl,
+    aiKey,
+    allowAiOnlyFallback: true,
+    clozeConcurrency: 2,
+    clozeLookahead: 3,
+    aiModel: 'm-hardening',
+  }).then(ok);
 const syncAndFlush = async (
   db: DbHandle,
   input: SyncRevisionPrefetchInput,

@@ -55,7 +55,7 @@ describe('SRS constants and resetSrsToNew', () => {
       CLOZE_PREFETCH_LOOKAHEAD,
       CLOZE_PREFETCH_CONCURRENCY,
       REQUEUE_INSERT_OFFSET,
-    ]).toEqual([1.3, 2.5, 3, 2, 4]);
+    ]).toEqual([1.3, 2.5, 5, 1, 4]);
     const iso = '2026-06-15T08:00:00.000Z';
     const reset: SrsCardState = resetSrsToNew(iso);
     const want = { state: 0, repetitions: 0, intervalDays: 0, easeFactor: 2.5, lapses: 0 };
@@ -220,10 +220,10 @@ describe('session queue and prefetch helpers', () => {
   it('selects priority-0 activeCardId plus up to K eligible deduplicated upcoming targets', () => {
     const allow = new Set([1, 2, 4, 5, 6, 7]);
     const okId = (id: number): boolean => allow.has(id);
-    expect(selectPrefetchTargets([2, 3, 4, 4, 5, 6, 7], okId, 1)).toEqual([1, 2, 4, 5]);
-    expect(selectPrefetchTargets([1, 2, 3, 4, 5, 6], okId, 1)).toEqual([1, 2, 4, 5]);
-    expect(selectPrefetchTargets([2, 3, 4, 5, 6], okId, 99)).toEqual([2, 4, 5]);
-    expect(selectPrefetchTargets([2, 2, 3, 4, 5, 6], okId)).toEqual([2, 4, 5]);
+    expect(selectPrefetchTargets([2, 3, 4, 4, 5, 6, 7], okId, 1)).toEqual([1, 2, 4, 5, 6, 7]);
+    expect(selectPrefetchTargets([1, 2, 3, 4, 5, 6], okId, 1)).toEqual([1, 2, 4, 5, 6]);
+    expect(selectPrefetchTargets([2, 3, 4, 5, 6], okId, 99)).toEqual([2, 4, 5, 6]);
+    expect(selectPrefetchTargets([2, 2, 3, 4, 5, 6], okId)).toEqual([2, 4, 5, 6]);
     expect(selectPrefetchTargets([2, 4, 5, 6], okId, 1, 2)).toEqual([1, 2, 4]);
     expect(selectPrefetchTargets([2, 4, 5], okId, 1, 0)).toEqual([1]);
     expect(selectPrefetchTargets([2, 4, 5], okId, undefined, 0)).toEqual([]);

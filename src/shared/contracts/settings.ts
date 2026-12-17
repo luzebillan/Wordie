@@ -53,6 +53,7 @@ export type AppSettings = RewriteLimits &
     sketchEngineKey: string;
     sketchEngineValidUntil: string;
     sketchEnabled: boolean;
+    allowAiOnlyFallback: boolean;
     clozeLookahead: number;
     clozeConcurrency: number;
     sketchExcerptCount: number;

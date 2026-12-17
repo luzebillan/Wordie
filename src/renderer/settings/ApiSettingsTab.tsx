@@ -327,7 +327,7 @@ export function ApiSettingsTab(props: SettingsTabBaseProps): ReactElement {
         extraField={
           <ToggleRow
             label="Use Sketch Engine in Revision"
-            description="Send the expression to Sketch Engine and matching excerpts to your AI model for cloze exercises."
+            description="Use corpus examples for AI cloze rewriting. Turn off to use AI alone."
             checked={props.settings.sketchEnabled}
             onChange={api.toggleSketch}
           />

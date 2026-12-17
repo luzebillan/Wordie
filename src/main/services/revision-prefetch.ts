@@ -74,6 +74,21 @@ async function fetchClozeWithRetry(
     timeoutMs: options?.clozeTimeoutMs ?? DEFAULT_CLOZE_TIMEOUT_MS,
   });
   const { lines, fallback } = await clozeEvidence(settings, card.expression);
+  if (fallback && !settings.allowAiOnlyFallback) {
+    const messages = {
+      sketch_no_match: 'No matching example. Check the expression or retry.',
+      sketch_unconfigured: 'Configure Sketch Engine in Settings.',
+      sketch_timeout: 'Sketch Engine timed out after two attempts.',
+      sketch_quota: 'Sketch Engine quota or rate limit reached.',
+      sketch_custom_prompt: 'Add {{corpus}} to your custom cloze prompt.',
+      sketch_unavailable: 'Sketch Engine unavailable. Check credentials or retry.',
+    };
+    return err({
+      code: 'EXTERNAL_API_ERROR',
+      service: 'sketch_engine',
+      message: messages[fallback],
+    });
+  }
   const source = { excerpts: lines.length, ...(fallback ? { fallback } : {}) };
   const schema = PROMPT_RESPONSE_SCHEMAS['generate-revision-cloze'];
   const input = {
@@ -131,7 +146,10 @@ function drainPrefetchQueue(): void {
     const next = direct === undefined && !circuitPaused ? pendingQueue.shift() : undefined;
     const job = direct?.() ?? (next === undefined ? undefined : runPrefetchItem(next));
     if (job === undefined) break;
-    const task = job.finally(() => {
+    const task = job.finally(async () => {
+      if (concurrency === 1 && directQueue.length === 0 && (pendingQueue[0]?.position ?? 0) > 0) {
+        await new Promise((resolve) => setTimeout(resolve, 650));
+      }
       activeTasks.delete(task);
       drainPrefetchQueue();
     });

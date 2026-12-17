@@ -73,7 +73,14 @@ const clozeRes = (tag: string, delayMs = 0): Reply => {
   return { status: 200, delayMs, body: JSON.stringify({ choices, usage: { total_tokens: 30 } }) };
 };
 const setLlm = (db: DbHandle, aiUrl: string, aiKey = 'k-test') =>
-  setSettings(db, { aiUrl, aiKey, aiModel: 'm-test' }).then(ok);
+  setSettings(db, {
+    aiUrl,
+    aiKey,
+    allowAiOnlyFallback: true,
+    clozeConcurrency: 2,
+    clozeLookahead: 3,
+    aiModel: 'm-test',
+  }).then(ok);
 const syncF = async (db: DbHandle, i: SyncRevisionPrefetchInput, o?: RevisionServiceOptions) => {
   const snap = ok(await syncRevisionPrefetch(db, i, o));
   await flushRevisionPrefetch();
@@ -398,4 +405,27 @@ it('passes corpus evidence to both LLM attempts using just one concordance looku
     expect(request).toContain('They hung a lantern on the porch.');
     expect(request).not.toContain('corpus-only');
   }
+});
+
+it('requires corpus evidence by default and allows explicit fallback', async () => {
+  const db = memDb();
+  const card = await ue(db, 'lantern');
+  const sketch = await startSrv(() => ({ status: 200, body: '{"Lines":[]}' }));
+  const ai = await startSrv(() => ({ status: 400, body: '{}' }));
+  ok(
+    await setSettings(db, {
+      aiUrl: ai.url,
+      aiKey: 'test',
+      aiModel: 'test',
+      sketchEngineUrl: sketch.url,
+      sketchEngineKey: 'test',
+    }),
+  );
+  const generate = () => generateRevisionCloze(db, { cardId: card.id });
+  expect(errOf(await generate()).code).toBe('EXTERNAL_API_ERROR');
+  expect(sketch.reqs).toHaveLength(1);
+  expect(ai.reqs).toHaveLength(0);
+  ok(await setSettings(db, { allowAiOnlyFallback: true }));
+  await generate();
+  expect(ai.reqs).toHaveLength(1);
 });

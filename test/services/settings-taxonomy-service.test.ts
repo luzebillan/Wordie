@@ -71,11 +71,12 @@ const startApiServer = async (): Promise<StubSrv> => {
 };
 
 describe('settings-service defaults (SET-1..5)', () => {
-  it('returns 24 DEFAULT_SETTINGS, 24 DEFAULT_SHORTCUTS, and all defaultPrompts', async () => {
+  it('returns 25 DEFAULT_SETTINGS, 24 DEFAULT_SHORTCUTS, and all defaultPrompts', async () => {
     const res: SS.GetSettingsResult = okVal(await SS.getSettings(openMem()));
     const [s, sc] = [SS.DEFAULT_SETTINGS, SS.DEFAULT_SHORTCUTS];
-    expect([Object.keys(s).length, Object.keys(sc).length]).toEqual([24, 24]);
-    expect([s.clozeLookahead, s.clozeConcurrency]).toEqual([3, 2]);
+    expect([Object.keys(s).length, Object.keys(sc).length]).toEqual([25, 24]);
+    expect([s.clozeLookahead, s.clozeConcurrency]).toEqual([5, 1]);
+    expect(s.allowAiOnlyFallback).toBe(false);
     expect(s.sketchExcerptCount).toBe(1);
     expect(s.sketchEnabled).toBe(true);
     expect(s.llmRefinement).toBe(false);

@@ -3,8 +3,8 @@ import type { ReviewRating } from '../../shared/contracts/ipc';
 
 export const MIN_EASE_FACTOR = 1.3;
 export const DEFAULT_EASE_FACTOR = 2.5;
-export const CLOZE_PREFETCH_LOOKAHEAD = 3;
-export const CLOZE_PREFETCH_CONCURRENCY = 2;
+export const CLOZE_PREFETCH_LOOKAHEAD = 5;
+export const CLOZE_PREFETCH_CONCURRENCY = 1;
 export const REQUEUE_INSERT_OFFSET = 4;
 
 export type RngFn = () => number;

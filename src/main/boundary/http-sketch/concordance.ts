@@ -26,12 +26,27 @@ export function parseConcordance(raw: unknown): string[] | undefined {
 }
 
 export function concordanceUrl(base: string, expression: string): string | undefined {
-  const words = expression.toLowerCase().match(/[\p{L}\p{N}]+/gu);
+  const words = expression
+    .toLowerCase()
+    .replaceAll('’', "'")
+    .match(/one's|[\p{L}\p{N}]+/gu);
   if (!words || words.length > 24 || expression.length > 300) return undefined;
   const url = new URL(base);
   url.pathname =
     url.pathname.replace(/\/+$/u, '').replace(/\/(?:concordance|view)$/u, '') + '/view';
-  const q = 'q' + words.map((w) => '[lc="' + w + '"]').join(' ');
+  const tokens: string[] = [];
+  let gap = false;
+  for (const word of words) {
+    if (["one's", 'oneself', 'ones', 'someone', 'something', 'sb', 'sth', 'be'].includes(word)) {
+      gap = true;
+      continue;
+    }
+    if (gap && tokens.length) tokens.push('[]{1,2}');
+    gap = false;
+    tokens.push('[lc="' + word + '" | lemma_lc="' + word + '"]');
+  }
+  if (!tokens.length) return undefined;
+  const q = 'q' + tokens.join(' ');
   url.search = new URLSearchParams({
     corpname: 'preloaded/ententen21_tt31',
     format: 'json',

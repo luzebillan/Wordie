@@ -36,6 +36,7 @@ const S2 = { autoDownloadUpdates: false, sketchEngineUrl: '', sketchEngineKey: '
 const S3 = {
   sketchEngineValidUntil: '',
   sketchEnabled: true,
+  allowAiOnlyFallback: false,
   clozeLookahead: 3,
   clozeConcurrency: 2,
   sketchExcerptCount: 1,

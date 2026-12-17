@@ -36,6 +36,7 @@ const S3 = {
   sketchEngineKey: '',
   sketchEngineValidUntil: '',
   sketchEnabled: true,
+  allowAiOnlyFallback: false,
   clozeLookahead: 3,
   clozeConcurrency: 2,
   sketchExcerptCount: 1,
@@ -239,6 +240,10 @@ it('saves cloze lookahead and concurrency independently in Developer', async () 
   fireEvent.click(screen.getByLabelText('Developer Mode'));
   await screen.findByRole('tab', { name: 'Developer' });
   tab('Developer');
+  fireEvent.click(screen.getByLabelText('Allow AI-only fallback'));
+  await waitFor(() => {
+    expect(h.state.settings.allowAiOnlyFallback).toBe(true);
+  });
   const ahead = screen.getByLabelText<HTMLInputElement>('Exercises to prefetch');
   const jobs = screen.getByLabelText<HTMLInputElement>('Concurrent generations');
   expect([ahead.value, ahead.min, ahead.max, jobs.value, jobs.min, jobs.max]).toEqual([

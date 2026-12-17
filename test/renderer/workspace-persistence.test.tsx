@@ -45,6 +45,7 @@ const SETTINGS: AppSettings = {
   sketchEngineKey: '',
   sketchEngineValidUntil: '',
   sketchEnabled: true,
+  allowAiOnlyFallback: false,
   clozeLookahead: 3,
   clozeConcurrency: 2,
   sketchExcerptCount: 1,

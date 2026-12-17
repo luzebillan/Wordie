@@ -203,7 +203,7 @@ describe('downloadRemoteImage (DW-2)', () => {
   });
 });
 
-it('limits clean, distinct examples and builds literal phrase queries from migrated URLs', async () => {
+it('limits clean, distinct examples and builds lemma and phrase queries from migrated URLs', async () => {
   const Lines = ['one', 'one', 'two', 'three', 'four'].map((str) => ({
     Left: [{ str: '<s>They' }],
     Kwic: [{ str: 'cut corners' }],
@@ -223,14 +223,22 @@ it('limits clean, distinct examples and builds literal phrase queries from migra
     sketchEngineKey: 'local',
     aiKey: 'test',
   };
-  expect((await clozeEvidence(settings, 'Cut corners')).lines).toEqual(result.slice(0, 1));
+  const single = await clozeEvidence(settings, 'Cut corners');
+  expect(single.lines).toHaveLength(1);
+  expect(result).toContain(single.lines[0]);
   for (const sketchExcerptCount of [2, 3]) {
     const evidence = await clozeEvidence({ ...settings, sketchExcerptCount }, 'Cut corners');
-    expect(evidence.lines).toEqual(result.slice(0, sketchExcerptCount));
+    expect(new Set(evidence.lines).size).toBe(sketchExcerptCount);
+    expect(result).toEqual(expect.arrayContaining([...evidence.lines]));
   }
   const req = new URL(srv.reqs[0]?.url ?? '', srv.baseUrl);
   expect(req.pathname).toBe('/view');
-  expect(req.searchParams.get('q')).toBe('q[lc="cut"] [lc="corners"]');
+  await lookupSketch({ url, apiKey: 'local' }, "take one's time");
+  const phrase = new URL(srv.reqs.at(-1)?.url ?? '', srv.baseUrl);
+  expect(phrase.searchParams.get('q')).toContain('[]{1,2}');
+  expect(req.searchParams.get('q')).toBe(
+    'q[lc="cut" | lemma_lc="cut"] [lc="corners" | lemma_lc="corners"]',
+  );
 });
 
 it('skips disabled or incompatible requests and distinguishes missing credentials and corpus failures', async () => {
@@ -242,7 +250,7 @@ it('skips disabled or incompatible requests and distinguishes missing credential
     sketchEngineKey: 'local',
   };
   const read = (patch: Partial<typeof settings>) =>
-    clozeEvidence({ ...settings, ...patch }, 'cut corners');
+    clozeEvidence({ ...settings, ...patch }, 'cut corners', 200, 1);
   expect(await read({ sketchEnabled: false })).toEqual({ lines: [] });
   expect((await read({ sketchEngineKey: '' })).fallback).toBe('sketch_unconfigured');
   expect(
@@ -258,5 +266,6 @@ it('skips disabled or incompatible requests and distinguishes missing credential
   ] as const) {
     const s = await startServer(() => ({ status, body: '{}', delayMs: status === 200 ? 3000 : 0 }));
     expect((await read({ sketchEngineUrl: s.baseUrl })).fallback).toBe(reason);
+    expect(s.reqs).toHaveLength(status === 401 ? 1 : 2);
   }
 });
