@@ -94,6 +94,7 @@ export type RevisionStoreState = Readonly<{
   revealed: boolean;
   editing: boolean;
   reversed: boolean;
+  deferred: readonly string[];
   plainId: number | null;
   busy: boolean;
   done: number;
@@ -107,6 +108,7 @@ export const INIT_REVISION_STATE: RevisionStoreState = {
   revealed: false,
   editing: false,
   reversed: false,
+  deferred: [],
   plainId: null,
   busy: false,
   done: 0,

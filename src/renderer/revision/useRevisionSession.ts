@@ -36,6 +36,9 @@ export function useWindowKey(active: boolean, fn: (ev: KeyboardEvent) => void): 
     };
   }, [active]);
 }
+function direction(card: CardEntity | undefined) {
+  return (card?.kind === 'glossary' || card?.kind === 'ready_version') && Math.random() < 0.5;
+}
 function keepSession(
   cur: RevState,
   meta: RevisionMeta,
@@ -83,7 +86,7 @@ function useLoadQueue(
     const wasInitialized = meta.initialized;
     meta.initialized = true;
     meta.lastDrillCardId = normalizedDrillId;
-    setS((x) => ({ ...INIT_REVISION_STATE, reversed: x.reversed }));
+    setS(INIT_REVISION_STATE);
     const req = isDrill
       ? client.invoke('get-card', { id: normalizedDrillId })
       : client.invoke('get-due-cards', {});
@@ -92,10 +95,15 @@ function useLoadQueue(
       onReportResult<unknown>(res);
       if (!isDrill) meta.loadedDay = logicalDayAt3AM(new Date(), 0);
       const done = isDrill ? 0 : (statsRef.current?.reviewedTodayCount ?? 0);
-      const queue = res.ok ? (Array.isArray(res.value) ? res.value : [res.value]) : [];
+      const queue: readonly CardEntity[] = res.ok
+        ? Array.isArray(res.value)
+          ? res.value
+          : [res.value]
+        : [];
       setS((x) => ({
         ...x,
         queue,
+        reversed: direction(queue[0]),
         history: sameDay ? cur.history : [],
         initialTotal: queue.length + done,
         done,
@@ -149,10 +157,14 @@ function useClozeSync(
       dead = true;
     };
   }, [client, sig, syncTick, onReportResult, setSt]);
-  const retry = (cardId: number) => {
-    const epoch = st.entries[cardId]?.epoch ?? 0;
+  const retry = (cardId: number, edited = false) => {
+    const epoch = (st.entries[cardId]?.epoch ?? 0) + (edited ? 1 : 0);
     const put = (e: RevisionClozeEntry) => {
-      setSt((x) => ({ ...x, entries: { ...x.entries, [cardId]: e } }));
+      setSt((x) =>
+        (x.entries[cardId]?.epoch ?? 0) > epoch
+          ? x
+          : { ...x, entries: { ...x.entries, [cardId]: e } },
+      );
     };
     put({ cardId, epoch, status: 'pending' });
     void client.invoke('generate-revision-cloze', { cardId, forceRegenerate: true }).then((res) => {
@@ -174,7 +186,8 @@ function makeQueueOps(
 ) {
   const locked = s.busy || s.editing;
   const apply = (fn: (x: RevState) => Partial<RevState>) => {
-    setS((x) => ({ ...x, ...RESET, ...fn(x) }));
+    const change = fn(s);
+    setS((x) => ({ ...x, ...RESET, ...change, reversed: direction(change.queue?.[0]) }));
   };
   const mut = async <T>(call: Promise<Result<T>>, onOk: (v: T) => void) => {
     setS((x) => ({ ...x, busy: true }));
@@ -230,6 +243,33 @@ function useTimedReload(p: PageSlotProps, s: RevState, meta: RevisionMeta, reloa
       reload();
   }, [p.stats, p.drillCardId, s.busy, s.editing, s.load, meta, reload]);
 }
+function useDeferFailure(
+  s: RevState,
+  setS: SetRev,
+  entry: RevisionClozeEntry | undefined,
+  drill: boolean,
+  notify: PageSlotProps['onNotify'],
+) {
+  useEffect(() => {
+    if (
+      drill ||
+      s.busy ||
+      s.editing ||
+      s.revealed ||
+      s.plainId !== null ||
+      entry?.status !== 'failed' ||
+      s.queue.length < 2
+    )
+      return;
+    const first = s.queue[0];
+    const key = String(entry.cardId) + '/' + String(entry.epoch);
+    if (!first || first.id !== entry.cardId || s.deferred.includes(key)) return;
+    const queue = [...s.queue.slice(1), first];
+    const reversed = direction(queue[0]);
+    setS((x) => ({ ...x, queue, reversed, deferred: [...x.deferred, key] }));
+    notify('info', 'Cloze failed — moved to end of queue.');
+  }, [s, setS, entry, drill, notify]);
+}
 export function useRevisionSession(props: PageSlotProps) {
   const { revision: s, setRevision: setS, cloze, setCloze, revisionMetaRef } = useWorkspaceState();
   const [ticks, setTicks] = useState({ reload: 0, sync: 0 });
@@ -238,10 +278,9 @@ export function useRevisionSession(props: PageSlotProps) {
   const activeCard = s.queue[0];
   const plainOverride = activeCard !== undefined && s.plainId === activeCard.id;
   const blocked =
-    activeCard?.kind === 'useful_expression' &&
-    c.activeCloze?.status === 'failed' &&
-    !plainOverride;
+    activeCard?.kind === 'useful_expression' && c.activeCloze?.status !== 'ready' && !plainOverride;
 
+  useDeferFailure(s, setS, c.activeCloze, isDrill, props.onNotify);
   const qOps = makeQueueOps(props, s, setS, (id) => {
     c.setSt((x) => ({ ...x, entries: m.dropClozeEntry(x.entries, id) }));
     setTicks((t) => ({ ...t, sync: t.sync + 1 }));
@@ -273,6 +312,13 @@ export function useRevisionSession(props: PageSlotProps) {
     setS,
     isDrill,
     activeCard,
+    skip: () => {
+      const first = s.queue[0];
+      if (!first || s.queue.length < 2) return;
+      const queue = [...s.queue.slice(1), first];
+      setS({ ...s, queue, reversed: direction(queue[0]), ...RESET });
+    },
+    flipHint: props.settings?.customShortcuts['revision.flip'] ?? 'Space',
     c,
     plainOverride,
     blocked,

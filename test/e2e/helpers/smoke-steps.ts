@@ -78,7 +78,13 @@ export async function verifyNewCardsFlow(page: Page): Promise<void> {
     await expect(tab).toHaveAttribute('aria-selected', 'true');
   }
 
+  await tabList.getByRole('tab', { name: 'Ready Versions' }).click();
+  const categories = page.getByRole('radiogroup', { name: 'Syntactic category' });
+  await expect(categories).toHaveCSS('flex-direction', 'column');
+  await expect(categories.getByRole('radio')).toHaveCount(4);
+  await tabList.getByRole('tab', { name: 'Useful Expressions' }).click();
   const form = page.getByRole('form', { name: 'Useful expression form' });
+  expect((await form.getByLabel('Back Side').boundingBox())?.height).toBeGreaterThan(150);
   await form.getByLabel('Front Side').fill('copper hearth warmth');
   await form.getByLabel('Back Side').fill('Cozy firelight warmth beside a fireplace.');
   await form.getByRole('button', { name: 'Save Card' }).click();
@@ -107,10 +113,12 @@ export async function verifyLibraryFlow(page: Page): Promise<void> {
   await expect(page.getByTestId('library-grid')).toBeVisible();
 
   const kindSelect = page.getByLabel('Filter by card kind');
-  await kindSelect.selectOption('useful_expression');
+  await kindSelect.click();
+  await page.getByRole('option', { name: /Useful Expression/ }).click();
   await expect(page.getByTestId('library-card-10')).toBeVisible();
   await expect(page.getByTestId('library-card-5')).toHaveCount(0);
-  await kindSelect.selectOption('all');
+  await kindSelect.click();
+  await page.getByRole('option', { name: 'All kinds' }).click();
   await expect(page.getByTestId('library-card-5')).toBeVisible();
 
   await page.getByRole('button', { name: 'Preview amber lantern glow' }).click();
@@ -167,6 +175,10 @@ export async function verifyRevisionFlow(page: Page): Promise<void> {
 
   await page.keyboard.press('Space');
   await expect(page.getByTestId('revision-answer')).toBeVisible();
+  const actions = page.getByRole('group', { name: 'Review actions' });
+  await expect(actions.getByRole('button')).toHaveCount(4);
+  await expect(actions).toHaveCSS('display', 'grid');
+  await expect(page.getByRole('button', { name: /ZH ->|EN ->/ })).toHaveCount(0);
 
   await page.keyboard.press('Space');
   await expect(remaining).toHaveText(`Remaining: ${String(initialCount - 1)}`);

@@ -37,12 +37,15 @@ function useInlineEdit({ card, props: { client, settings, onReportResult }, rev 
     onReportResult(res);
     setSaving(false);
     if (!res.ok) setError(ed.formatEditError(res.error));
-    else
+    else {
       rev.setS((p) => ({
         ...p,
         queue: p.queue.map((x) => (x.id === res.value.id ? res.value : x)),
         editing: false,
+        revealed: false,
       }));
+      if (res.value.kind === 'useful_expression') rev.c.retry(card.id, true);
+    }
   };
   useWindowKey(true, (ev) => {
     const hit = matchRevisionShortcut(settings, ev, ['revision.save', 'revision.cancel']);

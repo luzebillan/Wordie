@@ -19,6 +19,7 @@ const S2 = { autoDownloadUpdates: false, sketchEngineUrl: '', sketchEngineKey: '
 const S3 = {
   sketchEngineValidUntil: '',
   sketchEnabled: true,
+  allowAiOnlyFallback: false,
   clozeLookahead: 3,
   clozeConcurrency: 2,
   sketchExcerptCount: 1,
@@ -194,6 +195,9 @@ it('REV-1/2/6: grades Space/F/H/E, requeues Forgot, and drills from Library/Sear
   await waitId('revision-card-1');
   expect(txt('revision-remaining')).toContain('3');
   key(' ');
+  gone('revision-answer');
+  emitE(h, { cardId: 1, epoch: 0, status: 'ready', cloze: CLOZE_OK });
+  key(' ');
   expect(txt('revision-answer')).toContain('break new ground');
   key('f');
   await waitId('revision-card-2');
@@ -202,6 +206,7 @@ it('REV-1/2/6: grades Space/F/H/E, requeues Forgot, and drills from Library/Sear
   await waitId('revision-card-3');
   step('e');
   await waitId('revision-card-1');
+  emitE(h, { cardId: 1, epoch: 1, status: 'ready', cloze: CLOZE_OK });
   step('h');
   await waitId('revision-empty');
   expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('3');
@@ -218,15 +223,17 @@ it('REV-1/2/6: grades Space/F/H/E, requeues Forgot, and drills from Library/Sear
   ).toBe(true);
 });
 it('REV-2/3/6: reverts via Ctrl+Z, shuffles via Ctrl+Tab, and reverses Glossary/Ready Version', async () => {
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0.1);
   const h = await mountRev([SEED[1], SEED[2], SEED[0]]);
   await waitId('revision-card-2');
-  expect(txt('revision-prompt')).toContain('收益率曲线');
+  expect(screen.queryByRole('button', { name: /ZH ->|EN ->/ })).toBeNull();
   expect(screen.getByText('Finance / Markets')).toBeTruthy();
-  click('ZH -> EN');
   face('yield curve', '收益率曲线');
+  random.mockReturnValue(0.8);
   key(' ');
   await waitId('revision-card-3');
-  face('step by step', '循序渐进');
+  face('循序渐进', 'step by step');
+  random.mockRestore();
   key('z', true);
   await waitId('revision-card-2');
   expect(pay(h, 'undo-review')).toContainEqual({ reviewLogId: 10 });
@@ -253,6 +260,7 @@ it('REV-3/4: edits inline via Ctrl+E/Ctrl+S/Escape and ignores bare keys in inpu
   expect(await waitId('revision-edit-error')).toBeTruthy();
   saveAs('blaze a trail');
   await waitFor(() => gone('revision-inline-edit'));
+  emitE(h, { cardId: 1, epoch: 1, status: 'ready', cloze: CLOZE_OK });
   key(' ');
   expect(txt('revision-answer')).toContain('blaze a trail');
   key('e', true);
@@ -285,18 +293,24 @@ it('REV-5/ADR-0010: syncs prefetch, resumes circuit-breaker, and offers Retry/pl
   await waitSync(h, { ...req, resumePaused: true });
   gone('cloze-circuit-banner');
   emitE(h, { cardId: 1, epoch: 0, status: 'failed', error: FAIL });
+  await waitId('revision-card-4');
+  emitE(h, { cardId: 4, epoch: 0, status: 'failed', error: FAIL });
+  await waitId('revision-card-2');
+  step(' ');
+  await waitId('revision-card-1');
   expect(txt('cloze-error-panel')).toContain('Timeout');
   click('Retry');
   await waitId('cloze-prompt');
   expect(pay(h, 'generate-revision-cloze')).toContainEqual({ cardId: 1, forceRegenerate: true });
   emitE(h, { cardId: 1, epoch: 1, status: 'failed', error: FAIL });
+  await waitId('revision-card-4');
+  click('Skip');
+  await waitId('revision-card-1');
   click('Review without cloze');
   expect(txt('plain-card-prompt')).toContain('Pioneer');
   step(' ');
   await waitId('revision-card-4');
-  emitE(h, { cardId: 4, epoch: 0, status: 'failed', error: FAIL });
-  click('Skip');
-  expect(await waitId('revision-card-2')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Skip' }).hasAttribute('disabled')).toBe(true);
 });
 
 it('reports a Sketch fallback once for active exercises, even after dismissal', async () => {

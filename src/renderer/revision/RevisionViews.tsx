@@ -1,38 +1,36 @@
-import { AlertTriangle, Loader2, RefreshCw, SkipForward } from 'lucide-react';
+import { AlertTriangle, Edit3, Loader2, RefreshCw, SkipForward } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import type { CardEntity, UsefulExpressionCard } from '../../shared/contracts/cards';
 import type { DomainError } from '../../shared/contracts/errors';
 import { TaxonomyTagBadge, taxonomyTagKey } from '../components/TaxonomyTagBadge';
-import { CARD_KIND_LABELS, SRS_STATE_LABELS } from '../library/libraryFilters';
+import { CARD_KIND_LABELS } from '../library/libraryFilters';
 import { formatRevisionError } from './revisionModel';
 import type { RevisionSession } from './useRevisionSession';
 
 const CARD_SHELL_CLS =
-  'max-w-2xl mx-auto w-full bg-white dark:bg-[#1f2028] border border-gray-200 dark:border-gray-800 rounded-3xl shadow-sm p-8 sm:p-10 flex flex-col min-h-[320px] gap-6 animate-in fade-in duration-300';
+  'relative mx-auto w-full bg-white dark:bg-[#1f2028] border border-gray-200 dark:border-gray-800 rounded-3xl shadow-sm p-8 sm:p-10 flex flex-col min-h-[300px] gap-6 animate-in fade-in duration-300';
 const KIND_PILL_CLS =
   'inline-flex items-center px-2.5 py-0.5 rounded-md bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-300 text-xs font-bold uppercase tracking-wider';
-const STATE_PILL_CLS =
-  'inline-flex items-center px-2.5 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 text-xs font-semibold uppercase tracking-wider';
 const STYLE_LABEL_CLS =
   'text-xs font-bold text-purple-600 dark:text-purple-400 uppercase tracking-widest';
 const SUB_BOX_CLS =
-  'text-xs text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-[#16171d] px-3.5 py-2 rounded-xl border border-gray-100 dark:border-gray-800 leading-relaxed max-w-xl';
+  'text-xs text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-[#16171d] px-3.5 py-2 rounded-xl border border-gray-100 dark:border-gray-800 leading-relaxed max-w-full';
 const RETRY_BTN_CLS =
   'inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-purple-600 hover:bg-purple-700 monochrome:bg-gray-900 monochrome:hover:bg-black dark:monochrome:bg-gray-100 dark:monochrome:text-gray-900 text-white text-xs font-semibold transition-colors shadow-2xs cursor-pointer disabled:opacity-50';
 const GHOST_PILL_CLS =
   'inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50';
 const PROMPT_TEXT_CLS =
-  'text-2xl sm:text-3xl font-bold text-gray-900 dark:text-gray-100 leading-snug max-w-xl';
+  'text-2xl sm:text-3xl font-bold text-gray-900 dark:text-gray-100 leading-snug max-w-full';
 const ANSWER_HEAD_CLS =
   'text-2xl font-bold tracking-normal leading-snug text-purple-600 dark:text-purple-400 m-0';
 const CENTER_STACK_CLS = 'flex flex-col items-center gap-3 text-center';
 
 const renderPillList = (items: readonly string[], prefix: string): ReactElement => (
-  <ul className="list-none m-0 p-0 flex flex-col items-center gap-2 w-full max-w-xl">
+  <ul className="list-none m-0 p-0 flex flex-col items-center gap-2 w-full max-w-full">
     {items.map((item, idx) => (
       <li
         key={`${prefix}-${String(idx)}`}
-        className="w-full px-4 py-2.5 rounded-xl bg-gray-50 dark:bg-[#16171d] border border-gray-100 dark:border-gray-800 text-base font-semibold text-gray-900 dark:text-gray-100 text-center leading-relaxed"
+        className="w-full text-2xl font-bold text-gray-900 dark:text-gray-100 text-center leading-relaxed"
       >
         {item}
       </li>
@@ -47,6 +45,7 @@ function ClozeErrorPanel(
     disabled: boolean;
     onRetry: () => void;
     onPlain: () => void;
+    canSkip: boolean;
     onSkip: () => void;
   }>,
 ): ReactElement {
@@ -67,7 +66,12 @@ function ClozeErrorPanel(
         <button type="button" className={GHOST_PILL_CLS} disabled={p.disabled} onClick={p.onPlain}>
           Review without cloze
         </button>
-        <button type="button" className={GHOST_PILL_CLS} disabled={p.disabled} onClick={p.onSkip}>
+        <button
+          type="button"
+          className={GHOST_PILL_CLS}
+          disabled={p.disabled || !p.canSkip}
+          onClick={p.onSkip}
+        >
           <SkipForward className="w-3.5 h-3.5" aria-hidden="true" /> Skip
         </button>
       </div>
@@ -77,14 +81,13 @@ function ClozeErrorPanel(
 
 function UeFront({ card: c, rev }: Readonly<{ card: UsefulExpressionCard; rev: RevisionSession }>) {
   const cloze = rev.c.activeCloze;
-  if (!rev.plainOverride && cloze?.status === 'failed') {
-    const onSkip = () => {
-      rev.setS((p) => ({ ...p, queue: p.queue.slice(1), revealed: false, plainId: null }));
-    };
+  const failure =
+    cloze?.status === 'failed' ? cloze.error : cloze === undefined ? rev.c.st.pauseError : null;
+  if (!rev.plainOverride && failure !== null) {
     return (
       <ClozeErrorPanel
         style={c.style}
-        error={cloze.error}
+        error={failure}
         disabled={rev.s.busy}
         onRetry={() => {
           rev.c.retry(c.id);
@@ -92,7 +95,8 @@ function UeFront({ card: c, rev }: Readonly<{ card: UsefulExpressionCard; rev: R
         onPlain={() => {
           rev.setS((p) => ({ ...p, plainId: c.id }));
         }}
-        onSkip={onSkip}
+        canSkip={rev.s.queue.length > 1}
+        onSkip={rev.skip}
       />
     );
   }
@@ -100,10 +104,9 @@ function UeFront({ card: c, rev }: Readonly<{ card: UsefulExpressionCard; rev: R
     return (
       <div className={CENTER_STACK_CLS} data-testid="cloze-prompt">
         <span className={STYLE_LABEL_CLS}>{c.style}</span>
-        <p className="text-xl sm:text-2xl font-medium text-gray-900 dark:text-gray-100 leading-relaxed max-w-xl">
+        <p className="text-xl sm:text-2xl font-medium text-gray-900 dark:text-gray-100 leading-relaxed max-w-full">
           <strong className="font-semibold">{cloze.cloze.sentenceWithBlank}</strong>
         </p>
-        <p className={SUB_BOX_CLS}>{`Hint: ${cloze.cloze.hintZh}`}</p>
       </div>
     );
   }
@@ -123,7 +126,6 @@ function UeFront({ card: c, rev }: Readonly<{ card: UsefulExpressionCard; rev: R
       >
         <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> Generating cloze sentence...
       </p>
-      <p className="text-sm text-gray-500 dark:text-gray-400 max-w-lg">{c.definition}</p>
     </div>
   );
 }
@@ -143,7 +145,6 @@ function nonUeFaces(
               alt={c.promptZh ?? c.expression}
               className="max-h-56 max-w-full rounded-2xl object-contain border border-gray-200/80 dark:border-gray-700/80 bg-white dark:bg-[#1f2028] p-1.5 shadow-2xs"
             />
-            <p className={`${SUB_BOX_CLS} font-mono`}>{`Image: ${c.imageFilename}`}</p>
           </div>
         ) : null}
       </div>,
@@ -166,11 +167,11 @@ function nonUeFaces(
         <p className={PROMPT_TEXT_CLS}>
           <strong>{q}</strong>
         </p>
-        <p className="text-base text-gray-500 dark:text-gray-400 leading-relaxed max-w-xl">{qd}</p>
+        <p className="text-xl text-gray-500 dark:text-gray-400 leading-relaxed max-w-full">{qd}</p>
       </div>,
       <div className={CENTER_STACK_CLS}>
         <h2 className={ANSWER_HEAD_CLS}>{a}</h2>
-        <p className="text-base text-gray-600 dark:text-gray-300 leading-relaxed max-w-xl">{ad}</p>
+        <p className="text-lg text-gray-600 dark:text-gray-300 leading-relaxed max-w-full">{ad}</p>
       </div>,
     ];
   }
@@ -193,10 +194,6 @@ export function RevisionCardFace({
   card: c,
   rev,
 }: Readonly<{ card: CardEntity; rev: RevisionSession }>): ReactElement {
-  const clozeAns =
-    !rev.plainOverride && rev.c.activeCloze?.status === 'ready'
-      ? rev.c.activeCloze.cloze.answer
-      : undefined;
   const tid = c.kind === 'useful_expression' ? undefined : 'revision-prompt';
   const [front, back]: readonly [ReactNode, ReactNode] =
     c.kind === 'useful_expression'
@@ -204,42 +201,55 @@ export function RevisionCardFace({
           <UeFront card={c} rev={rev} />,
           <div className={`${CENTER_STACK_CLS} w-full`}>
             <h2 className={ANSWER_HEAD_CLS}>{c.expression}</h2>
-            <p className="text-base text-gray-600 dark:text-gray-300 leading-relaxed max-w-xl">
+            <p className="text-lg text-gray-600 dark:text-gray-300 leading-relaxed max-w-full">
               {c.definition}
             </p>
             {c.nuance !== undefined ? <p className={SUB_BOX_CLS}>{`Nuance: ${c.nuance}`}</p> : null}
-            {clozeAns !== undefined ? (
-              <p className="text-xs font-semibold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/30 px-3 py-1.5 rounded-lg">
-                {`Cloze answer: ${clozeAns}`}
-              </p>
-            ) : null}
           </div>,
         ]
       : nonUeFaces(c, rev.s.reversed);
   return (
-    <article className={CARD_SHELL_CLS} data-testid={`revision-card-${String(c.id)}`}>
-      <div className="flex items-center justify-between gap-2">
-        <span className={KIND_PILL_CLS}>{CARD_KIND_LABELS[c.kind]}</span>
-        <span className={STATE_PILL_CLS}>{SRS_STATE_LABELS[c.state]}</span>
+    <div className="w-full">
+      <div className="text-center text-sm font-bold text-gray-400 mb-2 tracking-widest uppercase">
+        {CARD_KIND_LABELS[c.kind]}{' '}
+        {rev.isDrill ? <span className={KIND_PILL_CLS}>Single Review</span> : null}
       </div>
-      <div
-        className="flex-1 flex flex-col items-center justify-center min-h-[140px] w-full"
-        data-testid={tid}
-      >
-        {front}
-      </div>
-      {rev.s.revealed ? (
-        <div
-          className="border-t border-dashed border-gray-200 dark:border-gray-800 pt-6 flex flex-col items-center justify-center gap-3 animate-in fade-in duration-200"
-          data-testid="revision-answer"
+      <article className={CARD_SHELL_CLS} data-testid={`revision-card-${String(c.id)}`}>
+        <button
+          type="button"
+          aria-label="Edit Card"
+          title="Edit Card"
+          disabled={rev.s.busy}
+          onClick={rev.edit}
+          className="absolute top-4 right-4 p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full text-gray-400"
         >
-          {back}
+          <Edit3 size={18} />
+        </button>
+        <div
+          className="flex-1 flex flex-col items-center justify-center min-h-[140px] w-full"
+          data-testid={tid}
+        >
+          {front}
         </div>
-      ) : null}
-      <div className="pt-3 border-t border-gray-100 dark:border-gray-800/80 flex items-center justify-between text-xs font-medium text-gray-400 dark:text-gray-500">
-        <span>{`${String(c.encounterCount)} Encounters`}</span>
-        <span>{`${String(c.repetitions)} Reviews`}</span>
-      </div>
-    </article>
+        {rev.s.revealed ? (
+          <div
+            className="border-t border-dashed border-gray-200 dark:border-gray-800 pt-6 flex flex-col items-center justify-center gap-3 animate-in fade-in duration-200"
+            data-testid="revision-answer"
+          >
+            {back}
+            <span className="self-start text-sm text-gray-400">{c.encounterCount} Encounters</span>
+          </div>
+        ) : rev.blocked ? null : (
+          <button
+            type="button"
+            disabled={rev.s.busy}
+            onClick={rev.flip}
+            className="mt-2 pt-4 text-gray-400 font-bold hover:text-gray-600 dark:hover:text-gray-200 text-sm"
+          >
+            ↓ Show Answers ({rev.flipHint})
+          </button>
+        )}
+      </article>
+    </div>
   );
 }

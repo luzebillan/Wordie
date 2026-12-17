@@ -10,7 +10,7 @@ import { useRevisionSession, type RevisionSession } from '../revision/useRevisio
 import type { PageSlotProps } from '../shell/types';
 
 const GRADE_BASE =
-  'px-5 py-2.5 rounded-full text-sm font-bold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed';
+  'px-4 py-3.5 rounded-2xl text-lg font-bold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed';
 const GRADES: ReadonlyArray<readonly [ReviewRating, string, string]> = [
   [
     'forgot',
@@ -25,7 +25,7 @@ const GRADES: ReadonlyArray<readonly [ReviewRating, string, string]> = [
   [
     'good',
     'Good (Space)',
-    `${GRADE_BASE} bg-purple-600 hover:bg-purple-700 monochrome:bg-gray-900 monochrome:hover:bg-black dark:monochrome:bg-gray-100 dark:monochrome:hover:bg-white text-white dark:monochrome:text-gray-900 border border-transparent shadow-sm`,
+    `${GRADE_BASE} bg-blue-500 hover:bg-blue-600 monochrome:bg-gray-900 monochrome:hover:bg-black dark:monochrome:bg-gray-100 dark:monochrome:hover:bg-white text-white dark:monochrome:text-gray-900 border border-transparent shadow-sm`,
   ],
   [
     'easy',
@@ -60,33 +60,27 @@ function RevisionEmptyState(p: Readonly<{ isDrill: boolean; onNext: () => void }
 }
 
 function ReviewActionBar({ rev }: Readonly<{ rev: RevisionSession }>): ReactElement | null {
-  if (rev.blocked) return null;
+  if (rev.blocked || !rev.s.revealed) return null;
   const busy = rev.s.busy;
   return (
     <div
-      className="flex flex-wrap items-center justify-center gap-3"
+      className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full max-w-2xl"
       role="group"
       aria-label="Review actions"
     >
-      {!rev.s.revealed ? (
-        <button type="button" className={PRIMARY_PILL_CLS} disabled={busy} onClick={rev.flip}>
-          Show Answer (Space)
+      {GRADES.map(([rating, label, cls]) => (
+        <button
+          key={rating}
+          type="button"
+          className={cls}
+          disabled={busy}
+          onClick={() => {
+            rev.grade(rating);
+          }}
+        >
+          {label}
         </button>
-      ) : (
-        GRADES.map(([rating, label, cls]) => (
-          <button
-            key={rating}
-            type="button"
-            className={cls}
-            disabled={busy}
-            onClick={() => {
-              rev.grade(rating);
-            }}
-          >
-            {label}
-          </button>
-        ))
-      )}
+      ))}
     </div>
   );
 }
@@ -143,7 +137,7 @@ export function RevisionPage(props: PageSlotProps): ReactElement {
   const pauseMsg = `Cloze prefetch paused${pe !== null ? `: ${formatRevisionError(pe)}` : '.'}`;
   return (
     <section
-      className="flex flex-col flex-1 items-center max-w-3xl mx-auto w-full gap-6 animate-in fade-in duration-300"
+      className="flex flex-col flex-1 items-center max-w-3xl mx-auto w-full pt-8 gap-8 animate-in fade-in duration-300"
       aria-label="Revision"
     >
       <RevisionHeader rev={rev} onClear={props.onClearDrill} />
