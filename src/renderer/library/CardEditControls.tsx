@@ -23,6 +23,7 @@ export function renderEditText(
   disabled: boolean,
   onInput: (val: string) => void,
   rows?: number,
+  placeholder?: string,
 ): ReactElement {
   const onChange = (e: Readonly<{ target: Readonly<{ value: string }> }>) => {
     onInput(e.target.value);
@@ -31,13 +32,20 @@ export function renderEditText(
     rows !== undefined ? (
       <textarea
         rows={rows}
+        placeholder={placeholder}
         className={FORM_TEXTAREA_CLS}
         value={value}
         disabled={disabled}
         onChange={onChange}
       />
     ) : (
-      <input className={FORM_INPUT_CLS} value={value} disabled={disabled} onChange={onChange} />
+      <input
+        placeholder={placeholder}
+        className={FORM_INPUT_CLS}
+        value={value}
+        disabled={disabled}
+        onChange={onChange}
+      />
     );
   return <FormField label={label}>{control}</FormField>;
 }

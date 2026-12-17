@@ -168,7 +168,7 @@ it('DATA-1: exports self-contained backup with optional path and surfaces errors
   expect(firstSummary.textContent).toContain('Images bundled: 5');
   expect(payloadsFor(h.calls, 'export-data')[0]).toEqual({});
 
-  fireEvent.change(screen.getByLabelText('Destination archive path (optional)'), {
+  fireEvent.change(screen.getByLabelText('Destination archive path'), {
     target: { value: 'D:\\backups\\custom.wordie-backup.zip' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Export Backup' }));
@@ -249,9 +249,9 @@ it('DATA-1: supports native Browse... pickers and drag-and-drop for backup archi
 
   fireEvent.click(screen.getByRole('button', { name: 'Browse export path' }));
   await waitFor(() => {
-    expect(
-      screen.getByLabelText<HTMLInputElement>('Destination archive path (optional)').value,
-    ).toBe('D:\\picked\\save.wordie-backup.zip');
+    expect(screen.getByLabelText<HTMLInputElement>('Destination archive path').value).toBe(
+      'D:\\picked\\save.wordie-backup.zip',
+    );
   });
   expect(payloadsFor(h.calls, 'pick-file')[0]).toEqual({ mode: 'save-backup' });
 
@@ -260,7 +260,7 @@ it('DATA-1: supports native Browse... pickers and drag-and-drop for backup archi
   await waitFor(() => {
     expect(payloadsFor(h.calls, 'pick-file')).toHaveLength(2);
   });
-  expect(screen.getByLabelText<HTMLInputElement>('Destination archive path (optional)').value).toBe(
+  expect(screen.getByLabelText<HTMLInputElement>('Destination archive path').value).toBe(
     'D:\\picked\\save.wordie-backup.zip',
   );
 

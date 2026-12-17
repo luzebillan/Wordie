@@ -95,8 +95,8 @@ export function ExportBackupSection(props: ExportSectionProps): ReactElement {
       </p>
       <form className="space-y-3" onSubmit={handleSubmit}>
         <PathField
-          label="Destination archive path (optional)"
-          placeholder="Leave blank to save in the default backup folder"
+          label="Destination archive path"
+          placeholder="(Optional) Leave blank to save in the default backup folder"
           value={destinationPath}
           disabled={props.busy}
           browseLabel="Browse export path"

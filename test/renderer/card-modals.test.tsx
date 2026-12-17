@@ -228,7 +228,7 @@ describe('NewCardModal: validation, AI fill, and close', () => {
     openNewCard(h.client);
     fireEvent.click(screen.getByRole('radio', { name: 'Formal' }));
     setField('Front Side', ' take stock of ');
-    setField('Context (optional)', 'review');
+    setField('Context', 'review');
     clickBtn('Back Side');
     expect((await screen.findByRole('alert')).textContent).toBe('[LLM_UNREACHABLE] Offline');
     fail = false;
@@ -236,7 +236,7 @@ describe('NewCardModal: validation, AI fill, and close', () => {
     await waitFor(() => {
       expect(getField('Back Side')).toBe('assess carefully');
     });
-    expect(getField('Nuance (optional)')).toBe('careful');
+    expect(getField('Nuance')).toBe('careful');
     expect(screen.getByRole('radio', { name: 'Formal' }).getAttribute('aria-checked')).toBe('true');
     expect(h.calls[0]).toEqual({
       channel: 'generate-expression',
@@ -258,7 +258,7 @@ describe('NewCardModal: create-card submit and error handling', () => {
     setField('Front Side', ' in the nick of time ');
     fireEvent.click(screen.getByRole('radio', { name: 'Informal' }));
     setField('Back Side', ' just before it is too late ');
-    setField('Nuance (optional)', ' conveys relief ');
+    setField('Nuance', ' conveys relief ');
     clickBtn('Save Card');
     expect((await screen.findByRole('alert')).textContent).toBe('[CONFLICT_ERROR] Already exists');
     expect(onClose).not.toHaveBeenCalled();

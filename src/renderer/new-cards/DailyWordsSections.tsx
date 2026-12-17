@@ -49,7 +49,7 @@ function CandidateRowItem(
         <input
           className={FORM_INPUT_CLS}
           aria-label={`Candidate ${String(p.index + 1)}`}
-          placeholder="English counterpart"
+          placeholder="Enter English text"
           value={p.row.expression}
           onChange={p.onChange}
         />
@@ -112,7 +112,7 @@ export function CandidatesSection({
   };
   return (
     <fieldset className="border-0 p-0 m-0 space-y-2">
-      <legend className={FORM_LABEL_CLS}>English candidates</legend>
+      <legend className={FORM_LABEL_CLS}>English</legend>
       <div className={FORM_SECTION_CLS}>
         <Recommendations draft={draft} busy={busy} patch={patch} />
         {draft.rows.map((row, i) => (
@@ -214,7 +214,7 @@ export function ImageSection({
   );
   return (
     <fieldset className="border-0 p-0 m-0 space-y-2">
-      <legend className={FORM_LABEL_CLS}>Visual image (optional)</legend>
+      <legend className={FORM_LABEL_CLS}>Image</legend>
       <div className={FORM_SECTION_CLS} {...dropHandlers}>
         {IMAGE_MODES.map(([mode, label, field, idleText, busyText]) => (
           <div key={mode} className="flex items-center gap-2">

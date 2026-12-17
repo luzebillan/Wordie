@@ -218,7 +218,7 @@ describe('LIB-5: UsefulExpression & DailyWord editing', () => {
     fill(dlg, {
       Expression: 'break the ice',
       Definition: 'Ease tension',
-      'Nuance (optional)': 'Warm',
+      Nuance: 'Warm',
     });
     pick(dlg, 'Register style', 'Formal');
     fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
@@ -237,14 +237,10 @@ describe('LIB-5: UsefulExpression & DailyWord editing', () => {
   it('edits DailyWord discrete candidates and enforces BANK-3 rules', async () => {
     const h = await openLibrary();
     const dlg = openEdit('brisk / crisp');
-    badSave(dlg, { 'Chinese concept prompt': '[Image Only]' }, 'Placeholder');
-    badSave(dlg, { 'Chinese concept prompt': '' }, 'promptZh');
-    badSave(dlg, { 'Image filename (optional)': 'bad.gif' }, 'Invalid image filename');
-    badSave(
-      dlg,
-      { 'Image filename (optional)': 'img_1700000000000_deadbeef.png', 'Candidate 2': 'BRISK' },
-      'distinct',
-    );
+    badSave(dlg, { Chinese: '[Image Only]' }, 'Placeholder');
+    badSave(dlg, { Chinese: '' }, 'promptZh');
+    badSave(dlg, { Image: 'bad.gif' }, 'Invalid image filename');
+    badSave(dlg, { Image: 'img_1700000000000_deadbeef.png', 'Candidate 2': 'BRISK' }, 'distinct');
     expect(updates(h.calls)).toHaveLength(0);
     hit(dlg, 'Remove candidate 2');
     hit(dlg, 'Add Candidate');

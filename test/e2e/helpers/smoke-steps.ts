@@ -37,7 +37,7 @@ export async function verifySettingsAndDataRoundTrip(page: Page, workDir: string
   );
 
   const backupZipPath = join(workDir, 'ui-roundtrip.wordie-backup.zip');
-  await modal.getByLabel('Destination archive path (optional)').fill(backupZipPath);
+  await modal.getByLabel('Destination archive path').fill(backupZipPath);
   await modal.getByRole('button', { name: 'Export Backup' }).click();
   await expect(page.getByTestId('export-backup-result')).toContainText(
     'Cards exported: 7 · Images bundled: 1',

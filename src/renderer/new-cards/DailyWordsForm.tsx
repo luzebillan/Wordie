@@ -188,18 +188,18 @@ export function DailyWordsForm(props: NewCardFormProps): ReactElement {
       onClear={f.reset}
     >
       <div className={`${FORM_SURFACE_CLS} grid grid-cols-1 sm:grid-cols-2 gap-4`}>
-        <FormField label="Chinese concept prompt">
+        <FormField label="Chinese">
           <input
             className={FORM_INPUT_CLS}
-            placeholder="Enter Chinese word or concept"
+            placeholder="Enter Chinese text"
             value={f.draft.promptZh}
             onChange={f.onField('promptZh')}
           />
         </FormField>
-        <FormField label="Context (optional)">
+        <FormField label="Context">
           <input
             className={FORM_INPUT_CLS}
-            placeholder="Usage context"
+            placeholder="(Optional) Usage context"
             value={f.draft.context}
             onChange={f.onField('context')}
           />

@@ -33,10 +33,10 @@ function BackFields({ f }: Readonly<{ f: FormModel }>): ReactElement {
         value={f.values.definition}
         onChange={f.onText('definition')}
       />
-      <FormField label="Nuance (optional)">
+      <FormField label="Nuance">
         <input
           className={FORM_INPUT_CLS}
-          placeholder="Tone, register, or usage nuance"
+          placeholder="(Optional) Tone, register, or usage nuance"
           value={f.values.nuance}
           onChange={f.onText('nuance')}
         />
@@ -53,11 +53,11 @@ function NewCardForm({ f }: Readonly<{ f: FormModel }>): ReactElement {
         void f.onSubmit(e);
       }}
     >
-      <FormField label="Context (optional)">
+      <FormField label="Context">
         <textarea
           rows={3}
           className={FORM_TEXTAREA_CLS}
-          placeholder="Enter context or sentence"
+          placeholder="(Optional) Enter context or sentence"
           value={f.values.context}
           onChange={f.onText('context')}
         />

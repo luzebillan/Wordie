@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../../src/renderer/App';
 import type { IpcClient } from '../../src/renderer/boundary/ipc-client';
@@ -193,9 +193,17 @@ const created = (calls: readonly Call[], payload: unknown) =>
   });
 async function openTab(key: '3' | '4', opts?: Opts) {
   const h = createHarness(opts);
-  render(<App client={h.client} renderPage={renderWorkspacePage} />);
+  // Flush boot effects so the shortcut listener is installed before sending Alt+3/4.
+  await act(() => {
+    render(<App client={h.client} renderPage={renderWorkspacePage} />);
+    return Promise.resolve();
+  });
   await screen.findByText('Start typing to check for similar cards.');
   fireEvent.keyDown(window, { key, altKey: true });
+  await screen.findByRole('tab', {
+    name: key === '3' ? 'Glossary' : 'Ready Versions',
+    selected: true,
+  });
   return h;
 }
 afterEach(cleanup);
@@ -230,7 +238,7 @@ describe('GLOS-1: GlossaryForm AI assist, validation, shortcuts, and LLM error s
     const { calls } = await openTab('3');
     await btn('Markets');
     fill('Chinese term', '量化宽松');
-    fill('Context (optional)', 'macro');
+    fill('Context', 'macro');
     fireEvent.click(screen.getByRole('button', { name: /^Back Side/ }));
     expect(await screen.findByDisplayValue('QE')).toBeTruthy();
     const aiTag = screen.getByRole('button', { name: 'Policy' });
@@ -287,12 +295,13 @@ describe('RV-1 & RV-2: ReadyVersionsForm and FuzzyMatchList sync', () => {
   it('AI-drafts pairs, edits discrete items, validates, syncs FuzzyMatchList, saves/clears', async () => {
     const { calls } = await openTab('4');
     fireEvent.click(screen.getByRole('button', { name: /^Save Card/ }));
-    expect(errText()).toContain('Chinese source');
+    expect(errText()).toContain('Chinese text is required.');
+    expect(screen.getByRole('group', { name: 'English' })).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Noun Phrase' }).getAttribute('aria-checked')).toBe(
       'true',
     );
-    const src = screen.getByLabelText<HTMLTextAreaElement>('Chinese source');
-    fill('Chinese source', '循序渐进');
+    const src = screen.getByLabelText<HTMLTextAreaElement>('Chinese');
+    fill('Chinese', '循序渐进');
     fireEvent.click(screen.getByRole('button', { name: /^Back Side/ }));
     expect(await screen.findByDisplayValue('step by step')).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Noun Phrase' }).getAttribute('aria-checked')).toBe(
@@ -306,7 +315,7 @@ describe('RV-1 & RV-2: ReadyVersionsForm and FuzzyMatchList sync', () => {
     ctrl(src, 'Enter');
     await created(calls, rv('循序渐进', ['step by step', 'bit by bit'], 'Adjective Phrase'));
     expect(src.value).toBe('');
-    fill('Chinese source', '再接再厉');
+    fill('Chinese', '再接再厉');
     fill('Translation 1', 'keep it up');
     click('Add Translation');
     fill('Translation 2', 'Keep It Up');
@@ -316,7 +325,7 @@ describe('RV-1 & RV-2: ReadyVersionsForm and FuzzyMatchList sync', () => {
     expect(src.value).toBe('');
     cleanup();
     const h2 = await openTab('4', { failLlm: true });
-    fill('Chinese source', '一目了然');
+    fill('Chinese', '一目了然');
     fireEvent.click(screen.getByRole('button', { name: /^Back Side/ }));
     expect(await findErr()).toContain('LLM_UNREACHABLE');
     fill('Translation 1', 'clear at a glance');

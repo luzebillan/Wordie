@@ -233,7 +233,9 @@ describe('NEW-1 & NEW-2: tabs, shortcuts, and UsefulExpressionsForm', () => {
     const expr = screen.getByLabelText<HTMLInputElement>('Front Side');
     fireEvent.click(screen.getByRole('radio', { name: 'Formal' }));
     fill('Front Side', 'break new ground');
-    fill('Context (optional)', 'research');
+    expect(screen.getByLabelText('Context').getAttribute('placeholder')).toMatch(/^\(Optional\) /);
+    expect(screen.getByLabelText('Nuance').getAttribute('placeholder')).toMatch(/^\(Optional\) /);
+    fill('Context', 'research');
     fireEvent.keyDown(expr, { key: 'Enter', ctrlKey: true });
     expect(await screen.findByDisplayValue('Do something innovative')).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Formal' }).getAttribute('aria-checked')).toBe('true');
@@ -295,7 +297,9 @@ describe('DW-1..2 & NEW-3..4: DailyWordsForm and FuzzyMatchList', () => {
     const inc = (counter: string) => ({ id: 20, counter });
     expect(bumped).toEqual([inc('encounterCount')]);
     altTab('2');
-    fill('Chinese concept prompt', '通勤');
+    expect(screen.getByRole('group', { name: 'English' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Image' })).toBeTruthy();
+    fill('Chinese', '通勤');
     fireEvent.click(screen.getByRole('button', { name: /^Back Side/ }));
     expect(await screen.findByDisplayValue('commute')).toBeTruthy();
     expect(screen.getByText('Daily trip')).toBeTruthy();
@@ -340,7 +344,7 @@ describe('NEW-5: draft persistence across tabs, views, and in-flight AI requests
     expect(byId('nav-new-cards-draft-dot')).toBeTruthy();
 
     altTab('2');
-    fill('Chinese concept prompt', '通勤');
+    fill('Chinese', '通勤');
     fill('Candidate 1', 'commute');
     click('Add Candidate');
     fill('Candidate 2', 'daily trip');
@@ -348,14 +352,14 @@ describe('NEW-5: draft persistence across tabs, views, and in-flight AI requests
     expect(byId('tab-draft-dot-daily_word')).toBeTruthy();
 
     click('Library');
-    expect(screen.queryByLabelText('Chinese concept prompt')).toBeNull();
+    expect(screen.queryByLabelText('Chinese')).toBeNull();
     expect(byId('nav-new-cards-draft-dot')).toBeTruthy();
 
     click('New Cards');
     expect(screen.getByRole('tab', { name: /Daily Words/ }).getAttribute('aria-selected')).toBe(
       'true',
     );
-    expect(screen.getByLabelText<HTMLInputElement>('Chinese concept prompt').value).toBe('通勤');
+    expect(screen.getByLabelText<HTMLInputElement>('Chinese').value).toBe('通勤');
     expect(screen.getByLabelText<HTMLInputElement>('Candidate 1').value).toBe('commute');
     expect(screen.getByLabelText<HTMLInputElement>('Candidate 2').value).toBe('daily trip');
     click('Add Candidate');
@@ -432,7 +436,7 @@ it('generates from an image alone, submits only the first recommendation, and ac
     payload: { promptZh: '', imageFilename },
   });
   expect(screen.queryByLabelText('Candidate 2')).toBeNull();
-  fill('Chinese concept prompt', 'train');
+  fill('Chinese', 'train');
   fireEvent.click(screen.getByRole('button', { name: /^Back Side/ }));
   await waitFor(() => {
     expect(calls).toContainEqual({
@@ -440,7 +444,7 @@ it('generates from an image alone, submits only the first recommendation, and ac
       payload: { promptZh: 'train', imageFilename },
     });
   });
-  fill('Chinese concept prompt', '');
+  fill('Chinese', '');
   submit();
   await expectCreated(calls, { kind: 'daily_word', imageFilename, candidates: ['commute'] });
 });

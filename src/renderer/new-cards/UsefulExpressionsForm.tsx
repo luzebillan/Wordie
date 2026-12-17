@@ -91,10 +91,10 @@ function ExpressionBackFields({ f }: Readonly<{ f: ExpressionModel }>): ReactEle
         value={f.draft.definition}
         onChange={f.onText('definition')}
       />
-      <FormField label="Nuance (optional)">
+      <FormField label="Nuance">
         <input
           className={FORM_INPUT_CLS}
-          placeholder="Tone, register, or usage nuance"
+          placeholder="(Optional) Tone, register, or usage nuance"
           value={f.draft.nuance}
           onChange={f.onText('nuance')}
         />
@@ -117,11 +117,11 @@ export function UsefulExpressionsForm(props: NewCardFormProps): ReactElement {
       saveShortcutHint={f.hasBack ? hint : undefined}
       onClear={f.reset}
     >
-      <FormField label="Context (optional)">
+      <FormField label="Context">
         <textarea
           rows={3}
           className={FORM_TEXTAREA_CLS + ' h-32'}
-          placeholder="Enter context or sentence"
+          placeholder="(Optional) Enter context or sentence"
           value={f.draft.context}
           onChange={f.onText('context')}
         />

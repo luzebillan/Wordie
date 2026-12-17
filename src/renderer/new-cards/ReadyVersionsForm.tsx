@@ -28,7 +28,7 @@ type Validated =
 
 function validateReadyVersion(d: ReadyDraft): Validated {
   const sourceZh = d.sourceZh.trim();
-  if (sourceZh.length === 0) return { ok: false, error: 'Chinese source text is required.' };
+  if (sourceZh.length === 0) return { ok: false, error: 'Chinese text is required.' };
   const cleaned = d.rows.map((r) => r.text.trim()).filter(Boolean);
   const [first, ...rest] = cleaned;
   if (first === undefined) {
@@ -120,7 +120,7 @@ function TranslationsList({ f }: Readonly<{ f: ReadyModel }>): ReactElement {
   };
   return (
     <fieldset className="border-0 p-0 m-0 space-y-2">
-      <legend className={FORM_LABEL_CLS}>English translations</legend>
+      <legend className={FORM_LABEL_CLS}>English</legend>
       <div className={FORM_SECTION_CLS}>
         {draft.rows.map((row, idx) => (
           <div key={row.id} className="flex items-center gap-2">
@@ -130,7 +130,7 @@ function TranslationsList({ f }: Readonly<{ f: ReadyModel }>): ReactElement {
             <input
               className={FORM_INPUT_CLS}
               aria-label={`Translation ${String(idx + 1)}`}
-              placeholder="Enter English translation"
+              placeholder="Enter English text"
               value={row.text}
               onChange={setText(row.id)}
             />
@@ -183,7 +183,7 @@ export function ReadyVersionsForm(props: NewCardFormProps): ReactElement {
           f.patch({ syntacticCategory });
         }}
       />
-      <FormField label="Chinese source">
+      <FormField label="Chinese">
         <textarea
           rows={2}
           className={FORM_TEXTAREA_CLS}

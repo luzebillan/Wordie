@@ -40,8 +40,8 @@ const CAT_SEL: SelectSpec<(typeof SYNTACTIC_CATEGORIES)[number]> = [
   parseSyntacticCategory,
 ];
 const LANG_SEL: SelectSpec<LanguagePair> = [LANGUAGE_PAIRS, parseLanguagePair];
-const CANDIDATE_LIST = ['English candidates', 'Candidate', 'Add Candidate'] as const;
-const TRANSLATION_LIST = ['English translations', 'Translation', 'Add Translation'] as const;
+const CANDIDATE_LIST = ['English', 'Candidate', 'Add Candidate'] as const;
+const TRANSLATION_LIST = ['English', 'Translation', 'Add Translation'] as const;
 const CLEAR_IMG_CLS =
   'inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 transition-colors cursor-pointer disabled:opacity-40 shrink-0';
 
@@ -59,7 +59,14 @@ function renderUseful(d: DraftOf<'useful_expression'>, dis: boolean, onChange: O
       {renderEditText('Expression', d.expression, dis, set('expression'))}
       {renderEditSelect('Register style', d.style, STYLE_SEL, dis, set('style'))}
       {renderEditText('Definition', d.definition, dis, set('definition'), 3)}
-      {renderEditText('Nuance (optional)', d.nuance, dis, set('nuance'))}
+      {renderEditText(
+        'Nuance',
+        d.nuance,
+        dis,
+        set('nuance'),
+        undefined,
+        '(Optional) Tone, register, or usage nuance',
+      )}
     </>
   );
 }
@@ -69,11 +76,18 @@ function renderDaily(d: DraftOf<'daily_word'>, p: FieldsProps) {
   const setImg = set('imageFilename');
   return (
     <>
-      {renderEditText('Chinese concept prompt', d.promptZh, p.disabled, set('promptZh'))}
+      {renderEditText('Chinese', d.promptZh, p.disabled, set('promptZh'))}
       {renderEditList(CANDIDATE_LIST, d.candidates, p.disabled, p.allocId, set('candidates'))}
       <div className="flex items-end gap-2">
         <div className="flex-1 min-w-0">
-          {renderEditText('Image filename (optional)', d.imageFilename, p.disabled, setImg)}
+          {renderEditText(
+            'Image',
+            d.imageFilename,
+            p.disabled,
+            setImg,
+            undefined,
+            'Image filename',
+          )}
         </div>
         {d.imageFilename.length > 0 ? (
           <button
@@ -118,7 +132,7 @@ function renderReady(d: DraftOf<'ready_version'>, p: FieldsProps) {
   const set = binder(d, p.onChange);
   return (
     <>
-      {renderEditText('Chinese source', d.sourceZh, p.disabled, set('sourceZh'), 2)}
+      {renderEditText('Chinese', d.sourceZh, p.disabled, set('sourceZh'), 2)}
       {renderEditList(
         TRANSLATION_LIST,
         d.translationsEn,

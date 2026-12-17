@@ -203,10 +203,10 @@ export function GlossaryForm(props: NewCardFormProps): ReactElement {
           />
         </FormField>
       </div>
-      <FormField label="Context (optional)">
+      <FormField label="Context">
         <input
           className={FORM_INPUT_CLS}
-          placeholder="Domain or usage context"
+          placeholder="(Optional) Domain or usage context"
           value={f.draft.context}
           onChange={f.onText('context')}
         />
