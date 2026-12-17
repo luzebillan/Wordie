@@ -1,8 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
-import { LOCAL_HF_CACHE, hasLocalM1Cache } from './v2-seed';
+import { LOCAL_HF_CACHE, hasLocalM1Cache } from './v3-seed';
 
 const EXCLUDED_ENV_KEYS = new Set([
   'ELECTRON_RUN_AS_NODE',
@@ -35,11 +32,7 @@ export type WordieAppSession = Readonly<{
   cleanup: () => Promise<void>;
 }>;
 
-export async function launchWordieApp(
-  opts?: Readonly<{ userDataDir?: string }>,
-): Promise<WordieAppSession> {
-  const ownsDir = opts?.userDataDir === undefined;
-  const userDataDir = opts?.userDataDir ?? mkdtempSync(join(tmpdir(), 'wordie-e2e-userdata-'));
+export async function launchWordieApp(userDataDir: string): Promise<WordieAppSession> {
   const app = await electron.launch({
     args: ['.'],
     cwd: process.cwd(),
@@ -51,13 +44,6 @@ export async function launchWordieApp(
     pageErrors.push(error.message);
   });
 
-  const cleanup = async (): Promise<void> => {
-    try {
-      await app.close();
-    } finally {
-      if (ownsDir) rmSync(userDataDir, { recursive: true, force: true });
-    }
-  };
-
+  const cleanup = () => app.close();
   return { app, page, userDataDir, pageErrors, cleanup };
 }

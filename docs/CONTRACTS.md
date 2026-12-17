@@ -78,7 +78,7 @@ export type UpdateCardInput = { readonly id: number; readonly patch: CreateCardI
 
 ---
 
-## 2. Settings, Shortcuts & v2 Import Report Contracts (`src/shared/contracts/settings.ts`, `SET-1..5`, `MIG-1..3`)
+## 2. Settings and Shortcut Contracts (`src/shared/contracts/settings.ts`, `SET-1..5`)
 
 ```ts
 export type PromptId =
@@ -131,18 +131,6 @@ export type AppSettings = {
   // Custom Prompt Overrides & Shortcuts (SET-4, SET-5, ADR-0005)
   readonly customPrompts: Partial<Record<PromptId, string>>;
   readonly customShortcuts: Record<ShortcutId, string>;
-};
-
-export type V2ImportReport = {
-  readonly sourceCardCount: number;               // 1066 on archived wordie.sqlite
-  readonly importedCardCount: number;             // 1064
-  readonly skippedCards: ReadonlyArray<{ readonly id: number; readonly reason: 'image_only_missing_asset' | 'reversed_language_fields' }>; // [#11, #725]
-  readonly normalizedNewlineCardIds: readonly number[]; // [#413]
-  readonly untaggedGlossaryIds: readonly number[];      // [#867]
-  readonly clearedImageRefs: readonly number[];         // 187 SQLite card IDs
-  readonly importedTagCount: number;              // 598
-  readonly importedReviewLogCount: number;        // 2
-  readonly skippedReviewLogIds: readonly number[];      // [3]
 };
 ```
 
@@ -275,7 +263,7 @@ export type PracticeRewriteResponse = {
 };
 ```
 
-### 4.4 Taxonomy, Settings, Backup, v2 Import & Shell Channels (`SET`, `DATA`, `MIG`, `APP`)
+### 4.4 Taxonomy, Settings, Backup & Shell Channels (`SET`, `DATA`, `APP`)
 
 | Channel | Request (`Req`) | Response (`Res` inside `Result<Res>`) | Spec / Feature IDs |
 |---|---|---|---|
@@ -296,7 +284,6 @@ export type PracticeRewriteResponse = {
 | `restore-default-taxonomy` | `void` | `{ addedCount: number }` | `GLOS-2`, `SET-6`, `F-034`, `F-046` |
 | `export-data` | `{ destinationPath?: string }` | `{ archivePath: string; cardCount: number; imageCount: number }` | `DATA-1`, `F-053` |
 | `import-data` | `{ archivePath: string }` | `{ cardCount: number; tagCount: number; reviewLogCount: number; imageCount: number }` | `DATA-1`, `F-054` |
-| `import-v2-archive` | `{ sqlitePath: string; configJsonPath?: string }` | `V2ImportReport` | `MIG-1..3` |
 | `clear-data` | `{ confirm: true }` | `{ cleared: true }` | `DATA-1`, `F-055` |
 | `window-control` | `{ action: 'minimize' \| 'toggle-maximize' \| 'close' \| 'is-maximized' }` | `{ isMaximized: boolean }` | `APP-1`, `F-047` |
 | `updater-control` | `{ action: 'get-version' \| 'check' \| 'start-download' \| 'cancel-download' \| 'quit-and-install' }` | `{ version: string; updateAvailable?: boolean }` | `APP-4`, `F-050` |

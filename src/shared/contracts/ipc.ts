@@ -15,7 +15,7 @@ import type {
   ProbeRewriteCardResponse,
   RewritePipelineTrace,
 } from './rewrite-trace';
-import type { AppSettings, PromptId, ShortcutId, V2ImportReport } from './settings';
+import type { AppSettings, PromptId, ShortcutId } from './settings';
 
 type EditBase = Readonly<{
   span: string;
@@ -67,11 +67,6 @@ export type RevisionClozeEvent =
   | Readonly<{ type: 'circuit-resumed' }>;
 export type WindowMaximizedEvent = Readonly<{ isMaximized: boolean }>;
 export type PickFileMode = 'save-backup' | 'open-backup' | 'open-image';
-export type StartupUpgradeStatus =
-  | Readonly<{ status: 'idle' }>
-  | Readonly<{ status: 'upgrading' }>
-  | Readonly<{ status: 'completed'; report: V2ImportReport; backupDir: string }>
-  | Readonly<{ status: 'failed'; error: DomainError }>;
 export type UpdaterEvent = Readonly<{
   type: 'update-available' | 'download-progress' | 'update-downloaded' | 'update-error';
   version?: string;
@@ -183,8 +178,6 @@ export type IpcChannelMap = Readonly<{
     { cardCount: number; tagCount: number; reviewLogCount: number; imageCount: number }
   >;
   'pick-file': Ipc<{ mode: PickFileMode; defaultPath?: string }, { filePath: string | null }>;
-  'get-startup-upgrade-status': Ipc<void, StartupUpgradeStatus>;
-  'retry-startup-upgrade': Ipc<void, StartupUpgradeStatus>;
   'clear-data': Ipc<{ confirm: true }, { cleared: true }>;
   'window-control': Ipc<
     { action: 'minimize' | 'toggle-maximize' | 'close' | 'is-maximized' },

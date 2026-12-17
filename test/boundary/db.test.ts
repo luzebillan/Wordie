@@ -1,6 +1,6 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import Database from 'better-sqlite3';
 import type { Kysely } from 'kysely';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -152,6 +152,19 @@ describe('openDatabase and connection lifecycle', () => {
 });
 
 describe('runMigrations and data_version detection', () => {
+  it('refuses an on-disk v2 database before WAL or any schema changes', () => {
+    const path = tempFile();
+    const legacy = new Database(path);
+    legacy.exec(
+      "CREATE TABLE cards (id INTEGER PRIMARY KEY, type TEXT, front TEXT, back TEXT); INSERT INTO cards VALUES(1,'Glossary','term','definition')",
+    );
+    legacy.close();
+    const bytes = readFileSync(path);
+    expect(expectOk(Conn.inspectDatabaseFile(path))).toEqual({ kind: 'legacy-v2' });
+    expect(expectDbErr(Conn.openDatabase(path), 'migrate').message).toContain('Legacy v2');
+    expect(readFileSync(path).equals(bytes)).toBe(true);
+    expect(readdirSync(dirname(path))).toEqual(['wordie.sqlite']);
+  });
   it('applies 003_init.sql, stamps v3 preview DBs, detects legacy v2, and refuses future data_version', () => {
     const first: Mig.SqlMigration | undefined = Mig.MIGRATIONS[0];
     expect([Mig.LATEST_DATA_VERSION, first?.version, first?.name]).toEqual([3, 3, '003_init.sql']);

@@ -62,8 +62,6 @@ const ALLOWED_CHANNEL_MAP: Readonly<Record<IpcChannel, true>> = {
   'export-data': true,
   'import-data': true,
   'pick-file': true,
-  'get-startup-upgrade-status': true,
-  'retry-startup-upgrade': true,
   'clear-data': true,
   'window-control': true,
   'updater-control': true,

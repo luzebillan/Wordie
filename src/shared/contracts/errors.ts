@@ -18,7 +18,7 @@ export type DomainError =
     >
   | Err<
       'FS_ARCHIVE_ERROR',
-      { action: 'read' | 'write' | 'backup_export' | 'backup_import' | 'v2_migrate'; path?: string }
+      { action: 'read' | 'write' | 'backup_export' | 'backup_import'; path?: string }
     >
   | Err<'UPDATER_ERROR', { stage: 'check' | 'download' | 'install' }>;
 

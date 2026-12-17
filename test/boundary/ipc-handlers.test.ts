@@ -23,11 +23,13 @@ const EXPECTED_CHANNELS = (
   'upsert-taxonomy-field delete-taxonomy-field reorder-taxonomy-fields migrate-glossary-domain ' +
   'migrate-glossary-field get-orphaned-glossary-tags batch-migrate-glossary-tags ' +
   'restore-default-taxonomy export-data ' +
-  'import-data pick-file get-startup-upgrade-status retry-startup-upgrade clear-data ' +
+  'import-data pick-file clear-data ' +
   'window-control updater-control ping'
 ).split(' ') as readonly IpcChannel[];
 const LEGACY =
-  'ai-rewrite-practice open-win get-card-entity get-card-entities import-v2-archive'.split(' ');
+  'ai-rewrite-practice open-win get-card-entity get-card-entities import-v2-archive get-startup-upgrade-status retry-startup-upgrade'.split(
+    ' ',
+  );
 const UE_A = { kind: 'useful_expression', expression: 'break new ground', definition: 'pioneer' };
 const UE_CARD = { ...UE_A, style: 'Formal' } as CreateCardInput;
 const GL_A = { kind: 'glossary', termCn: '量子退火', termEn: 'quantum annealing', defCn: '量子' };
@@ -109,9 +111,9 @@ function createHarness(embedBatch?: H.IpcHandlerDeps['embedBatch'], filePicker?:
   return { db, handlers, call, run, fail, winState: drv.winState, pushed, tempDir, dispose, drv };
 }
 describe('IPC registration, ping, window, and updater controls', () => {
-  it('registers all 53 channels verbatim, omits legacy channels, and disposes cleanly', () => {
+  it('registers all 51 channels verbatim, omits legacy channels, and disposes cleanly', () => {
     const h = createHarness();
-    expect([H.IPC_CHANNELS.length, h.handlers.size]).toEqual([53, 53]);
+    expect([H.IPC_CHANNELS.length, h.handlers.size]).toEqual([51, 51]);
     expect([...H.IPC_CHANNELS].sort()).toStrictEqual([...EXPECTED_CHANNELS].sort());
     const p0 = { windowMaximized: 'window-maximized', updaterEvent: 'updater-event' };
     expect(H.PUSH_CHANNELS).toStrictEqual({ ...p0, revisionClozeEvent: 'revision-cloze-event' });
@@ -120,16 +122,14 @@ describe('IPC registration, ping, window, and updater controls', () => {
     h.dispose();
     expect(h.handlers.size).toBe(0);
   });
-  it('handles ping, pick-file, startup-upgrade, window-control, updater-control, and push forwarding', async () => {
+  it('handles ping, pick-file, window-control, updater-control, and push forwarding', async () => {
     const h = createHarness(undefined, (req) =>
       Promise.resolve(ok({ filePath: req.mode === 'open-image' ? '/tmp/a.png' : null })),
     );
     const p1 = (await h.run('pick-file', { mode: 'open-image' })).filePath;
     const p2 = (await h.run('pick-file', { mode: 'save-backup' })).filePath;
-    const s1 = (await h.run('get-startup-upgrade-status')).status;
-    const s2 = (await h.run('retry-startup-upgrade')).status;
-    const sys = [await h.run('ping'), p1, p2, s1, s2];
-    expect(sys).toEqual(['pong', '/tmp/a.png', null, 'idle', 'idle']);
+    const sys = [await h.run('ping'), p1, p2];
+    expect(sys).toEqual(['pong', '/tmp/a.png', null]);
     const flags: boolean[] = [];
     for (const action of ['is-maximized', 'toggle-maximize', 'toggle-maximize'] as const)
       flags.push((await h.run('window-control', { action })).isMaximized);

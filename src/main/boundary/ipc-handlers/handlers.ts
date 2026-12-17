@@ -1,9 +1,5 @@
 import { join } from 'node:path';
-import type {
-  IpcChannel,
-  IpcChannelMap,
-  StartupUpgradeStatus,
-} from '../../../shared/contracts/ipc';
+import type { IpcChannel, IpcChannelMap } from '../../../shared/contracts/ipc';
 import { err, ok, type Result } from '../../../shared/contracts/result';
 import * as Backup from '../../services/backup-service';
 import * as Card from '../../services/card-service';
@@ -19,11 +15,6 @@ import { handleUpdaterControl, type UpdaterAction, type UpdaterOptions } from '.
 import type { FilePickerFn } from './file-picker';
 import type { ParsedPayloads as P } from './schemas';
 
-export type StartupUpgradeBridge = Readonly<{
-  getStatus: () => StartupUpgradeStatus;
-  retry: () => StartupUpgradeStatus;
-}>;
-
 export type WindowControlTarget = Readonly<{
   minimize: () => void;
   isMaximized: () => boolean;
@@ -38,7 +29,6 @@ export type HandlerContext = Readonly<{
   defaultBackupDir: string;
   windowControl: WindowControlTarget;
   filePicker?: FilePickerFn;
-  startupUpgrade?: StartupUpgradeBridge;
   appVersion?: string;
   updaterOptions: () => UpdaterOptions;
   onWindowMaximized: (isMaximized: boolean) => void;
@@ -194,7 +184,7 @@ const buildSettingsAndTaxonomyHandlers = (c: HandlerContext) => ({
   'restore-default-taxonomy': () => Tax.restoreDefaultTaxonomy(c.db),
 });
 
-export function runWindowControl(
+function runWindowControl(
   c: Pick<HandlerContext, 'windowControl' | 'onWindowMaximized'>,
   action: P['window-control']['action'],
 ): Result<IpcChannelMap['window-control']['res']> {
@@ -223,8 +213,6 @@ async function runUpdaterAction(
   return handleUpdaterControl({ action }, { ...opts, autoDownload });
 }
 
-const IDLE_UPGRADE: StartupUpgradeStatus = { status: 'idle' };
-
 const pickFileNotReady = (): Promise<Result<Readonly<{ filePath: string | null }>>> =>
   Promise.resolve(
     err({
@@ -245,12 +233,6 @@ const buildSystemHandlers = (c: HandlerContext) => ({
     c.filePicker !== undefined
       ? c.filePicker({ mode: p.mode, ...opt('defaultPath', p.defaultPath) })
       : pickFileNotReady(),
-  'get-startup-upgrade-status': () =>
-    Promise.resolve(
-      ok(c.startupUpgrade !== undefined ? c.startupUpgrade.getStatus() : IDLE_UPGRADE),
-    ),
-  'retry-startup-upgrade': () =>
-    Promise.resolve(ok(c.startupUpgrade !== undefined ? c.startupUpgrade.retry() : IDLE_UPGRADE)),
   'clear-data': (p: P['clear-data']) => Backup.clearData(c.db, c.imagesDir, p),
   'window-control': (p: P['window-control']) => Promise.resolve(runWindowControl(c, p.action)),
   'updater-control': (p: P['updater-control']) => runUpdaterAction(c, p.action),

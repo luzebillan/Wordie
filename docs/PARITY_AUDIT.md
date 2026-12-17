@@ -1,5 +1,7 @@
 # Wordie v3 Feature Parity & Specification Verification Audit
 
+> Historical record for v3.0.0. ADR-0020 retired automatic v2 conversion and its rehearsal. Current releases refuse to open v2 databases.
+
 Status: **Verified (`S-702`, `2026-12-07`).** Machine-checked evidence mapping all `55/55` items in `docs/FEATURE_INVENTORY.md` (`F-001`..`F-055`) and all `57/57` core requirement IDs (plus `RW-E1`/`RW-E2`) in `docs/SPEC.md` to actual v3 source code (`src/**`), automated tests (`test/**`), and Phase 6/7 evaluation evidence.
 
 ---

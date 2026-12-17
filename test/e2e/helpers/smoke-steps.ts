@@ -1,17 +1,11 @@
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 
-export async function verifyStartupUpgradeAndSplash(page: Page): Promise<void> {
+export async function verifyStartupAndSplash(page: Page): Promise<void> {
   await expect(page.getByTestId('titlebar')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Minimize window' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Maximize window' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Close window' })).toBeVisible();
-
-  const report = page.getByTestId('startup-upgrade-report');
-  await expect(report).toBeVisible({ timeout: 45_000 });
-  await expect(report).toContainText('Imported cards');
-  await expect(report).toContainText('Card #11: image_only_missing_asset');
-  await page.getByRole('button', { name: 'Continue to Wordie' }).click();
 
   await expect(page.getByTestId('splash-date')).not.toHaveText('');
   await expect(page.getByTestId('splash-due-count')).toHaveText('7');

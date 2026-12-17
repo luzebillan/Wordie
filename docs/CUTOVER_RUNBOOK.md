@@ -1,5 +1,7 @@
 # Wordie v3.0.0 Production Build, Cutover, Rollback & Release Runbook
 
+> Historical record for v3.0.0. ADR-0020 retired automatic v2 conversion and its rehearsal. Current releases refuse to open v2 databases.
+
 Status: **Pre-`G7` Cutover Runbook (`S-703`, `2026-12-07`).** All build sizes, native ABI checks, archive SHA-256 digests, and test results below were observed directly during `S-703` verification against the clean `v3` production build (`package.json` version `3.0.0`).
 
 > [!IMPORTANT]

@@ -5,7 +5,7 @@ export default {
     'src/domain/**/*.ts',
     'src/text/lang/**/*.ts',
     'src/main/services/rewrite-service.ts',
-    'src/main/services/migration-service.ts',
+    'src/main/boundary/db/connection.ts',
     '!src/**/*.test.ts',
     '!src/**/*.d.ts',
   ],

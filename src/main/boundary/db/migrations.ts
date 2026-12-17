@@ -206,10 +206,7 @@ const normalizeLegacyRegisterStyles = (sqlite: Database.Database): void => {
   })();
 };
 
-export const runMigrations = (sqlite: Database.Database): Result<MigrationReport> => {
-  const inspected = inspectSqlite(sqlite);
-  if (!inspected.ok) return inspected;
-  const info = inspected.value;
+export function checkDatabaseVersion(info: DatabaseInspection): Result<void> {
   if (info.kind === 'future') {
     const msg = `Database data_version ${String(info.dataVersion)} exceeds supported version ${String(LATEST_DATA_VERSION)}. Please update Wordie.`;
     return toDbError('migrate', msg);
@@ -217,9 +214,18 @@ export const runMigrations = (sqlite: Database.Database): Result<MigrationReport
   if (info.kind === 'legacy-v2') {
     return toDbError(
       'migrate',
-      'Legacy v2 database detected without data_version; automatic startup upgrade is required.',
+      'Legacy v2 database detected. This version of Wordie cannot open it. Keep the original file and use a v3 database.',
     );
   }
+  return ok(undefined);
+}
+
+export const runMigrations = (sqlite: Database.Database): Result<MigrationReport> => {
+  const inspected = inspectSqlite(sqlite);
+  if (!inspected.ok) return inspected;
+  const info = inspected.value;
+  const supported = checkDatabaseVersion(info);
+  if (!supported.ok) return supported;
   try {
     if (info.kind === 'v3-unstamped') {
       sqlite.transaction(() => {
@@ -234,7 +240,7 @@ export const runMigrations = (sqlite: Database.Database): Result<MigrationReport
         applied: ['stamp_data_version_3'],
       });
     }
-    const startVer = info.kind === 'fresh' ? 0 : info.dataVersion;
+    const startVer = info.kind === 'v3' ? info.dataVersion : 0;
     const report = applyPendingMigrations(sqlite, startVer);
     ensureReviewIndex(sqlite);
     retireExamples(sqlite);

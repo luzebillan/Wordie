@@ -158,8 +158,6 @@ const CHANNEL_SCHEMAS = {
   'export-data': obj({ destinationPath: optReq }).optional(),
   'import-data': obj({ archivePath: req }),
   'pick-file': obj({ mode: pickModes, defaultPath: optReq }),
-  'get-startup-upgrade-status': empty,
-  'retry-startup-upgrade': empty,
   'clear-data': obj({ confirm: z.literal(true) }),
   'window-control': obj({ action: winActions }),
   'updater-control': obj({ action: updActions }),

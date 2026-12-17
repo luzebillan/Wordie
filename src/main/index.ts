@@ -1,17 +1,15 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BrowserWindow, app, ipcMain, protocol, screen } from 'electron';
+import { BrowserWindow, app, dialog, ipcMain, protocol, screen } from 'electron';
 import type { UpdaterEvent } from '../shared/contracts/ipc';
 import { createLogger } from '../shared/logger/index';
-import { inspectDatabaseFile, openDatabase, type DbHandle } from './boundary/db/connection';
-import { embedBatch as defaultEmbedBatch, type EmbedderOptions } from './boundary/embedder';
+import { openDatabase, type DbHandle } from './boundary/db/connection';
+import type { EmbedderOptions } from './boundary/embedder';
 import {
   PUSH_CHANNELS,
   registerIpcHandlers,
-  registerStartupUpgradeHandlers,
   type PushChannelName,
-  type StartupUpgradeBridge,
   type WindowControlTarget,
 } from './boundary/ipc-handlers';
 import { createElectronFilePicker } from './boundary/ipc-handlers/file-picker';
@@ -29,7 +27,6 @@ import {
 import { handleUpdaterControl } from './boundary/updater';
 import { getSettings } from './services/settings-service';
 import { seedDefaultTaxonomyIfNeeded } from './services/taxonomy-service';
-import { createStartupUpgradeController } from './startup-upgrade';
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -108,7 +105,7 @@ function createWindowControl(): WindowControlTarget {
   };
 }
 
-async function createMainWindow(startupMode?: 'upgrade-v2'): Promise<BrowserWindow> {
+async function createMainWindow(): Promise<BrowserWindow> {
   const windowStatePath = join(app.getPath('userData'), WINDOW_STATE_FILENAME);
   const workAreas = screen.getAllDisplays().map((d) => d.workArea);
   const savedState = loadWindowState(windowStatePath, workAreas);
@@ -148,11 +145,9 @@ async function createMainWindow(startupMode?: 'upgrade-v2'): Promise<BrowserWind
   const allowedOrigin =
     devServerUrl !== undefined && devServerUrl.length > 0 ? new URL(devServerUrl).origin : null;
   if (devServerUrl !== undefined && devServerUrl.length > 0) {
-    const suffix = startupMode !== undefined ? `?startup=${startupMode}` : '';
-    await win.loadURL(`${devServerUrl}${suffix}`);
+    await win.loadURL(devServerUrl);
   } else {
-    const opts = startupMode !== undefined ? { query: { startup: startupMode } } : undefined;
-    await win.loadFile(rendererHtmlPath, opts);
+    await win.loadFile(rendererHtmlPath);
   }
   win.webContents.on('will-navigate', (event, targetUrl) => {
     if (allowedOrigin !== null && targetUrl.startsWith(allowedOrigin)) return;
@@ -197,7 +192,6 @@ function mountFullIpc(
   userDataDir: string,
   db: DbHandle,
   embedder: EmbedderOptions | undefined,
-  startupUpgrade?: StartupUpgradeBridge,
 ): void {
   disposeIpc?.();
   dbHandle = db;
@@ -208,7 +202,6 @@ function mountFullIpc(
     defaultBackupDir,
     windowControl: createWindowControl(),
     filePicker: createElectronFilePicker(activeMainWindow, defaultBackupDir),
-    ...(startupUpgrade !== undefined ? { startupUpgrade } : {}),
     appVersion: app.getVersion(),
     sendEvent: sendWindowEvent,
     promptsDir: resolvePromptsDir(),
@@ -259,36 +252,13 @@ async function bootstrap(): Promise<void> {
   );
   const dbPath = join(userDataDir, 'wordie.sqlite');
   const embedder = buildEmbedderOptions(userDataDir);
-  const inspected = inspectDatabaseFile(dbPath);
-  if (!inspected.ok) {
-    logger.error('Failed to inspect SQLite database on startup', {
-      dbPath,
-      error: inspected.error,
-    });
-    app.exit(1);
-    return;
-  }
-  if (inspected.value.kind === 'legacy-v2') {
-    const controller = createStartupUpgradeController({
-      userDataDir,
-      embedBatch: (texts) => defaultEmbedBatch(texts, embedder),
-      onReady: (upgradedDb) => {
-        mountFullIpc(userDataDir, upgradedDb, embedder, controller);
-      },
-    });
-    disposeIpc = registerStartupUpgradeHandlers(ipcMain, {
-      windowControl: createWindowControl(),
-      sendEvent: sendWindowEvent,
-      startupUpgrade: controller,
-    });
-    logger.info('Legacy v2 database detected; starting automatic v2->v3 upgrade', { userDataDir });
-    controller.start();
-    await createMainWindow('upgrade-v2');
-    return;
-  }
   const dbRes = openDatabase(dbPath);
   if (!dbRes.ok) {
     logger.error('Failed to open SQLite database on startup', { dbPath, error: dbRes.error });
+    dialog.showErrorBox(
+      'Wordie could not open the database',
+      dbRes.error.message + '\n\n' + dbPath,
+    );
     app.exit(1);
     return;
   }

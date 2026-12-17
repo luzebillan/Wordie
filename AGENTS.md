@@ -9,8 +9,8 @@ Wordie is a single-user desktop vocabulary app (Electron + React + TypeScript + 
 | Shared contracts & logger | `src/shared/contracts/`, `src/shared/logger/` | Domain types, `Result<T>`, `DomainError`, IPC channel schemas |
 | Pure domain logic | `src/domain/{cards,rewrite,search,srs}/` | Pure business rules (no Electron/DB/network I/O) |
 | Language packs | `src/text/lang/` | `en` / `zh` lemmatization, FTS tokenization, sentence splitting |
-| Main process bootstrap | `src/main/index.ts`, `src/main/startup-upgrade.ts` | Electron lifecycle, window creation, v2→v3 startup upgrade |
-| Main services | `src/main/services/` | Card, taxonomy, settings, search, revision, rewrite, backup, migration |
+| Main process bootstrap | `src/main/index.ts` | Electron lifecycle, window creation, database compatibility checks |
+| Main services | `src/main/services/` | Card, taxonomy, settings, search, revision, rewrite, backup |
 | Main boundaries | `src/main/boundary/{db,embedder,fs-archive,http-sketch,ipc-handlers,llm-gateway,updater}/` | All external I/O, zod validation, SQLite/Kysely, ONNX, LLM, `electron-updater` |
 | Preload bridge | `src/preload/index.ts` | Context-isolated `window.wordie` IPC bridge |
 | Renderer UI | `src/renderer/{shell,components,pages,new-cards,library,revision,practice,settings,boundary}/` | React UI, shell state (`useAppShell.ts`), IPC client |

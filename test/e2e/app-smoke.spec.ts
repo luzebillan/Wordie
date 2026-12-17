@@ -10,30 +10,31 @@ import {
   verifyRevisionFlow,
   verifySearchFlow,
   verifySettingsAndDataRoundTrip,
-  verifyStartupUpgradeAndSplash,
+  verifyStartupAndSplash,
 } from './helpers/smoke-steps';
-import { seedSyntheticV2Archive } from './helpers/v2-seed';
+import { seedV3Database } from './helpers/v3-seed';
 
-test('Electron 6-page E2E smoke suite with seamless v2->v3 startup upgrade and Data round-trip', async () => {
+test('Electron 6-page E2E smoke suite with native v3 startup and Data round-trip', async () => {
   test.setTimeout(120_000);
   const workDir = mkdtempSync(join(tmpdir(), 'wordie-e2e-work-'));
   const userDataDir = join(workDir, 'userdata');
-  seedSyntheticV2Archive(userDataDir, { aiKey: '' });
-  const session = await launchWordieApp({ userDataDir });
   try {
-    await verifyStartupUpgradeAndSplash(session.page);
-    await verifySettingsAndDataRoundTrip(session.page, workDir);
-    await verifyNewCardsFlow(session.page);
-    await verifyLibraryFlow(session.page);
-    await verifySearchFlow(session.page);
-    await verifyRevisionFlow(session.page);
-    await verifyPracticeFlow(session.page);
-    expect(session.pageErrors).toStrictEqual([]);
-  } finally {
+    await seedV3Database(userDataDir);
+    const session = await launchWordieApp(userDataDir);
     try {
-      await session.cleanup();
+      expect(await session.app.evaluate(({ app }) => app.getPath('userData'))).toBe(userDataDir);
+      await verifyStartupAndSplash(session.page);
+      await verifySettingsAndDataRoundTrip(session.page, workDir);
+      await verifyNewCardsFlow(session.page);
+      await verifyLibraryFlow(session.page);
+      await verifySearchFlow(session.page);
+      await verifyRevisionFlow(session.page);
+      await verifyPracticeFlow(session.page);
+      expect(session.pageErrors).toStrictEqual([]);
     } finally {
-      rmSync(workDir, { recursive: true, force: true });
+      await session.cleanup();
     }
+  } finally {
+    rmSync(workDir, { recursive: true, force: true });
   }
 });

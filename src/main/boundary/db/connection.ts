@@ -3,7 +3,13 @@ import Database from 'better-sqlite3';
 import { Kysely, SqliteDialect, type Transaction } from 'kysely';
 import type { DomainError } from '../../../shared/contracts/errors';
 import { err, ok, type Result } from '../../../shared/contracts/result';
-import { inspectSqlite, runMigrations, toDbError, type DatabaseInspection } from './migrations';
+import {
+  checkDatabaseVersion,
+  inspectSqlite,
+  runMigrations,
+  toDbError,
+  type DatabaseInspection,
+} from './migrations';
 import type { DatabaseSchema } from './schema';
 
 const PRAGMAS = ['foreign_keys = ON', 'journal_mode = WAL', 'busy_timeout = 5000'] as const;
@@ -39,6 +45,11 @@ export const inspectDatabaseFile = (dbPath: string): Result<DatabaseInspection> 
 };
 
 export const openDatabase = (dbPath: string): Result<DbHandle> => {
+  // WAL changes the file header even if subsequent migrations refuse the database.
+  const inspected = inspectDatabaseFile(dbPath);
+  if (!inspected.ok) return inspected;
+  const supported = checkDatabaseVersion(inspected.value);
+  if (!supported.ok) return supported;
   let sqlite: Database.Database | undefined;
   try {
     sqlite = new Database(dbPath);
