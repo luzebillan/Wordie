@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-17
+
 ### Added
 
 - AI & Models can check the remaining account or key balance on New API providers without generating text.
