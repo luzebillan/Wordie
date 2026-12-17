@@ -14,6 +14,10 @@ This folder holds the living architectural and product reference for Wordie v3. 
 | [`adr/`](adr/) | Architecture Decision Records (append-only; supersede explicitly) | Before large architectural or schema changes |
 | [`CUTOVER_RUNBOOK.md`](CUTOVER_RUNBOOK.md) | Packaging, release, v2→v3 upgrade, and rollback notes | When release or rollback procedures change |
 
+## Research
+
+- [Personalized Vocabulary-Constrained Rewriting for Second Language Learners](research/phase-0-vocabulary-constrained-rewriting.md) — Phase 0 literature review in Chinese, with evidence from Wordie, evaluation criteria and proposed experiments.
+
 ## Historical Reference (Read-Only)
 
 - [`FEATURE_INVENTORY.md`](FEATURE_INVENTORY.md), [`DATA_INVENTORY.md`](DATA_INVENTORY.md), [`PARITY_AUDIT.md`](PARITY_AUDIT.md), and [`spike/`](spike/) document the v2→v3 rewrite analysis and retrieval evaluation. Rewrite-phase step briefs (`docs/steps/`) and gate logs (`docs/gates/`) remain preserved in git history (`v3.0.0`).
