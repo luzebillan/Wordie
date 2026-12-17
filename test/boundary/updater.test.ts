@@ -179,3 +179,13 @@ describe('updater push events and state reset (APP-4)', () => {
     expect([unsubCalls >= 1, cancelSpy.mock.calls.length]).toEqual([true, afterResetCalls]);
   });
 });
+
+it('reports an updater initialization exception with the operation stage', async () => {
+  const driver = makeDriver({
+    onEvent: () => {
+      throw new TypeError('Updater unavailable');
+    },
+  });
+  const result = await run('check', { driver, onEvent: () => undefined });
+  expect(errVal(result)).toMatchObject({ code: 'UPDATER_ERROR', stage: 'check' });
+});

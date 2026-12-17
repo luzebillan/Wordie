@@ -27,6 +27,7 @@ export type HandlerContext = Readonly<{
   db: DbHandle;
   imagesDir: string;
   defaultBackupDir: string;
+  openLogs: () => Promise<Result<{ opened: true }>>;
   windowControl: WindowControlTarget;
   filePicker?: FilePickerFn;
   appVersion?: string;
@@ -234,6 +235,7 @@ const buildSystemHandlers = (c: HandlerContext) => ({
       ? c.filePicker({ mode: p.mode, ...opt('defaultPath', p.defaultPath) })
       : pickFileNotReady(),
   'clear-data': (p: P['clear-data']) => Backup.clearData(c.db, c.imagesDir, p),
+  'open-logs': c.openLogs,
   'window-control': (p: P['window-control']) => Promise.resolve(runWindowControl(c, p.action)),
   'updater-control': (p: P['updater-control']) => runUpdaterAction(c, p.action),
   ping: () => Promise.resolve(ok('pong' as const)),

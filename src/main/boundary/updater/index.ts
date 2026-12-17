@@ -16,6 +16,7 @@ export type UpdaterDriver = {
   onEvent?: (listener: (event: UpdaterEvent) => void) => () => void;
 };
 export type UpdaterOptions = Readonly<{
+  startup?: boolean;
   driver?: UpdaterDriver;
   autoDownload?: boolean;
   onEvent?: (event: UpdaterEvent) => void;
@@ -34,7 +35,7 @@ let subPair: readonly [UpdaterDriver, Sink] | null = null;
 
 const updErr = (stage: 'check' | 'download' | 'install', cause: unknown): Result<never> => {
   const message = cause instanceof Error ? cause.message : String(cause);
-  log.error('Updater operation failed', { stage, message });
+  log.error('Updater operation failed', { stage, message, cause });
   return err({ code: 'UPDATER_ERROR', stage, message });
 };
 function readVersion(updater: object): string {
@@ -46,15 +47,18 @@ function readVersion(updater: object): string {
 }
 function attachEvents(au: AppUpdater, emit: Sink): () => void {
   const a = (i: { version: string }): void => {
+    log.info('Update available', { version: i.version });
     emit({ type: 'update-available', version: i.version });
   };
   const p = (i: { percent: number }): void => {
     emit({ type: 'download-progress', percent: i.percent });
   };
   const d = (i: { version: string }): void => {
+    log.info('Update downloaded', { version: i.version });
     emit({ type: 'update-downloaded', version: i.version });
   };
   const e = (x: Error): void => {
+    log.error('Update event failed', { cause: x });
     emit({
       type: 'update-error',
       error: { code: 'UPDATER_ERROR', stage: 'download', message: x.message },
@@ -112,6 +116,7 @@ function syncSub(driver: UpdaterDriver, onEvent?: Sink): void {
 async function runCheck(d: UpdaterDriver): Res {
   try {
     const r = await d.checkForUpdates();
+    log.info('Update check complete', r);
     latestVer = r.updateAvailable ? (r.version ?? d.currentVersion) : undefined;
     return ok({ version: latestVer ?? d.currentVersion, updateAvailable: r.updateAvailable });
   } catch (e: unknown) {
@@ -155,6 +160,23 @@ function runSync(
   }
 }
 export async function handleUpdaterControl(
+  input: Readonly<{ action: UpdaterAction }>,
+  options?: UpdaterOptions,
+): Res {
+  log.info('Updater action', { action: input.action, startup: options?.startup === true });
+  try {
+    return await runAction(input, options);
+  } catch (cause) {
+    const stage =
+      input.action === 'quit-and-install'
+        ? 'install'
+        : input.action.endsWith('download')
+          ? 'download'
+          : 'check';
+    return updErr(stage, cause);
+  }
+}
+async function runAction(
   input: Readonly<{ action: UpdaterAction }>,
   options?: UpdaterOptions,
 ): Res {

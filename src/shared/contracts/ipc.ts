@@ -187,6 +187,7 @@ export type IpcChannelMap = Readonly<{
     { action: 'get-version' | 'check' | 'start-download' | 'cancel-download' | 'quit-and-install' },
     { version: string; updateAvailable?: boolean }
   >;
+  'open-logs': Ipc<void, { opened: true }>;
   ping: Ipc<void, 'pong'>;
 }>;
 export type IpcChannel = keyof IpcChannelMap;

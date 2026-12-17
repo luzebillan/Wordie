@@ -2,6 +2,8 @@
 
 Status: **Accepted (`S-201`).** Governs module boundaries, dependency rules (`dependency-cruiser`), boundary allowlists (`GUARDRAILS.md` W1–W4, W14), and data flows across Phases 3–7.
 
+The main process installs a filtered file sink for shared loggers before database startup. The filesystem adapter owns rotation in `userData/logs`. The renderer can request opening that fixed directory via IPC (ADR-0021).
+
 ## 1. Architectural Principles & Process Topology
 
 Wordie v3 is an offline-first, single-user Electron desktop application (`ADR-0003`) split strictly across three runtime contexts:

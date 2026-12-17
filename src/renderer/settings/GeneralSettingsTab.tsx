@@ -139,6 +139,25 @@ export function AboutSettingsTab(props: SettingsTabBaseProps): ReactElement {
         />
       </section>
       <section className={SETTINGS_CARD_CLS}>
+        <h3 className={SETTINGS_SECTION_HEADER_CLS}>Diagnostics</h3>
+        <div className="flex items-center justify-between gap-4 pb-3">
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            Startup, update and error logs stay on this device. Up to 5 files, 2 MB each.
+          </p>
+          <button
+            type="button"
+            className={SETTINGS_SECONDARY_BTN_CLS}
+            onClick={() => {
+              void props.client.invoke('open-logs').then((res) => {
+                props.onReportResult(res);
+              });
+            }}
+          >
+            Open Logs Folder
+          </button>
+        </div>
+      </section>
+      <section className={SETTINGS_CARD_CLS}>
         <ToggleRow
           label="Developer Mode"
           description="Show retrieval settings and diagnostics. Saved limits still apply when hidden."

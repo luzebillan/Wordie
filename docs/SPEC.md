@@ -17,6 +17,7 @@ Wordie is a personal, offline-first desktop app for building and actively using 
 - **APP-2** Animated startup splash screen displaying a current-date greeting, cards due for review, and cards reviewed today (`F-048`), bypassed when `skipSplashScreen` is enabled (`F-040`).
 - **APP-3** Main navigation shell (`Dashboard` and `Sidebar`) hosting 4-item view routing across New Cards, Library, Revision, and Practice, the global sidebar quick-search box (`Ctrl+K`), toast notifications, and global keyboard navigation shortcuts (`F-049`).
 - **APP-4** Application updater that silently checks for updates on packaged startup (with manual check in Settings → About) and optional automatic background downloads (`autoDownloadUpdates`). The titlebar stays minimal when idle and reveals a compact pill button only when an update is detected (`vX.X.X available` → downloading progress bar with click-to-cancel → `Restart & Update`), installing silently and relaunching automatically on Windows NSIS (`F-050`).
+- **APP-6** Settings → About → Open Logs Folder opens local diagnostics without Developer Mode. Startup, updates, IPC failures and main-process errors are logged by default. Keep at most five 2 MB files. Exclude credentials, user content and full paths. Warn once if logging fails and continue running. No automatic uploads.
 - **APP-5** Main-process IPC health check (`ping` returning `'pong'`, `F-051`).
 
 ## 1. Card bank (`BANK`)

@@ -112,6 +112,7 @@ function createHarness() {
             message: 'LLM HTTP 404',
           })
         : ok({ models: state.models }),
+    'open-logs': () => ok({ opened: true }),
     'updater-control': (p) => {
       const action = (p as ipc.IpcChannelMap['updater-control']['req']).action;
       return action === 'get-version'
@@ -485,6 +486,8 @@ it('APP-4: checks for updates manually from About and displays current version',
   const h = await openSettings();
   tab('About');
   expect(await screen.findByText(/Current version: v3\.0\.0/)).toBeTruthy();
+  btn('Open Logs Folder');
+  expect(payloads(h, 'open-logs')).toHaveLength(1);
   btn('Check for Updates');
   await waitFor(() => {
     expect(payloads(h, 'updater-control')).toContainEqual({ action: 'check' });

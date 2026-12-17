@@ -32,6 +32,7 @@ export type IpcHandlerDeps = Readonly<{
   db: DbHandle;
   imagesDir: string;
   defaultBackupDir: string;
+  openLogs: () => Promise<Result<{ opened: true }>>;
   windowControl: WindowControlTarget;
   filePicker?: FilePickerFn;
   appVersion?: string;
@@ -122,10 +123,13 @@ async function dispatchChannel(
     return parsed;
   }
   try {
-    return await handler(parsed.value as never);
+    const result = await handler(parsed.value as never);
+    if (!result.ok) logger.warn('IPC request failed', { channel, code: result.error.code });
+    else if ((result.degraded?.length ?? 0) > 0) logger.warn('IPC request degraded', { channel });
+    return result;
   } catch (cause: unknown) {
     const detail = cause instanceof Error ? cause.message : String(cause);
-    logger.error(`Unhandled error in IPC channel ${channel}`, { channel, detail });
+    logger.error('Unhandled IPC exception', { channel, detail, cause });
     const publicMsg = `Unexpected internal error in IPC channel ${channel}`;
     return err({
       code: 'VALIDATION_ERROR',
@@ -160,6 +164,7 @@ export function registerIpcHandlers(ipcMain: IpcMainLike, deps: IpcHandlerDeps):
     db: deps.db,
     imagesDir: deps.imagesDir,
     defaultBackupDir: deps.defaultBackupDir,
+    openLogs: deps.openLogs,
     windowControl: deps.windowControl,
     ...(deps.filePicker !== undefined ? { filePicker: deps.filePicker } : {}),
     ...(deps.appVersion !== undefined ? { appVersion: deps.appVersion } : {}),

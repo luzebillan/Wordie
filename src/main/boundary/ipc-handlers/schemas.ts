@@ -161,6 +161,7 @@ const CHANNEL_SCHEMAS = {
   'clear-data': obj({ confirm: z.literal(true) }),
   'window-control': obj({ action: winActions }),
   'updater-control': obj({ action: updActions }),
+  'open-logs': empty,
   ping: empty,
 } as const satisfies Record<IpcChannel, z.ZodTypeAny>;
 

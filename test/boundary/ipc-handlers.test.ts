@@ -24,7 +24,7 @@ const EXPECTED_CHANNELS = (
   'migrate-glossary-field get-orphaned-glossary-tags batch-migrate-glossary-tags ' +
   'restore-default-taxonomy export-data ' +
   'import-data pick-file clear-data ' +
-  'window-control updater-control ping'
+  'window-control updater-control open-logs ping'
 ).split(' ') as readonly IpcChannel[];
 const LEGACY =
   'ai-rewrite-practice open-win get-card-entity get-card-entities import-v2-archive get-startup-upgrade-status retry-startup-upgrade'.split(
@@ -87,6 +87,7 @@ function createHarness(embedBatch?: H.IpcHandlerDeps['embedBatch'], filePicker?:
       db,
       imagesDir: join(tempDir, 'images'),
       defaultBackupDir: join(tempDir, 'backups'),
+      openLogs: () => Promise.resolve(ok({ opened: true })),
       windowControl: drv.windowControl,
       ...(filePicker !== undefined ? { filePicker } : {}),
       updater: drv.updater,
@@ -111,9 +112,9 @@ function createHarness(embedBatch?: H.IpcHandlerDeps['embedBatch'], filePicker?:
   return { db, handlers, call, run, fail, winState: drv.winState, pushed, tempDir, dispose, drv };
 }
 describe('IPC registration, ping, window, and updater controls', () => {
-  it('registers all 51 channels verbatim, omits legacy channels, and disposes cleanly', () => {
+  it('registers all 52 channels verbatim, omits legacy channels, and disposes cleanly', () => {
     const h = createHarness();
-    expect([H.IPC_CHANNELS.length, h.handlers.size]).toEqual([51, 51]);
+    expect([H.IPC_CHANNELS.length, h.handlers.size]).toEqual([52, 52]);
     expect([...H.IPC_CHANNELS].sort()).toStrictEqual([...EXPECTED_CHANNELS].sort());
     const p0 = { windowMaximized: 'window-maximized', updaterEvent: 'updater-event' };
     expect(H.PUSH_CHANNELS).toStrictEqual({ ...p0, revisionClozeEvent: 'revision-cloze-event' });
@@ -126,6 +127,8 @@ describe('IPC registration, ping, window, and updater controls', () => {
     const h = createHarness(undefined, (req) =>
       Promise.resolve(ok({ filePath: req.mode === 'open-image' ? '/tmp/a.png' : null })),
     );
+    expect(await h.run('open-logs')).toEqual({ opened: true });
+    expect(await h.fail('open-logs', { path: 'other' })).toBe('VALIDATION_ERROR');
     const p1 = (await h.run('pick-file', { mode: 'open-image' })).filePath;
     const p2 = (await h.run('pick-file', { mode: 'save-backup' })).filePath;
     const sys = [await h.run('ping'), p1, p2];

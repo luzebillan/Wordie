@@ -285,6 +285,7 @@ export type PracticeRewriteResponse = {
 | `export-data` | `{ destinationPath?: string }` | `{ archivePath: string; cardCount: number; imageCount: number }` | `DATA-1`, `F-053` |
 | `import-data` | `{ archivePath: string }` | `{ cardCount: number; tagCount: number; reviewLogCount: number; imageCount: number }` | `DATA-1`, `F-054` |
 | `clear-data` | `{ confirm: true }` | `{ cleared: true }` | `DATA-1`, `F-055` |
+| `open-logs` | `void` | `{ opened: true }` | `APP-6` Opens only the profile logs folder. Failures return `FS_ARCHIVE_ERROR`. |
 | `window-control` | `{ action: 'minimize' \| 'toggle-maximize' \| 'close' \| 'is-maximized' }` | `{ isMaximized: boolean }` | `APP-1`, `F-047` |
 | `updater-control` | `{ action: 'get-version' \| 'check' \| 'start-download' \| 'cancel-download' \| 'quit-and-install' }` | `{ version: string; updateAvailable?: boolean }` | `APP-4`, `F-050` |
 | `ping` | `void` | `'pong'` | `APP-5`, `F-051` |

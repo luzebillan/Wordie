@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Wordie now keeps local startup, update and error logs. Open the folder from Settings → About. Each of the five files holds up to 2 MB.
+
+### Fixed
+
+- Updater initialization failures now return a staged updater error instead of a generic IPC validation error.
+
 ## [3.5.0] - 2026-12-17
 
 ### Changed

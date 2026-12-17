@@ -1,7 +1,8 @@
+import { startDiagnostics, openLogs } from './boundary/fs-archive/diagnostics';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BrowserWindow, app, dialog, ipcMain, protocol, screen } from 'electron';
+import { BrowserWindow, app, dialog, ipcMain, protocol, screen, shell } from 'electron';
 import type { UpdaterEvent } from '../shared/contracts/ipc';
 import { createLogger } from '../shared/logger/index';
 import { openDatabase, type DbHandle } from './boundary/db/connection';
@@ -173,6 +174,7 @@ app.on('will-quit', (event) => {
   if (isQuitting || dbHandle === null) return;
   event.preventDefault();
   isQuitting = true;
+  logger.info('Shutting down');
   disposeIpc?.();
   disposeIpc = null;
   const closing = dbHandle;
@@ -200,6 +202,7 @@ function mountFullIpc(
     db,
     imagesDir: join(userDataDir, 'images'),
     defaultBackupDir,
+    openLogs: () => openLogs(join(userDataDir, 'logs'), (path) => shell.openPath(path)),
     windowControl: createWindowControl(),
     filePicker: createElectronFilePicker(activeMainWindow, defaultBackupDir),
     appVersion: app.getVersion(),
@@ -226,7 +229,10 @@ function scheduleStartupUpdateCheck(db: DbHandle, win: BrowserWindow): void {
         }
         sendWindowEvent(PUSH_CHANNELS.updaterEvent, ev);
       };
-      void handleUpdaterControl({ action: 'check' }, { autoDownload, onEvent }).finally(() => {
+      void handleUpdaterControl(
+        { action: 'check' },
+        { autoDownload, onEvent, startup: true },
+      ).finally(() => {
         silentCheck = false;
       });
     });
@@ -245,6 +251,19 @@ function scheduleStartupUpdateCheck(db: DbHandle, win: BrowserWindow): void {
 async function bootstrap(): Promise<void> {
   await app.whenReady();
   const userDataDir = app.getPath('userData');
+  startDiagnostics(join(userDataDir, 'logs'), app.getVersion(), () => {
+    void dialog.showMessageBox({
+      type: 'warning',
+      message:
+        'Wordie could not save diagnostic logs. Check disk space and folder permissions, then restart Wordie.',
+    });
+  });
+  process.on('uncaughtExceptionMonitor', (cause) => {
+    logger.error('Uncaught exception', { cause });
+  });
+  app.on('render-process-gone', (_event, _contents, details) => {
+    logger.error('Renderer exited', { reason: details.reason });
+  });
   mkdirSync(userDataDir, { recursive: true });
   const imagesDir = join(userDataDir, 'images');
   protocol.handle(LOCAL_ASSET_SCHEME, (request) =>
