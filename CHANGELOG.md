@@ -8,8 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-17
+
 ### Changed
 
+- Simplified Chinese, English and Image labels in Daily Words and Ready Versions. Optional hints now appear inside empty fields.
 - Restored larger New Cards fields, vertical category choices and a wider Revision card with four large rating buttons. Glossary and Ready Versions now randomize direction per card.
 - Revision prepares five upcoming expressions with one worker by default. Sketch Engine retries transient failures once. Failed cards move to the end once and Skip keeps them in the session. AI-only fallback is opt-in under Developer.
 
