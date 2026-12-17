@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-12-17
+
 ### Added
 
 - Wordie now keeps local startup, update and error logs. Open the folder from Settings → About. Each of the five files holds up to 2 MB.
