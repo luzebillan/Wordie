@@ -256,6 +256,25 @@ describe('llm-gateway parser: single-retry schema repair and exhaustion', () => 
 });
 
 describe('llm-gateway parser: HTTP, envelope, timeout, and network errors', () => {
+  it('identifies the timed out Rewrite stage and honors an explicit deadline', async () => {
+    const slow = await startServer(() => ({ status: 500, body: '', delayMs: 400 }));
+    for (const id of ['rewrite-pass-a', 'rewrite-pass-b'] as const) {
+      const result = await callStructured<unknown>(
+        id,
+        { draft: 'Test.', correctedDraft: 'Test.', candidates: [] },
+        PROMPT_RESPONSE_SCHEMAS[id],
+        {
+          aiUrl: slow.baseUrl + '/v1',
+          aiKey: 'test',
+          aiModel: 'm1',
+          timeoutMs: 80,
+        },
+      );
+      const failure = errVal(result);
+      assertUnreachable(failure);
+      expect(failure.message).toContain(id === 'rewrite-pass-a' ? '纠错超时' : '润色超时');
+    }
+  });
   it('maps HTTP 401/429/500 and malformed 200 envelopes to LLM_UNREACHABLE once', async () => {
     for (const status of [401, 429, 500]) {
       const srv = await startServer(() => ({ status, body: '{"error":"upstream"}' }));

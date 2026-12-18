@@ -29,6 +29,7 @@ const events = new Set([
   'Image filesystem error',
   'File picker dialog failed',
   'LLM HTTP request failed',
+  'Rewrite request timed out',
   'LLM endpoint returned non-2xx HTTP status',
   'External HTTP failed',
 ]);
@@ -39,7 +40,20 @@ const actions = new Set([
   'cancel-download',
   'quit-and-install',
 ]);
-const stages = new Set(['check', 'download', 'install']);
+const stages = new Set(['check', 'download', 'install', 'rewrite-pass-a', 'rewrite-pass-b']);
+function rewriteFields({ stage, model, elapsedMs, timeoutMs }: LogContext) {
+  if (stage !== 'rewrite-pass-a' && stage !== 'rewrite-pass-b') return {};
+  return {
+    model:
+      typeof model === 'string' &&
+      /^[\p{L}\d._()[\]:/-]{1,96}$/u.test(model) &&
+      !/^(sk-|bo-|bearer)/i.test(model)
+        ? model
+        : undefined,
+    elapsedMs: typeof elapsedMs === 'number' ? elapsedMs : undefined,
+    timeoutMs: typeof timeoutMs === 'number' ? timeoutMs : undefined,
+  };
+}
 const knownErrors = new Set(['TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'Error']);
 
 function exceptionFields(cause: unknown) {
@@ -69,6 +83,7 @@ function fields(ctx: LogContext = {}) {
     code: typeof code === 'string' && /^[A-Z_]{1,48}$/.test(code) ? code : undefined,
     action: allowed(action, actions),
     stage: allowed(stage, stages),
+    ...rewriteFields(ctx),
     statusCode: typeof statusCode === 'number' ? statusCode : undefined,
     updateAvailable: typeof updateAvailable === 'boolean' ? updateAvailable : undefined,
     version:

@@ -15,6 +15,25 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
+it('records Rewrite timing and stage without saving credentials or drafts', () => {
+  startDiagnostics(dir, '3.6.1', vi.fn());
+  const context = { stage: 'rewrite-pass-b', elapsedMs: 180002, timeoutMs: 180000 };
+  const gateway = createLogger('llm-gateway');
+  gateway.error('Rewrite request timed out', {
+    ...context,
+    model: 'gpt-6.2-sol',
+    draft: 'private',
+  });
+  gateway.error('Rewrite request timed out', { ...context, model: 'bo-private' });
+  const data = readFileSync(join(dir, 'wordie.log'), 'utf8');
+  expect(data).not.toContain('private');
+  expect(data).toContain('"event":"Rewrite request timed out"');
+  expect(data).toContain('"stage":"rewrite-pass-b"');
+  expect(data).toContain('"model":"gpt-6.2-sol"');
+  expect(data).toContain('"elapsedMs":180002');
+  expect(data).toContain('"timeoutMs":180000');
+});
+
 it('keeps actionable updater context without raw exceptions, keys, paths or user content', () => {
   startDiagnostics(dir, '3.5.0', vi.fn());
   log.info('Updater action', { action: 'check' });

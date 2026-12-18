@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.6.1] - 2026-12-18
+
+### Fixed
+
+- Rewrite now allows 180 seconds per AI request. Timeout messages identify the affected step. Local failure logs include the step, model and elapsed time.
+
 ## [3.6.0] - 2026-12-17
 
 ### Added

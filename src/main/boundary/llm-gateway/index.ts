@@ -7,6 +7,9 @@ import { renderPromptTemplate, resolvePromptTemplate } from './prompts';
 
 const logger = createLogger('llm-gateway');
 const DEFAULT_TIMEOUT_MS = 60_000;
+const REWRITE_TIMEOUT_MS = 180_000;
+type RewriteStage = 'rewrite-pass-a' | 'rewrite-pass-b';
+type RewriteContext = Readonly<{ stage: RewriteStage; model: string }>;
 const DEFAULT_MODELS_TIMEOUT_MS = 15_000;
 const TRAILING_SLASHES = /\/+$/;
 
@@ -26,8 +29,11 @@ type ChatMessage = Readonly<{
 }>;
 type ValidatedConfig = Readonly<{ endpoint: string; apiKey: string; model: string }>;
 type CompletionReply = Readonly<{ content: string; tokensUsed: number }>;
-type CompletionRequest = ValidatedConfig &
-  Readonly<{ messages: readonly ChatMessage[]; timeoutMs: number; maxTokens?: number }>;
+type CompletionRequest = ValidatedConfig & { rewrite?: RewriteContext } & Readonly<{
+    messages: readonly ChatMessage[];
+    timeoutMs: number;
+    maxTokens?: number;
+  }>;
 
 export type LlmGatewayConfig = Readonly<{
   aiUrl: string;
@@ -164,7 +170,15 @@ async function fetchTextWithTimeout(
   endpoint: string,
   init: RequestInit,
   timeoutMs: number,
+  rewrite?: RewriteContext,
 ): Promise<Result<Readonly<{ status: number; body: string }>>> {
+  const started = performance.now();
+  const diagnostics = () =>
+    rewrite && {
+      ...rewrite,
+      timeoutMs,
+      elapsedMs: Math.round(performance.now() - started),
+    };
   const controller = new AbortController();
   const timer = setTimeout(() => {
     controller.abort();
@@ -175,14 +189,23 @@ async function fetchTextWithTimeout(
     response = await globalThis.fetch(endpoint, { ...init, signal: controller.signal });
     body = await response.text();
   } catch (cause) {
+    if (rewrite && controller.signal.aborted) {
+      logger.error('Rewrite request timed out', diagnostics());
+      const phase = rewrite.stage === 'rewrite-pass-a' ? '纠错' : '润色';
+      return unreachable(
+        endpoint,
+        `AI ${phase}超时（${String(timeoutMs / 1000)} 秒），请重试或切换响应更快的模型。`,
+      );
+    }
     const detail = errDetail(cause);
-    logger.error('LLM HTTP request failed', { endpoint, detail });
+    logger.error('LLM HTTP request failed', { endpoint, detail, ...diagnostics() });
     return unreachable(endpoint, `LLM request failed: ${detail}`);
   } finally {
     clearTimeout(timer);
   }
   if (!response.ok) {
     logger.warn('LLM endpoint returned non-2xx HTTP status', {
+      ...diagnostics(),
       endpoint,
       statusCode: response.status,
     });
@@ -200,6 +223,7 @@ async function sendChatCompletion(req: CompletionRequest): Promise<Result<Comple
       body: buildRequestBody(req),
     },
     req.timeoutMs,
+    req.rewrite,
   );
   if (!fetched.ok) return fetched;
   return parseOpenAiEnvelope(fetched.value.body, req.endpoint, fetched.value.status);
@@ -239,6 +263,14 @@ function parseStructuredContent<T>(
 const buildRepairPrompt = (validationError: string): string =>
   `Your previous response failed JSON/schema validation: ${validationError}. Reply with raw valid JSON only, with no markdown fences, matching the required schema.`;
 
+function requestOptions(promptId: PromptId, model: string, timeoutMs?: number) {
+  if (promptId === 'rewrite-pass-a' || promptId === 'rewrite-pass-b') {
+    const rewrite: RewriteContext = { stage: promptId, model };
+    return { rewrite, timeoutMs: timeoutMs ?? REWRITE_TIMEOUT_MS };
+  }
+  return { timeoutMs: timeoutMs ?? DEFAULT_TIMEOUT_MS };
+}
+
 export async function callStructured<T>(
   promptId: PromptId,
   input: Readonly<Record<string, unknown>>,
@@ -256,7 +288,7 @@ export async function callStructured<T>(
   if (!resolved.ok) return resolved;
 
   const { isCustomPrompt, template } = resolved.value;
-  const timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const request = { ...cfg.value, ...requestOptions(promptId, cfg.value.model, config.timeoutMs) };
   const text = renderPromptTemplate(template, input);
   const userTurn: ChatMessage = {
     role: 'user',
@@ -268,7 +300,7 @@ export async function callStructured<T>(
             { type: 'image_url', image_url: { url: imageUrl } },
           ],
   };
-  const first = await sendChatCompletion({ ...cfg.value, messages: [userTurn], timeoutMs });
+  const first = await sendChatCompletion({ ...request, messages: [userTurn] });
   if (!first.ok) return first;
 
   const parsed1 = parseStructuredContent(first.value.content, schema, promptId, 1);
@@ -286,7 +318,7 @@ export async function callStructured<T>(
     { role: 'assistant', content: first.value.content },
     { role: 'user', content: buildRepairPrompt(parsed1.error.message) },
   ];
-  const second = await sendChatCompletion({ ...cfg.value, messages, timeoutMs });
+  const second = await sendChatCompletion({ ...request, messages });
   if (!second.ok) return second;
 
   const parsed2 = parseStructuredContent(second.value.content, schema, promptId, 2);
