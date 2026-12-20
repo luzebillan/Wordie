@@ -77,6 +77,7 @@ function DashboardBody(props: DashboardProps): ReactElement {
     onNavigate: shell.setActiveView,
     onSearchSubmit: shell.submitSearch,
     onReportResult: shell.reportResult,
+    onDismissDegraded: shell.dismissDegraded,
     onNotify: shell.notify,
     onRefreshStats: shell.refreshStats,
     onSettingsSaved: shell.setSettings,

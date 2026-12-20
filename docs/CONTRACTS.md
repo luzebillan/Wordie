@@ -112,7 +112,7 @@ export type AppSettings = {
   readonly sketchEngineKey: string;               // default: '' (omitted from backup exports)
   readonly sketchEngineValidUntil: string;        // legacy only
   readonly allowAiOnlyFallback: boolean;         // default false
-  readonly clozeLookahead: number;                // integer 0–10, default 5. Zero generates only the active card.
+  readonly clozeLookahead: number | null;         // nonnegative safe integer, default 5. Zero means current only. Null means all remaining.
   readonly clozeConcurrency: number;              // integer 1–10, default 1, includes manual retries
   readonly sketchExcerptCount: number;            // integer 1–3, default 1
   readonly sketchEnabled: boolean;                // default true
@@ -150,6 +150,8 @@ export async function callStructured<T>(
 ): Promise<Result<{ readonly data: T; readonly attempts: 1 | 2; readonly tokensUsed: number; readonly isCustomPrompt: boolean }, DomainError>>;
 ```
 
+Revision additionally checks the normalized sentence against the last ten exercise fingerprints for that card. A repeat uses the same single repair turn as a schema error (ADR-0023).
+
 Daily Words accepts an empty prompt only with a managed image filename. The main process loads validated bytes as a data URL and includes the image in the user message, including during schema repair (ADR-0014).
 
 **Gateway invariants:**
@@ -157,6 +159,7 @@ Daily Words accepts an empty prompt only with a managed image filename. The main
 2. Interpolates `input` fields, sends `POST ${aiUrl}/chat/completions` (`temperature: 0`, `response_format: { type: 'json_object' }`).
 3. Parses output with `JSON.parse` and `schema.safeParse`. On failure, sends **1** repair turn including `zodError.message`. If attempt 2 fails, returns `err({ code: 'LLM_SCHEMA_INVALID', promptId, attempts: 2, validationError, isCustomPrompt })`.
 4. `JSON.parse` is banned outside `llm-gateway`, `db`, and `fs-archive`. Alias-chain property guessing (`c.term || c.word || ...`) is impossible because callers receive `T` directly.
+5. For `generate-revision-cloze` (60 seconds per request) and `rewrite-pass-a` / `rewrite-pass-b` (180 seconds each), `LLM_UNREACHABLE` includes the prompt ID in `stage` and a `failure` category (`timeout`, `network`, `auth`, `quota`, `rate_limit`, `provider` or `response_format`). HTTP 429 indicates a rate limit unless the provider explicitly reports exhausted quota. Malformed HTTP success envelopes use `response_format`. Invalid content that still fails after repair keeps `LLM_SCHEMA_INVALID`.
 
 ### 3.2 Prompt Registry & Fixed `zod` Response Schemas (`SET-4`, `RW-10..25`, `ADR-0007`)
 

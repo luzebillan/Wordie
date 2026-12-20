@@ -26,7 +26,7 @@ import {
   loadWindowState,
 } from './boundary/fs-archive/window-state';
 import { handleUpdaterControl } from './boundary/updater';
-import { getSettings } from './services/settings-service';
+import { loadAppSettings } from './services/settings-service';
 import { seedDefaultTaxonomyIfNeeded } from './services/taxonomy-service';
 
 protocol.registerSchemesAsPrivileged([
@@ -218,8 +218,8 @@ function scheduleStartupUpdateCheck(db: DbHandle, win: BrowserWindow): void {
   if (!app.isPackaged) return;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const runCheck = (): void => {
-    void getSettings(db).then((settingsRes) => {
-      const autoDownload = settingsRes.ok ? settingsRes.value.settings.autoDownloadUpdates : false;
+    void loadAppSettings(db).then((settingsRes) => {
+      const autoDownload = settingsRes.ok ? settingsRes.value.autoDownloadUpdates : false;
       let silentCheck = true;
       const onEvent = (ev: UpdaterEvent): void => {
         // Suppress offline/network errors during the background startup probe; manual checks report normally.

@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import type { PromptId } from './settings';
 
+export const REPEATED_CLOZE_MESSAGE =
+  'This sentence was used recently. Write a new context with different wording and details.';
 const s = z.string().min(1);
 const dailyItem = z.object({ expression: s, nuance: s });
 const correctionItem = z.object({ span: s, replacement: s, explanation: s });

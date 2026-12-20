@@ -1,6 +1,6 @@
 import type { IpcChannel, RevisionClozeEvent, UpdaterEvent } from '../../../shared/contracts/ipc';
 import { err, ok, type Result } from '../../../shared/contracts/result';
-import { createLogger } from '../../../shared/logger/index';
+import { createLogger, failureFields } from '../../../shared/logger/index';
 import type { CardServiceOptions, EmbedTextFn } from '../../services/card-service';
 import type { RevisionServiceOptions } from '../../services/revision-service';
 import type { EmbedBatchFn, RewriteServiceOptions } from '../../services/rewrite-service';
@@ -117,19 +117,23 @@ async function dispatchChannel(
   rawPayload: unknown,
   handler: (payload: never) => Promise<Result<unknown>>,
 ): Promise<Result<unknown>> {
-  const parsed = parseChannelPayload(channel, rawPayload);
-  if (!parsed.ok) {
-    logger.warn('IPC payload validation failed', { channel, error: parsed.error });
-    return parsed;
-  }
+  const started = performance.now();
+  let stage = 'validation';
+  const timing = () => ({ channel, stage, elapsedMs: Math.round(performance.now() - started) });
   try {
+    const parsed = parseChannelPayload(channel, rawPayload);
+    if (!parsed.ok) {
+      logger.warn('IPC payload validation failed', { ...timing(), code: parsed.error.code });
+      return parsed;
+    }
+    stage = 'handler';
     const result = await handler(parsed.value as never);
-    if (!result.ok) logger.warn('IPC request failed', { channel, code: result.error.code });
-    else if ((result.degraded?.length ?? 0) > 0) logger.warn('IPC request degraded', { channel });
+    if (!result.ok)
+      logger.warn('IPC request failed', { ...timing(), ...failureFields(result.error) });
+    else if ((result.degraded?.length ?? 0) > 0) logger.warn('IPC request degraded', timing());
     return result;
   } catch (cause: unknown) {
-    const detail = cause instanceof Error ? cause.message : String(cause);
-    logger.error('Unhandled IPC exception', { channel, detail, cause });
+    logger.error('Unhandled IPC exception', { ...timing(), cause });
     const publicMsg = `Unexpected internal error in IPC channel ${channel}`;
     return err({
       code: 'VALIDATION_ERROR',

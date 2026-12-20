@@ -25,13 +25,10 @@ const ANSWER_HEAD_CLS =
   'text-2xl font-bold tracking-normal leading-snug text-purple-600 dark:text-purple-400 m-0';
 const CENTER_STACK_CLS = 'flex flex-col items-center gap-3 text-center';
 
-const renderPillList = (items: readonly string[], prefix: string): ReactElement => (
+const renderPillList = (items: readonly string[], textClass: string): ReactElement => (
   <ul className="list-none m-0 p-0 flex flex-col items-center gap-2 w-full max-w-full">
     {items.map((item, idx) => (
-      <li
-        key={`${prefix}-${String(idx)}`}
-        className="w-full text-2xl font-bold text-gray-900 dark:text-gray-100 text-center leading-relaxed"
-      >
+      <li key={idx} className={`w-full text-center ${textClass}`}>
         {item}
       </li>
     ))}
@@ -137,7 +134,6 @@ function nonUeFaces(
   if (c.kind === 'daily_word') {
     return [
       <div className={CENTER_STACK_CLS}>
-        {c.promptZh !== undefined ? <p className={PROMPT_TEXT_CLS}>{c.promptZh}</p> : null}
         {c.imageFilename !== undefined ? (
           <div className="flex flex-col items-center gap-2">
             <img
@@ -147,8 +143,12 @@ function nonUeFaces(
             />
           </div>
         ) : null}
+        {c.promptZh !== undefined ? <p className={PROMPT_TEXT_CLS}>{c.promptZh}</p> : null}
       </div>,
-      renderPillList(c.candidates, 'c'),
+      renderPillList(
+        c.candidates,
+        'text-2xl font-bold text-gray-900 dark:text-gray-100 leading-relaxed',
+      ),
     ];
   }
   if (c.kind === 'glossary') {
@@ -175,7 +175,7 @@ function nonUeFaces(
       </div>,
     ];
   }
-  const translations = renderPillList(c.translationsEn, 'tr');
+  const translations = renderPillList(c.translationsEn, PROMPT_TEXT_CLS);
   const sourceZh = (
     <p className={`${PROMPT_TEXT_CLS} text-center`}>
       <strong>{c.sourceZh}</strong>

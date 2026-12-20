@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, RotateCcw } from 'lucide-react';
-import type { ReactElement } from 'react';
+import { useEffect, type ReactElement } from 'react';
+import { ok } from '../../shared/contracts/result';
 import type { ReviewRating } from '../../shared/contracts/ipc';
 import { FORM_ALERT_CLS } from '../new-cards/formHelpers';
 import { RevisionHeader, RevisionToolButton } from '../revision/RevisionHeader';
@@ -132,7 +133,21 @@ function RevisionBody({ rev, props }: Readonly<{ rev: RevisionSession; props: Pa
 export function RevisionPage(props: PageSlotProps): ReactElement {
   const rev = useRevisionSession(props);
   const cloze = rev.c.activeCloze;
-  const source = cloze?.status === 'ready' ? cloze.cloze.source : undefined;
+  const fallback =
+    cloze?.status === 'ready' && !rev.s.revealed && !rev.s.editing && !rev.plainOverride
+      ? cloze.cloze.source?.fallback
+      : undefined;
+  const { onReportResult, onDismissDegraded } = props;
+  useEffect(() => {
+    if (!fallback) return;
+    onReportResult(ok(undefined, [fallback]));
+    const dismiss = () => onDismissDegraded?.(fallback);
+    const timer = setTimeout(dismiss, 3000);
+    return () => {
+      clearTimeout(timer);
+      dismiss();
+    };
+  }, [fallback, cloze?.cardId, cloze?.epoch, onReportResult, onDismissDegraded]);
   const pe = rev.c.st.pauseError;
   const pauseMsg = `Cloze prefetch paused${pe !== null ? `: ${formatRevisionError(pe)}` : '.'}`;
   return (
@@ -161,15 +176,6 @@ export function RevisionPage(props: PageSlotProps): ReactElement {
             onClick={rev.resume}
           />
         </div>
-      ) : null}
-      {props.settings?.developerMode === true && source && !rev.plainOverride ? (
-        <span className="text-xs text-gray-500">
-          {source.excerpts > 0
-            ? 'Sketch Engine · ' +
-              String(source.excerpts) +
-              (source.excerpts === 1 ? ' corpus excerpt' : ' corpus excerpts')
-            : 'AI only · ' + (source.fallback ?? 'Sketch disabled')}
-        </span>
       ) : null}
       <RevisionBody rev={rev} props={props} />
     </section>

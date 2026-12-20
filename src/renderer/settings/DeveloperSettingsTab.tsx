@@ -143,8 +143,7 @@ function ClozeLimits(props: SettingsTabBaseProps): ReactElement {
         label="Exercises to prefetch"
         name="cloze lookahead"
         min={0}
-        max={10}
-        hint="Prepare the next 0–10 expressions. Set to 0 to generate only the current exercise."
+        hint="Use 0 for the current exercise only or ∞ for all remaining expressions. Preparing more exercises uses more API quota."
       />
       <LimitStepper
         {...props}

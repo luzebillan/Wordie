@@ -1,9 +1,12 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { startDiagnostics } from '../../src/main/boundary/fs-archive/diagnostics';
+import { setLogSink } from '../../src/shared/logger';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { clozeEvidence } from '../../src/main/services/revision-corpus';
+import { fingerprint } from '../../src/main/boundary/db/repos/cloze-history-repo';
 import { DEFAULT_SETTINGS } from '../../src/main/services/settings-service';
 import { isValidImageFilename } from '../../src/domain/cards';
 import { readLocalImage, sha256Hex } from '../../src/main/boundary/fs-archive/images';
@@ -30,6 +33,7 @@ const servers: StubServer[] = [];
 const dirs: string[] = [];
 
 afterEach(async () => {
+  setLogSink(undefined);
   for (const s of servers.splice(0)) await s.close();
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
@@ -115,6 +119,7 @@ describe('validateSketchEngine (SET-2)', () => {
     expect(new Date(out.checkedAt).toISOString()).toBe(out.checkedAt);
     expect(srv.reqs[0]?.headers.authorization).toBe('Bearer sk-key-99');
     expect(srv.reqs[0]?.url).toContain('/bonito/run.cgi/view?');
+    expect(srv.reqs[0]?.url).not.toContain('q=r30');
     const req = srv.reqs[0];
     const wire = `${req?.url ?? ''} ${JSON.stringify(req?.headers ?? {})} ${req?.body ?? ''}`;
     expect([srv.reqs.length, wire.includes('sk-key-99')]).toEqual([1, true]);
@@ -130,6 +135,10 @@ describe('validateSketchEngine (SET-2)', () => {
   });
 
   it('maps HTTP 401/500, non-JSON, invalid or empty concordance, and timeout to EXTERNAL_API_ERROR', async () => {
+    const dir = mkDir();
+    startDiagnostics(dir, '3.6.1', () => {
+      throw new Error('Log failure');
+    });
     const skErr = { code: 'EXTERNAL_API_ERROR', service: 'sketch_engine' };
     for (const status of [401, 500]) {
       const srv = await startServer(() => ({ status, body: '{"error":"denied"}' }));
@@ -153,6 +162,12 @@ describe('validateSketchEngine (SET-2)', () => {
     );
     expect(te).toMatchObject(skErr);
     if (te.code === 'EXTERNAL_API_ERROR') expect(te.statusCode).toBeUndefined();
+    const log = readFileSync(join(dir, 'wordie.log'), 'utf8');
+    expect(log).toContain('"stage":"sketch_engine"');
+    expect(log).toContain('"statusCode":401');
+    expect(log).toContain('"failure":"timeout"');
+    expect(log).toContain('"failure":"response_format"');
+    expect(log).not.toMatch(/denied|example|k1|127\.0\.0\.1/u);
   });
 });
 
@@ -216,6 +231,7 @@ it('limits clean, distinct examples and builds lemma and phrase queries from mig
     'They cut corners one.',
     'They cut corners two.',
     'They cut corners three.',
+    'They cut corners four.',
   ]);
   const settings = {
     ...DEFAULT_SETTINGS,
@@ -226,6 +242,14 @@ it('limits clean, distinct examples and builds lemma and phrase queries from mig
   const single = await clozeEvidence(settings, 'Cut corners');
   expect(single.lines).toHaveLength(1);
   expect(result).toContain(single.lines[0]);
+  const previous = result.map(fingerprint);
+  const three = { ...settings, sketchExcerptCount: 3 };
+  expect(
+    (await clozeEvidence(three, 'Cut corners', { previous: previous.slice(0, 3) })).lines,
+  ).toEqual(result.slice(3));
+  expect((await clozeEvidence(three, 'Cut corners', { previous })).lines).toEqual(
+    result.slice(0, 3),
+  );
   for (const sketchExcerptCount of [2, 3]) {
     const evidence = await clozeEvidence({ ...settings, sketchExcerptCount }, 'Cut corners');
     expect(new Set(evidence.lines).size).toBe(sketchExcerptCount);
@@ -233,12 +257,33 @@ it('limits clean, distinct examples and builds lemma and phrase queries from mig
   }
   const req = new URL(srv.reqs[0]?.url ?? '', srv.baseUrl);
   expect(req.pathname).toBe('/view');
+  expect(req.searchParams.getAll('q').slice(1)).toEqual(['r30']);
+  expect(req.searchParams.get('pagesize')).toBe('30');
   await lookupSketch({ url, apiKey: 'local' }, "take one's time");
   const phrase = new URL(srv.reqs.at(-1)?.url ?? '', srv.baseUrl);
   expect(phrase.searchParams.get('q')).toContain('[]{1,2}');
   expect(req.searchParams.get('q')).toBe(
     'q[lc="cut" | lemma_lc="cut"] [lc="corners" | lemma_lc="corners"]',
   );
+});
+
+it('rotates the oldest excerpt when a small pool would repeat the entire prompt', async () => {
+  const Lines = ['home', 'work'].map((place) => ({
+    Left: [{ str: 'They' }],
+    Kwic: [{ str: 'cut corners' }],
+    Right: [{ str: 'at ' + place + '.' }],
+  }));
+  const srv = await startServer(() => ({ status: 200, body: JSON.stringify({ Lines }) }));
+  const settings = {
+    ...DEFAULT_SETTINGS,
+    sketchEngineUrl: srv.baseUrl,
+    sketchEngineKey: 'local',
+    aiKey: 'test',
+    sketchExcerptCount: 3,
+  };
+  const previous = ['They cut corners at work.', 'They cut corners at home.'].map(fingerprint);
+  const evidence = await clozeEvidence(settings, 'cut corners', { previous });
+  expect(evidence.lines).toEqual(['They cut corners at work.']);
 });
 
 it('skips disabled or incompatible requests and distinguishes missing credentials and corpus failures', async () => {
@@ -250,7 +295,7 @@ it('skips disabled or incompatible requests and distinguishes missing credential
     sketchEngineKey: 'local',
   };
   const read = (patch: Partial<typeof settings>) =>
-    clozeEvidence({ ...settings, ...patch }, 'cut corners', 200, 1);
+    clozeEvidence({ ...settings, ...patch }, 'cut corners', { timeoutMs: 200, retryDelayMs: 1 });
   expect(await read({ sketchEnabled: false })).toEqual({ lines: [] });
   expect((await read({ sketchEngineKey: '' })).fallback).toBe('sketch_unconfigured');
   expect(

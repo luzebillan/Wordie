@@ -88,7 +88,7 @@ const patchSchema = z
     sketchEngineValidUntil: optStr,
     sketchEnabled: z.boolean().optional(),
     allowAiOnlyFallback: z.boolean().optional(),
-    clozeLookahead: z.number().int().min(0).max(10).optional(),
+    clozeLookahead: z.number().int().nonnegative().safe().nullable().optional(),
     clozeConcurrency: z.number().int().min(1).max(10).optional(),
     sketchExcerptCount: z.number().int().min(1).max(3).optional(),
     sketchCheckedAt: z.union([z.literal(''), z.string().datetime()]).optional(),

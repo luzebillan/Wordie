@@ -32,7 +32,7 @@ const S4 = {
   semanticMatchDistance: 1.4,
   rewriteMaxCandidates: 100,
   rewriteMinSimilarity: null,
-  developerMode: false,
+  developerMode: true,
   showPipelineInspector: false,
   llmRefinement: false,
   practiceUsageCount: 0,
@@ -233,6 +233,7 @@ it('REV-2/3/6: reverts via Ctrl+Z, shuffles via Ctrl+Tab, and reverses Glossary/
   key(' ');
   await waitId('revision-card-3');
   face('循序渐进', 'step by step');
+  expect(screen.getByText('step by step').classList.contains('sm:text-3xl')).toBe(true);
   random.mockRestore();
   key('z', true);
   await waitId('revision-card-2');
@@ -313,17 +314,58 @@ it('REV-5/ADR-0010: syncs prefetch, resumes circuit-breaker, and offers Retry/pl
   expect(screen.getByRole('button', { name: 'Skip' }).hasAttribute('disabled')).toBe(true);
 });
 
-it('reports a Sketch fallback once for active exercises, even after dismissal', async () => {
+it('places the Daily Word image before the Chinese prompt', async () => {
+  const daily = mk(5, 0, {
+    kind: 'daily_word' as const,
+    expression: 'shelf',
+    meaning: '书架',
+    promptZh: '书架',
+    candidates: ['shelf'] as const,
+    imageFilename: 'shelf.png',
+  });
+  await mountRev([daily]);
+  const front = await waitId('revision-prompt');
+  expect([...front.querySelectorAll('img, p')].map((el) => el.tagName)).toEqual(['IMG', 'P']);
+});
+
+it('keeps the card directly below the header with corpus assistance in Developer Mode', async () => {
+  const h = await mountRev([UE1]);
+  const card = await waitId('revision-card-1');
+  const cloze = { ...CLOZE_OK, source: { excerpts: 3 } };
+  emitE(h, { cardId: 1, epoch: 0, status: 'ready', cloze });
+  expect(screen.queryByText(/corpus excerpts/u)).toBeNull();
+  expect(card.closest('section')?.children).toHaveLength(2);
+});
+
+it('times out a Sketch fallback and shows it independently for the next card', async ({
+  onTestFinished,
+}) => {
   const h = await mountRev([UE1, UE4]);
   await waitId('revision-card-1');
   const cloze = { ...CLOZE_OK, source: { excerpts: 0, fallback: 'sketch_quota' as const } };
   const notice = 'Dismiss sketch_quota notice';
   emitE(h, { cardId: 4, epoch: 0, status: 'ready', cloze });
   expect(screen.queryByRole('button', { name: notice })).toBeNull();
+  vi.useFakeTimers();
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   emitE(h, { cardId: 1, epoch: 0, status: 'ready', cloze });
+  act(() => {
+    vi.advanceTimersByTime(2999);
+  });
+  expect(screen.getByRole('button', { name: notice })).toBeTruthy();
+  expect(screen.queryByText(/AI only ·/u)).toBeNull();
+  act(() => {
+    vi.advanceTimersByTime(1);
+  });
+  expect(screen.queryByRole('button', { name: notice })).toBeNull();
+  vi.useRealTimers();
+  step(' ');
+  await waitId('revision-card-4');
   await screen.findByRole('button', { name: notice });
   click(notice);
-  emitE(h, { cardId: 1, epoch: 1, status: 'ready', cloze });
+  emitE(h, { cardId: 4, epoch: 0, status: 'ready', cloze });
   expect(screen.queryByRole('button', { name: notice })).toBeNull();
   expect(txt('cloze-prompt')).toContain('We ___ daily.');
 });

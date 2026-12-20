@@ -4,12 +4,18 @@ import { err, ok, type Result } from '../../../shared/contracts/result';
 import type { PromptId } from '../../../shared/contracts/settings';
 import { createLogger } from '../../../shared/logger/index';
 import { renderPromptTemplate, resolvePromptTemplate } from './prompts';
+import {
+  generationError,
+  generationTiming,
+  httpFailure,
+  invalidOutputMessage,
+  type GenerationContext,
+} from './generation-errors';
+import { REPEATED_CLOZE_MESSAGE } from '../../../shared/contracts/prompts';
 
 const logger = createLogger('llm-gateway');
 const DEFAULT_TIMEOUT_MS = 60_000;
 const REWRITE_TIMEOUT_MS = 180_000;
-type RewriteStage = 'rewrite-pass-a' | 'rewrite-pass-b';
-type RewriteContext = Readonly<{ stage: RewriteStage; model: string }>;
 const DEFAULT_MODELS_TIMEOUT_MS = 15_000;
 const TRAILING_SLASHES = /\/+$/;
 
@@ -29,7 +35,7 @@ type ChatMessage = Readonly<{
 }>;
 type ValidatedConfig = Readonly<{ endpoint: string; apiKey: string; model: string }>;
 type CompletionReply = Readonly<{ content: string; tokensUsed: number }>;
-type CompletionRequest = ValidatedConfig & { rewrite?: RewriteContext } & Readonly<{
+type CompletionRequest = ValidatedConfig & { generation?: GenerationContext } & Readonly<{
     messages: readonly ChatMessage[];
     timeoutMs: number;
     maxTokens?: number;
@@ -58,8 +64,6 @@ type ProviderInput = Readonly<{
 export type ListAiModelsInput = ProviderInput;
 export type ListAiModelsResult = Readonly<{ models: readonly string[] }>;
 
-const errDetail = (cause: unknown): string =>
-  cause instanceof Error ? cause.message : String(cause);
 const unconfigured = (missing: 'aiUrl' | 'aiKey' | 'aiModel', message: string) =>
   err({ code: 'LLM_UNCONFIGURED', missing, message } as const);
 const unreachable = (endpoint: string, message: string, statusCode?: number) =>
@@ -110,14 +114,8 @@ function buildRequestBody(req: CompletionRequest): string {
 function parseJsonBody(rawText: string, endpoint: string, statusCode: number): Result<unknown> {
   try {
     return ok(JSON.parse(rawText));
-  } catch (cause) {
-    const detail = errDetail(cause);
-    logger.warn('LLM endpoint returned non-JSON HTTP body', { endpoint, statusCode, detail });
-    return unreachable(
-      endpoint,
-      `LLM non-JSON body (HTTP ${String(statusCode)}): ${detail}`,
-      statusCode,
-    );
+  } catch {
+    return unreachable(endpoint, `LLM non-JSON body (HTTP ${String(statusCode)})`, statusCode);
   }
 }
 
@@ -131,7 +129,6 @@ function parseOpenAiEnvelope(
   const parsed = openAiEnvelopeSchema.safeParse(json.value);
   const firstChoice = parsed.success ? parsed.data.choices[0] : undefined;
   if (!parsed.success || firstChoice === undefined) {
-    logger.warn('LLM endpoint returned malformed OpenAI envelope', { endpoint, statusCode });
     return unreachable(
       endpoint,
       `Malformed OpenAI envelope (HTTP ${String(statusCode)})`,
@@ -153,7 +150,7 @@ function parseModelsEnvelope(
   if (!json.ok) return json;
   const parsed = openAiModelsEnvelopeSchema.safeParse(json.value);
   if (!parsed.success) {
-    logger.warn('LLM endpoint returned malformed OpenAI models envelope', { endpoint, statusCode });
+    logger.warn('LLM endpoint returned malformed OpenAI models envelope', { statusCode });
     return unreachable(
       endpoint,
       `Malformed OpenAI models envelope (HTTP ${String(statusCode)})`,
@@ -170,15 +167,8 @@ async function fetchTextWithTimeout(
   endpoint: string,
   init: RequestInit,
   timeoutMs: number,
-  rewrite?: RewriteContext,
+  generation?: GenerationContext,
 ): Promise<Result<Readonly<{ status: number; body: string }>>> {
-  const started = performance.now();
-  const diagnostics = () =>
-    rewrite && {
-      ...rewrite,
-      timeoutMs,
-      elapsedMs: Math.round(performance.now() - started),
-    };
   const controller = new AbortController();
   const timer = setTimeout(() => {
     controller.abort();
@@ -189,26 +179,32 @@ async function fetchTextWithTimeout(
     response = await globalThis.fetch(endpoint, { ...init, signal: controller.signal });
     body = await response.text();
   } catch (cause) {
-    if (rewrite && controller.signal.aborted) {
-      logger.error('Rewrite request timed out', diagnostics());
-      const phase = rewrite.stage === 'rewrite-pass-a' ? '纠错' : '润色';
-      return unreachable(
+    const timedOut = controller.signal.aborted;
+    if (generation)
+      return generationError(
+        generation,
         endpoint,
-        `AI ${phase}超时（${String(timeoutMs / 1000)} 秒），请重试或切换响应更快的模型。`,
+        timedOut ? 'timeout' : 'network',
+        undefined,
+        cause,
       );
-    }
-    const detail = errDetail(cause);
-    logger.error('LLM HTTP request failed', { endpoint, detail, ...diagnostics() });
-    return unreachable(endpoint, `LLM request failed: ${detail}`);
+    logger.error('LLM HTTP request failed', { cause });
+    return unreachable(
+      endpoint,
+      timedOut ? 'LLM request timed out.' : 'Could not connect to the AI service.',
+    );
   } finally {
     clearTimeout(timer);
   }
   if (!response.ok) {
-    logger.warn('LLM endpoint returned non-2xx HTTP status', {
-      ...diagnostics(),
-      endpoint,
-      statusCode: response.status,
-    });
+    if (generation)
+      return generationError(
+        generation,
+        endpoint,
+        httpFailure(response.status, body),
+        response.status,
+      );
+    logger.warn('LLM endpoint returned non-2xx HTTP status', { statusCode: response.status });
     return unreachable(endpoint, `LLM HTTP ${String(response.status)}`, response.status);
   }
   return ok({ status: response.status, body });
@@ -223,10 +219,14 @@ async function sendChatCompletion(req: CompletionRequest): Promise<Result<Comple
       body: buildRequestBody(req),
     },
     req.timeoutMs,
-    req.rewrite,
+    req.generation,
   );
   if (!fetched.ok) return fetched;
-  return parseOpenAiEnvelope(fetched.value.body, req.endpoint, fetched.value.status);
+  const parsed = parseOpenAiEnvelope(fetched.value.body, req.endpoint, fetched.value.status);
+  if (!parsed.ok && req.generation) {
+    return generationError(req.generation, req.endpoint, 'response_format', fetched.value.status);
+  }
+  return parsed;
 }
 
 function parseStructuredContent<T>(
@@ -234,14 +234,16 @@ function parseStructuredContent<T>(
   schema: z.ZodType<T>,
   promptId: PromptId,
   attempt: 1 | 2,
+  generation?: GenerationContext,
 ): Result<T> {
+  const context = { attempt, ...(generation ? generationTiming(generation) : { stage: promptId }) };
   let parsed: unknown;
   try {
     // Strict W3 parsing: never strip fences; let invalid JSON trigger the single repair turn.
     parsed = JSON.parse(content);
-  } catch (cause) {
-    const msg = `Invalid JSON: ${errDetail(cause)}`;
-    logger.warn('LLM output was not valid JSON', { promptId, attempt, msg });
+  } catch {
+    const msg = 'Invalid JSON. Return exactly one valid JSON object.';
+    logger.warn('LLM output was not valid JSON', context);
     return err({ code: 'VALIDATION_ERROR', issues: [{ path: '', message: msg }], message: msg });
   }
   const validated = schema.safeParse(parsed);
@@ -254,7 +256,7 @@ function parseStructuredContent<T>(
       .map((i) => `${i.path.length > 0 ? `${i.path}: ` : ''}${i.message}`)
       .join('; ');
     const message = summary.length > 0 ? summary : validated.error.message;
-    logger.warn('LLM output failed response schema validation', { promptId, attempt, message });
+    logger.warn('LLM output failed response schema validation', context);
     return err({ code: 'VALIDATION_ERROR', issues, message });
   }
   return ok(validated.data);
@@ -263,12 +265,25 @@ function parseStructuredContent<T>(
 const buildRepairPrompt = (validationError: string): string =>
   `Your previous response failed JSON/schema validation: ${validationError}. Reply with raw valid JSON only, with no markdown fences, matching the required schema.`;
 
-function requestOptions(promptId: PromptId, model: string, timeoutMs?: number) {
-  if (promptId === 'rewrite-pass-a' || promptId === 'rewrite-pass-b') {
-    const rewrite: RewriteContext = { stage: promptId, model };
-    return { rewrite, timeoutMs: timeoutMs ?? REWRITE_TIMEOUT_MS };
+function requestOptions(stage: PromptId, model: string, override?: number) {
+  const rewrite = stage === 'rewrite-pass-a' || stage === 'rewrite-pass-b';
+  const timeoutMs = override ?? (rewrite ? REWRITE_TIMEOUT_MS : DEFAULT_TIMEOUT_MS);
+  if (rewrite || stage === 'generate-revision-cloze') {
+    const generation: GenerationContext = { stage, model, timeoutMs, started: performance.now() };
+    return { generation, timeoutMs };
   }
-  return { timeoutMs: timeoutMs ?? DEFAULT_TIMEOUT_MS };
+  return { timeoutMs };
+}
+
+function userMessage(text: string, imageUrl?: string): ChatMessage {
+  if (imageUrl === undefined) return { role: 'user', content: text };
+  return {
+    role: 'user',
+    content: [
+      { type: 'text', text },
+      { type: 'image_url', image_url: { url: imageUrl } },
+    ],
+  };
 }
 
 export async function callStructured<T>(
@@ -288,22 +303,18 @@ export async function callStructured<T>(
   if (!resolved.ok) return resolved;
 
   const { isCustomPrompt, template } = resolved.value;
-  const request = { ...cfg.value, ...requestOptions(promptId, cfg.value.model, config.timeoutMs) };
-  const text = renderPromptTemplate(template, input);
-  const userTurn: ChatMessage = {
-    role: 'user',
-    content:
-      imageUrl === undefined
-        ? text
-        : [
-            { type: 'text', text },
-            { type: 'image_url', image_url: { url: imageUrl } },
-          ],
-  };
-  const first = await sendChatCompletion({ ...request, messages: [userTurn] });
+  const userTurn = userMessage(renderPromptTemplate(template, input), imageUrl);
+  const initial = requestOptions(promptId, cfg.value.model, config.timeoutMs);
+  const first = await sendChatCompletion({ ...cfg.value, ...initial, messages: [userTurn] });
   if (!first.ok) return first;
 
-  const parsed1 = parseStructuredContent(first.value.content, schema, promptId, 1);
+  const parsed1 = parseStructuredContent(
+    first.value.content,
+    schema,
+    promptId,
+    1,
+    initial.generation,
+  );
   if (parsed1.ok) {
     return ok({
       data: parsed1.value,
@@ -318,19 +329,28 @@ export async function callStructured<T>(
     { role: 'assistant', content: first.value.content },
     { role: 'user', content: buildRepairPrompt(parsed1.error.message) },
   ];
-  const second = await sendChatCompletion({ ...request, messages });
+  const repair = requestOptions(promptId, cfg.value.model, config.timeoutMs);
+  const second = await sendChatCompletion({ ...cfg.value, ...repair, messages });
   if (!second.ok) return second;
 
-  const parsed2 = parseStructuredContent(second.value.content, schema, promptId, 2);
+  const parsed2 = parseStructuredContent(
+    second.value.content,
+    schema,
+    promptId,
+    2,
+    repair.generation,
+  );
   if (parsed2.ok) {
     const tokensUsed = first.value.tokensUsed + second.value.tokensUsed;
     return ok({ data: parsed2.value, attempts: 2, tokensUsed, isCustomPrompt });
   }
   const validationError = parsed2.error.message;
+  const repeated =
+    promptId === 'generate-revision-cloze' && validationError.includes(REPEATED_CLOZE_MESSAGE);
   logger.warn('LLM schema validation exhausted after repair', {
-    promptId,
-    isCustomPrompt,
-    validationError,
+    ...(repair.generation ? generationTiming(repair.generation) : { stage: promptId }),
+    code: 'LLM_SCHEMA_INVALID',
+    failure: repeated ? 'duplicate' : 'response_format',
   });
   return err({
     code: 'LLM_SCHEMA_INVALID',
@@ -338,7 +358,9 @@ export async function callStructured<T>(
     attempts: 2,
     validationError,
     isCustomPrompt,
-    message: `LLM output for ${promptId} failed schema validation after 2 attempts: ${validationError}`,
+    message: repair.generation
+      ? invalidOutputMessage(repair.generation.stage, repeated)
+      : `LLM output for ${promptId} failed schema validation after 2 attempts: ${validationError}`,
   });
 }
 

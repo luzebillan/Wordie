@@ -8,6 +8,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-12-20
+
+### Changed
+
+- Direct and prefetched Cloze requests now allow 60 seconds per attempt and retry transient failures once.
+- Rewrite and Cloze identify the failing step and distinguish timeouts, network problems, authorization, quota, throttling and invalid output. Local diagnostics include IPC and background job timings without saving prompts or keys.
+- Revision accepts any nonnegative prefetch count or ∞ for all remaining expressions. Concurrent generations still range from 1 to 10.
+- Sketch Engine samples up to 30 matches. Revision remembers recent excerpt and exercise fingerprints across restarts, including on Forgot and Hard retries. Repeated exercises get one repair attempt.
+- Removed the source row above Revision cards. Daily Words show the image above Chinese text. Ready Version translations match the prompt size. AI fallback notices dismiss after three seconds or on reveal.
+
+### Fixed
+
+- Settings and startup checks now load the Electron updater correctly and read update preferences independently of prompt files.
+
 ## [3.6.1] - 2026-12-18
 
 ### Fixed

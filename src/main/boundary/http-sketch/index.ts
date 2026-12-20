@@ -69,15 +69,30 @@ async function fetchTimed<T>(
     ctrl.abort();
   }, cfg.timeoutMs);
   let statusCode: number | undefined;
+  const started = performance.now();
+  const timing = () => ({
+    stage: service,
+    statusCode,
+    timeoutMs: cfg.timeoutMs,
+    elapsedMs: Math.round(performance.now() - started),
+  });
   try {
     const res = await globalThis.fetch(cfg.url, { ...init, signal: ctrl.signal });
     statusCode = res.status;
     if (!res.ok) {
-      log.warn('External HTTP non-2xx', { service, statusCode });
+      log.warn('External HTTP non-2xx', timing());
       return apiErr(service, `HTTP ${String(statusCode)} from ${service}`, statusCode);
     }
-    return await read(res);
+    const result = await read(res);
+    if (!result.ok) log.warn('External HTTP failed', { ...timing(), failure: 'response_format' });
+    return result;
   } catch (e: unknown) {
+    const failure = ctrl.signal.aborted
+      ? 'timeout'
+      : e instanceof SyntaxError
+        ? 'response_format'
+        : 'network';
+    log.error('External HTTP failed', { ...timing(), failure, cause: e });
     if (ctrl.signal.aborted)
       return err({
         code: 'EXTERNAL_API_ERROR',
@@ -86,7 +101,6 @@ async function fetchTimed<T>(
         message: 'Request timed out',
       });
     const detail = service === 'sketch_engine' ? 'Could not read concordance' : detailOf(e);
-    log.error('External HTTP failed', { service, statusCode, detail });
     return apiErr(service, `${service} failed: ${detail}`, statusCode);
   } finally {
     clearTimeout(timer);
@@ -95,12 +109,13 @@ async function fetchTimed<T>(
 export async function lookupSketch(
   input: ValidateSketchEngineInput,
   expression: string,
+  sample = true,
 ): Res<readonly string[]> {
   const base = parseUrl(input.url, input.timeoutMs ?? 2500);
   if (!base.ok) return base;
   const apiKey = input.apiKey.trim();
   if (!apiKey) return valErr('apiKey', 'Sketch Engine API key is required');
-  const url = concordanceUrl(base.value.url, expression);
+  const url = concordanceUrl(base.value.url, expression, sample);
   if (url === undefined) return ok([]);
   const headers = { Authorization: 'Bearer ' + apiKey, Accept: 'application/json' };
   return fetchTimed(
@@ -118,7 +133,7 @@ export async function lookupSketch(
 export async function validateSketchEngine(
   input: ValidateSketchEngineInput,
 ): Res<ValidateSketchEngineResult> {
-  const probe = await lookupSketch(input, 'example');
+  const probe = await lookupSketch(input, 'example', false);
   if (!probe.ok) return probe;
   return probe.value.length > 0
     ? ok({ checkedAt: new Date().toISOString() })

@@ -1,5 +1,10 @@
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type ServerResponse } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { withRecordReplay } from '../harness/record-replay';
 import { afterEach, describe, expect, it } from 'vitest';
+import { setLogSink, type LogContext } from '../../src/shared/logger';
 import { createNewCardDefaults, validateCreateCardInput } from '../../src/domain/cards';
 import { logicalDayAt3AM, type RngFn } from '../../src/domain/srs';
 import { openDatabase, type DbHandle } from '../../src/main/boundary/db/connection';
@@ -195,10 +200,17 @@ describe('getDashboardStats and generateRevisionCloze', () => {
     expect(got).toEqual(['2/1/1', '1/0/1', '1/1/0', '1/0/0']);
   });
 
-  it('validates card kind, caches ready cloze, and supports forceRegenerate', async () => {
+  it('validates card kind, caches ready clozes and repairs repeats on regeneration', async ({
+    onTestFinished,
+  }) => {
+    const dir = mkdtempSync(join(tmpdir(), 'wordie-repeat-'));
+    onTestFinished(() => {
+      rmSync(dir, { recursive: true, force: true });
+    });
+    const fixturePath = join(dir, 'repeat.json');
     const db = memDb();
     const [u1, d1] = await Promise.all([ue(db, 'lantern'), dw(db, '勺子', 'ladle')]);
-    const srv = await startSrv((_b, i) => clozeRes(`v${String(i + 1)}`));
+    const srv = await startSrv((_b, i) => clozeRes(`v${String(Math.max(1, i))}`));
     await setLlm(db, srv.url);
     const g = (i: GenerateRevisionClozeInput) => generateRevisionCloze(db, i);
     const bad = [errOf(await g({ cardId: d1.id })).code, errOf(await g({ cardId: 99999 })).code];
@@ -207,8 +219,14 @@ describe('getDashboardStats and generateRevisionCloze', () => {
     const cached = await g({ cardId: u1.id });
     expect(cached).toMatchObject({ ok: true, degraded: ['sketch_unconfigured'] });
     const c2 = ok(cached);
-    const c3 = ok(await g({ cardId: u1.id, forceRegenerate: true }));
-    expect([c1.answer, c2.answer, c3.answer, srv.reqs.length]).toEqual(['v1', 'v1', 'v2', 2]);
+    const regenerate = () => g({ cardId: u1.id, forceRegenerate: true });
+    const c3 = ok(await withRecordReplay({ fixturePath, mode: 'record' }, regenerate));
+    expect([c1.answer, c2.answer, c3.answer, srv.reqs.length]).toEqual(['v1', 'v1', 'v2', 3]);
+    expect(srv.reqs[2]).toContain('This sentence was used recently');
+    ok(await reviewCard(db, { id: u1.id, rating: 'good' }));
+    const repeated = await withRecordReplay({ fixturePath }, () => g({ cardId: u1.id }));
+    expect(errOf(repeated)).toMatchObject({ code: 'LLM_SCHEMA_INVALID', attempts: 2 });
+    expect(errOf(repeated).message).toContain('重复');
   });
 });
 
@@ -254,6 +272,9 @@ describe('syncRevisionPrefetch lookahead, shuffle, and requeue', () => {
     ok(await setSettings(db, { clozeLookahead: 10, clozeConcurrency: 4 }));
     await syncF(db, advanced);
     expect([srv.reqs.length, srv.peak()]).toEqual([12, 4]);
+    ok(await saveSettings(db, { clozeLookahead: null }));
+    await syncF(db, advanced);
+    expect([srv.reqs.length, srv.peak()]).toEqual([13, 4]);
   });
   it('prefetches active + K=3 with concurrency <= 2, shuffle safety, and requeue epoch', async () => {
     const db = memDb();
@@ -290,6 +311,28 @@ describe('syncRevisionPrefetch lookahead, shuffle, and requeue', () => {
 });
 
 describe('cloze retry, error isolation, and circuit-breaker', () => {
+  it('uses a 60s deadline on both direct and prefetched attempts, retrying once', async ({
+    onTestFinished,
+  }) => {
+    const db = memDb();
+    const a = await ue(db, 'first');
+    const b = await ue(db, 'second');
+    const srv = await startSrv(() => ({ status: 503, body: '' }));
+    await setLlm(db, srv.url);
+    const requests: LogContext[] = [];
+    setLogSink((_level, scope, _message, ctx) => {
+      if (scope === 'llm-gateway' && ctx?.['statusCode'] === 503) requests.push(ctx);
+    });
+    onTestFinished(() => {
+      setLogSink(undefined);
+    });
+    await generateRevisionCloze(db, { cardId: a.id });
+    await sync1(db, b.id);
+    expect(srv.reqs).toHaveLength(4);
+    expect(requests).toHaveLength(4);
+    for (const ctx of requests)
+      expect(ctx).toMatchObject({ timeoutMs: 60000, stage: 'generate-revision-cloze' });
+  });
   it('retries HTTP 500 and timeout once while isolating persistent 503', async () => {
     const db = memDb();
     const [u1, u2, u3] = await Promise.all([ue(db, 'flaky'), ue(db, 'broken'), ue(db, 'slow')]);
@@ -405,6 +448,35 @@ it('passes corpus evidence to both LLM attempts using just one concordance looku
     expect(request).toContain('They hung a lantern on the porch.');
     expect(request).not.toContain('corpus-only');
   }
+});
+
+it('sends different corpus examples after Forgot and learning Hard even with three excerpts', async () => {
+  const db = memDb();
+  const card = await ue(db, 'lantern');
+  const Lines = Array.from({ length: 9 }, (_, i) => ({
+    Left: [{ str: 'They hung a' }],
+    Kwic: [{ str: 'lantern' }],
+    Right: [{ str: 'at gate ' + String(i) + '.' }],
+  }));
+  const sketch = await startSrv(() => ({ status: 200, body: JSON.stringify({ Lines }) }));
+  const ai = await startSrv(() => ({ status: 400, body: '{}' }));
+  await setLlm(db, ai.url);
+  ok(
+    await setSettings(db, {
+      sketchEngineUrl: sketch.url,
+      sketchEngineKey: 'test',
+      sketchExcerptCount: 3,
+    }),
+  );
+  await sync1(db, card.id);
+  for (const rating of ['forgot', 'hard'] as const) {
+    expect(ok(await reviewCard(db, { id: card.id, rating })).requeueInSession).toBe(true);
+    await sync1(db, card.id);
+  }
+  expect(ai.reqs).toHaveLength(3);
+  const prompts = ai.reqs.map((body) => body.match(/at gate \d+\./gu));
+  for (const examples of prompts) expect(examples).toHaveLength(3);
+  expect(new Set(prompts.flat()).size).toBe(9);
 });
 
 it('requires corpus evidence by default and allows explicit fallback', async () => {

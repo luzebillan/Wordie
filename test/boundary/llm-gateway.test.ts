@@ -1,8 +1,10 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { startDiagnostics } from '../../src/main/boundary/fs-archive/diagnostics';
+import { setLogSink } from '../../src/shared/logger';
 import {
   callStructured,
   checkAiBalance,
@@ -70,6 +72,7 @@ it('never shows an unlimited key sentinel or malformed usage as a balance', asyn
 });
 const tempDirs: string[] = [];
 afterEach(async () => {
+  setLogSink(undefined);
   for (const s of servers.splice(0)) await s.close();
   for (const d of tempDirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
@@ -251,11 +254,65 @@ describe('llm-gateway parser: single-retry schema repair and exhaustion', () => 
     expect(srv.reqs[0]?.body).toContain('Override for pave the way');
     const exp = { code: 'LLM_SCHEMA_INVALID', promptId: CLOZE, attempts: 2, isCustomPrompt: true };
     expect(e).toMatchObject(exp);
+    expect(e.message).toContain('填空题');
+    expect(e.message).toContain('格式');
     if (e.code === 'LLM_SCHEMA_INVALID') expect(e.validationError.trim().length).toBeGreaterThan(0);
   });
 });
 
 describe('llm-gateway parser: HTTP, envelope, timeout, and network errors', () => {
+  it('distinguishes quota, throttling, permissions and bad responses on Rewrite and Cloze', async () => {
+    for (const [status, body, failure, hint] of [
+      [402, '', 'quota', '额度'],
+      [400, '{"error":{"type":"insufficient_balance"}}', 'quota', '余额'],
+      [408, '', 'timeout', '超时'],
+      [504, '', 'timeout', '超时'],
+      [429, '{"error":{"code":"insufficient_quota"}}', 'quota', '额度'],
+      [429, '', 'rate_limit', '频繁'],
+      [429, 'private-output', 'rate_limit', '频繁'],
+      [401, '', 'auth', '密钥'],
+      [403, '', 'auth', '权限'],
+      [503, '', 'provider', '服务'],
+      [200, 'private-output', 'response_format', '格式'],
+      [200, '{}', 'response_format', '格式'],
+    ] as const) {
+      const srv = await startServer(() => ({ status, body }));
+      for (const id of ['generate-revision-cloze', 'rewrite-pass-a', 'rewrite-pass-b'] as const) {
+        const result = await callStructured<unknown>(id, {}, PROMPT_RESPONSE_SCHEMAS[id], {
+          aiUrl: srv.baseUrl,
+          aiKey: 'test',
+          aiModel: 'test',
+        });
+        const error = errVal(result);
+        assertUnreachable(error, status);
+        expect(error).toMatchObject({ stage: id, failure });
+        expect(error.message).toContain(hint);
+        expect(error.message).not.toContain('private-output');
+      }
+    }
+  });
+  it('logs a safe timed Cloze stage and distinguishes timeout from connection failure', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'wordie-cloze-log-'));
+    tempDirs.push(dir);
+    startDiagnostics(dir, '3.6.1', vi.fn());
+    const slow = await startServer(() => ({ status: 503, body: '', delayMs: 500 }));
+    const failure = errVal(
+      await run(slow.baseUrl + '/private-path', { timeoutMs: 80, aiKey: 'sk-private' }),
+    );
+    expect(failure).toMatchObject({ stage: CLOZE, failure: 'timeout' });
+    expect(failure.message).toContain('填空题生成超时');
+    await slow.close();
+    const offline = errVal(await run(slow.baseUrl));
+    expect(offline).toMatchObject({ failure: 'network' });
+    expect(offline.message).toContain('网络');
+    const log = readFileSync(join(dir, 'wordie.log'), 'utf8');
+    expect(log).toContain('"stage":"generate-revision-cloze"');
+    expect(log).toContain('"failure":"timeout"');
+    expect(log).toContain('"failure":"network"');
+    expect(log).toContain('"elapsedMs":');
+    expect(log).toContain('"timeoutMs":80');
+    expect(log).not.toMatch(/private|pave the way/u);
+  });
   it('identifies the timed out Rewrite stage and honors an explicit deadline', async () => {
     const slow = await startServer(() => ({ status: 500, body: '', delayMs: 400 }));
     for (const id of ['rewrite-pass-a', 'rewrite-pass-b'] as const) {

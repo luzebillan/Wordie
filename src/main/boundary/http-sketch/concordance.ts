@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+const SAMPLE_SIZE = 30;
+
 const tokens = z.array(z.object({ str: z.string() }));
 const response = z.object({
   Lines: z.array(z.object({ Left: tokens, Kwic: tokens, Right: tokens })),
@@ -20,12 +22,16 @@ export function parseConcordance(raw: unknown): string[] | undefined {
       .replace(/ ([.,!?;:])/gu, '$1')
       .trim();
     if (text.length >= 12 && text.length <= 500) snippets.add(text);
-    if (snippets.size === 3) break;
+    if (snippets.size === SAMPLE_SIZE) break;
   }
   return [...snippets];
 }
 
-export function concordanceUrl(base: string, expression: string): string | undefined {
+export function concordanceUrl(
+  base: string,
+  expression: string,
+  sample: boolean,
+): string | undefined {
   const words = expression
     .toLowerCase()
     .replaceAll('’', "'")
@@ -54,8 +60,10 @@ export function concordanceUrl(base: string, expression: string): string | undef
     viewmode: 'sen',
     attrs: 'word',
     ctxattrs: 'word',
-    pagesize: '6',
+    pagesize: sample ? String(SAMPLE_SIZE) : '6',
+    ...(sample ? { asyn: '0' } : {}),
     async: '0',
   }).toString();
+  if (sample) url.searchParams.append('q', 'r' + String(SAMPLE_SIZE));
   return url.toString();
 }

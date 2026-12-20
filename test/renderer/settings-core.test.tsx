@@ -250,7 +250,7 @@ it('saves cloze lookahead and concurrency independently in Developer', async () 
   expect([ahead.value, ahead.min, ahead.max, jobs.value, jobs.min, jobs.max]).toEqual([
     '3',
     '0',
-    '10',
+    '',
     '2',
     '1',
     '10',
@@ -265,6 +265,20 @@ it('saves cloze lookahead and concurrency independently in Developer', async () 
     expect(h.state.settings.clozeConcurrency).toBe(3);
   });
   expect(h.state.settings.clozeLookahead).toBe(0);
+  fireEvent.change(ahead, { target: { value: '20' } });
+  fireEvent.blur(ahead);
+  await waitFor(() => {
+    expect(h.state.settings.clozeLookahead).toBe(20);
+  });
+  btn('Prefetch all remaining exercises');
+  await waitFor(() => {
+    expect(h.state.settings.clozeLookahead).toBeNull();
+    expect(ahead.disabled).toBe(true);
+  });
+  btn('Prefetch all remaining exercises');
+  await waitFor(() => {
+    expect(h.state.settings.clozeLookahead).toBe(20);
+  });
 });
 it('shows the corpus limit only in Developer and saves it immediately', async () => {
   const h = await openSettings();

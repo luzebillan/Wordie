@@ -38,6 +38,7 @@ export type PageSlotProps = Readonly<{
   onNavigate: (view: DashboardView) => void;
   onSearchSubmit: (query: string) => void;
   onReportResult: <T>(result: Result<T>) => void;
+  onDismissDegraded?: (reason: DegradedReason) => void;
   onNotify: (kind: ToastKind, message: string) => void;
   onRefreshStats: () => Promise<void>;
   onSettingsSaved?: (next: AppSettings) => void;

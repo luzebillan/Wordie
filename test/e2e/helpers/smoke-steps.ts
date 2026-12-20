@@ -20,6 +20,9 @@ export async function verifySettingsAndDataRoundTrip(page: Page, workDir: string
   await page.keyboard.press('Control+,');
   const modal = page.getByTestId('settings-modal');
   await expect(modal).toBeVisible();
+  await modal.getByRole('tab', { name: 'About' }).click();
+  await modal.getByRole('button', { name: 'Check for Updates' }).click();
+  await expect(page.getByText(/Wordie v.+ is up to date\./u)).toBeVisible();
 
   for (const label of ['General', 'AI & Models', 'Prompts', 'Shortcuts', 'Taxonomy', 'Data']) {
     await modal.getByRole('tab', { name: label }).click();

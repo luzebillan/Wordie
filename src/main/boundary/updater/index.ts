@@ -75,7 +75,8 @@ function attachEvents(au: AppUpdater, emit: Sink): () => void {
 async function loadDefaultDriver(): Promise<Result<UpdaterDriver>> {
   if (defDriver !== null) return ok(defDriver);
   try {
-    const { autoUpdater: au, CancellationToken } = await import('electron-updater');
+    // Native ESM exposes the CommonJS autoUpdater getter only on the default export.
+    const { autoUpdater: au, CancellationToken } = (await import('electron-updater')).default;
     mkToken = () => new CancellationToken();
     defDriver = {
       get currentVersion() {

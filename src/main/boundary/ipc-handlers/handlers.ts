@@ -4,7 +4,7 @@ import { err, ok, type Result } from '../../../shared/contracts/result';
 import * as Backup from '../../services/backup-service';
 import * as Card from '../../services/card-service';
 import * as Rev from '../../services/revision-service';
-import { applyClozeLimits, invalidateClozeOnRequeue } from '../../services/revision-prefetch';
+import { applyClozeLimits, invalidateCloze } from '../../services/revision-prefetch';
 import * as Rewrite from '../../services/rewrite-service';
 import * as Draft from '../../services/draft-matches';
 import * as Search from '../../services/search-service';
@@ -69,7 +69,7 @@ const buildCardHandlers = (c: HandlerContext) => ({
   'create-card': (p: P['create-card']) => Card.createCard(c.db, p, c.cardOptions),
   'update-card': async (p: P['update-card']) => {
     const result = await Card.updateCard(c.db, p, c.cardOptions);
-    if (result.ok && result.value.kind === 'useful_expression') invalidateClozeOnRequeue(p.id);
+    if (result.ok && result.value.kind === 'useful_expression') invalidateCloze(p.id);
     return result;
   },
   'delete-cards': (p: P['delete-cards']) => Card.deleteCards(c.db, p),
@@ -208,9 +208,9 @@ async function runUpdaterAction(
 ): Promise<Result<IpcChannelMap['updater-control']['res']>> {
   const opts = c.updaterOptions();
   if (action !== 'check') return handleUpdaterControl({ action }, opts);
-  const res = await Settings.getSettings(c.db, c.settingsOptions);
+  const res = await Settings.loadAppSettings(c.db);
   if (!res.ok) return res;
-  const autoDownload = res.value.settings.autoDownloadUpdates;
+  const autoDownload = res.value.autoDownloadUpdates;
   return handleUpdaterControl({ action }, { ...opts, autoDownload });
 }
 

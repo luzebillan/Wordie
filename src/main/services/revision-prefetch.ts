@@ -7,17 +7,23 @@ import type {
   RevisionClozeEvent,
   RevisionPrefetchSnapshot,
 } from '../../shared/contracts/ipc';
-import { PROMPT_RESPONSE_SCHEMAS } from '../../shared/contracts/prompts';
+import { PROMPT_RESPONSE_SCHEMAS, REPEATED_CLOZE_MESSAGE } from '../../shared/contracts/prompts';
 import { err, ok, type Result } from '../../shared/contracts/result';
 import type { AppSettings } from '../../shared/contracts/settings';
+import { createLogger, failureFields } from '../../shared/logger';
 import type { DbHandle } from '../boundary/db/connection';
+import {
+  fingerprint,
+  recentClozeHistory,
+  rememberSentences,
+} from '../boundary/db/repos/cloze-history-repo';
 import { getCardById, listCards } from '../boundary/db/repos/cards-repo';
 import { callStructured } from '../boundary/llm-gateway';
 import { loadAppSettings, llmConfigFor } from './settings-service';
 import { clozeEvidence } from './revision-corpus';
 
-const DEFAULT_CLOZE_TIMEOUT_MS = 15_000;
 const CIRCUIT_BREAKER_STATUSES = new Set([401, 402, 403, 429]);
+const logger = createLogger('revision-prefetch');
 
 type EventSink = (event: RevisionClozeEvent) => void;
 type PrefetchOptions = Readonly<{
@@ -44,15 +50,18 @@ let circuitPaused = false;
 let pauseError: DomainError | undefined;
 
 const currentEpoch = (cardId: number): number => epochs.get(cardId) ?? 0;
+const prefetchLimit = (settings: AppSettings) => settings.clozeLookahead ?? Infinity;
 
 const isTransientError = (error: DomainError): boolean =>
-  error.code === 'LLM_UNREACHABLE' && (error.statusCode === undefined || error.statusCode >= 500);
+  error.code === 'LLM_UNREACHABLE' &&
+  error.failure !== 'quota' &&
+  (error.statusCode === undefined || error.statusCode === 408 || error.statusCode >= 500);
 
 const isCircuitBreakerError = (error: DomainError): boolean =>
   error.code === 'LLM_UNCONFIGURED' ||
   (error.code === 'LLM_UNREACHABLE' &&
-    error.statusCode !== undefined &&
-    CIRCUIT_BREAKER_STATUSES.has(error.statusCode));
+    (error.failure === 'quota' ||
+      (error.statusCode !== undefined && CIRCUIT_BREAKER_STATUSES.has(error.statusCode))));
 
 const isCachedAtCurrentEpoch = (cardId: number): boolean => {
   const entry = cache.get(cardId);
@@ -65,15 +74,20 @@ function ready(cloze: ClozeOutput): Result<ClozeOutput> {
 }
 
 async function fetchClozeWithRetry(
+  db: DbHandle,
   card: UsefulExpressionCard,
   settings: AppSettings,
   options?: PrefetchOptions,
 ): Promise<Result<ClozeOutput>> {
   const config = llmConfigFor(settings, {
     ...options,
-    timeoutMs: options?.clozeTimeoutMs ?? DEFAULT_CLOZE_TIMEOUT_MS,
+    ...(options?.clozeTimeoutMs !== undefined ? { timeoutMs: options.clozeTimeoutMs } : {}),
   });
-  const { lines, fallback } = await clozeEvidence(settings, card.expression);
+  const history = await recentClozeHistory(db, card.id);
+  if (!history.ok) return history;
+  const { lines, fallback } = await clozeEvidence(settings, card.expression, {
+    previous: history.value.corpus,
+  });
   if (fallback && !settings.allowAiOnlyFallback) {
     const messages = {
       sketch_no_match: 'No matching example. Check the expression or retry.',
@@ -90,7 +104,15 @@ async function fetchClozeWithRetry(
     });
   }
   const source = { excerpts: lines.length, ...(fallback ? { fallback } : {}) };
-  const schema = PROMPT_RESPONSE_SCHEMAS['generate-revision-cloze'];
+  const recorded = await rememberSentences(db, card.id, 'corpus', lines);
+  if (!recorded.ok) return recorded;
+  const schema = PROMPT_RESPONSE_SCHEMAS['generate-revision-cloze'].refine(
+    (exercise) => !history.value.exercise.includes(fingerprint(exercise.sentenceWithBlank)),
+    {
+      path: ['sentenceWithBlank'],
+      message: REPEATED_CLOZE_MESSAGE,
+    },
+  );
   const input = {
     expression: card.expression,
     meaning: card.meaning,
@@ -99,7 +121,10 @@ async function fetchClozeWithRetry(
   const run = () => callStructured('generate-revision-cloze', input, schema, config);
   const first = await run();
   const result = !first.ok && isTransientError(first.error) ? await run() : first;
-  return result.ok ? ready({ ...result.value.data, source }) : result;
+  if (!result.ok) return result;
+  const exercise = result.value.data;
+  const saved = await rememberSentences(db, card.id, 'exercise', [exercise.sentenceWithBlank]);
+  return saved.ok ? ready({ ...exercise, source }) : saved;
 }
 
 function storeEntry(entry: RevisionClozeEntry, onEvent?: EventSink): void {
@@ -120,12 +145,9 @@ async function runPrefetchItem(item: QueuedTarget): Promise<void> {
   const { card, epoch, db, options } = item;
   if (circuitPaused || currentEpoch(card.id) !== epoch) return;
   storeEntry({ cardId: card.id, epoch, status: 'pending' }, options?.onEvent);
+  const started = performance.now();
   const cfgRes = await loadAppSettings(db);
-  if (!cfgRes.ok) {
-    storeEntry({ cardId: card.id, epoch, status: 'failed', error: cfgRes.error }, options?.onEvent);
-    return;
-  }
-  const clozeRes = await fetchClozeWithRetry(card, cfgRes.value, options);
+  const clozeRes = cfgRes.ok ? await fetchClozeWithRetry(db, card, cfgRes.value, options) : cfgRes;
   if (currentEpoch(card.id) !== epoch) return;
   if (clozeRes.ok) {
     storeEntry(
@@ -134,6 +156,12 @@ async function runPrefetchItem(item: QueuedTarget): Promise<void> {
     );
     return;
   }
+  logger.warn('Revision cloze prefetch failed', {
+    channel: 'sync-revision-prefetch',
+    stage: 'prefetch',
+    elapsedMs: Math.round(performance.now() - started),
+    ...failureFields(clozeRes.error),
+  });
   storeEntry({ cardId: card.id, epoch, status: 'failed', error: clozeRes.error }, options?.onEvent);
   if (isCircuitBreakerError(clozeRes.error)) {
     tripCircuit(clozeRes.error, options?.onEvent);
@@ -159,12 +187,13 @@ function drainPrefetchQueue(): void {
 
 export function applyClozeLimits(settings: AppSettings): void {
   concurrency = settings.clozeConcurrency;
-  const outside = pendingQueue.findIndex((item) => item.position > settings.clozeLookahead);
+  const lookahead = prefetchLimit(settings);
+  const outside = pendingQueue.findIndex((item) => item.position > lookahead);
   if (outside >= 0) pendingQueue.splice(outside);
   drainPrefetchQueue();
 }
 
-export function invalidateClozeOnRequeue(cardId: number): void {
+export function invalidateCloze(cardId: number): void {
   epochs.set(cardId, currentEpoch(cardId) + 1);
   cache.delete(cardId);
   for (let i = pendingQueue.length - 1; i >= 0; i -= 1) {
@@ -219,7 +248,9 @@ export async function generateClozeForCard(
   if (!cfgRes.ok) return cfgRes;
   concurrency = cfgRes.value.clozeConcurrency;
   const res = await new Promise<Result<ClozeOutput>>((resolve, reject) => {
-    directQueue.push(() => fetchClozeWithRetry(card, cfgRes.value, options).then(resolve, reject));
+    directQueue.push(() =>
+      fetchClozeWithRetry(db, card, cfgRes.value, options).then(resolve, reject),
+    );
     drainPrefetchQueue();
   });
   if (res.ok) {
@@ -254,7 +285,7 @@ async function enqueueEligibleTargets(
     upcomingCardIds,
     (id) => ueById.has(id),
     activeCardId,
-    config.value.clozeLookahead,
+    prefetchLimit(config.value),
   );
   // Cached cards occupy their window positions, even when generation failed.
   const offset = targets[0] === activeCardId ? 0 : 1;

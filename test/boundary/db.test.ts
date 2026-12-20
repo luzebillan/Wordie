@@ -6,6 +6,11 @@ import type { Kysely } from 'kysely';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as Cards from '../../src/domain/cards';
 import * as Conn from '../../src/main/boundary/db/connection';
+import {
+  fingerprint,
+  recentClozeHistory,
+  rememberSentences,
+} from '../../src/main/boundary/db/repos/cloze-history-repo';
 import * as Mappers from '../../src/main/boundary/db/mappers';
 import * as Mig from '../../src/main/boundary/db/migrations';
 import type { CardRow, DatabaseSchema, ReviewLogRow } from '../../src/main/boundary/db/schema';
@@ -104,6 +109,23 @@ const insertLog = (ky: Ky, card_id: number, rating: string, is_correct = 1, is_f
 };
 
 describe('openDatabase and connection lifecycle', () => {
+  it('persists bounded fingerprints across restarts and removes them with the card', async () => {
+    const path = tempFile();
+    const db = openTracked(path);
+    const { id } = await insertCard(db.kysely, draftOf(USEFUL));
+    const examples = Array.from({ length: 31 }, (_, i) => 'Example ' + String(i));
+    expectOk(await rememberSentences(db, id, 'corpus', examples));
+    expectOk(await rememberSentences(db, id, 'exercise', examples));
+    expectOk(await rememberSentences(db, id, 'exercise', [' EXAMPLE   21!']));
+    expectOk(await db.close());
+    const reopened = openTracked(path);
+    const history = expectOk(await recentClozeHistory(reopened, id));
+    expect(history.corpus).toEqual(examples.slice(-30).map(fingerprint));
+    expect(history.exercise).toEqual([...examples.slice(-9), 'Example 21'].map(fingerprint));
+    expect(history.exercise.every((hash) => /^[a-f0-9]{64}$/u.test(hash))).toBe(true);
+    await reopened.kysely.deleteFrom('cards').where('id', '=', id).execute();
+    expect(expectOk(await recentClozeHistory(reopened, id))).toEqual({ corpus: [], exercise: [] });
+  });
   it('sets WAL, foreign_keys, db_meta data_version=3, schema objects, and drops elapsed_seconds', () => {
     const filePath = tempFile();
     expect(expectOk(Conn.inspectDatabaseFile(filePath))).toStrictEqual({ kind: 'fresh' });
@@ -119,7 +141,8 @@ describe('openDatabase and connection lifecycle', () => {
     const q = (s: string) => rowsOf(s).map((r) => r.name);
     const hasAll = (got: string[], names: string) => names.split(' ').every((n) => got.includes(n));
     const tbl = q("SELECT name FROM sqlite_master WHERE type = 'table'");
-    const wantT = 'cards taxonomy_fields card_tags review_logs settings db_meta cards_fts';
+    const wantT =
+      'cards taxonomy_fields card_tags review_logs settings db_meta cards_fts cloze_history';
     expect(hasAll(tbl, wantT)).toBe(true);
     const idx = q("SELECT name FROM sqlite_master WHERE type = 'index'");
     const i1 = 'idx_cards_kind_state_due idx_cards_next_review';
@@ -135,6 +158,7 @@ describe('openDatabase and connection lifecycle', () => {
     const filePath = tempFile();
     const first = openTracked(filePath);
     first.sqlite.exec('DROP INDEX idx_review_logs_day');
+    first.sqlite.exec('DROP TABLE cloze_history');
     expect(await first.close()).toStrictEqual(ok(undefined));
     expect(first.sqlite.open).toBe(false);
     expect(expectOk(Conn.inspectDatabaseFile(filePath))).toStrictEqual({
@@ -142,6 +166,9 @@ describe('openDatabase and connection lifecycle', () => {
       dataVersion: 3,
     });
     const second = openTracked(filePath);
+    expect(second.sqlite.prepare('SELECT count(*) AS n FROM cloze_history').get()).toEqual({
+      n: 0,
+    });
     expect(
       second.sqlite.prepare("SELECT 1 FROM sqlite_master WHERE name='idx_review_logs_day'").get(),
     ).toBeDefined();

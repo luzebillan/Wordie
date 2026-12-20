@@ -28,6 +28,7 @@ export interface DatabaseSchema {
   taxonomy_fields: { domain: string; field: string; sort_order: Generated<number> };
   card_tags: { card_id: number; domain: string; field: string };
   review_logs: ReviewLogsTable;
+  cloze_history: { id: GenNum; card_id: number; kind: 'corpus' | 'exercise'; fingerprint: string };
   settings: { key: string; value: string };
   db_meta: { key: string; value: string };
   cards_fts: { rowid: number; segmented_text: string };

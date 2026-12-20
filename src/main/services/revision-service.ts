@@ -18,7 +18,7 @@ import {
 import {
   flushRevisionPrefetch,
   generateClozeForCard,
-  invalidateClozeOnRequeue,
+  invalidateCloze,
   resetPrefetchState,
   syncPrefetchQueue,
 } from './revision-prefetch';
@@ -102,8 +102,8 @@ export async function reviewCard(
     nextSrs,
   });
   if (!recRes.ok) return recRes;
-  if (requeueInSession && card.kind === 'useful_expression') {
-    invalidateClozeOnRequeue(card.id);
+  if (card.kind === 'useful_expression') {
+    invalidateCloze(card.id);
   }
   return ok({
     card: recRes.value.card,

@@ -117,6 +117,7 @@ describe('settings-service save, config, and validators (SET-2..4)', () => {
     const db = openMem();
     const patch = {
       theme: 'dark',
+      clozeLookahead: 100,
       skipSplashScreen: true,
       semanticMatchDistance: 1.15,
       rewriteMaxCandidates: 200,
@@ -126,6 +127,9 @@ describe('settings-service save, config, and validators (SET-2..4)', () => {
     };
     const p1 = okVal(await SS.saveSettings(db, patch));
     const p2 = okVal(await SS.saveSettings(db, { aiModel: 'custom-model' }));
+    expect(p2.clozeLookahead).toBe(100);
+    okVal(await SS.saveSettings(db, { clozeLookahead: null }));
+    expect(okVal(await SS.loadAppSettings(db)).clozeLookahead).toBeNull();
     const got = [
       p1.theme,
       p2.theme,
@@ -141,7 +145,7 @@ describe('settings-service save, config, and validators (SET-2..4)', () => {
     ]);
     const bad: readonly unknown[] = [
       { clozeLookahead: -1 },
-      { clozeLookahead: 11 },
+      { clozeLookahead: Number.MAX_SAFE_INTEGER + 1 },
       { clozeLookahead: 1.5 },
       { clozeConcurrency: 0 },
       { clozeConcurrency: 11 },

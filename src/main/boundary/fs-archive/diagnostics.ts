@@ -29,9 +29,15 @@ const events = new Set([
   'Image filesystem error',
   'File picker dialog failed',
   'LLM HTTP request failed',
+  'AI generation request failed',
+  'LLM output was not valid JSON',
+  'LLM output failed response schema validation',
+  'LLM schema validation exhausted after repair',
+  'Revision cloze prefetch failed',
   'Rewrite request timed out',
   'LLM endpoint returned non-2xx HTTP status',
   'External HTTP failed',
+  'External HTTP non-2xx',
 ]);
 const actions = new Set([
   'get-version',
@@ -40,9 +46,37 @@ const actions = new Set([
   'cancel-download',
   'quit-and-install',
 ]);
-const stages = new Set(['check', 'download', 'install', 'rewrite-pass-a', 'rewrite-pass-b']);
-function rewriteFields({ stage, model, elapsedMs, timeoutMs }: LogContext) {
-  if (stage !== 'rewrite-pass-a' && stage !== 'rewrite-pass-b') return {};
+const generationStages = new Set(['rewrite-pass-a', 'rewrite-pass-b', 'generate-revision-cloze']);
+const stages = new Set([
+  'check',
+  'download',
+  'install',
+  'validation',
+  'handler',
+  'prefetch',
+  'sketch_engine',
+  'image_download',
+  ...generationStages,
+]);
+const failures = new Set([
+  'timeout',
+  'network',
+  'quota',
+  'rate_limit',
+  'auth',
+  'provider',
+  'response_format',
+  'duplicate',
+]);
+function timingFields({ elapsedMs, timeoutMs, attempt }: LogContext) {
+  return {
+    elapsedMs: typeof elapsedMs === 'number' ? elapsedMs : undefined,
+    timeoutMs: typeof timeoutMs === 'number' ? timeoutMs : undefined,
+    attempt: attempt === 1 || attempt === 2 ? attempt : undefined,
+  };
+}
+function generationFields({ stage, model }: LogContext) {
+  if (allowed(stage, generationStages) === undefined) return {};
   return {
     model:
       typeof model === 'string' &&
@@ -50,11 +84,17 @@ function rewriteFields({ stage, model, elapsedMs, timeoutMs }: LogContext) {
       !/^(sk-|bo-|bearer)/i.test(model)
         ? model
         : undefined,
-    elapsedMs: typeof elapsedMs === 'number' ? elapsedMs : undefined,
-    timeoutMs: typeof timeoutMs === 'number' ? timeoutMs : undefined,
   };
 }
-const knownErrors = new Set(['TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'Error']);
+const knownErrors = new Set([
+  'TypeError',
+  'RangeError',
+  'SyntaxError',
+  'ReferenceError',
+  'Error',
+  'AbortError',
+  'TimeoutError',
+]);
 
 function exceptionFields(cause: unknown) {
   if (!(cause instanceof Error)) return {};
@@ -83,7 +123,9 @@ function fields(ctx: LogContext = {}) {
     code: typeof code === 'string' && /^[A-Z_]{1,48}$/.test(code) ? code : undefined,
     action: allowed(action, actions),
     stage: allowed(stage, stages),
-    ...rewriteFields(ctx),
+    failure: allowed(ctx['failure'], failures),
+    ...timingFields(ctx),
+    ...generationFields(ctx),
     statusCode: typeof statusCode === 'number' ? statusCode : undefined,
     updateAvailable: typeof updateAvailable === 'boolean' ? updateAvailable : undefined,
     version:

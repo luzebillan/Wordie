@@ -189,3 +189,19 @@ it('reports an updater initialization exception with the operation stage', async
   const result = await run('check', { driver, onEvent: () => undefined });
   expect(errVal(result)).toMatchObject({ code: 'UPDATER_ERROR', stage: 'check' });
 });
+
+it('checks through the CommonJS default export available in the packaged ESM main process', async () => {
+  const checkForUpdates = vi.fn().mockResolvedValue({ isUpdateAvailable: false });
+  const autoUpdater = { currentVersion: { version: '3.6.1' }, autoDownload: true, checkForUpdates };
+  vi.doMock('electron-updater', () => ({ default: { autoUpdater, CancellationToken: vi.fn() } }));
+  try {
+    expect(await run('check', { autoDownload: false })).toMatchObject({
+      ok: true,
+      value: { version: '3.6.1', updateAvailable: false },
+    });
+    expect(autoUpdater.autoDownload).toBe(false);
+    expect(checkForUpdates).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.doUnmock('electron-updater');
+  }
+});

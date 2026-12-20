@@ -1,4 +1,6 @@
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { startDiagnostics } from '../../src/main/boundary/fs-archive/diagnostics';
+import { setLogSink } from '../../src/shared/logger';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -38,6 +40,7 @@ const GLOSS_CARD = { ...GL_A, defEn: 'quantum opt', tags: [GL_TAG] } as CreateCa
 const PNG_BYTES = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
 const cleanupFns: Array<() => Promise<void> | void> = [];
 afterEach(async () => {
+  setLogSink(undefined);
   await Rev.flushRevisionPrefetch();
   Rev.resetRevisionState();
   resetUpdaterState();
@@ -140,7 +143,9 @@ describe('IPC registration, ping, window, and updater controls', () => {
     expect(flags).toEqual([false, true, false]);
     expect(h.winState).toStrictEqual({ minimized: 1, maximized: false, closed: 1 });
     const ver = await h.run('updater-control', { action: 'get-version' });
+    await h.run('save-settings', { autoDownloadUpdates: true });
     const chk = await h.run('updater-control', { action: 'check' });
+    expect(h.drv.updater.autoDownload).toBe(true);
     expect([ver.version, chk.version, chk.updateAvailable]).toEqual(['3.0.0', '3.1.0', true]);
     for (const action of ['start-download', 'cancel-download', 'quit-and-install'] as const)
       await h.run('updater-control', { action });
@@ -207,8 +212,16 @@ describe('revision, cloze prefetch push events, and dashboard stats', () => {
     const undone = await h.run('undo-review', { reviewLogId: rev.reviewLogId });
     expect([undone.state, (await h.run('get-dashboard-stats')).reviewedTodayCount]).toEqual([0, 0]);
     const pf = { upcomingCardIds: [card.id], activeCardId: card.id };
+    startDiagnostics(h.tempDir, '3.6.1', () => {
+      throw new Error('Log failure');
+    });
     const snap = await h.run('sync-revision-prefetch', pf);
     await Rev.flushRevisionPrefetch();
+    const log = readFileSync(join(h.tempDir, 'wordie.log'), 'utf8');
+    expect(log).toContain('"channel":"sync-revision-prefetch"');
+    expect(log).toContain('"code":"LLM_UNCONFIGURED"');
+    expect(log).toContain('"stage":"prefetch"');
+    expect(log).toMatch(/"elapsedMs":\d+/u);
     const hasEv = h.pushed.some((e) => e.channel === 'revision-cloze-event');
     const cErr = await h.fail('generate-revision-cloze', { cardId: card.id });
     expect([Array.isArray(snap.entries), hasEv, cErr]).toEqual([true, true, 'LLM_UNCONFIGURED']);
@@ -306,7 +319,21 @@ describe('AI unconfigured errors and zod boundary payload validation', () => {
     const h = createHarness(() => {
       throw new Error('secret C:\\private\\leak.db');
     });
+    startDiagnostics(h.tempDir, '3.6.1', () => {
+      throw new Error('Log failure');
+    });
+    await h.call('practice-rewrite', { draft: 'private draft' });
+    await h.call('generate-revision-cloze', { cardId: -1 });
     const res = await h.call('create-card', UE_CARD);
+    const log = readFileSync(join(h.tempDir, 'wordie.log'), 'utf8');
+    expect(log).not.toMatch(/secret|private|leak.db|break new ground/u);
+    const entries = log.trim().split('\n').slice(1);
+    expect(entries).toHaveLength(3);
+    for (const line of entries) expect(line).toMatch(/"elapsedMs":\d+/u);
+    expect(entries[0]).toContain('"code":"LLM_UNCONFIGURED"');
+    expect(entries[1]).toContain('"stage":"validation"');
+    expect(entries[2]).toContain('"stage":"handler"');
+    expect(entries[2]).toContain('"exception":"Error"');
     const dump = res.ok ? '' : `${res.error.message} ${JSON.stringify(res.error)}`;
     const leaked = dump.includes('secret') || dump.includes('leak.db');
     expect([res.ok, res.ok ? '' : res.error.code, leaked]).toEqual([

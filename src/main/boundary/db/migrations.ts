@@ -170,10 +170,17 @@ function retireExamples(sqlite: Database.Database): void {
     sqlite.prepare('INSERT INTO db_meta(key,value) VALUES (?,?)').run(key, '1');
   })();
 }
-const ensureReviewIndex = (sqlite: Database.Database): void => {
+const ensureReviewStorage = (sqlite: Database.Database): void => {
   sqlite.exec(
     'CREATE INDEX IF NOT EXISTS idx_review_logs_day ON review_logs(reviewed_at,card_id,rating)',
   );
+  sqlite.exec(`CREATE TABLE IF NOT EXISTS cloze_history (
+    id INTEGER PRIMARY KEY,
+    card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('corpus','exercise')),
+    fingerprint TEXT NOT NULL CHECK (length(fingerprint) = 64),
+    UNIQUE(card_id, kind, fingerprint)
+  )`);
 };
 const normalizeLegacyRegisterStyles = (sqlite: Database.Database): void => {
   const rows = sqlite
@@ -231,7 +238,7 @@ export const runMigrations = (sqlite: Database.Database): Result<MigrationReport
       sqlite.transaction(() => {
         writeDataVersion(sqlite, LATEST_DATA_VERSION);
       })();
-      ensureReviewIndex(sqlite);
+      ensureReviewStorage(sqlite);
       retireExamples(sqlite);
       normalizeLegacyRegisterStyles(sqlite);
       return ok({
@@ -242,7 +249,7 @@ export const runMigrations = (sqlite: Database.Database): Result<MigrationReport
     }
     const startVer = info.kind === 'v3' ? info.dataVersion : 0;
     const report = applyPendingMigrations(sqlite, startVer);
-    ensureReviewIndex(sqlite);
+    ensureReviewStorage(sqlite);
     retireExamples(sqlite);
     if (info.kind === 'v3') normalizeLegacyRegisterStyles(sqlite);
     return ok(report);
