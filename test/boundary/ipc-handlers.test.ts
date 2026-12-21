@@ -215,7 +215,10 @@ describe('revision, cloze prefetch push events, and dashboard stats', () => {
     startDiagnostics(h.tempDir, '3.6.1', () => {
       throw new Error('Log failure');
     });
-    const snap = await h.run('sync-revision-prefetch', pf);
+    expect(await h.fail('sync-revision-prefetch', { ...pf, retryFailed: 'true' })).toBe(
+      'VALIDATION_ERROR',
+    );
+    const snap = await h.run('sync-revision-prefetch', { ...pf, retryFailed: true });
     await Rev.flushRevisionPrefetch();
     const log = readFileSync(join(h.tempDir, 'wordie.log'), 'utf8');
     expect(log).toContain('"channel":"sync-revision-prefetch"');

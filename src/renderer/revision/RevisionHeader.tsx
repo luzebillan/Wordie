@@ -1,5 +1,6 @@
 import { ArrowLeft, Shuffle } from 'lucide-react';
 import type { ReactElement } from 'react';
+import { retryable } from './revisionModel';
 import type { RevisionSession } from './useRevisionSession';
 
 const GHOST_BTN_CLS =
@@ -87,20 +88,27 @@ function ClozeProgress({ rev }: Readonly<{ rev: RevisionSession }>) {
   const count = (status: 'ready' | 'failed') =>
     exercises.filter((c) => rev.c.st.entries[c.id]?.status === status).length;
   const failed = count('failed');
+  const retryCount = exercises.filter((c) => retryable(rev.c.st.entries[c.id])).length;
   return exercises.length > 0 ? (
-    <span className="rounded-full bg-purple-50 text-purple-700 dark:bg-purple-950 dark:text-purple-300 px-3 py-1">
+    <span
+      title={
+        failed > 0
+          ? String(retryCount) +
+            ' retryable, ' +
+            String(failed - retryCount) +
+            ' without a corpus match'
+          : undefined
+      }
+      className="rounded-full bg-purple-50 text-purple-700 dark:bg-purple-950 dark:text-purple-300 px-3 py-1"
+    >
       Cloze {count('ready')}/{exercises.length}
       {failed > 0 ? ' (' + String(failed) + ' failed)' : ''}
-      {failed > 0 && !rev.c.st.paused ? (
+      {retryCount > 0 && !rev.c.st.paused ? (
         <button
           type="button"
           className="ml-2 underline font-semibold"
           disabled={rev.s.busy || rev.s.editing}
-          onClick={() => {
-            for (const exercise of exercises) {
-              if (rev.c.st.entries[exercise.id]?.status === 'failed') rev.c.retry(exercise.id);
-            }
-          }}
+          onClick={rev.c.retryFailed}
         >
           Retry failed
         </button>

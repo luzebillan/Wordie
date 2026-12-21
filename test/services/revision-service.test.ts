@@ -3,7 +3,7 @@ import { createServer, type ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { withRecordReplay } from '../harness/record-replay';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setLogSink, type LogContext } from '../../src/shared/logger';
 import { createNewCardDefaults, validateCreateCardInput } from '../../src/domain/cards';
 import { logicalDayAt3AM, type RngFn } from '../../src/domain/srs';
@@ -12,6 +12,7 @@ import { insertCard } from '../../src/main/boundary/db/repos/cards-repo';
 import { listReviewLogs } from '../../src/main/boundary/db/repos/review-logs-repo';
 import { setSettings } from '../../src/main/boundary/db/repos/settings-repo';
 import { applyClozeLimits } from '../../src/main/services/revision-prefetch';
+import { SketchSchedule } from '../../src/main/services/sketch-schedule';
 import { saveSettings } from '../../src/main/services/settings-service';
 import {
   flushRevisionPrefetch,
@@ -39,7 +40,7 @@ import type { PromptOutputMap } from '../../src/shared/contracts/prompts';
 import type { Result } from '../../src/shared/contracts/result';
 
 type Cloze = PromptOutputMap['generate-revision-cloze'];
-type Reply = { status: number; body: string; delayMs?: number };
+type Reply = { status: number; body: string; delayMs?: number; retryAfter?: string };
 type Srv = { url: string; reqs: string[]; peak: () => number; close: () => Promise<void> };
 const EMB = Buffer.alloc(1536);
 const R5: RngFn = () => 0.5;
@@ -107,7 +108,13 @@ const startSrv = async (fn: (body: string, idx: number) => Reply): Promise<Srv> 
   let [live, max] = [0, 0];
   const end = (res: ServerResponse, r: Reply) => {
     live -= 1;
-    if (!res.writableEnded && !res.destroyed) res.writeHead(r.status, JSON_H).end(r.body);
+    if (!res.writableEnded && !res.destroyed)
+      res
+        .writeHead(r.status, {
+          ...JSON_H,
+          ...(r.retryAfter !== undefined && { 'retry-after': r.retryAfter }),
+        })
+        .end(r.body);
   };
   const srv = createServer((req, res) => {
     const bufs: Buffer[] = [];
@@ -477,6 +484,184 @@ it('sends different corpus examples after Forgot and learning Hard even with thr
   const prompts = ai.reqs.map((body) => body.match(/at gate \d+\./gu));
   for (const examples of prompts) expect(examples).toHaveLength(3);
   expect(new Set(prompts.flat()).size).toBe(9);
+});
+
+it('keeps a manual retry pending when the queue syncs during lookup', async () => {
+  const db = memDb();
+  const card = await ue(db, 'lantern');
+  let started: () => void;
+  const lookup = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const sketch = await startSrv((_, i) => {
+    if (i === 1) started();
+    return { status: 401, body: '', delayMs: 100 };
+  });
+  ok(
+    await setSettings(db, {
+      aiUrl: sketch.url,
+      aiKey: 'test',
+      aiModel: 'test',
+      sketchEngineUrl: sketch.url,
+      sketchEngineKey: 'test',
+    }),
+  );
+  await sync1(db, card.id);
+  const retry = generateRevisionCloze(db, { cardId: card.id, forceRegenerate: true });
+  await lookup;
+  const snapshot = ok(
+    await syncRevisionPrefetch(db, { activeCardId: card.id, upcomingCardIds: [] }),
+  );
+  const denied = errOf(await retry);
+  expect(sketch.reqs).toHaveLength(2);
+  expect(stOf(snapshot, card.id)).toBe('pending');
+  expect(denied).toMatchObject({ statusCode: 401 });
+  expect(denied.message).toMatch(/credentials/i);
+});
+
+it('lets a shuffled front overtake one background lookup and shares its result with manual callers', async () => {
+  const db = memDb();
+  const [a, b, c] = await Promise.all(['long', 'short', 'next'].map((word) => ue(db, word)));
+  if (!a || !b || !c) throw Error('Missing cards');
+  let started: () => void;
+  const first = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const sketch = await startSrv((_, i) => {
+    if (i === 0) started();
+    return { status: 200, body: '{"Lines":[]}', delayMs: i === 0 ? 400 : 60 };
+  });
+  ok(
+    await setSettings(db, {
+      sketchEngineUrl: sketch.url,
+      sketchEngineKey: 'local',
+      aiKey: 'local',
+      clozeConcurrency: 1,
+    }),
+  );
+  const rec = evRec();
+  ok(await syncRevisionPrefetch(db, { upcomingCardIds: [a.id, b.id] }, rec.opts));
+  await first;
+  ok(await syncRevisionPrefetch(db, { activeCardId: b.id, upcomingCardIds: [a.id] }, rec.opts));
+  const same = () => generateRevisionCloze(db, { cardId: b.id, forceRegenerate: true });
+  const results = await Promise.all([same(), same()]);
+  expect(results.map((r) => errOf(r).code)).toEqual(['EXTERNAL_API_ERROR', 'EXTERNAL_API_ERROR']);
+  expect(sketch.peak()).toBe(2);
+  await flushRevisionPrefetch();
+  expect(sketch.reqs).toHaveLength(2);
+  const q = { upcomingCardIds: [a.id, b.id, c.id], retryFailed: true };
+  await syncF(db, q, rec.opts);
+  expect(sketch.reqs).toHaveLength(3);
+  expect(
+    rec.evs
+      .filter((e) => e.type === 'entry-updated' && e.entry.status === 'failed')
+      .map((e) => e.type === 'entry-updated' && e.entry.cardId),
+  ).toEqual([b.id, a.id, c.id]);
+});
+
+it('respects Sketch Retry-After across resume and excludes empty matches from batch retry', async () => {
+  const db = memDb();
+  const card = await ue(db, 'sample');
+  const times: number[] = [];
+  const sketch = await startSrv((_, i) => {
+    times.push(Date.now());
+    return i === 0
+      ? { status: 429, body: '', retryAfter: '1' }
+      : { status: 200, body: '{"Lines":[]}' };
+  });
+  ok(
+    await setSettings(db, { sketchEngineUrl: sketch.url, sketchEngineKey: 'local', aiKey: 'test' }),
+  );
+  const q = { activeCardId: card.id, upcomingCardIds: [] };
+  await syncF(db, q);
+  const snap = ok(await syncRevisionPrefetch(db, { ...q, retryFailed: true }));
+  expect(snap.pauseError).toMatchObject({ statusCode: 429, retryAfterMs: 1000 });
+  expect(sketch.reqs).toHaveLength(1);
+  await syncF(db, { ...q, resumePaused: true });
+  expect(sketch.reqs).toHaveLength(2);
+  expect(Number(times[1]) - Number(times[0])).toBeGreaterThanOrEqual(1000);
+  const next = await syncF(db, { ...q, retryFailed: true });
+  expect(next.entries[0]).toMatchObject({
+    status: 'failed',
+    error: { sketchReason: 'sketch_no_match' },
+  });
+  expect(sketch.reqs).toHaveLength(2);
+});
+
+it('starts the next background lookup immediately after a match or an empty response', () => {
+  const schedule = new SketchSchedule();
+  schedule.active = 1;
+  expect(schedule.wait(false)).toBe(Infinity);
+  schedule.active = 0;
+  schedule.complete({ lines: ['example'] });
+  expect(schedule.wait(false)).toBe(0);
+  schedule.complete({ lines: [], fallback: 'sketch_no_match' });
+  expect(schedule.wait(false)).toBe(0);
+});
+
+it('pauses a full Sketch queue after three consecutive 503 responses', async ({
+  onTestFinished,
+}) => {
+  const db = memDb();
+  const ids = await Promise.all(
+    Array.from({ length: 90 }, async (_, i) => (await ue(db, 'sample ' + String(i))).id),
+  );
+  const sketch = await startSrv((_, i) => ({ status: 503, body: '', delayMs: i < 3 ? 5 : 0 }));
+  ok(
+    await setSettings(db, {
+      aiKey: 'test',
+      sketchEngineUrl: sketch.url,
+      sketchEngineKey: 'test',
+      clozeLookahead: null,
+      clozeConcurrency: 8,
+    }),
+  );
+  const rec = evRec();
+  const q = { upcomingCardIds: ids };
+  await syncF(db, q, rec.opts);
+  const snap = ok(await syncRevisionPrefetch(db, q, rec.opts));
+  expect([sketch.reqs.length, sketch.peak(), snap.entries.length, snap.circuitPaused]).toEqual([
+    3,
+    1,
+    3,
+    true,
+  ]);
+  expect(rec.evs.filter((e) => e.type === 'circuit-paused')).toHaveLength(1);
+  expect(snap.pauseError).toMatchObject({ statusCode: 503 });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  ok(await syncRevisionPrefetch(db, q, rec.opts));
+  await vi.advanceTimersByTimeAsync(7500);
+  expect(sketch.reqs).toHaveLength(3);
+  await vi.advanceTimersByTimeAsync(600);
+  await flushRevisionPrefetch();
+  vi.useRealTimers();
+  expect(sketch.reqs).toHaveLength(4);
+  expect(rec.evs.filter((e) => e.type === 'circuit-paused')).toHaveLength(2);
+  const afterProbe = ok(await syncRevisionPrefetch(db, q, rec.opts));
+  expect(afterProbe.entries.filter((e) => e.status === 'failed')).toHaveLength(3);
+}, 15000);
+
+it('reports Sketch HTTP 503 without suggesting a credential change', async () => {
+  const db = memDb();
+  const card = await ue(db, 'lantern');
+  const sketch = await startSrv(() => ({ status: 503, body: '' }));
+  ok(
+    await setSettings(db, {
+      aiUrl: sketch.url,
+      aiKey: 'test',
+      aiModel: 'test',
+      sketchEngineUrl: sketch.url,
+      sketchEngineKey: 'test',
+    }),
+  );
+  const error = errOf(await generateRevisionCloze(db, { cardId: card.id }));
+  expect(sketch.reqs).toHaveLength(1);
+  expect(error).toMatchObject({ code: 'EXTERNAL_API_ERROR', statusCode: 503 });
+  expect(error.message).toContain('503');
+  expect(error.message).not.toMatch(/credentials/i);
 });
 
 it('requires corpus evidence by default and allows explicit fallback', async () => {

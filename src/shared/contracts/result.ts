@@ -1,12 +1,5 @@
-import type { DomainError } from './errors';
-
-export type SketchFallback =
-  | 'sketch_unconfigured'
-  | 'sketch_no_match'
-  | 'sketch_unavailable'
-  | 'sketch_quota'
-  | 'sketch_timeout'
-  | 'sketch_custom_prompt';
+import type { DomainError, SketchFallback } from './errors';
+export type { SketchFallback } from './errors';
 export type DegradedReason =
   | SketchFallback
   | 'semantic_matches_unavailable'

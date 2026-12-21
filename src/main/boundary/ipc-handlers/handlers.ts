@@ -72,7 +72,11 @@ const buildCardHandlers = (c: HandlerContext) => ({
     if (result.ok && result.value.kind === 'useful_expression') invalidateCloze(p.id);
     return result;
   },
-  'delete-cards': (p: P['delete-cards']) => Card.deleteCards(c.db, p),
+  'delete-cards': async (p: P['delete-cards']) => {
+    const result = await Card.deleteCards(c.db, p);
+    if (result.ok) for (const id of p.ids) invalidateCloze(id);
+    return result;
+  },
   'reset-cards-progress': (p: P['reset-cards-progress']) => Card.resetCardsProgress(c.db, p),
   'search-cards': (p: P['search-cards']) =>
     Search.searchCards(c.db, { query: p.query, ...opt('limit', p.limit) }, c.searchOptions),
@@ -105,6 +109,7 @@ const buildRevisionAndAiHandlers = (c: HandlerContext) => ({
         upcomingCardIds: p.upcomingCardIds,
         ...opt('activeCardId', p.activeCardId),
         ...opt('resumePaused', p.resumePaused),
+        ...opt('retryFailed', p.retryFailed),
       },
       c.revisionOptions,
     ),
@@ -149,7 +154,7 @@ const buildSettingsAndTaxonomyHandlers = (c: HandlerContext) => ({
   'get-settings': () => Settings.getSettings(c.db, c.settingsOptions),
   'save-settings': async (p: P['save-settings']) => {
     const result = await Settings.saveSettings(c.db, p);
-    if (result.ok && (p.clozeLookahead !== undefined || p.clozeConcurrency !== undefined)) {
+    if (result.ok) {
       applyClozeLimits(result.value);
     }
     return result;
@@ -229,12 +234,20 @@ const buildSystemHandlers = (c: HandlerContext) => ({
     const path = p?.destinationPath ?? join(c.defaultBackupDir, `${stamp}.wordie-backup.zip`);
     return Backup.exportBackup(c.db, c.imagesDir, path, undefined, c.appVersion);
   },
-  'import-data': (p: P['import-data']) => Backup.importBackup(c.db, c.imagesDir, p.archivePath),
+  'import-data': async (p: P['import-data']) => {
+    const result = await Backup.importBackup(c.db, c.imagesDir, p.archivePath);
+    if (result.ok) Rev.resetRevisionState();
+    return result;
+  },
   'pick-file': (p: P['pick-file']) =>
     c.filePicker !== undefined
       ? c.filePicker({ mode: p.mode, ...opt('defaultPath', p.defaultPath) })
       : pickFileNotReady(),
-  'clear-data': (p: P['clear-data']) => Backup.clearData(c.db, c.imagesDir, p),
+  'clear-data': async (p: P['clear-data']) => {
+    const result = await Backup.clearData(c.db, c.imagesDir, p);
+    if (result.ok) Rev.resetRevisionState();
+    return result;
+  },
   'open-logs': c.openLogs,
   'window-control': (p: P['window-control']) => Promise.resolve(runWindowControl(c, p.action)),
   'updater-control': (p: P['updater-control']) => runUpdaterAction(c, p.action),

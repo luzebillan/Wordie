@@ -113,7 +113,7 @@ export type AppSettings = {
   readonly sketchEngineValidUntil: string;        // legacy only
   readonly allowAiOnlyFallback: boolean;         // default false
   readonly clozeLookahead: number | null;         // nonnegative safe integer, default 5. Zero means current only. Null means all remaining.
-  readonly clozeConcurrency: number;              // integer 1–10, default 1, includes manual retries
+  readonly clozeConcurrency: number;              // parallel AI generations, integer 1–10, default 1, includes manual retries
   readonly sketchExcerptCount: number;            // integer 1–3, default 1
   readonly sketchEnabled: boolean;                // default true
   readonly sketchCheckedAt: string;              // ISO timestamp or empty, excluded from backups
@@ -209,7 +209,7 @@ Every `ipcRenderer.invoke` channel returns `Promise<Result<Res, DomainError>>` (
 | `get-due-cards` | `{ limit?: number }` | `readonly CardEntity[]` | `REV-1`, `F-012` |
 | `review-card` | `{ id: number; rating: ReviewRating }` | `{ card: CardEntity; reviewLogId: number; rating: ReviewRating; requeueInSession: boolean }` | `REV-2`, `ADR-0010`, `F-013..014`, `F-019` |
 | `undo-review` | `{ reviewLogId: number }` | `CardEntity` | `REV-3`, `F-015` |
-| `sync-revision-prefetch` | `{ upcomingCardIds: readonly number[]; activeCardId?: number; resumePaused?: boolean }` | `RevisionPrefetchSnapshot` | `REV-5`, `ADR-0010` |
+| `sync-revision-prefetch` | `{ upcomingCardIds: readonly number[]; activeCardId?: number; resumePaused?: boolean; retryFailed?: boolean }` | `RevisionPrefetchSnapshot` | `REV-5`, `ADR-0010` |
 | `get-dashboard-stats` | `void` | `{ dueCount: number; reviewedTodayCount: number; retentionRate: number &#124; null; nextDueAt: string &#124; null; totalCards: number; byKind: Record<CardKind, { total: number; due: number; reviewedToday: number }> }` | `APP-2`, `NEW-1`, `REV-1`, `F-012`, `F-029`, `F-048` |
 
 ### 4.3 AI Synthesis & Practice → Rewrite Channels (`NEW-2`, `DW-1`, `GLOS-1`, `RV-2`, `REV-5`, `RW`, `PRAC`)
@@ -298,7 +298,9 @@ For `generate-glossary`, glossary card creation and updates, and `upsert-taxonom
 **Main $\rightarrow$ Renderer Push Events (`window.wordieApi.onWindowMaximized` / `onUpdaterEvent` / `onRevisionClozeEvent`):**
 - `window-maximized`: `{ isMaximized: boolean }` (`APP-1`, `F-047`).
 - `updater-event`: `{ type: 'update-available' \| 'download-progress' \| 'update-downloaded' \| 'update-error'; version?: string; percent?: number; error?: DomainError }` (`APP-4`, `F-050`).
-- `revision-cloze-event`: `RevisionClozeEvent` (`REV-5`, `ADR-0010`).
+- `revision-cloze-event` carries `RevisionClozeEvent` (REV-5, ADR-0024). `entry-removed` invalidates only the matching epoch.
+- `sync-revision-prefetch` accepts `retryFailed` to requeue retryable failures in the submitted queue. Dispatch still honors the lookahead window. A paused queue requires `resumePaused` for manual recovery. Resume cannot bypass Retry-After. Concurrent requests for the same card and epoch share one job.
+- For corpus errors, `EXTERNAL_API_ERROR` preserves optional `statusCode`, `timedOut`, `retryAfterMs` and `sketchReason` (SketchFallback). A zero-match result has reason `sketch_no_match` and stays available for individual retry. An enabled fallback retains the reason in the exercise source and Result.degraded.
 
 ```ts
 export type ReviewRating = 'forgot' | 'hard' | 'good' | 'easy';
@@ -314,6 +316,7 @@ type RevisionClozeEntry =
 export type RevisionPrefetchSnapshot = Readonly<{ entries: readonly RevisionClozeEntry[]; circuitPaused: boolean; pauseError?: DomainError }>;
 export type RevisionClozeEvent =
   | Readonly<{ type: 'entry-updated'; entry: RevisionClozeEntry }>
+  | Readonly<{ type: 'entry-removed'; cardId: number; epoch: number }>
   | Readonly<{ type: 'circuit-paused'; error: DomainError }>
   | Readonly<{ type: 'circuit-resumed' }>;
 ```

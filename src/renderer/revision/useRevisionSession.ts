@@ -9,7 +9,7 @@ import {
 import { logicalDayAt3AM } from '../../domain/srs';
 import type { CardEntity } from '../../shared/contracts/cards';
 import type { ReviewRating, RevisionClozeEntry } from '../../shared/contracts/ipc';
-import type { Result } from '../../shared/contracts/result';
+import { err, type Result } from '../../shared/contracts/result';
 import type { PageSlotProps } from '../shell/types';
 import {
   INIT_REVISION_STATE,
@@ -125,15 +125,27 @@ function useClozeSync(
   setSt: Dispatch<SetStateAction<m.ClozeState>>,
 ) {
   const { client, onReportResult } = p;
+  const batch = useRef({ ids: new Set<number>(), messages: new Set<string>() });
   const active = queue[0];
   const sig = queue.map((c) => c.id).join(',');
   const activeCloze = active !== undefined ? st.entries[active.id] : undefined;
   useEffect(
     () =>
       client.onRevisionClozeEvent((ev) => {
+        if (
+          ev.type === 'entry-updated' &&
+          ev.entry.status !== 'pending' &&
+          batch.current.ids.delete(ev.entry.cardId)
+        ) {
+          if (ev.entry.status === 'failed') {
+            const message = m.formatRevisionError(ev.entry.error);
+            if (!batch.current.messages.has(message)) onReportResult(err(ev.entry.error));
+            batch.current.messages.add(message);
+          }
+        }
         setSt((x) => m.reduceClozeEvent(x, ev));
       }),
-    [client, setSt],
+    [client, setSt, onReportResult],
   );
   useEffect(() => {
     if (sig.length === 0) return;
@@ -168,7 +180,18 @@ function useClozeSync(
       );
     });
   };
-  return { st, setSt, activeCloze, retry };
+  const retryFailed = () => {
+    const ids = queue
+      .filter((c) => c.kind === 'useful_expression' && m.retryable(st.entries[c.id]))
+      .map((c) => c.id);
+    batch.current = { ids: new Set(ids), messages: new Set() };
+    const req = { ...m.buildPrefetchReq(queue.map((c) => c.id)), retryFailed: true };
+    void client.invoke('sync-revision-prefetch', req).then((res) => {
+      onReportResult(res);
+      if (res.ok) setSt((x) => m.snapshotToCloze(res.value, x.entries));
+    });
+  };
+  return { st, setSt, activeCloze, retry, retryFailed };
 }
 function makeQueueOps(
   p: PageSlotProps,
@@ -238,29 +261,24 @@ function useTimedReload(p: PageSlotProps, s: RevState, meta: RevisionMeta, reloa
 function useDeferFailure(
   s: RevState,
   setS: SetRev,
-  entry: RevisionClozeEntry | undefined,
+  entries: m.ClozeState['entries'],
   drill: boolean,
   notify: PageSlotProps['onNotify'],
 ) {
   useEffect(() => {
-    if (
-      drill ||
-      s.busy ||
-      s.editing ||
-      s.revealed ||
-      s.plainId !== null ||
-      entry?.status !== 'failed' ||
-      s.queue.length < 2
-    )
-      return;
-    const first = s.queue[0];
-    const key = String(entry.cardId) + '/' + String(entry.epoch);
-    if (!first || first.id !== entry.cardId || s.deferred.includes(key)) return;
-    const queue = [...s.queue.slice(1), first];
-    const reversed = direction(queue[0]);
-    setS((x) => ({ ...x, queue, reversed, deferred: [...x.deferred, key] }));
-    notify('info', 'Cloze failed — moved to end of queue.');
-  }, [s, setS, entry, drill, notify]);
+    if (drill || s.busy || s.queue.length < 2) return;
+    const changed = m.deferFailures(
+      s.queue,
+      entries,
+      s.deferred,
+      s.editing || s.revealed || s.plainId !== null,
+    );
+    if (!changed) return;
+    const { queue, deferred, frontMoved } = changed;
+    const reversed = frontMoved ? direction(queue[0]) : s.reversed;
+    setS((x) => (x.queue === s.queue ? { ...x, queue, deferred, reversed } : x));
+    if (frontMoved) notify('info', 'Cloze failed — moved to end of queue.');
+  }, [s, setS, entries, drill, notify]);
 }
 export function useRevisionSession(props: PageSlotProps) {
   const { revision: s, setRevision: setS, cloze, setCloze, revisionMetaRef } = useWorkspaceState();
@@ -272,7 +290,7 @@ export function useRevisionSession(props: PageSlotProps) {
   const blocked =
     activeCard?.kind === 'useful_expression' && c.activeCloze?.status !== 'ready' && !plainOverride;
 
-  useDeferFailure(s, setS, c.activeCloze, isDrill, props.onNotify);
+  useDeferFailure(s, setS, c.st.entries, isDrill, props.onNotify);
   const qOps = makeQueueOps(props, s, setS, (id) => {
     c.setSt((x) => ({ ...x, entries: m.dropClozeEntry(x.entries, id) }));
     setTicks((t) => ({ ...t, sync: t.sync + 1 }));

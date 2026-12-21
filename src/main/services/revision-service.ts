@@ -48,6 +48,7 @@ export type SyncRevisionPrefetchInput = Readonly<{
   upcomingCardIds: readonly number[];
   activeCardId?: number;
   resumePaused?: boolean;
+  retryFailed?: boolean;
 }>;
 export type RevisionServiceOptions = Readonly<{
   now?: Date;
@@ -177,11 +178,5 @@ export async function syncRevisionPrefetch(
   input: SyncRevisionPrefetchInput,
   options?: RevisionServiceOptions,
 ): Promise<Result<RevisionPrefetchSnapshot>> {
-  return syncPrefetchQueue(
-    db,
-    input.upcomingCardIds,
-    input.activeCardId,
-    input.resumePaused === true,
-    options,
-  );
+  return syncPrefetchQueue(db, input, options);
 }

@@ -98,14 +98,62 @@ export const buildPrefetchReq = (ids: readonly number[], resumePaused?: boolean)
   ...(ids[0] !== undefined ? { activeCardId: ids[0] } : {}),
   ...(resumePaused === true ? { resumePaused: true } : {}),
 });
-export const reduceClozeEvent = (p: ClozeState, ev: ipc.RevisionClozeEvent): ClozeState =>
-  ev.type === 'entry-updated'
-    ? { ...p, entries: { ...p.entries, [ev.entry.cardId]: ev.entry } }
-    : {
-        ...p,
-        paused: ev.type === 'circuit-paused',
-        pauseError: ev.type === 'circuit-paused' ? ev.error : null,
-      };
+export function reduceClozeEvent(p: ClozeState, ev: ipc.RevisionClozeEvent): ClozeState {
+  if (ev.type === 'entry-removed') {
+    if (p.entries[ev.cardId]?.epoch !== ev.epoch) return p;
+    return { ...p, entries: dropClozeEntry(p.entries, ev.cardId) };
+  }
+  if (ev.type === 'entry-updated') {
+    if ((p.entries[ev.entry.cardId]?.epoch ?? 0) > ev.entry.epoch) return p;
+    return { ...p, entries: { ...p.entries, [ev.entry.cardId]: ev.entry } };
+  }
+  return {
+    ...p,
+    paused: ev.type === 'circuit-paused',
+    pauseError: ev.type === 'circuit-paused' ? ev.error : null,
+  };
+}
+
+export function retryable(entry: ipc.RevisionClozeEntry | undefined) {
+  return (
+    entry?.status === 'failed' &&
+    !(entry.error.code === 'EXTERNAL_API_ERROR' && entry.error.sketchReason === 'sketch_no_match')
+  );
+}
+
+export function deferFailures(
+  queue: readonly CardEntity[],
+  entries: ClozeState['entries'],
+  deferred: readonly string[],
+  protectFront: boolean,
+) {
+  const last = queue.findLastIndex(
+    (c) => c.kind !== 'useful_expression' || entries[c.id]?.status !== 'failed',
+  );
+  const moved: CardEntity[] = [];
+  const keys: string[] = [];
+  const kept = queue.filter((c, i) => {
+    const e = entries[c.id];
+    if (
+      i >= last ||
+      (i === 0 && protectFront) ||
+      c.kind !== 'useful_expression' ||
+      e?.status !== 'failed'
+    )
+      return true;
+    const key = String(c.id) + '/' + String(e.epoch);
+    if (deferred.includes(key)) return true;
+    moved.push(c);
+    keys.push(key);
+    return false;
+  });
+  if (!keys.length) return;
+  return {
+    queue: [...kept, ...moved],
+    deferred: [...deferred, ...keys],
+    frontMoved: moved[0] === queue[0],
+  };
+}
 export function snapshotToCloze(
   snap: ipc.RevisionPrefetchSnapshot,
   prev?: ClozeState['entries'],

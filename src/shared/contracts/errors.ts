@@ -1,3 +1,11 @@
+export type SketchFallback =
+  | 'sketch_unconfigured'
+  | 'sketch_no_match'
+  | 'sketch_unavailable'
+  | 'sketch_quota'
+  | 'sketch_timeout'
+  | 'sketch_custom_prompt';
+
 type Err<C extends string, F> = Readonly<{ code: C; message: string } & F>;
 
 export type GenerationStage = 'rewrite-pass-a' | 'rewrite-pass-b' | 'generate-revision-cloze';
@@ -26,7 +34,13 @@ export type DomainError =
     >
   | Err<
       'EXTERNAL_API_ERROR',
-      { service: 'sketch_engine' | 'image_download'; statusCode?: number; timedOut?: boolean }
+      {
+        service: 'sketch_engine' | 'image_download';
+        statusCode?: number;
+        timedOut?: boolean;
+        sketchReason?: SketchFallback;
+        retryAfterMs?: number;
+      }
     >
   | Err<
       'FS_ARCHIVE_ERROR',

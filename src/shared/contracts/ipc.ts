@@ -62,6 +62,7 @@ export type RevisionPrefetchSnapshot = Readonly<{
   pauseError?: DomainError;
 }>;
 export type RevisionClozeEvent =
+  | Readonly<{ type: 'entry-removed'; cardId: number; epoch: number }>
   | Readonly<{ type: 'entry-updated'; entry: RevisionClozeEntry }>
   | Readonly<{ type: 'circuit-paused'; error: DomainError }>
   | Readonly<{ type: 'circuit-resumed' }>;
@@ -109,7 +110,12 @@ export type IpcChannelMap = Readonly<{
   >;
   'undo-review': Ipc<{ reviewLogId: number }, CardEntity>;
   'sync-revision-prefetch': Ipc<
-    { upcomingCardIds: readonly number[]; activeCardId?: number; resumePaused?: boolean },
+    {
+      upcomingCardIds: readonly number[];
+      activeCardId?: number;
+      resumePaused?: boolean;
+      retryFailed?: boolean;
+    },
     RevisionPrefetchSnapshot
   >;
   'get-dashboard-stats': Ipc<

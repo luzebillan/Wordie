@@ -31,6 +31,24 @@ const apiErr = (service: Svc, message: string, statusCode?: number): Result<neve
       ? ({ code: 'EXTERNAL_API_ERROR', service, statusCode, message } as const)
       : ({ code: 'EXTERNAL_API_ERROR', service, message } as const),
   );
+function httpFailure(service: Svc, response: Response): Result<never> {
+  const statusCode = response.status;
+  const value = response.headers.get('retry-after')?.trim();
+  const delay =
+    value !== undefined && /^\d+$/u.test(value)
+      ? Number(value) * 1000
+      : Date.parse(value ?? '') - Date.now();
+  return err({
+    code: 'EXTERNAL_API_ERROR',
+    service,
+    statusCode,
+    message: `HTTP ${String(statusCode)} from ${service}`,
+    ...(service === 'sketch_engine' &&
+      Number.isSafeInteger(delay) &&
+      delay > 0 && { retryAfterMs: delay }),
+  });
+}
+
 function parseUrl(rawUrl: string, timeoutMs?: number): Result<UrlCfg> {
   const url = rawUrl.trim();
   if (url.length === 0 || !URL.canParse(url)) return valErr('url', 'Invalid http/https URL');
@@ -81,7 +99,7 @@ async function fetchTimed<T>(
     statusCode = res.status;
     if (!res.ok) {
       log.warn('External HTTP non-2xx', timing());
-      return apiErr(service, `HTTP ${String(statusCode)} from ${service}`, statusCode);
+      return httpFailure(service, res);
     }
     const result = await read(res);
     if (!result.ok) log.warn('External HTTP failed', { ...timing(), failure: 'response_format' });

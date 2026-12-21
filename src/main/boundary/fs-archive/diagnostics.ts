@@ -34,6 +34,8 @@ const events = new Set([
   'LLM output failed response schema validation',
   'LLM schema validation exhausted after repair',
   'Revision cloze prefetch failed',
+  'Revision corpus lookup',
+  'Revision circuit changed',
   'Rewrite request timed out',
   'LLM endpoint returned non-2xx HTTP status',
   'External HTTP failed',
@@ -73,6 +75,16 @@ function timingFields({ elapsedMs, timeoutMs, attempt }: LogContext) {
     elapsedMs: typeof elapsedMs === 'number' ? elapsedMs : undefined,
     timeoutMs: typeof timeoutMs === 'number' ? timeoutMs : undefined,
     attempt: attempt === 1 || attempt === 2 ? attempt : undefined,
+  };
+}
+function scheduleFields({ queueMs, inFlight, paused, matched, sampled, cooldownMs }: LogContext) {
+  return {
+    queueMs: typeof queueMs === 'number' ? queueMs : undefined,
+    inFlight: typeof inFlight === 'number' ? inFlight : undefined,
+    paused: typeof paused === 'boolean' ? paused : undefined,
+    matched: typeof matched === 'number' ? matched : undefined,
+    sampled: typeof sampled === 'boolean' ? sampled : undefined,
+    cooldownMs: typeof cooldownMs === 'number' ? cooldownMs : undefined,
   };
 }
 function generationFields({ stage, model }: LogContext) {
@@ -125,6 +137,7 @@ function fields(ctx: LogContext = {}) {
     stage: allowed(stage, stages),
     failure: allowed(ctx['failure'], failures),
     ...timingFields(ctx),
+    ...scheduleFields(ctx),
     ...generationFields(ctx),
     statusCode: typeof statusCode === 'number' ? statusCode : undefined,
     updateAvailable: typeof updateAvailable === 'boolean' ? updateAvailable : undefined,

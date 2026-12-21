@@ -152,7 +152,7 @@ function ClozeLimits(props: SettingsTabBaseProps): ReactElement {
         name="cloze concurrency"
         min={1}
         max={10}
-        hint="Run 1–10 cloze jobs at a time, including the current exercise."
+        hint="Run 1–10 AI generations at a time. Sketch Engine looks up one expression at a time and can start a second lookup for the current card."
       />
     </section>
   );

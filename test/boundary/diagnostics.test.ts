@@ -15,6 +15,28 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
+it('keeps corpus scheduling metrics without query text or credentials', () => {
+  startDiagnostics(dir, '3.7.0', vi.fn());
+  createLogger('revision-prefetch').info('Revision corpus lookup', {
+    stage: 'sketch_engine',
+    elapsedMs: 20,
+    queueMs: 800,
+    inFlight: 2,
+    matched: 3,
+    paused: false,
+    sampled: true,
+    expression: 'private-term',
+    url: 'private-url',
+    apiKey: 'private-key',
+  });
+  const data = readFileSync(join(dir, 'wordie.log'), 'utf8');
+  expect(data).toContain('"event":"Revision corpus lookup"');
+  expect(data).toContain('"queueMs":800');
+  expect(data).toContain('"inFlight":2');
+  expect(data).toContain('"matched":3');
+  expect(data).not.toContain('private');
+});
+
 it('records Rewrite timing and stage without saving credentials or drafts', () => {
   startDiagnostics(dir, '3.6.1', vi.fn());
   const context = { stage: 'rewrite-pass-b', elapsedMs: 180002, timeoutMs: 180000 };

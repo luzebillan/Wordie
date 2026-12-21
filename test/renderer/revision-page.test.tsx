@@ -80,6 +80,7 @@ function makeRpc(st: Store): Partial<Record<ipc.IpcChannel, (p: unknown) => Resu
   const all = () => ok([...st.cards]);
   const dp = {} as Record<PromptId, string>;
   return {
+    ping: () => ok('pong'),
     'window-control': () => ok({ isMaximized: false }),
     'get-taxonomy-counts': () => ok([]),
     'get-settings': () => ok({ settings: SET, defaultPrompts: dp, defaultShortcuts: SC }),
@@ -151,7 +152,7 @@ function createHarness(seed: readonly CardEntity[] = SEED) {
     onUpdaterEvent: noop,
     onRevisionClozeEvent: (fn) => ((onCloze = fn), () => ((onCloze = undefined), undefined)),
   };
-  return { client, calls, emit };
+  return { client, calls, emit, rpc };
 }
 type H = ReturnType<typeof createHarness>;
 const click = (n: string | RegExp) => fireEvent.click(screen.getByRole('button', { name: n }));
@@ -304,6 +305,8 @@ it('REV-5/ADR-0010: syncs prefetch, resumes circuit-breaker, and offers Retry/pl
   await waitId('cloze-prompt');
   expect(pay(h, 'generate-revision-cloze')).toContainEqual({ cardId: 1, forceRegenerate: true });
   emitE(h, { cardId: 1, epoch: 1, status: 'failed', error: FAIL });
+  expect(txt('cloze-error-panel')).toContain('Timeout');
+  click('Skip');
   await waitId('revision-card-4');
   click('Skip');
   await waitId('revision-card-1');
@@ -312,6 +315,63 @@ it('REV-5/ADR-0010: syncs prefetch, resumes circuit-breaker, and offers Retry/pl
   step(' ');
   await waitId('revision-card-4');
   expect(screen.getByRole('button', { name: 'Skip' }).hasAttribute('disabled')).toBe(true);
+});
+
+it('reports identical Sketch failures once per Retry failed batch and keeps both failures', async () => {
+  const h = await mountRev([SEED[1], UE1, UE4]);
+  await waitId('revision-card-2');
+  const error = {
+    code: 'EXTERNAL_API_ERROR' as const,
+    service: 'sketch_engine' as const,
+    statusCode: 503,
+    message: 'Sketch Engine unavailable (HTTP 503). Retry later.',
+  };
+
+  for (const cardId of [1, 4]) emitE(h, { cardId, epoch: 0, status: 'failed', error });
+  const batch = { activeCardId: 2, upcomingCardIds: [4, 1], retryFailed: true };
+  const retry = async (request: typeof batch) => {
+    click('Retry failed');
+    await waitSync(h, request);
+    for (const cardId of [1, 4]) emitE(h, { cardId, epoch: 0, status: 'pending' });
+  };
+  await retry(batch);
+  for (const cardId of [1, 4]) emitE(h, { cardId, epoch: 0, status: 'failed', error });
+  await screen.findByText(/2 failed/);
+  expect(pay(h, 'generate-revision-cloze')).toHaveLength(0);
+  expect(screen.getAllByText(/HTTP 503/)).toHaveLength(1);
+  click('Dismiss notification');
+  const reordered = { ...batch, upcomingCardIds: [1, 4] };
+  await retry(reordered);
+  emitE(h, { cardId: 1, epoch: 0, status: 'failed', error });
+  emitE(h, { cardId: 4, epoch: 0, status: 'failed', error: FAIL });
+  await screen.findByText(/2 failed/);
+  expect(
+    pay(h, 'sync-revision-prefetch').filter(
+      (p) => (p as { retryFailed?: boolean }).retryFailed === true,
+    ),
+  ).toEqual([batch, reordered]);
+  expect(screen.getAllByText(/HTTP 503/)).toHaveLength(1);
+  expect(screen.getByText(/LLM_UNREACHABLE/)).toBeTruthy();
+});
+
+it('silently moves an unseen miss behind healthy cards and excludes it from batch retry', async () => {
+  const h = await mountRev([SEED[1], UE1, UE4]);
+  await waitId('revision-card-2');
+  const error = {
+    code: 'EXTERNAL_API_ERROR' as const,
+    service: 'sketch_engine' as const,
+    sketchReason: 'sketch_no_match' as const,
+    message: 'No matching example',
+  };
+  emitE(h, { cardId: 1, epoch: 0, status: 'failed', error });
+  await waitSync(h, { activeCardId: 2, upcomingCardIds: [4, 1] });
+  expect(screen.queryByText(/moved to end/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Retry failed' })).toBeNull();
+  emitE(h, { cardId: 4, epoch: 0, status: 'failed', error });
+  step(' ');
+  await waitId('revision-card-4');
+  expect(txt('cloze-error-panel')).toContain('No matching example');
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
 });
 
 it('places the Daily Word image before the Chinese prompt', async () => {

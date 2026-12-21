@@ -295,7 +295,7 @@ it('skips disabled or incompatible requests and distinguishes missing credential
     sketchEngineKey: 'local',
   };
   const read = (patch: Partial<typeof settings>) =>
-    clozeEvidence({ ...settings, ...patch }, 'cut corners', { timeoutMs: 200, retryDelayMs: 1 });
+    clozeEvidence({ ...settings, ...patch }, 'cut corners', { timeoutMs: 200 });
   expect(await read({ sketchEnabled: false })).toEqual({ lines: [] });
   expect((await read({ sketchEngineKey: '' })).fallback).toBe('sketch_unconfigured');
   expect(
@@ -311,6 +311,6 @@ it('skips disabled or incompatible requests and distinguishes missing credential
   ] as const) {
     const s = await startServer(() => ({ status, body: '{}', delayMs: status === 200 ? 3000 : 0 }));
     expect((await read({ sketchEngineUrl: s.baseUrl })).fallback).toBe(reason);
-    expect(s.reqs).toHaveLength(status === 401 ? 1 : 2);
+    expect(s.reqs).toHaveLength(1);
   }
 });

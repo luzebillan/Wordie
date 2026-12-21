@@ -1,339 +1,471 @@
-import { CLOZE_PREFETCH_CONCURRENCY, selectPrefetchTargets } from '../../domain/srs';
+import { selectPrefetchTargets } from '../../domain/srs';
 import type { UsefulExpressionCard } from '../../shared/contracts/cards';
 import type { DomainError } from '../../shared/contracts/errors';
 import type {
-  RevisionCloze as ClozeOutput,
+  IpcChannelMap,
+  RevisionCloze,
   RevisionClozeEntry,
   RevisionClozeEvent,
   RevisionPrefetchSnapshot,
 } from '../../shared/contracts/ipc';
-import { PROMPT_RESPONSE_SCHEMAS, REPEATED_CLOZE_MESSAGE } from '../../shared/contracts/prompts';
 import { err, ok, type Result } from '../../shared/contracts/result';
 import type { AppSettings } from '../../shared/contracts/settings';
 import { createLogger, failureFields } from '../../shared/logger';
 import type { DbHandle } from '../boundary/db/connection';
-import {
-  fingerprint,
-  recentClozeHistory,
-  rememberSentences,
-} from '../boundary/db/repos/cloze-history-repo';
+import { recentClozeHistory } from '../boundary/db/repos/cloze-history-repo';
 import { getCardById, listCards } from '../boundary/db/repos/cards-repo';
-import { callStructured } from '../boundary/llm-gateway';
-import { loadAppSettings, llmConfigFor } from './settings-service';
-import { clozeEvidence } from './revision-corpus';
+import { DEFAULT_SETTINGS, loadAppSettings } from './settings-service';
+import { clozeEvidence, needsSketch, sketchError, type Evidence } from './revision-corpus';
+import { generateExercise, ready, isModelPause } from './revision-exercise';
+import { SketchSchedule, temporarySketchFailure } from './sketch-schedule';
 
-const CIRCUIT_BREAKER_STATUSES = new Set([401, 402, 403, 429]);
 const logger = createLogger('revision-prefetch');
-
-type EventSink = (event: RevisionClozeEvent) => void;
+type Sync = IpcChannelMap['sync-revision-prefetch']['req'];
 type PrefetchOptions = Readonly<{
   clozeTimeoutMs?: number;
   promptsDir?: string;
-  onEvent?: EventSink;
+  onEvent?: (event: RevisionClozeEvent) => void;
 }>;
-type QueuedTarget = Readonly<{
-  position: number;
+type Output = Result<RevisionCloze>;
+type Target = {
   card: UsefulExpressionCard;
   epoch: number;
   db: DbHandle;
   options: PrefetchOptions | undefined;
-}>;
-
-const epochs = new Map<number, number>();
-const cache = new Map<number, RevisionClozeEntry>();
-const pendingQueue: QueuedTarget[] = [];
-const activeTasks = new Set<Promise<void>>();
-let concurrency = CLOZE_PREFETCH_CONCURRENCY;
-let syncVersion = 0;
-const directQueue: (() => Promise<void>)[] = [];
-let circuitPaused = false;
-let pauseError: DomainError | undefined;
-
-const currentEpoch = (cardId: number): number => epochs.get(cardId) ?? 0;
-const prefetchLimit = (settings: AppSettings) => settings.clozeLookahead ?? Infinity;
-
-const isTransientError = (error: DomainError): boolean =>
-  error.code === 'LLM_UNREACHABLE' &&
-  error.failure !== 'quota' &&
-  (error.statusCode === undefined || error.statusCode === 408 || error.statusCode >= 500);
-
-const isCircuitBreakerError = (error: DomainError): boolean =>
-  error.code === 'LLM_UNCONFIGURED' ||
-  (error.code === 'LLM_UNREACHABLE' &&
-    (error.failure === 'quota' ||
-      (error.statusCode !== undefined && CIRCUIT_BREAKER_STATUSES.has(error.statusCode))));
-
-const isCachedAtCurrentEpoch = (cardId: number): boolean => {
-  const entry = cache.get(cardId);
-  return entry !== undefined && entry.epoch === currentEpoch(cardId);
+  queuedAt: number;
 };
+type Job = Target & { waiters: ((result: Output) => void)[] };
+type Prepared = { job: Job; evidence: Evidence; history: readonly string[]; settings: AppSettings };
+const cancelled: Output = err({
+  code: 'CONFLICT_ERROR',
+  reason: 'stale_cloze',
+  message: 'This exercise is no longer current.',
+});
 
-function ready(cloze: ClozeOutput): Result<ClozeOutput> {
-  const reason = cloze.source?.fallback;
-  return ok(cloze, reason ? [reason] : undefined);
-}
+class RevisionQueue {
+  private epochs = new Map<number, number>();
+  private cache = new Map<number, RevisionClozeEntry>();
+  private targets: Target[] = [];
+  private direct: Job[] = [];
+  private running = new Set<Job>();
+  private prepared: Prepared[] = [];
+  private models = 0;
+  private activeId: number | undefined;
+  private modelPause: DomainError | undefined;
+  private sketch = new SketchSchedule();
+  private settings: AppSettings = DEFAULT_SETTINGS;
+  private wake: ReturnType<typeof setTimeout> | undefined;
+  private idle: (() => void)[] = [];
+  private disposed = false;
+  private version = 0;
+  private onEvent: PrefetchOptions['onEvent'];
 
-async function fetchClozeWithRetry(
-  db: DbHandle,
-  card: UsefulExpressionCard,
-  settings: AppSettings,
-  options?: PrefetchOptions,
-): Promise<Result<ClozeOutput>> {
-  const config = llmConfigFor(settings, {
-    ...options,
-    ...(options?.clozeTimeoutMs !== undefined ? { timeoutMs: options.clozeTimeoutMs } : {}),
-  });
-  const history = await recentClozeHistory(db, card.id);
-  if (!history.ok) return history;
-  const { lines, fallback } = await clozeEvidence(settings, card.expression, {
-    previous: history.value.corpus,
-  });
-  if (fallback && !settings.allowAiOnlyFallback) {
-    const messages = {
-      sketch_no_match: 'No matching example. Check the expression or retry.',
-      sketch_unconfigured: 'Configure Sketch Engine in Settings.',
-      sketch_timeout: 'Sketch Engine timed out after two attempts.',
-      sketch_quota: 'Sketch Engine quota or rate limit reached.',
-      sketch_custom_prompt: 'Add {{corpus}} to your custom cloze prompt.',
-      sketch_unavailable: 'Sketch Engine unavailable. Check credentials or retry.',
-    };
-    return err({
-      code: 'EXTERNAL_API_ERROR',
-      service: 'sketch_engine',
-      message: messages[fallback],
+  private epoch(id: number) {
+    return this.epochs.get(id) ?? 0;
+  }
+  private current(job: Target) {
+    return !this.disposed && job.epoch === this.epoch(job.card.id);
+  }
+  private get pause() {
+    if (this.modelPause) return this.modelPause;
+    if (needsSketch(this.settings) && !this.settings.allowAiOnlyFallback) return this.sketch.paused;
+    return undefined;
+  }
+  private store(job: Job, entry: RevisionClozeEntry) {
+    if (!this.current(job)) return;
+    this.cache.set(entry.cardId, entry);
+    (job.options?.onEvent ?? this.onEvent)?.({ type: 'entry-updated', entry });
+  }
+  private evict(eligible: (e: DomainError, id: number) => boolean) {
+    for (const [id, entry] of this.cache) {
+      if (entry.status !== 'failed' || !eligible(entry.error, id)) continue;
+      this.cache.delete(id);
+      this.onEvent?.({ type: 'entry-removed', cardId: id, epoch: entry.epoch });
+    }
+  }
+  private resumeIfPaused() {
+    if (this.pause && (this.modelPause || !this.sketch.active)) this.resume();
+  }
+  private probe() {
+    // Keep other failed cards visible until this lookup confirms recovery.
+    const target = this.targets.find((t) => {
+      const e = this.cache.get(t.card.id);
+      return e?.status === 'failed' && temporarySketchFailure(e.error);
+    });
+    if (!target && !this.next()) return;
+    this.sketch.resume();
+    if (target) this.evict((_, id) => target.card.id === id);
+    this.publishPause();
+    this.pump();
+  }
+  private resume() {
+    if (this.modelPause) {
+      this.modelPause = undefined;
+      this.evict(isModelPause);
+    } else if (this.sketch.paused) {
+      this.sketch.resume();
+      this.evict(
+        (e) =>
+          temporarySketchFailure(e) ||
+          (e.code === 'EXTERNAL_API_ERROR' &&
+            e.statusCode !== undefined &&
+            [401, 402, 403, 429].includes(e.statusCode)),
+      );
+    }
+    this.publishPause();
+  }
+  private publishPause() {
+    const error = this.pause;
+    this.onEvent?.(error ? { type: 'circuit-paused', error } : { type: 'circuit-resumed' });
+    logger.info('Revision circuit changed', {
+      stage: this.modelPause ? 'generate-revision-cloze' : 'sketch_engine',
+      paused: !!error,
     });
   }
-  const source = { excerpts: lines.length, ...(fallback ? { fallback } : {}) };
-  const recorded = await rememberSentences(db, card.id, 'corpus', lines);
-  if (!recorded.ok) return recorded;
-  const schema = PROMPT_RESPONSE_SCHEMAS['generate-revision-cloze'].refine(
-    (exercise) => !history.value.exercise.includes(fingerprint(exercise.sentenceWithBlank)),
-    {
-      path: ['sentenceWithBlank'],
-      message: REPEATED_CLOZE_MESSAGE,
-    },
-  );
-  const input = {
-    expression: card.expression,
-    meaning: card.meaning,
-    corpus: JSON.stringify(lines),
-  };
-  const run = () => callStructured('generate-revision-cloze', input, schema, config);
-  const first = await run();
-  const result = !first.ok && isTransientError(first.error) ? await run() : first;
-  if (!result.ok) return result;
-  const exercise = result.value.data;
-  const saved = await rememberSentences(db, card.id, 'exercise', [exercise.sentenceWithBlank]);
-  return saved.ok ? ready({ ...exercise, source }) : saved;
-}
-
-function storeEntry(entry: RevisionClozeEntry, onEvent?: EventSink): void {
-  if (currentEpoch(entry.cardId) !== entry.epoch) return;
-  cache.set(entry.cardId, entry);
-  onEvent?.({ type: 'entry-updated', entry });
-}
-
-function tripCircuit(error: DomainError, onEvent?: EventSink): void {
-  if (circuitPaused) return;
-  circuitPaused = true;
-  pauseError = error;
-  pendingQueue.length = 0;
-  onEvent?.({ type: 'circuit-paused', error });
-}
-
-async function runPrefetchItem(item: QueuedTarget): Promise<void> {
-  const { card, epoch, db, options } = item;
-  if (circuitPaused || currentEpoch(card.id) !== epoch) return;
-  storeEntry({ cardId: card.id, epoch, status: 'pending' }, options?.onEvent);
-  const started = performance.now();
-  const cfgRes = await loadAppSettings(db);
-  const clozeRes = cfgRes.ok ? await fetchClozeWithRetry(db, card, cfgRes.value, options) : cfgRes;
-  if (currentEpoch(card.id) !== epoch) return;
-  if (clozeRes.ok) {
-    storeEntry(
-      { cardId: card.id, epoch, status: 'ready', cloze: clozeRes.value },
-      options?.onEvent,
-    );
-    return;
+  configure(settings: AppSettings) {
+    const before = this.pause;
+    const changed =
+      this.settings.sketchEngineKey !== settings.sketchEngineKey ||
+      this.settings.sketchEngineUrl !== settings.sketchEngineUrl;
+    this.settings = settings;
+    if (changed) this.sketch = new SketchSchedule();
+    this.settingsChanged(before);
   }
-  logger.warn('Revision cloze prefetch failed', {
-    channel: 'sync-revision-prefetch',
-    stage: 'prefetch',
-    elapsedMs: Math.round(performance.now() - started),
-    ...failureFields(clozeRes.error),
-  });
-  storeEntry({ cardId: card.id, epoch, status: 'failed', error: clozeRes.error }, options?.onEvent);
-  if (isCircuitBreakerError(clozeRes.error)) {
-    tripCircuit(clozeRes.error, options?.onEvent);
+  private settingsChanged(before: DomainError | undefined) {
+    const settings = this.settings;
+    if (before && !this.pause) {
+      this.evict((e) => e.code === 'EXTERNAL_API_ERROR' && e.sketchReason !== 'sketch_no_match');
+      this.publishPause();
+    }
+    const limit = settings.clozeLookahead ?? Infinity;
+    const offset = this.targets[0]?.card.id === this.activeId ? 1 : 0;
+    this.targets.splice(limit + offset);
   }
-}
 
-function drainPrefetchQueue(): void {
-  while (activeTasks.size < concurrency) {
-    const direct = directQueue.shift();
-    const next = direct === undefined && !circuitPaused ? pendingQueue.shift() : undefined;
-    const job = direct?.() ?? (next === undefined ? undefined : runPrefetchItem(next));
-    if (job === undefined) break;
-    const task = job.finally(async () => {
-      if (concurrency === 1 && directQueue.length === 0 && (pendingQueue[0]?.position ?? 0) > 0) {
-        await new Promise((resolve) => setTimeout(resolve, 650));
-      }
-      activeTasks.delete(task);
-      drainPrefetchQueue();
-    });
-    activeTasks.add(task);
+  async sync(
+    db: DbHandle,
+    input: Sync,
+    options?: PrefetchOptions,
+  ): Promise<Result<RevisionPrefetchSnapshot>> {
+    const version = ++this.version;
+    const { activeCardId, upcomingCardIds } = input;
+    const ids = activeCardId === undefined ? upcomingCardIds : [activeCardId, ...upcomingCardIds];
+    const cards = await listCards(db, { ids: [...new Set(ids)] });
+    if (!cards.ok) return cards;
+    const config = await loadAppSettings(db);
+    if (!config.ok) return config;
+    if (version === this.version && !this.disposed) {
+      this.onEvent = options?.onEvent;
+      this.configure(config.value);
+      this.activeId = activeCardId;
+      const byId = new Map<number, UsefulExpressionCard>();
+      for (const c of cards.value) if (c.kind === 'useful_expression') byId.set(c.id, c);
+      this.replaceWindow(db, input, byId, options);
+      if (input.resumePaused === true) this.resumeIfPaused();
+      if (input.retryFailed === true && !this.pause) this.retryBatch(byId);
+      this.pump();
+    }
+    return this.snapshot();
   }
-}
-
-export function applyClozeLimits(settings: AppSettings): void {
-  concurrency = settings.clozeConcurrency;
-  const lookahead = prefetchLimit(settings);
-  const outside = pendingQueue.findIndex((item) => item.position > lookahead);
-  if (outside >= 0) pendingQueue.splice(outside);
-  drainPrefetchQueue();
-}
-
-export function invalidateCloze(cardId: number): void {
-  epochs.set(cardId, currentEpoch(cardId) + 1);
-  cache.delete(cardId);
-  for (let i = pendingQueue.length - 1; i >= 0; i -= 1) {
-    if (pendingQueue[i]?.card.id === cardId) pendingQueue.splice(i, 1);
-  }
-}
-
-export function resetPrefetchState(): void {
-  syncVersion += 1;
-  concurrency = CLOZE_PREFETCH_CONCURRENCY;
-  epochs.clear();
-  cache.clear();
-  pendingQueue.length = 0;
-  circuitPaused = false;
-  pauseError = undefined;
-}
-
-export async function flushRevisionPrefetch(): Promise<void> {
-  while (activeTasks.size > 0) {
-    await Promise.all([...activeTasks]);
-  }
-}
-
-export async function generateClozeForCard(
-  db: DbHandle,
-  cardId: number,
-  forceRegenerate: boolean,
-  options?: PrefetchOptions,
-): Promise<Result<ClozeOutput>> {
-  const cardRes = await getCardById(db, cardId);
-  if (!cardRes.ok) return cardRes;
-  if (cardRes.value.kind !== 'useful_expression') {
-    const msg = 'Cloze generation is only supported for useful_expression cards';
-    return err({
-      code: 'VALIDATION_ERROR',
-      issues: [{ path: 'cardId', message: msg }],
-      message: msg,
+  private snapshot(): Result<RevisionPrefetchSnapshot> {
+    const pauseError = this.pause;
+    return ok({
+      entries: [...this.cache.values()],
+      circuitPaused: !!pauseError,
+      ...(pauseError && { pauseError }),
     });
   }
-  const card = cardRes.value;
-  const epoch = currentEpoch(cardId);
-  const cached = cache.get(cardId);
-  if (
-    !forceRegenerate &&
-    cached !== undefined &&
-    cached.epoch === epoch &&
-    cached.status === 'ready'
+  private replaceWindow(
+    db: DbHandle,
+    { upcomingCardIds, activeCardId }: Sync,
+    byId: Map<number, UsefulExpressionCard>,
+    options?: PrefetchOptions,
   ) {
-    return ready(cached.cloze);
-  }
-  const cfgRes = await loadAppSettings(db);
-  if (!cfgRes.ok) return cfgRes;
-  concurrency = cfgRes.value.clozeConcurrency;
-  const res = await new Promise<Result<ClozeOutput>>((resolve, reject) => {
-    directQueue.push(() =>
-      fetchClozeWithRetry(db, card, cfgRes.value, options).then(resolve, reject),
+    const ids = selectPrefetchTargets(
+      upcomingCardIds,
+      (id) => byId.has(id),
+      activeCardId,
+      this.settings.clozeLookahead ?? Infinity,
     );
-    drainPrefetchQueue();
-  });
-  if (res.ok) {
-    storeEntry({ cardId, epoch, status: 'ready', cloze: res.value }, options?.onEvent);
-  } else {
-    storeEntry({ cardId, epoch, status: 'failed', error: res.error }, options?.onEvent);
+    this.targets = [];
+    for (const id of ids) {
+      const card = byId.get(id);
+      if (card)
+        this.targets.push({ db, card, options, epoch: this.epoch(id), queuedAt: Date.now() });
+    }
   }
-  return res;
-}
+  private retryBatch(cards: Map<number, UsefulExpressionCard>) {
+    this.evict(
+      (e, id) =>
+        cards.has(id) && !(e.code === 'EXTERNAL_API_ERROR' && e.sketchReason === 'sketch_no_match'),
+    );
+  }
 
-async function enqueueEligibleTargets(
-  db: DbHandle,
-  upcomingCardIds: readonly number[],
-  activeCardId: number | undefined,
-  options?: PrefetchOptions,
-): Promise<Result<void>> {
-  const version = ++syncVersion;
-  pendingQueue.length = 0;
-  const candidateIds =
-    activeCardId !== undefined ? [activeCardId, ...upcomingCardIds] : [...upcomingCardIds];
-  const cardsRes = await listCards(db, { ids: [...new Set(candidateIds)] });
-  if (!cardsRes.ok) return cardsRes;
-  const config = await loadAppSettings(db);
-  if (!config.ok) return config;
-  if (version !== syncVersion || circuitPaused) return ok(undefined);
-  concurrency = config.value.clozeConcurrency;
-  const ueById = new Map<number, UsefulExpressionCard>();
-  for (const card of cardsRes.value) {
-    if (card.kind === 'useful_expression') ueById.set(card.id, card);
+  async request(
+    db: DbHandle,
+    id: number,
+    force: boolean,
+    options?: PrefetchOptions,
+  ): Promise<Output> {
+    const epoch = this.epoch(id);
+    const card = await getCardById(db, id);
+    if (!card.ok) return card;
+    if (card.value.kind !== 'useful_expression') {
+      const message = 'Cloze generation is only supported for useful_expression cards';
+      return err({ code: 'VALIDATION_ERROR', issues: [{ path: 'cardId', message }], message });
+    }
+    const config = await loadAppSettings(db);
+    if (!config.ok) return config;
+    if (epoch !== this.epoch(id) || this.disposed) return cancelled;
+    return this.enqueueDirect(
+      { db, card: card.value, epoch, options, queuedAt: Date.now() },
+      force,
+      config.value,
+    );
   }
-  const targets = selectPrefetchTargets(
-    upcomingCardIds,
-    (id) => ueById.has(id),
-    activeCardId,
-    prefetchLimit(config.value),
-  );
-  // Cached cards occupy their window positions, even when generation failed.
-  const offset = targets[0] === activeCardId ? 0 : 1;
-  for (const [index, id] of targets.entries()) {
-    if (isCachedAtCurrentEpoch(id)) continue;
-    const card = ueById.get(id);
-    if (card !== undefined) {
-      pendingQueue.push({
-        position: index + offset,
-        card,
-        epoch: currentEpoch(id),
-        db,
-        options,
+  private enqueueDirect(
+    target: Target,
+    force: boolean,
+    settings: AppSettings,
+  ): Promise<Output> | Output {
+    const {
+      card: { id },
+      epoch,
+      options,
+    } = target;
+    const cached = this.cache.get(id);
+    if (!force && cached?.status === 'ready') return ready(cached.cloze);
+    const existing = [...this.running, ...this.direct].find(
+      (j) => j.card.id === id && j.epoch === epoch,
+    );
+    if (existing) return new Promise<Output>((resolve) => existing.waiters.push(resolve));
+    this.onEvent = options?.onEvent ?? this.onEvent;
+    this.configure(settings);
+    if (force && !this.modelPause && !this.sketch.cooldown) this.resumeIfPaused();
+    if (this.pause) return err(this.pause);
+    return new Promise<Output>((resolve) => {
+      const job: Job = { ...target, waiters: [resolve] };
+      this.direct.push(job);
+      this.pending(job);
+      this.pump();
+    });
+  }
+  private pending(job: Job) {
+    this.store(job, { cardId: job.card.id, epoch: job.epoch, status: 'pending' });
+  }
+
+  private next() {
+    return this.direct[0] ?? this.targets.find((t) => !this.cache.has(t.card.id));
+  }
+  private foreground(t: Target) {
+    return t.card.id === this.activeId || this.direct[0] === t;
+  }
+  private schedule(ms: number, probe = false) {
+    this.wake = setTimeout(
+      () => {
+        this.wake = undefined;
+        if (probe && this.sketch.cooldown === 0) this.probe();
+        else this.pump();
+      },
+      Math.min(ms, 2147483647),
+    );
+  }
+  private paused(error: DomainError) {
+    for (const job of this.direct.splice(0)) this.finish(job, err(error));
+    if (
+      !this.modelPause &&
+      !this.sketch.active &&
+      this.sketch.automaticProbe &&
+      this.targets.length > 0
+    )
+      this.schedule(this.sketch.cooldown, true);
+  }
+  pump() {
+    if (this.disposed) return;
+    clearTimeout(this.wake);
+    this.wake = undefined;
+    this.startModels();
+    if (this.pause) this.paused(this.pause);
+    else this.startLookups();
+    this.notifyIdle();
+  }
+  private notifyIdle() {
+    if (!this.running.size && (!this.wake || this.pause)) {
+      for (const resolve of this.idle.splice(0)) resolve();
+    }
+  }
+  private lookupDelay(target: Target, lookup: SketchSchedule | undefined) {
+    const foreground = this.foreground(target);
+    // Limit prepared work while keeping the current front independent of background I/O.
+    const extra = lookup ? (foreground ? 2 : 1) : 0;
+    if (this.running.size >= this.settings.clozeConcurrency + extra) return Infinity;
+    return lookup?.wait(foreground) ?? 0;
+  }
+  private lookupSchedule() {
+    if (!needsSketch(this.settings)) return;
+    const sketch = this.sketch;
+    if (sketch.automaticProbe && !sketch.cooldown && !sketch.active) sketch.resume();
+    return sketch;
+  }
+  private startLookups() {
+    for (let target = this.next(); target; target = this.next()) {
+      const sketch = this.lookupSchedule();
+      const fallback = sketch?.paused;
+      const lookup = fallback ? undefined : sketch;
+      const wait = this.lookupDelay(target, lookup);
+      if (wait === Infinity) return;
+      if (wait > 0) {
+        this.schedule(wait);
+        return;
+      }
+      const job = this.direct.shift() ?? { ...target, waiters: [] };
+      this.running.add(job);
+      if (!job.waiters.length) this.pending(job);
+      if (lookup) lookup.active++;
+      void this.prepare(job, lookup, fallback?.sketchReason);
+    }
+  }
+
+  private async prepare(
+    job: Job,
+    lookup: SketchSchedule | undefined,
+    skipped: Evidence['fallback'],
+  ) {
+    const settings = this.settings;
+    const history = await recentClozeHistory(job.db, job.card.id);
+    if (!history.ok || !this.current(job)) {
+      if (lookup) lookup.active--;
+      this.finish(job, history.ok ? cancelled : history);
+      this.pump();
+      return;
+    }
+    const started = performance.now();
+    const queueMs = Date.now() - job.queuedAt;
+    const evidence: Evidence = skipped
+      ? { lines: [], fallback: skipped }
+      : await clozeEvidence(settings, job.card.expression, { previous: history.value.corpus });
+    if (lookup) {
+      lookup.active--;
+      if (lookup === this.sketch && !this.disposed)
+        this.lookupFinished(lookup, evidence, started, queueMs);
+    }
+    const { fallback, statusCode, retryAfterMs } = evidence;
+    if (!this.current(job)) this.finish(job, cancelled);
+    else if (fallback && !settings.allowAiOnlyFallback)
+      this.finish(job, err(sketchError(fallback, statusCode, retryAfterMs)));
+    else this.prepared.push({ job, evidence, history: history.value.exercise, settings });
+    this.pump();
+  }
+
+  private lookupFinished(
+    lookup: SketchSchedule,
+    evidence: Evidence,
+    started: number,
+    queueMs: number,
+  ) {
+    const wasPaused = lookup.paused;
+    if (lookup.complete(evidence)) this.evict(temporarySketchFailure);
+    logger.info('Revision corpus lookup', {
+      stage: 'sketch_engine',
+      elapsedMs: Math.round(performance.now() - started),
+      queueMs,
+      cooldownMs: lookup.cooldown,
+      inFlight: lookup.active + 1,
+      paused: !!lookup.paused,
+      statusCode: evidence.statusCode,
+      attempt: 1,
+      matched: evidence.lines.length,
+      sampled: true,
+    });
+    if (!wasPaused && !this.modelPause && this.pause) this.publishPause();
+  }
+
+  private startModels() {
+    while (this.models < this.settings.clozeConcurrency && this.prepared.length) {
+      const priority = this.prepared.findIndex(
+        (p) => p.job.card.id === this.activeId || p.job.waiters.length > 0,
+      );
+      const item = this.prepared.splice(Math.max(0, priority), 1)[0];
+      if (!item) break;
+      const { job, evidence, settings, history } = item;
+      if (this.modelPause || !this.current(job)) {
+        this.finish(job, this.modelPause ? err(this.modelPause) : cancelled);
+        continue;
+      }
+      this.models++;
+      void generateExercise(job.db, job.card, settings, evidence, history, job.options, () =>
+        this.current(job),
+      ).then((result) => {
+        this.models--;
+        if (!result.ok && isModelPause(result.error) && !this.modelPause && this.current(job)) {
+          this.modelPause = result.error;
+          this.publishPause();
+        }
+        this.finish(job, result);
+        this.pump();
       });
     }
   }
-  drainPrefetchQueue();
-  return ok(undefined);
-}
-
-function evictCircuitBreakerFailures(): void {
-  for (const [cardId, entry] of cache.entries()) {
-    if (entry.status === 'failed' && isCircuitBreakerError(entry.error)) {
-      cache.delete(cardId);
+  private finish(job: Job, result: Output) {
+    this.running.delete(job);
+    const key = { cardId: job.card.id, epoch: job.epoch };
+    if (result.ok) this.store(job, { ...key, status: 'ready', cloze: result.value });
+    else {
+      if (!job.waiters.length)
+        logger.warn('Revision cloze prefetch failed', {
+          channel: 'sync-revision-prefetch',
+          stage: 'prefetch',
+          elapsedMs: Date.now() - job.queuedAt,
+          ...failureFields(result.error),
+        });
+      this.store(job, { ...key, status: 'failed', error: result.error });
     }
+    for (const resolve of job.waiters) resolve(this.current(job) ? result : cancelled);
+  }
+
+  invalidate(id: number) {
+    this.version++;
+    this.epochs.set(id, this.epoch(id) + 1);
+    this.cache.delete(id);
+    this.onEvent?.({ type: 'entry-removed', cardId: id, epoch: this.epoch(id) - 1 });
+    this.targets = this.targets.filter((t) => t.card.id !== id);
+    this.direct = this.direct.filter((job) => {
+      if (job.card.id !== id) return true;
+      this.finish(job, cancelled);
+      return false;
+    });
+    this.pump();
+  }
+  dispose() {
+    this.disposed = true;
+    clearTimeout(this.wake);
+    for (const job of [...this.direct, ...this.running]) this.finish(job, cancelled);
+    for (const resolve of this.idle) resolve();
+  }
+  async flush() {
+    if (this.running.size || (this.wake && !this.pause))
+      await new Promise<void>((resolve) => this.idle.push(resolve));
   }
 }
 
-export async function syncPrefetchQueue(
-  db: DbHandle,
-  upcomingCardIds: readonly number[],
-  activeCardId: number | undefined,
-  resumePaused: boolean,
-  options?: PrefetchOptions,
-): Promise<Result<RevisionPrefetchSnapshot>> {
-  if (resumePaused && circuitPaused) {
-    evictCircuitBreakerFailures();
-    circuitPaused = false;
-    pauseError = undefined;
-    options?.onEvent?.({ type: 'circuit-resumed' });
-  }
-  if (!circuitPaused) {
-    const enqueueRes = await enqueueEligibleTargets(db, upcomingCardIds, activeCardId, options);
-    if (!enqueueRes.ok) return enqueueRes;
-  }
-  return ok({
-    entries: [...cache.values()],
-    circuitPaused,
-    ...(pauseError !== undefined ? { pauseError } : {}),
-  });
+let scheduler = new RevisionQueue();
+export function applyClozeLimits(settings: AppSettings) {
+  scheduler.configure(settings);
+  scheduler.pump();
 }
+export function resetPrefetchState() {
+  scheduler.dispose();
+  scheduler = new RevisionQueue();
+}
+export function invalidateCloze(id: number) {
+  scheduler.invalidate(id);
+}
+export const flushRevisionPrefetch = () => scheduler.flush();
+export const generateClozeForCard = (
+  db: DbHandle,
+  id: number,
+  force: boolean,
+  options?: PrefetchOptions,
+) => scheduler.request(db, id, force, options);
+export const syncPrefetchQueue = (db: DbHandle, input: Sync, options?: PrefetchOptions) =>
+  scheduler.sync(db, input, options);

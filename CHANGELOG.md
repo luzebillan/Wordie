@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.7.1] - 2026-12-21
+
+### Changed
+
+- Revision now looks up corpus examples one at a time in the background without a fixed delay between requests. The current card can use a second lookup while AI generations keep their configured concurrency. Sketch timeouts stop after one attempt. Repeated service failures pause lookups and trigger one recovery check after cooldown.
+- **Retry failed** requeues exercises together and skips expressions with no corpus match. Unseen failures move quietly behind viable cards. Individual retry remains available.
+
+### Fixed
+
+- Revision shows the Sketch Engine HTTP status and only suggests checking credentials for access errors. **Retry failed** now shows each distinct error once per batch and keeps retries marked as pending when the queue refreshes.
+
 ## [3.7.0] - 2026-12-20
 
 ### Changed

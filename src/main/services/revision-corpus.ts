@@ -4,14 +4,59 @@ import type { SketchFallback } from '../../shared/contracts/result';
 import { lookupSketch } from '../boundary/http-sketch';
 import { fingerprint } from '../boundary/db/repos/cloze-history-repo';
 
-type Evidence = Readonly<{ lines: readonly string[]; fallback?: SketchFallback }>;
+export type Evidence = Readonly<{
+  lines: readonly string[];
+  fallback?: SketchFallback;
+  statusCode?: number;
+  retryAfterMs?: number;
+}>;
 const without = (fallback: SketchFallback): Evidence => ({ lines: [], fallback });
 
-function failure(error: DomainError): SketchFallback {
-  if (error.code !== 'EXTERNAL_API_ERROR') return 'sketch_unavailable';
-  if (error.timedOut === true) return 'sketch_timeout';
-  if (error.statusCode === 429 || error.statusCode === 402) return 'sketch_quota';
-  return 'sketch_unavailable';
+function failure(error: DomainError): Evidence {
+  if (error.code !== 'EXTERNAL_API_ERROR') return without('sketch_unavailable');
+  if (error.timedOut === true) return without('sketch_timeout');
+  const { statusCode } = error;
+  if (statusCode === undefined) return without('sketch_unavailable');
+  const reason = statusCode === 429 || statusCode === 402 ? 'sketch_quota' : 'sketch_unavailable';
+  return {
+    ...without(reason),
+    statusCode,
+    ...(error.retryAfterMs !== undefined && { retryAfterMs: error.retryAfterMs }),
+  };
+}
+
+export function sketchError(reason: SketchFallback, statusCode?: number, retryAfterMs?: number) {
+  const http = statusCode === undefined ? '' : ` (HTTP ${String(statusCode)})`;
+  const messages = {
+    sketch_no_match: 'No matching example. Check the expression or retry.',
+    sketch_unconfigured: 'Configure Sketch Engine in Settings.',
+    sketch_timeout: 'Sketch Engine timed out. Retry later.',
+    sketch_quota: `Sketch Engine quota or rate limit reached${http}.`,
+    sketch_custom_prompt: 'Add {{corpus}} to your custom cloze prompt.',
+    sketch_unavailable:
+      statusCode === 401 || statusCode === 403
+        ? `Sketch Engine denied access${http}. Check credentials and corpus access.`
+        : `Sketch Engine unavailable${http}. Retry later.`,
+  };
+  return {
+    code: 'EXTERNAL_API_ERROR',
+    service: 'sketch_engine',
+    sketchReason: reason,
+    ...(retryAfterMs !== undefined && { retryAfterMs }),
+    message: messages[reason],
+    ...(statusCode !== undefined && { statusCode }),
+    ...(reason === 'sketch_timeout' && { timedOut: true }),
+  } as const satisfies DomainError;
+}
+
+export function needsSketch(s: AppSettings) {
+  return (
+    s.sketchEnabled &&
+    !!s.aiKey.trim() &&
+    !!s.sketchEngineKey.trim() &&
+    !!s.sketchEngineUrl.trim() &&
+    !incompatible(s.customPrompts['generate-revision-cloze'])
+  );
 }
 
 export async function clozeEvidence(
@@ -20,19 +65,20 @@ export async function clozeEvidence(
   {
     previous = [],
     timeoutMs = 60_000,
-    retryDelayMs = 1000,
   }: Readonly<{
     previous?: readonly string[];
     timeoutMs?: number;
-    retryDelayMs?: number;
   }> = {},
 ): Promise<Evidence> {
   if (!s.sketchEnabled || !s.aiKey.trim()) return { lines: [] };
   if (!s.sketchEngineKey.trim() || !s.sketchEngineUrl.trim()) return without('sketch_unconfigured');
   if (incompatible(s.customPrompts['generate-revision-cloze']))
     return without('sketch_custom_prompt');
-  const res = await lookupWithRetry(s, expression, timeoutMs, retryDelayMs);
-  if (!res.ok) return without(failure(res.error));
+  const res = await lookupSketch(
+    { url: s.sketchEngineUrl, apiKey: s.sketchEngineKey, timeoutMs },
+    expression,
+  );
+  if (!res.ok) return failure(res.error);
   if (!res.value.length) return without('sketch_no_match');
   return { lines: selectExamples(res.value, previous, s.sketchExcerptCount) };
 }
@@ -53,25 +99,4 @@ function selectExamples(lines: readonly string[], previous: readonly string[], l
 
 function incompatible(template: string | undefined) {
   return template !== undefined && template.trim().length > 0 && !template.includes('{{corpus}}');
-}
-
-async function lookupWithRetry(
-  s: AppSettings,
-  expression: string,
-  timeoutMs: number,
-  retryDelayMs: number,
-) {
-  const lookup = () =>
-    lookupSketch({ url: s.sketchEngineUrl, apiKey: s.sketchEngineKey, timeoutMs }, expression);
-  let res = await lookup();
-  if (!res.ok && res.error.code === 'EXTERNAL_API_ERROR') {
-    const status = res.error.statusCode;
-    if (status === undefined || status === 408 || status === 429 || status >= 500) {
-      await new Promise((resolve) =>
-        setTimeout(resolve, status === 429 ? retryDelayMs * 4 : retryDelayMs),
-      );
-      res = await lookup();
-    }
-  }
-  return res;
 }

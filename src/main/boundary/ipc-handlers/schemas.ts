@@ -117,6 +117,7 @@ const CHANNEL_SCHEMAS = {
     upcomingCardIds: z.array(pos),
     activeCardId: optPos,
     resumePaused: optBool,
+    retryFailed: optBool,
   }),
   'get-dashboard-stats': empty,
   'generate-expression': obj({ expression: req, context: optStr }),

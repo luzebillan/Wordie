@@ -2,7 +2,7 @@ import type { IpcChannel, RevisionClozeEvent, UpdaterEvent } from '../../../shar
 import { err, ok, type Result } from '../../../shared/contracts/result';
 import { createLogger, failureFields } from '../../../shared/logger/index';
 import type { CardServiceOptions, EmbedTextFn } from '../../services/card-service';
-import type { RevisionServiceOptions } from '../../services/revision-service';
+import { resetRevisionState, type RevisionServiceOptions } from '../../services/revision-service';
 import type { EmbedBatchFn, RewriteServiceOptions } from '../../services/rewrite-service';
 import type { EmbedQueryFn, SearchServiceOptions } from '../../services/search-service';
 import type { SettingsServiceOptions } from '../../services/settings-service';
@@ -188,6 +188,7 @@ export function registerIpcHandlers(ipcMain: IpcMainLike, deps: IpcHandlerDeps):
   return () => {
     if (disposed) return;
     disposed = true;
+    resetRevisionState();
     for (const ch of IPC_CHANNELS) ipcMain.removeHandler(ch);
     updaterUnsub?.();
     if (usedDefaultUpdater) resetUpdaterState();
