@@ -3,7 +3,10 @@ import {
   CLOZE_PREFETCH_CONCURRENCY,
   CLOZE_PREFETCH_LOOKAHEAD,
   DEFAULT_EASE_FACTOR,
+  DEFAULT_INTERVAL_MODIFIER,
+  MAX_INTERVAL_MODIFIER,
   MIN_EASE_FACTOR,
+  MIN_INTERVAL_MODIFIER,
   REQUEUE_INSERT_OFFSET,
   applyFuzz,
   logicalDayAt3AM,
@@ -52,10 +55,13 @@ describe('SRS constants and resetSrsToNew', () => {
     expect([
       MIN_EASE_FACTOR,
       DEFAULT_EASE_FACTOR,
+      DEFAULT_INTERVAL_MODIFIER,
+      MIN_INTERVAL_MODIFIER,
+      MAX_INTERVAL_MODIFIER,
       CLOZE_PREFETCH_LOOKAHEAD,
       CLOZE_PREFETCH_CONCURRENCY,
       REQUEUE_INSERT_OFFSET,
-    ]).toEqual([1.3, 2.5, 5, 1, 4]);
+    ]).toEqual([1.3, 2.5, 1, 0.5, 3, 5, 1, 4]);
     const iso = '2026-06-15T08:00:00.000Z';
     const reset: SrsCardState = resetSrsToNew(iso);
     const want = { state: 0, repetitions: 0, intervalDays: 0, easeFactor: 2.5, lapses: 0 };
@@ -188,6 +194,23 @@ describe('scheduleAnkiSm2 in Review (2)', () => {
     expect(scheduleAnkiSm2(lowH, 'hard', NOW, r0).nextSrs.intervalDays).toBe(2);
     expect(scheduleAnkiSm2(floor, 'good', NOW, r0).nextSrs.intervalDays).toBe(2);
     expect(scheduleAnkiSm2(floor, 'easy', NOW, r0).nextSrs.intervalDays).toBe(2);
+  });
+
+  it('scales Review intervals with intervalModifier while keeping graduating intervals unchanged', () => {
+    const rev = mk({ state: 2, repetitions: 3, intervalDays: 10, easeFactor: 2.5, lapses: 1 });
+    expect(scheduleAnkiSm2(rev, 'hard', NOW, r5, 1.5).nextSrs.intervalDays).toBe(18);
+    expect(scheduleAnkiSm2(rev, 'good', NOW, r5, 1.5).nextSrs.intervalDays).toBe(38);
+    expect(scheduleAnkiSm2(rev, 'easy', NOW, r5, 1.5).nextSrs.intervalDays).toBe(49);
+    expect(scheduleAnkiSm2(rev, 'forgot', NOW, r5, 2).nextSrs.intervalDays).toBe(0);
+    // Modifier < 1 can shorten intervals below intervalDays + 1, floored at 1 day.
+    expect(scheduleAnkiSm2(rev, 'hard', NOW, r5, 0.5).nextSrs.intervalDays).toBe(6);
+    expect(scheduleAnkiSm2(rev, 'good', NOW, r5, 0.5).nextSrs.intervalDays).toBe(13);
+    const tiny = mk({ state: 2, repetitions: 2, intervalDays: 1, easeFactor: 1.3 });
+    expect(scheduleAnkiSm2(tiny, 'hard', NOW, r5, 0.5).nextSrs.intervalDays).toBe(1);
+    // Learning/Relearning graduating intervals stay standard Anki (1d / 4d).
+    const learning = mk({ state: 0, repetitions: 0, intervalDays: 0, easeFactor: 2.5 });
+    expect(scheduleAnkiSm2(learning, 'good', NOW, r5, 2).nextSrs.intervalDays).toBe(1);
+    expect(scheduleAnkiSm2(learning, 'easy', NOW, r5, 2).nextSrs.intervalDays).toBe(4);
   });
 });
 

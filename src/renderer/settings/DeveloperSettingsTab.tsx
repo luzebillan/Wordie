@@ -15,24 +15,40 @@ type NumericPreference = Readonly<{
   value: number | null;
   min: number;
   max: number;
+  decimal?: boolean;
 }> &
   (
     | Readonly<{ optional: true; onSave: (value: number | null) => Promise<string | null> }>
     | Readonly<{ optional?: false; onSave: (value: number) => Promise<string | null> }>
   );
 
+function parsePreferenceNumber(
+  raw: string,
+  p: Pick<NumericPreference, 'min' | 'max' | 'decimal'>,
+): number | null {
+  if (raw.trim() === '') return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < p.min || n > p.max) return null;
+  return p.decimal === true || Number.isInteger(n) ? n : null;
+}
+
 function PreferenceField(p: NumericPreference): ReactElement {
   const id = useId();
   const [error, setError] = useState<string | null>(null);
   const commit = async (input: HTMLInputElement) => {
-    if (!input.validity.valid) {
-      setError(`Enter a whole number from ${String(p.min)} to ${String(p.max)}.`);
+    if (p.optional === true && input.value.trim() === '') {
+      setError(null);
+      if (p.value !== null) setError(await p.onSave(null));
+      return;
+    }
+    const parsed = parsePreferenceNumber(input.value, p);
+    if (parsed === null) {
+      const kind = p.decimal === true ? 'a number' : 'a whole number';
+      setError(`Enter ${kind} from ${String(p.min)} to ${String(p.max)}.`);
       return;
     }
     setError(null);
-    if (p.optional === true && input.value === '') {
-      if (p.value !== null) setError(await p.onSave(null));
-    } else if (input.valueAsNumber !== p.value) setError(await p.onSave(input.valueAsNumber));
+    if (parsed !== p.value) setError(await p.onSave(parsed));
   };
   return (
     <div>
@@ -44,7 +60,7 @@ function PreferenceField(p: NumericPreference): ReactElement {
         type="number"
         min={p.min}
         max={p.max}
-        step="1"
+        step={p.decimal === true ? 'any' : '1'}
         id={id}
         required={p.optional !== true}
         defaultValue={p.value ?? ''}
@@ -136,7 +152,18 @@ export function DeveloperSettingsTab(props: SettingsTabBaseProps): ReactElement 
 function ClozeLimits(props: SettingsTabBaseProps): ReactElement {
   return (
     <section className={SETTINGS_CARD_CLS}>
-      <h3 className={SETTINGS_SECTION_HEADER_CLS}>Revision cloze</h3>
+      <h3 className={SETTINGS_SECTION_HEADER_CLS}>Revision</h3>
+      <PreferenceField
+        label="Interval Modifier"
+        value={props.settings.srsIntervalModifier}
+        min={0.5}
+        max={3}
+        decimal
+        hint="0.5–3.0× (default 1.0). Multiplies Review-stage intervals (Hard / Good / Easy)."
+        onSave={(n) =>
+          saveSettingsPatch(props, { srsIntervalModifier: n }, 'Interval modifier saved.')
+        }
+      />
       <LimitStepper
         {...props}
         field="clozeLookahead"

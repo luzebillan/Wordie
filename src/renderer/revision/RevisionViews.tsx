@@ -61,7 +61,7 @@ function ClozeErrorPanel(
           <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" /> Retry
         </button>
         <button type="button" className={GHOST_PILL_CLS} disabled={p.disabled} onClick={p.onPlain}>
-          Review without cloze
+          Review without prompt
         </button>
         <button
           type="button"
@@ -101,9 +101,17 @@ function UeFront({ card: c, rev }: Readonly<{ card: UsefulExpressionCard; rev: R
     return (
       <div className={CENTER_STACK_CLS} data-testid="cloze-prompt">
         <span className={STYLE_LABEL_CLS}>{c.style}</span>
-        <p className="text-xl sm:text-2xl font-medium text-gray-900 dark:text-gray-100 leading-relaxed max-w-full">
-          <strong className="font-semibold">{cloze.cloze.sentenceWithBlank}</strong>
+        <p className="text-2xl sm:text-3xl font-medium text-gray-900 dark:text-gray-100 leading-relaxed max-w-full">
+          {cloze.cloze.promptZh}
         </p>
+        {rev.s.stage !== 'front' ? (
+          <div className={SUB_BOX_CLS} data-testid="revision-hint">
+            <span className="font-semibold uppercase tracking-wider text-[11px] text-purple-600 dark:text-purple-400 mr-1.5">
+              Hint
+            </span>
+            <span>{cloze.cloze.contextHint}</span>
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -121,7 +129,8 @@ function UeFront({ card: c, rev }: Readonly<{ card: UsefulExpressionCard; rev: R
         className="inline-flex items-center gap-2 text-lg font-medium text-gray-400 dark:text-gray-500 animate-pulse"
         role="status"
       >
-        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> Generating cloze sentence...
+        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> Generating revision
+        prompt...
       </p>
     </div>
   );
@@ -190,6 +199,33 @@ function nonUeFaces(
   ];
 }
 
+function UeBack({
+  card: c,
+  rev,
+}: Readonly<{ card: UsefulExpressionCard; rev: RevisionSession }>): ReactElement {
+  const sourceSentence =
+    !rev.plainOverride && rev.c.activeCloze?.status === 'ready'
+      ? rev.c.activeCloze.cloze.sourceSentence
+      : undefined;
+  return (
+    <div className={`${CENTER_STACK_CLS} w-full`}>
+      <h2 className={ANSWER_HEAD_CLS}>{c.expression}</h2>
+      <p className="text-lg text-gray-600 dark:text-gray-300 leading-relaxed max-w-full">
+        {c.definition}
+      </p>
+      {c.nuance !== undefined ? <p className={SUB_BOX_CLS}>{`Nuance: ${c.nuance}`}</p> : null}
+      {sourceSentence !== undefined ? (
+        <p
+          className="text-sm text-gray-500 dark:text-gray-400 italic leading-relaxed max-w-full"
+          data-testid="revision-source-sentence"
+        >
+          {sourceSentence}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 export function RevisionCardFace({
   card: c,
   rev,
@@ -197,17 +233,12 @@ export function RevisionCardFace({
   const tid = c.kind === 'useful_expression' ? undefined : 'revision-prompt';
   const [front, back]: readonly [ReactNode, ReactNode] =
     c.kind === 'useful_expression'
-      ? [
-          <UeFront card={c} rev={rev} />,
-          <div className={`${CENTER_STACK_CLS} w-full`}>
-            <h2 className={ANSWER_HEAD_CLS}>{c.expression}</h2>
-            <p className="text-lg text-gray-600 dark:text-gray-300 leading-relaxed max-w-full">
-              {c.definition}
-            </p>
-            {c.nuance !== undefined ? <p className={SUB_BOX_CLS}>{`Nuance: ${c.nuance}`}</p> : null}
-          </div>,
-        ]
+      ? [<UeFront card={c} rev={rev} />, <UeBack card={c} rev={rev} />]
       : nonUeFaces(c, rev.s.reversed);
+  const flipLabel =
+    rev.s.stage === 'front' && rev.hasHintStep
+      ? `↓ Show Hint (${rev.flipHint})`
+      : `↓ Show Answers (${rev.flipHint})`;
   return (
     <div className="w-full">
       <div className="text-center text-sm font-bold text-gray-400 mb-2 tracking-widest uppercase">
@@ -231,7 +262,7 @@ export function RevisionCardFace({
         >
           {front}
         </div>
-        {rev.s.revealed ? (
+        {rev.s.stage === 'answer' ? (
           <div
             className="border-t border-dashed border-gray-200 dark:border-gray-800 pt-6 flex flex-col items-center justify-center gap-3 animate-in fade-in duration-200"
             data-testid="revision-answer"
@@ -246,7 +277,7 @@ export function RevisionCardFace({
             onClick={rev.flip}
             className="mt-2 pt-4 text-gray-400 font-bold hover:text-gray-600 dark:hover:text-gray-200 text-sm"
           >
-            ↓ Show Answers ({rev.flipHint})
+            {flipLabel}
           </button>
         )}
       </article>

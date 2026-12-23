@@ -71,11 +71,11 @@ const startApiServer = async (): Promise<StubSrv> => {
 };
 
 describe('settings-service defaults (SET-1..5)', () => {
-  it('returns 25 DEFAULT_SETTINGS, 24 DEFAULT_SHORTCUTS, and all defaultPrompts', async () => {
+  it('returns 26 DEFAULT_SETTINGS, 24 DEFAULT_SHORTCUTS, and all defaultPrompts', async () => {
     const res: SS.GetSettingsResult = okVal(await SS.getSettings(openMem()));
     const [s, sc] = [SS.DEFAULT_SETTINGS, SS.DEFAULT_SHORTCUTS];
-    expect([Object.keys(s).length, Object.keys(sc).length]).toEqual([25, 24]);
-    expect([s.clozeLookahead, s.clozeConcurrency]).toEqual([5, 1]);
+    expect([Object.keys(s).length, Object.keys(sc).length]).toEqual([26, 24]);
+    expect([s.srsIntervalModifier, s.clozeLookahead, s.clozeConcurrency]).toEqual([1, 5, 1]);
     expect(s.allowAiOnlyFallback).toBe(false);
     expect(s.sketchExcerptCount).toBe(1);
     expect(s.sketchEnabled).toBe(true);
@@ -117,6 +117,7 @@ describe('settings-service save, config, and validators (SET-2..4)', () => {
     const db = openMem();
     const patch = {
       theme: 'dark',
+      srsIntervalModifier: 1.5,
       clozeLookahead: 100,
       skipSplashScreen: true,
       semanticMatchDistance: 1.15,
@@ -127,7 +128,7 @@ describe('settings-service save, config, and validators (SET-2..4)', () => {
     };
     const p1 = okVal(await SS.saveSettings(db, patch));
     const p2 = okVal(await SS.saveSettings(db, { aiModel: 'custom-model' }));
-    expect(p2.clozeLookahead).toBe(100);
+    expect([p2.srsIntervalModifier, p2.clozeLookahead]).toEqual([1.5, 100]);
     okVal(await SS.saveSettings(db, { clozeLookahead: null }));
     expect(okVal(await SS.loadAppSettings(db)).clozeLookahead).toBeNull();
     const got = [
@@ -144,6 +145,11 @@ describe('settings-service save, config, and validators (SET-2..4)', () => {
       'Custom {{expression}}',
     ]);
     const bad: readonly unknown[] = [
+      { srsIntervalModifier: 0.49 },
+      { srsIntervalModifier: 3.01 },
+      { srsIntervalModifier: 0 },
+      { srsIntervalModifier: -1 },
+      { srsIntervalModifier: Number.NaN },
       { clozeLookahead: -1 },
       { clozeLookahead: Number.MAX_SAFE_INTEGER + 1 },
       { clozeLookahead: 1.5 },
@@ -248,17 +254,28 @@ describe('taxonomy-service CRUD, migration, orphans, and validation (GLOS-2, SET
   });
 });
 
-it('retires the incompatible listener override without dropping other prompts', async () => {
+it('retires incompatible legacy prompt overrides without dropping other prompts', async () => {
   const db = openMem();
   const active = { 'practice-ai-version': 'Edit {{draft}}' };
   okVal(
-    await setSettings(db, { customPrompts: { ...active, 'practice-pure-listener': 'Legacy' } }),
+    await setSettings(db, {
+      customPrompts: {
+        ...active,
+        'practice-pure-listener': 'Legacy',
+        'generate-revision-cloze': 'Legacy cloze',
+      },
+    }),
   );
   const loaded = okVal(await SS.getSettings(db));
   expect(loaded.settings.customPrompts).toEqual(active);
   expect(loaded.defaultPrompts['practice-essentials']).toContain('Reference Chain / Articles');
+  expect(loaded.defaultPrompts['generate-revision-exercise']).toContain('contextHint');
   expect(
     errVal(await SS.saveSettings(db, { customPrompts: { 'practice-pure-listener': 'Legacy' } }))
+      .code,
+  ).toBe('VALIDATION_ERROR');
+  expect(
+    errVal(await SS.saveSettings(db, { customPrompts: { 'generate-revision-cloze': 'Legacy' } }))
       .code,
   ).toBe('VALIDATION_ERROR');
 });

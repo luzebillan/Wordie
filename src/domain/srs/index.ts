@@ -3,6 +3,9 @@ import type { ReviewRating } from '../../shared/contracts/ipc';
 
 export const MIN_EASE_FACTOR = 1.3;
 export const DEFAULT_EASE_FACTOR = 2.5;
+export const DEFAULT_INTERVAL_MODIFIER = 1;
+export const MIN_INTERVAL_MODIFIER = 0.5;
+export const MAX_INTERVAL_MODIFIER = 3;
 export const CLOZE_PREFETCH_LOOKAHEAD = 5;
 export const CLOZE_PREFETCH_CONCURRENCY = 1;
 export const REQUEUE_INSERT_OFFSET = 4;
@@ -114,6 +117,7 @@ function scheduleReview(
   rating: ReviewRating,
   now: Date,
   rng: RngFn,
+  intervalModifier: number,
 ): ReviewScheduleResult {
   if (rating === 'forgot') {
     return {
@@ -130,9 +134,10 @@ function scheduleReview(
   }
   const multiplier =
     rating === 'hard' ? 1.2 : rating === 'good' ? current.easeFactor : current.easeFactor * 1.3;
+  const minInterval = intervalModifier >= 1 ? current.intervalDays + 1 : 1;
   const rawInterval = Math.max(
-    current.intervalDays + 1,
-    Math.round(current.intervalDays * multiplier),
+    minInterval,
+    Math.round(current.intervalDays * multiplier * intervalModifier),
   );
   const intervalDays = applyFuzz(rawInterval, rng);
   const easeFactor =
@@ -159,9 +164,10 @@ export function scheduleAnkiSm2(
   rating: ReviewRating,
   now: Date,
   rng: RngFn = Math.random,
+  intervalModifier = DEFAULT_INTERVAL_MODIFIER,
 ): ReviewScheduleResult {
   return current.state === 2
-    ? scheduleReview(current, rating, now, rng)
+    ? scheduleReview(current, rating, now, rng, intervalModifier)
     : scheduleLearning(current, rating, now, rng);
 }
 

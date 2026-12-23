@@ -32,7 +32,7 @@ export function sketchError(reason: SketchFallback, statusCode?: number, retryAf
     sketch_unconfigured: 'Configure Sketch Engine in Settings.',
     sketch_timeout: 'Sketch Engine timed out. Retry later.',
     sketch_quota: `Sketch Engine quota or rate limit reached${http}.`,
-    sketch_custom_prompt: 'Add {{corpus}} to your custom cloze prompt.',
+    sketch_custom_prompt: 'Add {{corpus}} to your custom revision prompt.',
     sketch_unavailable:
       statusCode === 401 || statusCode === 403
         ? `Sketch Engine denied access${http}. Check credentials and corpus access.`
@@ -55,7 +55,7 @@ export function needsSketch(s: AppSettings) {
     !!s.aiKey.trim() &&
     !!s.sketchEngineKey.trim() &&
     !!s.sketchEngineUrl.trim() &&
-    !incompatible(s.customPrompts['generate-revision-cloze'])
+    !incompatible(s.customPrompts['generate-revision-exercise'])
   );
 }
 
@@ -72,7 +72,7 @@ export async function clozeEvidence(
 ): Promise<Evidence> {
   if (!s.sketchEnabled || !s.aiKey.trim()) return { lines: [] };
   if (!s.sketchEngineKey.trim() || !s.sketchEngineUrl.trim()) return without('sketch_unconfigured');
-  if (incompatible(s.customPrompts['generate-revision-cloze']))
+  if (incompatible(s.customPrompts['generate-revision-exercise']))
     return without('sketch_custom_prompt');
   const res = await lookupSketch(
     { url: s.sketchEngineUrl, apiKey: s.sketchEngineKey, timeoutMs },

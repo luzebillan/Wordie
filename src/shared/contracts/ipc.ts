@@ -45,7 +45,7 @@ export type PracticeRewriteResponse = Readonly<{
   trace?: RewritePipelineTrace;
 }>;
 export type ReviewRating = 'forgot' | 'hard' | 'good' | 'easy';
-export type RevisionCloze = P['generate-revision-cloze'] &
+export type RevisionCloze = P['generate-revision-exercise'] &
   Readonly<{ source?: { excerpts: number; fallback?: SketchFallback } }>;
 export type RevisionClozeEntry =
   | Readonly<{ cardId: number; epoch: number; status: 'pending' }>

@@ -3,7 +3,7 @@ export type PromptId =
   | 'generate-daily-word'
   | 'generate-glossary'
   | 'generate-ready-version'
-  | 'generate-revision-cloze'
+  | 'generate-revision-exercise'
   | 'practice-essentials'
   | 'practice-ai-version'
   | 'rewrite-pass-a'
@@ -54,6 +54,7 @@ export type AppSettings = RewriteLimits &
     sketchEngineValidUntil: string;
     sketchEnabled: boolean;
     allowAiOnlyFallback: boolean;
+    srsIntervalModifier: number;
     clozeLookahead: number | null;
     clozeConcurrency: number;
     sketchExcerptCount: number;

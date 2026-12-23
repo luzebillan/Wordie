@@ -1,4 +1,10 @@
-import { CLOZE_PREFETCH_CONCURRENCY, CLOZE_PREFETCH_LOOKAHEAD } from '../../domain/srs';
+import {
+  CLOZE_PREFETCH_CONCURRENCY,
+  CLOZE_PREFETCH_LOOKAHEAD,
+  DEFAULT_INTERVAL_MODIFIER,
+  MAX_INTERVAL_MODIFIER,
+  MIN_INTERVAL_MODIFIER,
+} from '../../domain/srs';
 import { DEFAULT_REWRITE_LIMITS } from '../../shared/contracts/settings';
 import { rewriteLimitsSchema } from '../boundary/rewrite-limits';
 import { z } from 'zod';
@@ -53,6 +59,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   sketchEngineValidUntil: '',
   sketchEnabled: true,
   allowAiOnlyFallback: false,
+  srsIntervalModifier: DEFAULT_INTERVAL_MODIFIER,
   clozeLookahead: CLOZE_PREFETCH_LOOKAHEAD,
   clozeConcurrency: CLOZE_PREFETCH_CONCURRENCY,
   sketchExcerptCount: 1,
@@ -88,6 +95,12 @@ const patchSchema = z
     sketchEngineValidUntil: optStr,
     sketchEnabled: z.boolean().optional(),
     allowAiOnlyFallback: z.boolean().optional(),
+    srsIntervalModifier: z
+      .number()
+      .finite()
+      .min(MIN_INTERVAL_MODIFIER)
+      .max(MAX_INTERVAL_MODIFIER)
+      .optional(),
     clozeLookahead: z.number().int().nonnegative().safe().nullable().optional(),
     clozeConcurrency: z.number().int().min(1).max(10).optional(),
     sketchExcerptCount: z.number().int().min(1).max(3).optional(),
@@ -148,11 +161,13 @@ export async function loadAppSettings(db: DbHandle): Promise<Result<AppSettings>
   const known: Record<string, unknown> = {};
   for (const k of Object.keys(DEFAULT_SETTINGS))
     if (Object.hasOwn(raw.value, k)) known[k] = raw.value[k];
-  // Old backups can contain a listener override with an incompatible response format.
+  // Old backups can contain retired prompt overrides with incompatible response schemas.
   const prompts = known['customPrompts'];
   if (prompts !== null && typeof prompts === 'object' && !Array.isArray(prompts)) {
     known['customPrompts'] = Object.fromEntries(
-      Object.entries(prompts).filter(([key]) => key !== 'practice-pure-listener'),
+      Object.entries(prompts).filter(
+        ([key]) => key !== 'practice-pure-listener' && key !== 'generate-revision-cloze',
+      ),
     );
   }
   const parsed = patchSchema.safeParse(known);

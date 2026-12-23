@@ -27,10 +27,10 @@ export const PROMPT_RESPONSE_SCHEMAS = {
     translationsEn: z.array(s).min(1).max(3),
     syntacticCategory: z.enum(['Noun Phrase', 'Verb Phrase', 'Adjective Phrase', 'Sentence']),
   }),
-  'generate-revision-cloze': z.object({
-    sentenceWithBlank: z.string().includes('___'),
-    answer: s,
-    hintZh: s,
+  'generate-revision-exercise': z.object({
+    sourceSentence: z.string().trim().min(1),
+    promptZh: z.string().trim().min(1),
+    contextHint: z.string().trim().min(1),
   }),
   'practice-essentials': z.object({
     correctedText: z.string().trim().min(1),
@@ -75,7 +75,7 @@ export type PromptInputMap = Readonly<{
     existingTaxonomy: string;
   }>;
   'generate-ready-version': Readonly<{ text: string }>;
-  'generate-revision-cloze': Readonly<{ expression: string; meaning: string; corpus?: string }>;
+  'generate-revision-exercise': Readonly<{ expression: string; meaning: string; corpus?: string }>;
   'practice-essentials': Readonly<{ draft: string }>;
   'practice-ai-version': Readonly<{ draft: string }>;
   'rewrite-pass-a': Readonly<{ draft: string }>;

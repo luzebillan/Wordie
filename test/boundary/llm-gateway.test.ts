@@ -35,16 +35,20 @@ import { withRecordReplay } from '../harness/record-replay';
 type Req = { method: string; url: string; headers: IncomingMessage['headers']; body: string };
 type Reply = Readonly<{ status: number; body: string; delayMs?: number }>;
 type StubSrv = Readonly<{ baseUrl: string; reqs: Req[]; close: () => Promise<void> }>;
-type ClozeOut = PromptOutputMap['generate-revision-cloze'];
+type ClozeOut = PromptOutputMap['generate-revision-exercise'];
 type MissingKey = 'aiUrl' | 'aiKey' | 'aiModel';
 type Timers = Set<ReturnType<typeof setTimeout>>;
 type VIn = ValidateAiApiInput;
-const CLOZE: PromptId = 'generate-revision-cloze';
-const clozeSchema = PROMPT_RESPONSE_SCHEMAS['generate-revision-cloze'];
+const CLOZE: PromptId = 'generate-revision-exercise';
+const clozeSchema = PROMPT_RESPONSE_SCHEMAS['generate-revision-exercise'];
 const clozeIn = { expression: 'pave the way', meaning: 'make future progress possible' };
-const clozeData: ClozeOut = { sentenceWithBlank: 'It ___ here.', answer: 'pave', hintZh: '铺路' };
+const clozeData: ClozeOut = {
+  sourceSentence: 'These talks pave the way for a lasting agreement.',
+  promptZh: '这次会谈为长期协议打下了基础。',
+  contextHint: 'creating conditions for future progress',
+};
 const validCloze = JSON.stringify(clozeData);
-const badCloze = '{"sentenceWithBlank":"No blank here.","answer":"act","hintZh":"行动"}';
+const badCloze = '{"sourceSentence":"Valid context.","promptZh":"","contextHint":"brief hint"}';
 const servers: StubSrv[] = [];
 it('reads only New API billing endpoints and converts usage hundredths to site units', async () => {
   const srv = await startServer((_, i) => ({
@@ -240,9 +244,8 @@ describe('llm-gateway parser: single-retry schema repair and exhaustion', () => 
     const ok2 = okVal(await run(`${srv2.baseUrl}/v1`));
     expect(srv2.reqs).toHaveLength(2);
     const [asst2, user2] = repairTurns(srv2.reqs[1]?.body);
-    expect(asst2).toContain('No blank here.');
-    expect(user2).toContain('sentenceWithBlank');
-    expect(user2).toContain('___');
+    expect(asst2).toContain('Valid context.');
+    expect(user2).toContain('promptZh');
     expect([ok2.attempts, ok2.tokensUsed]).toEqual([2, 75]);
   });
 
@@ -254,7 +257,7 @@ describe('llm-gateway parser: single-retry schema repair and exhaustion', () => 
     expect(srv.reqs[0]?.body).toContain('Override for pave the way');
     const exp = { code: 'LLM_SCHEMA_INVALID', promptId: CLOZE, attempts: 2, isCustomPrompt: true };
     expect(e).toMatchObject(exp);
-    expect(e.message).toContain('填空题');
+    expect(e.message).toContain('复习题');
     expect(e.message).toContain('格式');
     if (e.code === 'LLM_SCHEMA_INVALID') expect(e.validationError.trim().length).toBeGreaterThan(0);
   });
@@ -277,7 +280,11 @@ describe('llm-gateway parser: HTTP, envelope, timeout, and network errors', () =
       [200, '{}', 'response_format', '格式'],
     ] as const) {
       const srv = await startServer(() => ({ status, body }));
-      for (const id of ['generate-revision-cloze', 'rewrite-pass-a', 'rewrite-pass-b'] as const) {
+      for (const id of [
+        'generate-revision-exercise',
+        'rewrite-pass-a',
+        'rewrite-pass-b',
+      ] as const) {
         const result = await callStructured<unknown>(id, {}, PROMPT_RESPONSE_SCHEMAS[id], {
           aiUrl: srv.baseUrl,
           aiKey: 'test',
@@ -300,13 +307,13 @@ describe('llm-gateway parser: HTTP, envelope, timeout, and network errors', () =
       await run(slow.baseUrl + '/private-path', { timeoutMs: 80, aiKey: 'sk-private' }),
     );
     expect(failure).toMatchObject({ stage: CLOZE, failure: 'timeout' });
-    expect(failure.message).toContain('填空题生成超时');
+    expect(failure.message).toContain('复习题生成超时');
     await slow.close();
     const offline = errVal(await run(slow.baseUrl));
     expect(offline).toMatchObject({ failure: 'network' });
     expect(offline.message).toContain('网络');
     const log = readFileSync(join(dir, 'wordie.log'), 'utf8');
-    expect(log).toContain('"stage":"generate-revision-cloze"');
+    expect(log).toContain('"stage":"generate-revision-exercise"');
     expect(log).toContain('"failure":"timeout"');
     expect(log).toContain('"failure":"network"');
     expect(log).toContain('"elapsedMs":');

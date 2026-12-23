@@ -8,7 +8,7 @@ export type SketchFallback =
 
 type Err<C extends string, F> = Readonly<{ code: C; message: string } & F>;
 
-export type GenerationStage = 'rewrite-pass-a' | 'rewrite-pass-b' | 'generate-revision-cloze';
+export type GenerationStage = 'rewrite-pass-a' | 'rewrite-pass-b' | 'generate-revision-exercise';
 export type GenerationFailure =
   'timeout' | 'network' | 'quota' | 'rate_limit' | 'auth' | 'provider' | 'response_format';
 

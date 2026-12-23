@@ -22,6 +22,7 @@ import {
   resetPrefetchState,
   syncPrefetchQueue,
 } from './revision-prefetch';
+import { loadAppSettings } from './settings-service';
 
 export { flushRevisionPrefetch };
 
@@ -92,9 +93,17 @@ export async function reviewCard(
 ): Promise<Result<ReviewCardOutput>> {
   const cardRes = await getCardById(db, input.id);
   if (!cardRes.ok) return cardRes;
+  const settingsRes = await loadAppSettings(db);
+  if (!settingsRes.ok) return settingsRes;
   const card = cardRes.value;
   const now = options?.now ?? new Date();
-  const { nextSrs, requeueInSession } = scheduleAnkiSm2(card, input.rating, now, options?.rng);
+  const { nextSrs, requeueInSession } = scheduleAnkiSm2(
+    card,
+    input.rating,
+    now,
+    options?.rng,
+    settingsRes.value.srsIntervalModifier,
+  );
   const recRes = await recordReview(db, {
     cardId: card.id,
     rating: input.rating,

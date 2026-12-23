@@ -101,7 +101,7 @@ function ClozeProgress({ rev }: Readonly<{ rev: RevisionSession }>) {
       }
       className="rounded-full bg-purple-50 text-purple-700 dark:bg-purple-950 dark:text-purple-300 px-3 py-1"
     >
-      Cloze {count('ready')}/{exercises.length}
+      Prompts {count('ready')}/{exercises.length}
       {failed > 0 ? ' (' + String(failed) + ' failed)' : ''}
       {retryCount > 0 && !rev.c.st.paused ? (
         <button

@@ -20,7 +20,7 @@ import type { ReviewRating, RevisionPrefetchSnapshot } from '../../src/shared/co
 import type { PromptOutputMap } from '../../src/shared/contracts/prompts';
 import type { Result } from '../../src/shared/contracts/result';
 
-type Cloze = PromptOutputMap['generate-revision-cloze'];
+type Cloze = PromptOutputMap['generate-revision-exercise'];
 type Reply = Readonly<{ status: number; body: string; delayMs?: number }>;
 type Srv = Readonly<{ url: string; close: () => Promise<void> }>;
 
@@ -60,7 +60,11 @@ const ue = async (db: DbHandle, label: string): Promise<CardEntity> => {
   );
 };
 const clozeRes = (tag: string, delayMs = 0): Reply => {
-  const c: Cloze = { sentenceWithBlank: `Ctx ${tag} ___ end.`, answer: tag, hintZh: tag };
+  const c: Cloze = {
+    sourceSentence: `Ctx ${tag} sentence end.`,
+    promptZh: `语境${tag}`,
+    contextHint: `nuance ${tag}`,
+  };
   const choices = [{ message: { role: 'assistant', content: JSON.stringify(c) } }];
   return { status: 200, delayMs, body: JSON.stringify({ choices, usage: { total_tokens: 25 } }) };
 };

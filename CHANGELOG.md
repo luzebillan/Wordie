@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.8.0] - 2026-12-23
+
+### Added
+
+- Settings → Developer now includes **Interval Modifier** (`0.5–3.0×`, default `1.0`) to scale Review-stage SRS intervals for Hard, Good, and Easy ratings.
+
+### Changed
+
+- Useful Expressions in Revision now use an ESIT interpreting-style three-stage flashcard flow: the front displays a natural spoken Chinese prompt derived from a 1–2 sentence English context (Sketch Engine or AI), the first `Space` press reveals a concise contextual semantic hint (<8 words), and the second `Space` press reveals the expression, definition, nuance, source context, and the four grading buttons. Legacy `generate-revision-cloze` custom prompt overrides are ignored in favor of `generate-revision-exercise`.
+
 ## [3.7.1] - 2026-12-21
 
 ### Changed

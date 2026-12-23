@@ -42,10 +42,10 @@ export async function generateExercise(
   const source = { excerpts: lines.length, ...(fallback ? { fallback } : {}) };
   const recorded = await rememberSentences(db, card.id, 'corpus', lines);
   if (!recorded.ok) return recorded;
-  const schema = PROMPT_RESPONSE_SCHEMAS['generate-revision-cloze'].refine(
-    (exercise) => !previous.includes(fingerprint(exercise.sentenceWithBlank)),
+  const schema = PROMPT_RESPONSE_SCHEMAS['generate-revision-exercise'].refine(
+    (exercise) => !previous.includes(fingerprint(exercise.sourceSentence)),
     {
-      path: ['sentenceWithBlank'],
+      path: ['sourceSentence'],
       message: REPEATED_CLOZE_MESSAGE,
     },
   );
@@ -54,7 +54,7 @@ export async function generateExercise(
     meaning: card.meaning,
     corpus: JSON.stringify(lines),
   };
-  const run = () => callStructured('generate-revision-cloze', input, schema, config);
+  const run = () => callStructured('generate-revision-exercise', input, schema, config);
   const first = await run();
   const result = !first.ok && isTransientError(first.error) ? await run() : first;
   if (!result.ok) return result;
@@ -65,6 +65,6 @@ export async function generateExercise(
       reason: 'stale_cloze',
       message: 'This exercise is no longer current.',
     });
-  const saved = await rememberSentences(db, card.id, 'exercise', [exercise.sentenceWithBlank]);
+  const saved = await rememberSentences(db, card.id, 'exercise', [exercise.sourceSentence]);
   return saved.ok ? ready({ ...exercise, source }) : saved;
 }

@@ -21,7 +21,7 @@ import * as m from './revisionModel';
 
 type RevState = RevisionStoreState;
 type SetRev = Dispatch<SetStateAction<RevState>>;
-const RESET = { revealed: false, plainId: null };
+const RESET = { stage: 'front' as const, plainId: null };
 export function useWindowKey(active: boolean, fn: (ev: KeyboardEvent) => void): void {
   const ref = useRef(fn);
   ref.current = fn;
@@ -197,6 +197,7 @@ function makeQueueOps(
   p: PageSlotProps,
   s: RevState,
   setS: SetRev,
+  hasHintStep: boolean,
   onGradedExpression: (id: number) => void,
 ) {
   const locked = s.busy || s.editing;
@@ -240,10 +241,17 @@ function makeQueueOps(
   const shuffle = () => {
     if (s.queue.length >= 2 && !locked) apply((x) => ({ queue: m.shuffleRemainingQueue(x.queue) }));
   };
-  const flag = (k: 'revealed' | 'editing') => () => {
-    setS((x) => ({ ...x, [k]: true }));
+  const flip = () => {
+    setS((x) => {
+      if (x.stage === 'front') return { ...x, stage: hasHintStep ? 'hint' : 'answer' };
+      if (x.stage === 'hint') return { ...x, stage: 'answer' };
+      return x;
+    });
   };
-  return { grade, undo, shuffle, flip: flag('revealed'), edit: flag('editing') };
+  const edit = () => {
+    setS((x) => ({ ...x, editing: true }));
+  };
+  return { grade, undo, shuffle, flip, edit };
 }
 function useTimedReload(p: PageSlotProps, s: RevState, meta: RevisionMeta, reload: () => void) {
   const previous = useRef(p.stats);
@@ -271,13 +279,13 @@ function useDeferFailure(
       s.queue,
       entries,
       s.deferred,
-      s.editing || s.revealed || s.plainId !== null,
+      s.editing || s.stage !== 'front' || s.plainId !== null,
     );
     if (!changed) return;
     const { queue, deferred, frontMoved } = changed;
     const reversed = frontMoved ? direction(queue[0]) : s.reversed;
     setS((x) => (x.queue === s.queue ? { ...x, queue, deferred, reversed } : x));
-    if (frontMoved) notify('info', 'Cloze failed — moved to end of queue.');
+    if (frontMoved) notify('info', 'Exercise failed — moved to end of queue.');
   }, [s, setS, entries, drill, notify]);
 }
 export function useRevisionSession(props: PageSlotProps) {
@@ -287,19 +295,21 @@ export function useRevisionSession(props: PageSlotProps) {
   const c = useClozeSync(props, s.queue, ticks.sync, cloze, setCloze);
   const activeCard = s.queue[0];
   const plainOverride = activeCard !== undefined && s.plainId === activeCard.id;
+  const hasHintStep =
+    activeCard?.kind === 'useful_expression' && c.activeCloze?.status === 'ready' && !plainOverride;
   const blocked =
     activeCard?.kind === 'useful_expression' && c.activeCloze?.status !== 'ready' && !plainOverride;
 
   useDeferFailure(s, setS, c.st.entries, isDrill, props.onNotify);
-  const qOps = makeQueueOps(props, s, setS, (id) => {
+  const qOps = makeQueueOps(props, s, setS, hasHintStep, (id) => {
     c.setSt((x) => ({ ...x, entries: m.dropClozeEntry(x.entries, id) }));
     setTicks((t) => ({ ...t, sync: t.sync + 1 }));
   });
   useWindowKey(!s.editing, (ev) => {
     if (s.busy) return;
-    const hit = m.matchRevisionShortcut(props.settings, ev, m.sessionKeys(s.revealed));
-    const { revealed, queue, history } = s;
-    const ctx = { revealed, qLen: queue.length, hLen: history.length, blocked, ...qOps };
+    const hit = m.matchRevisionShortcut(props.settings, ev, m.sessionKeys(s.stage));
+    const { stage, queue, history } = s;
+    const ctx = { stage, qLen: queue.length, hLen: history.length, blocked, ...qOps };
     if (hit !== null && m.dispatchRevisionKey(hit, ctx)) ev.preventDefault();
   });
   const resume = () => {
@@ -331,6 +341,7 @@ export function useRevisionSession(props: PageSlotProps) {
     flipHint: props.settings?.customShortcuts['revision.flip'] ?? 'Space',
     c,
     plainOverride,
+    hasHintStep,
     blocked,
     totalCount,
     ...qOps,

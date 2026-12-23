@@ -48,7 +48,11 @@ const actions = new Set([
   'cancel-download',
   'quit-and-install',
 ]);
-const generationStages = new Set(['rewrite-pass-a', 'rewrite-pass-b', 'generate-revision-cloze']);
+const generationStages = new Set([
+  'rewrite-pass-a',
+  'rewrite-pass-b',
+  'generate-revision-exercise',
+]);
 const stages = new Set([
   'check',
   'download',

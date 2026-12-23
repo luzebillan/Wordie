@@ -86,7 +86,7 @@ export type PromptId =
   | 'generate-daily-word'       // DW-1 (F-031)
   | 'generate-glossary'         // GLOS-1 (F-033)
   | 'generate-ready-version'    // RV-2 (F-036)
-  | 'generate-revision-cloze'   // REV-5 (F-018)
+  | 'generate-revision-exercise' // REV-5 (F-018). Ignore legacy generate-revision-cloze overrides on load.
   | 'practice-essentials'    // PRAC-2 (F-022). Ignore legacy practice-pure-listener overrides on load.
   | 'practice-ai-version'       // PRAC-3 (F-025)
   | 'rewrite-pass-a'            // RW-10..12 + Q4-Syn intents (ADR-0002, ADR-0007)
@@ -112,6 +112,7 @@ export type AppSettings = {
   readonly sketchEngineKey: string;               // default: '' (omitted from backup exports)
   readonly sketchEngineValidUntil: string;        // legacy only
   readonly allowAiOnlyFallback: boolean;         // default false
+  readonly srsIntervalModifier: number;           // default 1.0, range [0.5, 3.0], scales Review-stage intervals
   readonly clozeLookahead: number | null;         // nonnegative safe integer, default 5. Zero means current only. Null means all remaining.
   readonly clozeConcurrency: number;              // parallel AI generations, integer 1–10, default 1, includes manual retries
   readonly sketchExcerptCount: number;            // integer 1–3, default 1
@@ -159,7 +160,7 @@ Daily Words accepts an empty prompt only with a managed image filename. The main
 2. Interpolates `input` fields, sends `POST ${aiUrl}/chat/completions` (`temperature: 0`, `response_format: { type: 'json_object' }`).
 3. Parses output with `JSON.parse` and `schema.safeParse`. On failure, sends **1** repair turn including `zodError.message`. If attempt 2 fails, returns `err({ code: 'LLM_SCHEMA_INVALID', promptId, attempts: 2, validationError, isCustomPrompt })`.
 4. `JSON.parse` is banned outside `llm-gateway`, `db`, and `fs-archive`. Alias-chain property guessing (`c.term || c.word || ...`) is impossible because callers receive `T` directly.
-5. For `generate-revision-cloze` (60 seconds per request) and `rewrite-pass-a` / `rewrite-pass-b` (180 seconds each), `LLM_UNREACHABLE` includes the prompt ID in `stage` and a `failure` category (`timeout`, `network`, `auth`, `quota`, `rate_limit`, `provider` or `response_format`). HTTP 429 indicates a rate limit unless the provider explicitly reports exhausted quota. Malformed HTTP success envelopes use `response_format`. Invalid content that still fails after repair keeps `LLM_SCHEMA_INVALID`.
+5. For `generate-revision-exercise` (60 seconds per request) and `rewrite-pass-a` / `rewrite-pass-b` (180 seconds each), `LLM_UNREACHABLE` includes the prompt ID in `stage` and a `failure` category (`timeout`, `network`, `auth`, `quota`, `rate_limit`, `provider` or `response_format`). HTTP 429 indicates a rate limit unless the provider explicitly reports exhausted quota. Malformed HTTP success envelopes use `response_format`. Invalid content that still fails after repair keeps `LLM_SCHEMA_INVALID`.
 
 ### 3.2 Prompt Registry & Fixed `zod` Response Schemas (`SET-4`, `RW-10..25`, `ADR-0007`)
 
@@ -169,7 +170,7 @@ Daily Words accepts an empty prompt only with a managed image filename. The main
 | `generate-daily-word` (`DW-1`, `F-031`) | `{ promptZh: string; context?: string }` | `z.object({ candidates: z.array(z.object({ expression: z.string().min(1), nuance: z.string().min(1) })).min(1).max(4) })` |
 | `generate-glossary` (`GLOS-1`, `F-033`) | `{ term: string; context?: string; existingDomains: string[]; existingTaxonomy: string }` | `z.object({ termCn: z.string().min(1), termEn: z.string().min(1), defCn: z.string().min(1), defEn: z.string().min(1), suggestedTags: z.array(z.object({ domain: z.string().trim().min(1), field: z.string().trim().min(1) })) })` |
 | `generate-ready-version` (`RV-2`, `F-036`) | `{ text: string }` | `z.object({ sourceZh: z.string().min(1), translationsEn: z.array(z.string().min(1)).min(1).max(3), syntacticCategory: z.enum(['Noun Phrase', 'Verb Phrase', 'Adjective Phrase', 'Sentence']) })` |
-| `generate-revision-cloze` (`REV-5`, `F-018`) | `{ expression: string; meaning: string; corpus?: string }` | `z.object({ sentenceWithBlank: z.string().includes('___'), answer: z.string().min(1), hintZh: z.string().min(1) })` |
+| `generate-revision-exercise` (`REV-5`, `F-018`) | `{ expression: string; meaning: string; corpus?: string }` | `z.object({ sourceSentence: z.string().trim().min(1), promptZh: z.string().trim().min(1), contextHint: z.string().trim().min(1) })` |
 | `practice-essentials` (`PRAC-2`, `F-022`) | `{ draft: string }` | `{ correctedText: string; issues: Array<{ category: "Tense Control" \| "Reference Chain / Articles" \| "Collocation"; original: string; anchor: string; occurrence: number; explanation: string }> }`. Use one-based exact occurrences in correctedText. Deletions include surrounding words (ADR-0017). |
 | `practice-ai-version` (`PRAC-3`, `F-025`) | `{ draft: string }` | `z.object({ rewrittenText: z.string().min(1), keyImprovements: z.array(z.object({ original: z.string().min(1), improved: z.string().min(1), reason: z.string().min(1) })) })` |
 | `rewrite-pass-a` (`RW-10..12`, `ADR-0002`, `ADR-0007`) | `{ draft: string }` | `z.object({ corrections: z.array(z.object({ span: z.string().min(1), replacement: z.string().min(1), explanation: z.string().min(1) })), intents: z.array(z.object({ span: z.string().min(1), plainMeaning: z.string().min(1), synonyms: z.array(z.string().min(1)).min(1).max(6) })) })` |
@@ -304,7 +305,7 @@ For `generate-glossary`, glossary card creation and updates, and `upsert-taxonom
 
 ```ts
 export type ReviewRating = 'forgot' | 'hard' | 'good' | 'easy';
-export type RevisionCloze = PromptOutputMap['generate-revision-cloze'] & {
+export type RevisionCloze = PromptOutputMap['generate-revision-exercise'] & {
   source?: { excerpts: number; fallback?: SketchFallback };
 };
 type SketchFallback = 'sketch_unconfigured' | 'sketch_no_match' | 'sketch_quota'

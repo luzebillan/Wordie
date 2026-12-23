@@ -14,7 +14,7 @@ const DEFAULT_SHORTCUTS = Object.fromEntries(
     .map((e) => e.split('=')),
 ) as Record<ShortcutId, string>;
 const DEFAULT_PROMPTS = Object.fromEntries(
-  'generate-expression|generate-daily-word|generate-glossary|generate-ready-version|generate-revision-cloze|practice-essentials|practice-ai-version|rewrite-pass-a|rewrite-pass-b|refine-draft-matches'
+  'generate-expression|generate-daily-word|generate-glossary|generate-ready-version|generate-revision-exercise|practice-essentials|practice-ai-version|rewrite-pass-a|rewrite-pass-b|refine-draft-matches'
     .split('|')
     .map((id) => [id, `Default ${id} template`]),
 ) as Record<PromptId, string>;
@@ -37,6 +37,7 @@ const S3 = {
   sketchEngineValidUntil: '',
   sketchEnabled: true,
   allowAiOnlyFallback: false,
+  srsIntervalModifier: 1,
   clozeLookahead: 3,
   clozeConcurrency: 2,
   sketchExcerptCount: 1,
@@ -199,6 +200,7 @@ it('SET-1 & SET-3: saves preferences immediately and shows retrieval settings in
     [/Minimum Semantic/, '96'],
     [/Candidate Limit/, '19'],
     [/Minimum Rewrite/, '101'],
+    [/Interval Modifier/, '3.5'],
   ] as const) {
     commit(label, value);
     expect(screen.getByLabelText(label).getAttribute('aria-invalid')).toBe('true');
@@ -207,6 +209,7 @@ it('SET-1 & SET-3: saves preferences immediately and shows retrieval settings in
   commit(/Minimum Semantic/, '45');
   commit(/Candidate Limit/, '200');
   commit(/Minimum Rewrite/, '48');
+  commit(/Interval Modifier/, '1.5');
   fireEvent.click(screen.getByLabelText('Show Rewrite Pipeline Inspector'));
   await waitFor(() => {
     expect(h.state.settings).toMatchObject({
@@ -217,6 +220,7 @@ it('SET-1 & SET-3: saves preferences immediately and shows retrieval settings in
       semanticMatchDistance: 1.1,
       rewriteMaxCandidates: 200,
       rewriteMinSimilarity: 48,
+      srsIntervalModifier: 1.5,
       showPipelineInspector: true,
     });
   });

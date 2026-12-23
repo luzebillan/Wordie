@@ -118,7 +118,7 @@ class RevisionQueue {
     const error = this.pause;
     this.onEvent?.(error ? { type: 'circuit-paused', error } : { type: 'circuit-resumed' });
     logger.info('Revision circuit changed', {
-      stage: this.modelPause ? 'generate-revision-cloze' : 'sketch_engine',
+      stage: this.modelPause ? 'generate-revision-exercise' : 'sketch_engine',
       paused: !!error,
     });
   }

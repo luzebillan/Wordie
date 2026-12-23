@@ -61,7 +61,7 @@ function RevisionEmptyState(p: Readonly<{ isDrill: boolean; onNext: () => void }
 }
 
 function ReviewActionBar({ rev }: Readonly<{ rev: RevisionSession }>): ReactElement | null {
-  if (rev.blocked || !rev.s.revealed) return null;
+  if (rev.blocked || rev.s.stage !== 'answer') return null;
   const busy = rev.s.busy;
   return (
     <div
@@ -134,7 +134,7 @@ export function RevisionPage(props: PageSlotProps): ReactElement {
   const rev = useRevisionSession(props);
   const cloze = rev.c.activeCloze;
   const fallback =
-    cloze?.status === 'ready' && !rev.s.revealed && !rev.s.editing && !rev.plainOverride
+    cloze?.status === 'ready' && rev.s.stage === 'front' && !rev.s.editing && !rev.plainOverride
       ? cloze.cloze.source?.fallback
       : undefined;
   const { onReportResult, onDismissDegraded } = props;
@@ -149,7 +149,7 @@ export function RevisionPage(props: PageSlotProps): ReactElement {
     };
   }, [fallback, cloze?.cardId, cloze?.epoch, onReportResult, onDismissDegraded]);
   const pe = rev.c.st.pauseError;
-  const pauseMsg = `Cloze prefetch paused${pe !== null ? `: ${formatRevisionError(pe)}` : '.'}`;
+  const pauseMsg = `Revision prefetch paused${pe !== null ? `: ${formatRevisionError(pe)}` : '.'}`;
   return (
     <section
       className="flex flex-col flex-1 items-center max-w-3xl mx-auto w-full pt-8 gap-8 animate-in fade-in duration-300"

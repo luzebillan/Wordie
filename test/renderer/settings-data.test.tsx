@@ -17,7 +17,7 @@ const DEFAULT_SHORTCUTS = Object.fromEntries(
 ) as Record<ShortcutId, string>;
 
 const DEFAULT_PROMPTS = Object.fromEntries(
-  'generate-expression|generate-daily-word|generate-glossary|generate-ready-version|generate-revision-cloze|practice-essentials|practice-ai-version|rewrite-pass-a|rewrite-pass-b|refine-draft-matches'
+  'generate-expression|generate-daily-word|generate-glossary|generate-ready-version|generate-revision-exercise|practice-essentials|practice-ai-version|rewrite-pass-a|rewrite-pass-b|refine-draft-matches'
     .split('|')
     .map((id) => [id, `Default ${id}`]),
 ) as Record<PromptId, string>;
@@ -47,6 +47,7 @@ const BASE_SETTINGS: AppSettings = {
   sketchEngineValidUntil: '',
   sketchEnabled: true,
   allowAiOnlyFallback: false,
+  srsIntervalModifier: 1,
   clozeLookahead: 3,
   clozeConcurrency: 2,
   sketchExcerptCount: 1,

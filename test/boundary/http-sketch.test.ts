@@ -299,7 +299,7 @@ it('skips disabled or incompatible requests and distinguishes missing credential
   expect(await read({ sketchEnabled: false })).toEqual({ lines: [] });
   expect((await read({ sketchEngineKey: '' })).fallback).toBe('sketch_unconfigured');
   expect(
-    (await read({ customPrompts: { 'generate-revision-cloze': '{{expression}}' } })).fallback,
+    (await read({ customPrompts: { 'generate-revision-exercise': '{{expression}}' } })).fallback,
   ).toBe('sketch_custom_prompt');
   expect(srv.reqs).toHaveLength(0);
   expect((await read({})).fallback).toBe('sketch_no_match');

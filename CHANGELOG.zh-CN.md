@@ -8,6 +8,16 @@
 
 ## [Unreleased]
 
+## [3.8.0] - 2026-12-23
+
+### 新增
+
+- 「设置 → Developer」新增复习间隔系数（**Interval Modifier**，`0.5–3.0×`，默认 `1.0`），用于缩放 Review 阶段卡片的 Hard / Good / Easy 复习间隔。
+
+### 变更
+
+- 复习页的 Useful Expressions 改为 ESIT 口译式三段翻转流程：沿用 Sketch Engine / AI 生成 1–2 句英文语境，卡片正面展示去词化、反直译的自然口语中文；第一次按空格显示基于当前语境生成的精简语义提示（8 词以内）；第二次按空格显示卡片背面（表达、释义、nuance、英文原语境）与 4 个评分按钮。旧版 `generate-revision-cloze` 自定义提示词覆写将自动忽略，改由 `generate-revision-exercise` 管理。
+
 ## [3.7.1] - 2026-12-21
 
 ### 变更

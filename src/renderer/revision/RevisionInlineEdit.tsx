@@ -42,7 +42,7 @@ function useInlineEdit({ card, props: { client, settings, onReportResult }, rev 
         ...p,
         queue: p.queue.map((x) => (x.id === res.value.id ? res.value : x)),
         editing: false,
-        revealed: false,
+        stage: 'front',
       }));
       if (res.value.kind === 'useful_expression') rev.c.retry(card.id, true);
     }

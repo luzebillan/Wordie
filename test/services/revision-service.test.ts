@@ -39,7 +39,7 @@ import type { RevisionClozeEvent, RevisionPrefetchSnapshot } from '../../src/sha
 import type { PromptOutputMap } from '../../src/shared/contracts/prompts';
 import type { Result } from '../../src/shared/contracts/result';
 
-type Cloze = PromptOutputMap['generate-revision-cloze'];
+type Cloze = PromptOutputMap['generate-revision-exercise'];
 type Reply = { status: number; body: string; delayMs?: number; retryAfter?: string };
 type Srv = { url: string; reqs: string[]; peak: () => number; close: () => Promise<void> };
 const EMB = Buffer.alloc(1536);
@@ -74,7 +74,11 @@ const ue = (b: DbHandle, e: string, d = ISO) => seed(b, { ...U, expression: e, d
 const dw = (b: DbHandle, p: string, w: string, d = ISO) =>
   seed(b, { kind: 'daily_word', promptZh: p, candidates: [w] }, d);
 const clozeRes = (tag: string, delayMs = 0): Reply => {
-  const c: Cloze = { sentenceWithBlank: `Ctx ${tag} ___ end.`, answer: tag, hintZh: `提示${tag}` };
+  const c: Cloze = {
+    sourceSentence: `Ctx ${tag} sentence end.`,
+    promptZh: `语境${tag}`,
+    contextHint: `nuance ${tag}`,
+  };
   const choices = [{ message: { role: 'assistant', content: JSON.stringify(c) } }];
   return { status: 200, delayMs, body: JSON.stringify({ choices, usage: { total_tokens: 30 } }) };
 };
@@ -180,6 +184,19 @@ describe('getDueCards, reviewCard, and undoReview', () => {
     const nf2 = errOf(await undoReview(db, { reviewLogId: 99999 }, { now: t2 })).code;
     expect([nf1, nf2]).toEqual(['NOT_FOUND', 'NOT_FOUND']);
   });
+
+  it('applies configured srsIntervalModifier from settings to Review-stage grades', async () => {
+    const db = memDb();
+    const card = await ue(db, 'scaled card', ISO);
+    // Graduate card to Review (state 2, interval 1) then advance to interval 10.
+    ok(await reviewCard(db, { id: card.id, rating: 'good' }, { now: T10, rng: R5 }));
+    db.sqlite
+      .prepare('UPDATE cards SET interval_days = 10, ease_factor = 2.5 WHERE id = ?')
+      .run(card.id);
+    ok(await saveSettings(db, { srsIntervalModifier: 2 }));
+    const graded = ok(await reviewCard(db, { id: card.id, rating: 'good' }, { now: T10, rng: R5 }));
+    expect(graded.card.intervalDays).toBe(50);
+  });
 });
 
 describe('getDashboardStats and generateRevisionCloze', () => {
@@ -228,7 +245,12 @@ describe('getDashboardStats and generateRevisionCloze', () => {
     const c2 = ok(cached);
     const regenerate = () => g({ cardId: u1.id, forceRegenerate: true });
     const c3 = ok(await withRecordReplay({ fixturePath, mode: 'record' }, regenerate));
-    expect([c1.answer, c2.answer, c3.answer, srv.reqs.length]).toEqual(['v1', 'v1', 'v2', 3]);
+    expect([c1.promptZh, c2.promptZh, c3.promptZh, srv.reqs.length]).toEqual([
+      '语境v1',
+      '语境v1',
+      '语境v2',
+      3,
+    ]);
     expect(srv.reqs[2]).toContain('This sentence was used recently');
     ok(await reviewCard(db, { id: u1.id, rating: 'good' }));
     const repeated = await withRecordReplay({ fixturePath }, () => g({ cardId: u1.id }));
@@ -312,8 +334,8 @@ describe('syncRevisionPrefetch lookahead, shuffle, and requeue', () => {
     const ep1 = by('ready').some(
       (e) => e.type === 'entry-updated' && e.entry.cardId === u1.id && e.entry.epoch === 1,
     );
-    const next = ok(await generateRevisionCloze(db, { cardId: u1.id })).answer;
-    expect([srv.reqs.length, ep1, next]).toEqual([5, true, 'alpha-5']);
+    const next = ok(await generateRevisionCloze(db, { cardId: u1.id })).promptZh;
+    expect([srv.reqs.length, ep1, next]).toEqual([5, true, '语境alpha-5']);
   });
 });
 
@@ -338,7 +360,7 @@ describe('cloze retry, error isolation, and circuit-breaker', () => {
     expect(srv.reqs).toHaveLength(4);
     expect(requests).toHaveLength(4);
     for (const ctx of requests)
-      expect(ctx).toMatchObject({ timeoutMs: 60000, stage: 'generate-revision-cloze' });
+      expect(ctx).toMatchObject({ timeoutMs: 60000, stage: 'generate-revision-exercise' });
   });
   it('retries HTTP 500 and timeout once while isolating persistent 503', async () => {
     const db = memDb();

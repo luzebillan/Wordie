@@ -27,6 +27,7 @@ const SETTINGS: AppSettings = {
   sketchEngineValidUntil: '',
   sketchEnabled: true,
   allowAiOnlyFallback: false,
+  srsIntervalModifier: 1,
   clozeLookahead: 3,
   clozeConcurrency: 2,
   sketchExcerptCount: 1,

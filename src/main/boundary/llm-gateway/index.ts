@@ -268,7 +268,7 @@ const buildRepairPrompt = (validationError: string): string =>
 function requestOptions(stage: PromptId, model: string, override?: number) {
   const rewrite = stage === 'rewrite-pass-a' || stage === 'rewrite-pass-b';
   const timeoutMs = override ?? (rewrite ? REWRITE_TIMEOUT_MS : DEFAULT_TIMEOUT_MS);
-  if (rewrite || stage === 'generate-revision-cloze') {
+  if (rewrite || stage === 'generate-revision-exercise') {
     const generation: GenerationContext = { stage, model, timeoutMs, started: performance.now() };
     return { generation, timeoutMs };
   }
@@ -346,7 +346,7 @@ export async function callStructured<T>(
   }
   const validationError = parsed2.error.message;
   const repeated =
-    promptId === 'generate-revision-cloze' && validationError.includes(REPEATED_CLOZE_MESSAGE);
+    promptId === 'generate-revision-exercise' && validationError.includes(REPEATED_CLOZE_MESSAGE);
   logger.warn('LLM schema validation exhausted after repair', {
     ...(repair.generation ? generationTiming(repair.generation) : { stage: promptId }),
     code: 'LLM_SCHEMA_INVALID',

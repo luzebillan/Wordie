@@ -5,6 +5,8 @@ import type * as ipc from '../../shared/contracts/ipc';
 import type { AppSettings, ShortcutId } from '../../shared/contracts/settings';
 import { matchesShortcutEvent, parseShortcutChord } from '../shell/shortcuts';
 
+export type RevisionRevealStage = 'front' | 'hint' | 'answer';
+
 type RevKey = Extract<
   ShortcutId,
   `revision.${'flip' | 'forget' | 'hard' | 'easy' | 'undo' | 'shuffle' | 'edit' | 'save' | 'cancel'}`
@@ -22,12 +24,12 @@ const RATINGS: Readonly<Partial<Record<RevKey, ipc.ReviewRating>>> = {
   'revision.hard': 'hard',
   'revision.easy': 'easy',
 };
-export const sessionKeys = (revealed: boolean): readonly RevKey[] => [
+export const sessionKeys = (stage: RevisionRevealStage): readonly RevKey[] => [
   'revision.undo',
   'revision.shuffle',
   'revision.edit',
   'revision.flip',
-  ...(revealed ? (['revision.forget', 'revision.hard', 'revision.easy'] as const) : []),
+  ...(stage === 'answer' ? (['revision.forget', 'revision.hard', 'revision.easy'] as const) : []),
 ];
 export function matchRevisionShortcut(
   settings: AppSettings | null,
@@ -46,7 +48,7 @@ export function matchRevisionShortcut(
   return null;
 }
 type DispatchCtx = Readonly<{
-  revealed: boolean;
+  stage: RevisionRevealStage;
   qLen: number;
   hLen: number;
   blocked: boolean;
@@ -59,11 +61,11 @@ type DispatchCtx = Readonly<{
 export function dispatchRevisionKey(hit: RevKey, c: DispatchCtx): boolean {
   const r = RATINGS[hit];
   if (r !== undefined) {
-    if (c.revealed) c.grade(r);
-    return c.revealed;
+    if (c.stage === 'answer') c.grade(r);
+    return c.stage === 'answer';
   }
   const flip = () => {
-    if (c.revealed) c.grade('good');
+    if (c.stage === 'answer') c.grade('good');
     else c.flip();
   };
   const map: Readonly<Partial<Record<RevKey, readonly [boolean, () => void]>>> = {

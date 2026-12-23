@@ -20,6 +20,7 @@ const S3 = {
   sketchEngineValidUntil: '',
   sketchEnabled: true,
   allowAiOnlyFallback: false,
+  srsIntervalModifier: 1,
   clozeLookahead: 3,
   clozeConcurrency: 2,
   sketchExcerptCount: 1,
@@ -70,7 +71,11 @@ const SEED: readonly [UsefulExpressionCard, CardEntity, CardEntity] = [
 const Z = { total: 0, due: 0, reviewedToday: 0 };
 const BK = { useful_expression: Z, daily_word: Z, glossary: Z, ready_version: Z };
 const FAIL = { code: 'LLM_UNREACHABLE' as const, endpoint: 'x', message: 'Timeout' };
-const CLOZE_OK = { sentenceWithBlank: 'We ___ daily.', answer: 'break new ground', hintZh: '开拓' };
+const CLOZE_OK = {
+  sourceSentence: 'We break new ground daily.',
+  promptZh: '我们每天都在探索新路子。',
+  contextHint: 'pioneering fresh territory',
+};
 const miss = (id: string | number) =>
   err({ code: 'NOT_FOUND' as const, entity: 'card' as const, id, message: 'Missing' });
 type Store = { cards: CardEntity[]; seq: number; paused: boolean; logs: Map<number, CardEntity> };
@@ -158,6 +163,7 @@ type H = ReturnType<typeof createHarness>;
 const click = (n: string | RegExp) => fireEvent.click(screen.getByRole('button', { name: n }));
 const key = (k: string, ctrlKey = false) => fireEvent.keyDown(window, { key: k, ctrlKey });
 const step = (k: string) => (key(' '), key(k));
+const stepUe = (k: string) => (key(' '), key(' '), key(k));
 const txt = (id: string) => screen.getByTestId(id).textContent;
 const waitId = (id: string) => screen.findByTestId(id);
 const gone = (id: string) => (expect(screen.queryByTestId(id)).toBeNull(), true);
@@ -198,8 +204,21 @@ it('REV-1/2/6: grades Space/F/H/E, requeues Forgot, and drills from Library/Sear
   key(' ');
   gone('revision-answer');
   emitE(h, { cardId: 1, epoch: 0, status: 'ready', cloze: CLOZE_OK });
+  // Stage 0 -> Stage 1 (Hint): answer and rating shortcuts stay hidden.
+  expect(txt('cloze-prompt')).toContain('我们每天都在探索新路子。');
+  expect(screen.getByTestId('cloze-prompt').querySelector('strong')).toBeNull();
+  gone('revision-hint');
+  key('f');
+  expect(pay(h, 'review-card')).toHaveLength(0);
+  key(' ');
+  expect(txt('revision-hint')).toContain('pioneering fresh territory');
+  gone('revision-answer');
+  key('f');
+  expect(pay(h, 'review-card')).toHaveLength(0);
+  // Stage 1 -> Stage 2 (Answer): back and rating buttons appear.
   key(' ');
   expect(txt('revision-answer')).toContain('break new ground');
+  expect(txt('revision-source-sentence')).toContain('We break new ground daily.');
   key('f');
   await waitId('revision-card-2');
   expect(pay(h, 'review-card')).toContainEqual({ id: 1, rating: 'forgot' });
@@ -208,7 +227,7 @@ it('REV-1/2/6: grades Space/F/H/E, requeues Forgot, and drills from Library/Sear
   step('e');
   await waitId('revision-card-1');
   emitE(h, { cardId: 1, epoch: 1, status: 'ready', cloze: CLOZE_OK });
-  step('h');
+  stepUe('h');
   await waitId('revision-empty');
   expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('3');
   await drillFrom('Library', 'library-card-2', 'Drill yield curve', 2);
@@ -264,6 +283,8 @@ it('REV-3/4: edits inline via Ctrl+E/Ctrl+S/Escape and ignores bare keys in inpu
   await waitFor(() => gone('revision-inline-edit'));
   emitE(h, { cardId: 1, epoch: 1, status: 'ready', cloze: CLOZE_OK });
   key(' ');
+  expect(txt('revision-hint')).toContain('pioneering fresh territory');
+  key(' ');
   expect(txt('revision-answer')).toContain('blaze a trail');
   key('e', true);
   await waitId('revision-inline-edit');
@@ -279,7 +300,7 @@ it('REV-5: displays a ready cloze silently', async ({ onTestFinished }) => {
   const h = await mountRev([UE1]);
   await waitId('revision-card-1');
   emitE(h, { cardId: 1, epoch: 0, status: 'ready', cloze: CLOZE_OK });
-  expect(txt('cloze-prompt')).toContain('We ___ daily.');
+  expect(txt('cloze-prompt')).toContain('我们每天都在探索新路子。');
   expect(audio).not.toHaveBeenCalled();
 });
 it('REV-5/ADR-0010: syncs prefetch, resumes circuit-breaker, and offers Retry/plain/Skip', async () => {
@@ -288,7 +309,7 @@ it('REV-5/ADR-0010: syncs prefetch, resumes circuit-breaker, and offers Retry/pl
   const req = { activeCardId: 1, upcomingCardIds: [4, 2] };
   await waitSync(h, req);
   emitE(h, { cardId: 1, epoch: 0, status: 'ready', cloze: CLOZE_OK });
-  expect(txt('cloze-prompt')).toContain('We ___ daily.');
+  expect(txt('cloze-prompt')).toContain('我们每天都在探索新路子。');
   h.emit({ type: 'circuit-paused', error: { ...FAIL, statusCode: 429, message: 'Quota hit' } });
   expect(txt('cloze-circuit-banner')).toContain('Quota hit');
   click('Resume');
@@ -310,7 +331,7 @@ it('REV-5/ADR-0010: syncs prefetch, resumes circuit-breaker, and offers Retry/pl
   await waitId('revision-card-4');
   click('Skip');
   await waitId('revision-card-1');
-  click('Review without cloze');
+  click('Review without prompt');
   expect(txt('plain-card-prompt')).toContain('Pioneer');
   step(' ');
   await waitId('revision-card-4');
@@ -421,11 +442,11 @@ it('times out a Sketch fallback and shows it independently for the next card', a
   });
   expect(screen.queryByRole('button', { name: notice })).toBeNull();
   vi.useRealTimers();
-  step(' ');
+  stepUe(' ');
   await waitId('revision-card-4');
   await screen.findByRole('button', { name: notice });
   click(notice);
   emitE(h, { cardId: 4, epoch: 0, status: 'ready', cloze });
   expect(screen.queryByRole('button', { name: notice })).toBeNull();
-  expect(txt('cloze-prompt')).toContain('We ___ daily.');
+  expect(txt('cloze-prompt')).toContain('我们每天都在探索新路子。');
 });

@@ -38,7 +38,7 @@ export const PROMPT_ITEMS: readonly (readonly [PromptId, string])[] = [
   ['generate-daily-word', 'Generate Daily Word'],
   ['generate-glossary', 'Generate Glossary'],
   ['generate-ready-version', 'Generate Ready Version'],
-  ['generate-revision-cloze', 'Generate Revision Cloze'],
+  ['generate-revision-exercise', 'Generate Revision Exercise'],
   ['practice-essentials', 'Practice: Essentials'],
   ['practice-ai-version', 'Practice: AI Version'],
   ['rewrite-pass-a', 'Rewrite: Pass A (Auto-Correct)'],

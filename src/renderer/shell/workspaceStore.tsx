@@ -21,7 +21,7 @@ import {
   type LibraryFilterState,
 } from '../library/libraryFilters';
 import type { LibraryLayout } from '../library/LibraryViews';
-import type { ClozeState, HistoryItem } from '../revision/revisionModel';
+import type { ClozeState, HistoryItem, RevisionRevealStage } from '../revision/revisionModel';
 import type { DashboardView, PracticeActivity } from './types';
 
 export type PracticeTab = 'rewrite' | 'essentials' | 'ai-version';
@@ -91,7 +91,7 @@ export type RevisionStoreState = Readonly<{
   queue: readonly CardEntity[];
   initialTotal: number;
   load: 'loading' | 'ready' | DomainError;
-  revealed: boolean;
+  stage: RevisionRevealStage;
   editing: boolean;
   reversed: boolean;
   deferred: readonly string[];
@@ -105,7 +105,7 @@ export const INIT_REVISION_STATE: RevisionStoreState = {
   queue: [],
   initialTotal: 0,
   load: 'loading',
-  revealed: false,
+  stage: 'front',
   editing: false,
   reversed: false,
   deferred: [],

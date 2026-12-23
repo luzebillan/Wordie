@@ -7,7 +7,7 @@ const logger = createLogger('llm-gateway');
 const labels: Record<GenerationStage, string> = {
   'rewrite-pass-a': 'AI 纠错',
   'rewrite-pass-b': 'AI 润色',
-  'generate-revision-cloze': '填空题生成',
+  'generate-revision-exercise': '复习题生成',
 };
 export type GenerationContext = Readonly<{
   stage: GenerationStage;
@@ -73,7 +73,7 @@ export function generationError(
       phase + '失败，AI 服务返回的数据格式不正确' + http + '。请检查 API 地址和模型兼容性。',
   };
   const event =
-    failure === 'timeout' && stage !== 'generate-revision-cloze'
+    failure === 'timeout' && stage !== 'generate-revision-exercise'
       ? 'Rewrite request timed out'
       : 'AI generation request failed';
   logger.error(event, { ...generationTiming(ctx), failure, statusCode, cause });
@@ -89,6 +89,6 @@ export function generationError(
 
 export function invalidOutputMessage(stage: GenerationStage, repeated: boolean): string {
   return repeated
-    ? '填空题重写后仍与近期题目重复，请重新生成。'
+    ? '复习题重写后仍与近期题目重复，请重新生成。'
     : labels[stage] + '失败，模型重试后输出格式仍不符合要求。请重试或切换模型。';
 }
