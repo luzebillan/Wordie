@@ -54,6 +54,7 @@ export const LIBRARY_SORT_OPTIONS: ReadonlyArray<readonly [LibrarySort, string]>
   ['oldest', 'Oldest first'],
   ['expression_asc', 'Expression (A–Z)'],
   ['due_soonest', 'Due soonest'],
+  ['used_most', 'Used Most'],
 ];
 export const DEFAULT_LIBRARY_SORT: LibrarySort = 'newest';
 export const EMPTY_STAGE_COUNTS: Readonly<Record<SrsState, number>> = { 0: 0, 1: 0, 2: 0, 3: 0 };

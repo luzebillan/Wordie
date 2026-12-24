@@ -197,7 +197,7 @@ function makeQueueOps(
   p: PageSlotProps,
   s: RevState,
   setS: SetRev,
-  hasHintStep: boolean,
+  hasClozeStep: boolean,
   onGradedExpression: (id: number) => void,
 ) {
   const locked = s.busy || s.editing;
@@ -243,8 +243,8 @@ function makeQueueOps(
   };
   const flip = () => {
     setS((x) => {
-      if (x.stage === 'front') return { ...x, stage: hasHintStep ? 'hint' : 'answer' };
-      if (x.stage === 'hint') return { ...x, stage: 'answer' };
+      if (x.stage === 'front') return { ...x, stage: hasClozeStep ? 'cloze' : 'answer' };
+      if (x.stage === 'cloze') return { ...x, stage: 'answer' };
       return x;
     });
   };
@@ -295,13 +295,13 @@ export function useRevisionSession(props: PageSlotProps) {
   const c = useClozeSync(props, s.queue, ticks.sync, cloze, setCloze);
   const activeCard = s.queue[0];
   const plainOverride = activeCard !== undefined && s.plainId === activeCard.id;
-  const hasHintStep =
+  const hasClozeStep =
     activeCard?.kind === 'useful_expression' && c.activeCloze?.status === 'ready' && !plainOverride;
   const blocked =
     activeCard?.kind === 'useful_expression' && c.activeCloze?.status !== 'ready' && !plainOverride;
 
   useDeferFailure(s, setS, c.st.entries, isDrill, props.onNotify);
-  const qOps = makeQueueOps(props, s, setS, hasHintStep, (id) => {
+  const qOps = makeQueueOps(props, s, setS, hasClozeStep, (id) => {
     c.setSt((x) => ({ ...x, entries: m.dropClozeEntry(x.entries, id) }));
     setTicks((t) => ({ ...t, sync: t.sync + 1 }));
   });
@@ -341,7 +341,7 @@ export function useRevisionSession(props: PageSlotProps) {
     flipHint: props.settings?.customShortcuts['revision.flip'] ?? 'Space',
     c,
     plainOverride,
-    hasHintStep,
+    hasClozeStep,
     blocked,
     totalCount,
     ...qOps,

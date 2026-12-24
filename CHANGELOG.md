@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.8.1] - 2026-12-25
+
+### Added
+
+- Library sort now includes **Used Most** to order cards by `useCount` descending.
+
+### Changed
+
+- Useful Expressions in Revision now combine the ESIT Chinese front with the original English Cloze step (`Chinese prompt → Space → English Cloze → Space → Answer`), dropping the contextual semantic hint and tuning both Chinese and English font sizes so Chinese stays slightly larger.
+
 ## [3.8.0] - 2026-12-23
 
 ### Added

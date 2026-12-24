@@ -43,9 +43,9 @@ export async function generateExercise(
   const recorded = await rememberSentences(db, card.id, 'corpus', lines);
   if (!recorded.ok) return recorded;
   const schema = PROMPT_RESPONSE_SCHEMAS['generate-revision-exercise'].refine(
-    (exercise) => !previous.includes(fingerprint(exercise.sourceSentence)),
+    (exercise) => !previous.includes(fingerprint(exercise.sentenceWithBlank)),
     {
-      path: ['sourceSentence'],
+      path: ['sentenceWithBlank'],
       message: REPEATED_CLOZE_MESSAGE,
     },
   );
@@ -65,6 +65,6 @@ export async function generateExercise(
       reason: 'stale_cloze',
       message: 'This exercise is no longer current.',
     });
-  const saved = await rememberSentences(db, card.id, 'exercise', [exercise.sourceSentence]);
+  const saved = await rememberSentences(db, card.id, 'exercise', [exercise.sentenceWithBlank]);
   return saved.ok ? ready({ ...exercise, source }) : saved;
 }

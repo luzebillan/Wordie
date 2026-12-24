@@ -269,7 +269,7 @@ it('retires incompatible legacy prompt overrides without dropping other prompts'
   const loaded = okVal(await SS.getSettings(db));
   expect(loaded.settings.customPrompts).toEqual(active);
   expect(loaded.defaultPrompts['practice-essentials']).toContain('Reference Chain / Articles');
-  expect(loaded.defaultPrompts['generate-revision-exercise']).toContain('contextHint');
+  expect(loaded.defaultPrompts['generate-revision-exercise']).toContain('sentenceWithBlank');
   expect(
     errVal(await SS.saveSettings(db, { customPrompts: { 'practice-pure-listener': 'Legacy' } }))
       .code,

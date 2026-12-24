@@ -129,6 +129,11 @@ describe('search-service queryLibraryCards', () => {
     expect(alpha.items.map((c) => c.id)).toStrictEqual([1, 4, 3, 2]);
     const due = okVal(await S.queryLibraryCards(db, { sort: 'due_soonest' }, opts));
     expect(due.items.map((c) => c.id)).toStrictEqual([3, 2, 4, 1]);
+    db.sqlite.prepare('UPDATE cards SET use_count = ? WHERE id = ?').run(5, 2);
+    db.sqlite.prepare('UPDATE cards SET use_count = ? WHERE id = ?').run(2, 3);
+    db.sqlite.prepare('UPDATE cards SET use_count = ? WHERE id = ?').run(2, 1);
+    const usedMost = okVal(await S.queryLibraryCards(db, { sort: 'used_most' }, opts));
+    expect(usedMost.items.map((c) => c.id)).toStrictEqual([2, 3, 1, 4]);
     const stateOnly = okVal(await S.queryLibraryCards(db, { state: 2 }, opts));
     expect(stateOnly.items.map((c) => c.id)).toStrictEqual([1, 3]);
     expect(stateOnly.totalFiltered).toBe(2);

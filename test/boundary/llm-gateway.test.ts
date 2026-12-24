@@ -43,12 +43,12 @@ const CLOZE: PromptId = 'generate-revision-exercise';
 const clozeSchema = PROMPT_RESPONSE_SCHEMAS['generate-revision-exercise'];
 const clozeIn = { expression: 'pave the way', meaning: 'make future progress possible' };
 const clozeData: ClozeOut = {
-  sourceSentence: 'These talks pave the way for a lasting agreement.',
+  sentenceWithBlank: 'These talks ___ for a lasting agreement.',
+  answer: 'pave the way',
   promptZh: '这次会谈为长期协议打下了基础。',
-  contextHint: 'creating conditions for future progress',
 };
 const validCloze = JSON.stringify(clozeData);
-const badCloze = '{"sourceSentence":"Valid context.","promptZh":"","contextHint":"brief hint"}';
+const badCloze = '{"sentenceWithBlank":"No blank here.","answer":"act","promptZh":"行动"}';
 const servers: StubSrv[] = [];
 it('reads only New API billing endpoints and converts usage hundredths to site units', async () => {
   const srv = await startServer((_, i) => ({
@@ -244,8 +244,9 @@ describe('llm-gateway parser: single-retry schema repair and exhaustion', () => 
     const ok2 = okVal(await run(`${srv2.baseUrl}/v1`));
     expect(srv2.reqs).toHaveLength(2);
     const [asst2, user2] = repairTurns(srv2.reqs[1]?.body);
-    expect(asst2).toContain('Valid context.');
-    expect(user2).toContain('promptZh');
+    expect(asst2).toContain('No blank here.');
+    expect(user2).toContain('sentenceWithBlank');
+    expect(user2).toContain('___');
     expect([ok2.attempts, ok2.tokensUsed]).toEqual([2, 75]);
   });
 

@@ -69,6 +69,7 @@ const CARD_DW: DailyWordCard = mk(2, 1, {
   meaning: '清凉',
   promptZh: '清凉',
   candidates: ['brisk', 'crisp'] as readonly [string, ...string[]],
+  useCount: 5,
   nextReviewDate: '2026-12-20T00:00:00.000Z',
 });
 const SEED: readonly CardEntity[] = [
@@ -88,6 +89,7 @@ const SEED: readonly CardEntity[] = [
     termEn: 'liquidity trap',
     defCn: '低利率失效',
     defEn: 'Low rates fail to spur spending',
+    useCount: 3,
     tags: [{ domain: 'Finance', field: 'Markets' }],
   }),
   mk(4, 3, {
@@ -371,6 +373,11 @@ describe('LIB-3 & ConfirmDialog: Row/batch delete, SRS reset, and load errors', 
     fireEvent.click(screen.getByRole('option', { name: 'Oldest first' }));
     await waitFor(() => {
       expect(cardIds()).toEqual([1, 2, 3, 4]);
+    });
+    fireEvent.click(screen.getByLabelText('Sort cards'));
+    fireEvent.click(screen.getByRole('option', { name: 'Used Most' }));
+    await waitFor(() => {
+      expect(cardIds()).toEqual([2, 3, 4, 1]);
     });
     const win = computeVirtualWindow(2500, new Map(), 268, 4, {
       scrollTop: 53600,

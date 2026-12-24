@@ -61,9 +61,9 @@ const ue = async (db: DbHandle, label: string): Promise<CardEntity> => {
 };
 const clozeRes = (tag: string, delayMs = 0): Reply => {
   const c: Cloze = {
-    sourceSentence: `Ctx ${tag} sentence end.`,
+    sentenceWithBlank: `Ctx ${tag} ___ end.`,
+    answer: tag,
     promptZh: `语境${tag}`,
-    contextHint: `nuance ${tag}`,
   };
   const choices = [{ message: { role: 'assistant', content: JSON.stringify(c) } }];
   return { status: 200, delayMs, body: JSON.stringify({ choices, usage: { total_tokens: 25 } }) };

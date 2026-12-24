@@ -55,7 +55,7 @@ export type CreateCardInput =
   | (Omit<GlossaryCard, keyof CardBase> & Readonly<{ languagePair?: LanguagePair }>)
   | (Omit<ReadyVersionCard, keyof CardBase> & Readonly<{ languagePair?: LanguagePair }>);
 export type UpdateCardInput = Readonly<{ id: number; patch: CreateCardInput }>;
-export type LibrarySort = 'newest' | 'oldest' | 'expression_asc' | 'due_soonest';
+export type LibrarySort = 'newest' | 'oldest' | 'expression_asc' | 'due_soonest' | 'used_most';
 export type LibraryQueryInput = Readonly<{
   query?: string;
   dueOnly?: boolean;

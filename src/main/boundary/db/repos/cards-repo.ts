@@ -440,6 +440,9 @@ const applyLibraryOrder = (q: ReturnType<typeof applyLibraryTagFilters>, sort: L
   if (sort === 'due_soonest') {
     return q.orderBy('cards.next_review_date', 'asc').orderBy('cards.id', 'desc');
   }
+  if (sort === 'used_most') {
+    return q.orderBy('cards.use_count', 'desc').orderBy('cards.id', 'desc');
+  }
   return q.orderBy('cards.created_at', 'desc').orderBy('cards.id', 'desc');
 };
 

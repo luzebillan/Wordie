@@ -47,6 +47,9 @@ function compareCards(a: CardEntity, b: CardEntity, sort: LibrarySort): number {
       ? a.nextReviewDate.localeCompare(b.nextReviewDate)
       : b.id - a.id;
   }
+  if (sort === 'used_most') {
+    return a.useCount !== b.useCount ? b.useCount - a.useCount : b.id - a.id;
+  }
   return a.createdAt !== b.createdAt ? b.createdAt.localeCompare(a.createdAt) : b.id - a.id;
 }
 

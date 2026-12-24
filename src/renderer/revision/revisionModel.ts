@@ -5,7 +5,7 @@ import type * as ipc from '../../shared/contracts/ipc';
 import type { AppSettings, ShortcutId } from '../../shared/contracts/settings';
 import { matchesShortcutEvent, parseShortcutChord } from '../shell/shortcuts';
 
-export type RevisionRevealStage = 'front' | 'hint' | 'answer';
+export type RevisionRevealStage = 'front' | 'cloze' | 'answer';
 
 type RevKey = Extract<
   ShortcutId,

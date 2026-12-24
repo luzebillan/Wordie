@@ -75,9 +75,9 @@ const dw = (b: DbHandle, p: string, w: string, d = ISO) =>
   seed(b, { kind: 'daily_word', promptZh: p, candidates: [w] }, d);
 const clozeRes = (tag: string, delayMs = 0): Reply => {
   const c: Cloze = {
-    sourceSentence: `Ctx ${tag} sentence end.`,
+    sentenceWithBlank: `Ctx ${tag} ___ end.`,
+    answer: tag,
     promptZh: `语境${tag}`,
-    contextHint: `nuance ${tag}`,
   };
   const choices = [{ message: { role: 'assistant', content: JSON.stringify(c) } }];
   return { status: 200, delayMs, body: JSON.stringify({ choices, usage: { total_tokens: 30 } }) };

@@ -101,16 +101,16 @@ function UeFront({ card: c, rev }: Readonly<{ card: UsefulExpressionCard; rev: R
     return (
       <div className={CENTER_STACK_CLS} data-testid="cloze-prompt">
         <span className={STYLE_LABEL_CLS}>{c.style}</span>
-        <p className="text-2xl sm:text-3xl font-medium text-gray-900 dark:text-gray-100 leading-relaxed max-w-full">
+        <p className="text-xl sm:text-2xl font-medium text-gray-900 dark:text-gray-100 leading-relaxed max-w-full">
           {cloze.cloze.promptZh}
         </p>
         {rev.s.stage !== 'front' ? (
-          <div className={SUB_BOX_CLS} data-testid="revision-hint">
-            <span className="font-semibold uppercase tracking-wider text-[11px] text-purple-600 dark:text-purple-400 mr-1.5">
-              Hint
-            </span>
-            <span>{cloze.cloze.contextHint}</span>
-          </div>
+          <p
+            className="text-base sm:text-lg text-gray-600 dark:text-gray-300 leading-relaxed max-w-full"
+            data-testid="revision-cloze"
+          >
+            {cloze.cloze.sentenceWithBlank}
+          </p>
         ) : null}
       </div>
     );
@@ -199,14 +199,7 @@ function nonUeFaces(
   ];
 }
 
-function UeBack({
-  card: c,
-  rev,
-}: Readonly<{ card: UsefulExpressionCard; rev: RevisionSession }>): ReactElement {
-  const sourceSentence =
-    !rev.plainOverride && rev.c.activeCloze?.status === 'ready'
-      ? rev.c.activeCloze.cloze.sourceSentence
-      : undefined;
+function UeBack({ card: c }: Readonly<{ card: UsefulExpressionCard }>): ReactElement {
   return (
     <div className={`${CENTER_STACK_CLS} w-full`}>
       <h2 className={ANSWER_HEAD_CLS}>{c.expression}</h2>
@@ -214,14 +207,6 @@ function UeBack({
         {c.definition}
       </p>
       {c.nuance !== undefined ? <p className={SUB_BOX_CLS}>{`Nuance: ${c.nuance}`}</p> : null}
-      {sourceSentence !== undefined ? (
-        <p
-          className="text-sm text-gray-500 dark:text-gray-400 italic leading-relaxed max-w-full"
-          data-testid="revision-source-sentence"
-        >
-          {sourceSentence}
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -233,11 +218,11 @@ export function RevisionCardFace({
   const tid = c.kind === 'useful_expression' ? undefined : 'revision-prompt';
   const [front, back]: readonly [ReactNode, ReactNode] =
     c.kind === 'useful_expression'
-      ? [<UeFront card={c} rev={rev} />, <UeBack card={c} rev={rev} />]
+      ? [<UeFront card={c} rev={rev} />, <UeBack card={c} />]
       : nonUeFaces(c, rev.s.reversed);
   const flipLabel =
-    rev.s.stage === 'front' && rev.hasHintStep
-      ? `↓ Show Hint (${rev.flipHint})`
+    rev.s.stage === 'front' && rev.hasClozeStep
+      ? `↓ Show Cloze (${rev.flipHint})`
       : `↓ Show Answers (${rev.flipHint})`;
   return (
     <div className="w-full">
