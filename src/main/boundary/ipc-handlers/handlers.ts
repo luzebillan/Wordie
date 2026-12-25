@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { IpcChannel, IpcChannelMap } from '../../../shared/contracts/ipc';
+import type { AppInfo, IpcChannel, IpcChannelMap } from '../../../shared/contracts/ipc';
 import { err, ok, type Result } from '../../../shared/contracts/result';
 import * as Backup from '../../services/backup-service';
 import * as Card from '../../services/card-service';
@@ -28,6 +28,7 @@ export type HandlerContext = Readonly<{
   imagesDir: string;
   defaultBackupDir: string;
   openLogs: () => Promise<Result<{ opened: true }>>;
+  getAppInfo: () => Promise<Result<AppInfo>>;
   windowControl: WindowControlTarget;
   filePicker?: FilePickerFn;
   appVersion?: string;
@@ -249,6 +250,7 @@ const buildSystemHandlers = (c: HandlerContext) => ({
     return result;
   },
   'open-logs': c.openLogs,
+  'get-app-info': c.getAppInfo,
   'window-control': (p: P['window-control']) => Promise.resolve(runWindowControl(c, p.action)),
   'updater-control': (p: P['updater-control']) => runUpdaterAction(c, p.action),
   ping: () => Promise.resolve(ok('pong' as const)),

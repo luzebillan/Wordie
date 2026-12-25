@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { startDiagnostics } from '../../src/main/boundary/fs-archive/diagnostics';
 import { setLogSink } from '../../src/shared/logger';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -136,8 +136,11 @@ describe('validateSketchEngine (SET-2)', () => {
 
   it('maps HTTP 401/500, non-JSON, invalid or empty concordance, and timeout to EXTERNAL_API_ERROR', async () => {
     const dir = mkDir();
-    startDiagnostics(dir, '3.6.1', () => {
-      throw new Error('Log failure');
+    startDiagnostics(dir, {
+      appVersion: '3.8.1',
+      onFailure: () => {
+        throw new Error('Log failure');
+      },
     });
     const skErr = { code: 'EXTERNAL_API_ERROR', service: 'sketch_engine' };
     for (const status of [401, 500]) {
@@ -162,7 +165,9 @@ describe('validateSketchEngine (SET-2)', () => {
     );
     expect(te).toMatchObject(skErr);
     if (te.code === 'EXTERNAL_API_ERROR') expect(te.statusCode).toBeUndefined();
-    const log = readFileSync(join(dir, 'wordie.log'), 'utf8');
+    const logFile = readdirSync(dir).find((name) => name.endsWith('.jsonl'));
+    expect(logFile).toBeDefined();
+    const log = readFileSync(join(dir, logFile ?? ''), 'utf8');
     expect(log).toContain('"stage":"sketch_engine"');
     expect(log).toContain('"statusCode":401');
     expect(log).toContain('"failure":"timeout"');

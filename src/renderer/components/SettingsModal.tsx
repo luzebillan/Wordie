@@ -15,6 +15,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 import type { PromptId, ShortcutId } from '../../shared/contracts/settings';
 import { MODAL_BACKDROP_CLS, MODAL_CLOSE_BTN_CLS } from '../library/modalStyles';
 import { useBackdropDismiss } from '../library/useBackdropDismiss';
+import { AboutSettingsTab } from '../settings/AboutSettingsTab';
 import { ApiSettingsTab } from '../settings/ApiSettingsTab';
 import {
   SETTINGS_TABS,
@@ -23,7 +24,7 @@ import {
 } from '../settings/constants';
 import { DataSettingsTab } from '../settings/DataSettingsTab';
 import { DeveloperSettingsTab } from '../settings/DeveloperSettingsTab';
-import { GeneralSettingsTab, AboutSettingsTab } from '../settings/GeneralSettingsTab';
+import { GeneralSettingsTab } from '../settings/GeneralSettingsTab';
 import { GlossaryTaxonomyManager } from '../settings/GlossaryTaxonomyManager';
 import { PromptsSettingsTab } from '../settings/PromptsSettingsTab';
 import { SETTINGS_ALERT_CLS } from '../settings/settingsStyles';
@@ -83,18 +84,24 @@ function ActivePanel({
   base,
   defaults,
   onRefreshStats,
+  updater,
+  onUpdaterAction,
 }: Readonly<{
   activeTab: SettingsTabId;
   base: SettingsTabBaseProps;
   defaults: Defaults;
   onRefreshStats?: (() => Promise<void>) | undefined;
+  updater?: SettingsSlotProps['updater'];
+  onUpdaterAction?: SettingsSlotProps['onUpdaterAction'];
 }>): ReactElement {
-  if (activeTab === 'about') return <AboutSettingsTab {...base} />;
+  if (activeTab === 'about') {
+    return <AboutSettingsTab {...base} updater={updater} onUpdaterAction={onUpdaterAction} />;
+  }
   if (activeTab === 'developer')
     return base.settings.developerMode ? (
       <DeveloperSettingsTab {...base} />
     ) : (
-      <AboutSettingsTab {...base} />
+      <AboutSettingsTab {...base} updater={updater} onUpdaterAction={onUpdaterAction} />
     );
   if (activeTab === 'general') return <GeneralSettingsTab {...base} />;
   if (activeTab === 'api') return <ApiSettingsTab {...base} />;
@@ -176,7 +183,7 @@ function SettingsNavRail({
 function SettingsModal(props: SettingsSlotProps): ReactElement {
   const [activeTab, setActiveTab] = useState<SettingsTabId>(props.initialTab ?? 'general');
   const defaults = useSettingsDefaults(props);
-  const { onClose, onRefreshStats, initialTab, ...base } = props;
+  const { onClose, onRefreshStats, initialTab, updater, onUpdaterAction, ...base } = props;
   useEffect(() => {
     if (initialTab !== undefined) setActiveTab(initialTab);
   }, [initialTab]);
@@ -225,6 +232,8 @@ function SettingsModal(props: SettingsSlotProps): ReactElement {
               base={base}
               defaults={defaults}
               onRefreshStats={onRefreshStats}
+              updater={updater}
+              onUpdaterAction={onUpdaterAction}
             />
           </div>
         </div>

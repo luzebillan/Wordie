@@ -163,6 +163,7 @@ const CHANNEL_SCHEMAS = {
   'window-control': obj({ action: winActions }),
   'updater-control': obj({ action: updActions }),
   'open-logs': empty,
+  'get-app-info': empty,
   ping: empty,
 } as const satisfies Record<IpcChannel, z.ZodTypeAny>;
 

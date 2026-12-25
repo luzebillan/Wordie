@@ -8,11 +8,14 @@ export function ToggleRow(
     description: string;
     checked: boolean;
     onChange: (e: ChangeEvent<HTMLInputElement>) => void;
+    bordered?: boolean;
   }>,
 ): ReactElement {
   const id = useId();
+  const borderCls =
+    p.bordered === true ? 'pt-3 border-t border-gray-200/60 dark:border-gray-800/80' : 'py-1';
   return (
-    <div className="flex items-center justify-between gap-4 py-1">
+    <div className={`flex items-center justify-between gap-4 ${borderCls}`}>
       <div className="min-w-0">
         <label
           htmlFor={id}

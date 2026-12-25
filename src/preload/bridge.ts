@@ -66,6 +66,7 @@ const ALLOWED_CHANNEL_MAP: Readonly<Record<IpcChannel, true>> = {
   'window-control': true,
   'updater-control': true,
   'open-logs': true,
+  'get-app-info': true,
   ping: true,
 };
 

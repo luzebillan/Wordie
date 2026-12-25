@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.8.2] - 2026-12-25
+
+### Changed
+
+- Refactored **Settings → About** with a dedicated identity header showing the current version badge, live update status, runtime environment summary (platform, Electron/Chromium/Node, SQLite schema, embedding model) with one-click **Copy System Info**, and live local log stats.
+- Rebuilt local diagnostic logging to write daily JSONL files (`wordie-YYYY-MM-DD.jsonl`) with 14-day / 20 MB retention, lock-safe part rolling past 2 MB, per-launch session headers (`sid`), full coverage of main-process errors and degraded IPC reasons (including `sqliteCode`, boundary actions, embedder errors, and `unhandledRejection`), basename-only stack frames, and reduced routine corpus-lookup noise.
+
 ## [3.8.1] - 2026-12-25
 
 ### Added

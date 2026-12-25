@@ -1,4 +1,10 @@
-import type { IpcChannel, RevisionClozeEvent, UpdaterEvent } from '../../../shared/contracts/ipc';
+import type {
+  AppInfo,
+  AppLogsSummary,
+  IpcChannel,
+  RevisionClozeEvent,
+  UpdaterEvent,
+} from '../../../shared/contracts/ipc';
 import { err, ok, type Result } from '../../../shared/contracts/result';
 import { createLogger, failureFields } from '../../../shared/logger/index';
 import type { CardServiceOptions, EmbedTextFn } from '../../services/card-service';
@@ -7,11 +13,13 @@ import type { EmbedBatchFn, RewriteServiceOptions } from '../../services/rewrite
 import type { EmbedQueryFn, SearchServiceOptions } from '../../services/search-service';
 import type { SettingsServiceOptions } from '../../services/settings-service';
 import type { DbHandle } from '../db/connection';
+import { LATEST_DATA_VERSION } from '../db/migrations';
 import {
   EMBEDDER_MODEL_ID,
   embedBatch as defaultEmbedBatch,
   type EmbedderOptions,
 } from '../embedder';
+import { LOG_RETENTION_DAYS } from '../fs-archive/diagnostics';
 import { resetUpdaterState, type UpdaterDriver, type UpdaterOptions } from '../updater';
 import type { FilePickerFn } from './file-picker';
 import { buildHandlerMap, type HandlerContext, type WindowControlTarget } from './handlers';
@@ -33,9 +41,12 @@ export type IpcHandlerDeps = Readonly<{
   imagesDir: string;
   defaultBackupDir: string;
   openLogs: () => Promise<Result<{ opened: true }>>;
+  getLogsSummary?: () => AppLogsSummary;
+  getAppInfo?: () => Promise<Result<AppInfo>>;
   windowControl: WindowControlTarget;
   filePicker?: FilePickerFn;
   appVersion?: string;
+  isPackaged?: boolean;
   updater?: UpdaterDriver;
   sendEvent: (channel: PushChannelName, payload: unknown) => void;
   embedBatch?: EmbedBatchFn;
@@ -130,7 +141,8 @@ async function dispatchChannel(
     const result = await handler(parsed.value as never);
     if (!result.ok)
       logger.warn('IPC request failed', { ...timing(), ...failureFields(result.error) });
-    else if ((result.degraded?.length ?? 0) > 0) logger.warn('IPC request degraded', timing());
+    else if ((result.degraded?.length ?? 0) > 0)
+      logger.warn('IPC request degraded', { ...timing(), degraded: result.degraded });
     return result;
   } catch (cause: unknown) {
     logger.error('Unhandled IPC exception', { ...timing(), cause });
@@ -164,11 +176,36 @@ export function registerIpcHandlers(ipcMain: IpcMainLike, deps: IpcHandlerDeps):
   };
   const embedBatch: EmbedBatchFn =
     deps.embedBatch ?? ((texts) => defaultEmbedBatch(texts, deps.embedder));
+  const defaultAppInfo = (): Promise<Result<AppInfo>> => {
+    const logs = deps.getLogsSummary?.() ?? {
+      fileCount: 0,
+      totalBytes: 0,
+      retentionDays: LOG_RETENTION_DAYS,
+    };
+    const versions = process.versions as Readonly<Record<string, string | undefined>>;
+    return Promise.resolve(
+      ok({
+        appVersion: deps.appVersion ?? deps.updater?.currentVersion ?? '0.0.0',
+        isPackaged: deps.isPackaged === true,
+        platform: process.platform,
+        arch: process.arch,
+        versions: {
+          electron: versions['electron'] ?? '—',
+          chrome: versions['chrome'] ?? '—',
+          node: versions['node'] ?? '—',
+        },
+        dataVersion: LATEST_DATA_VERSION,
+        embedderModel: deps.embedder?.modelId ?? EMBEDDER_MODEL_ID,
+        logs,
+      }),
+    );
+  };
   const ctx: HandlerContext = {
     db: deps.db,
     imagesDir: deps.imagesDir,
     defaultBackupDir: deps.defaultBackupDir,
     openLogs: deps.openLogs,
+    getAppInfo: deps.getAppInfo ?? defaultAppInfo,
     windowControl: deps.windowControl,
     ...(deps.filePicker !== undefined ? { filePicker: deps.filePicker } : {}),
     ...(deps.appVersion !== undefined ? { appVersion: deps.appVersion } : {}),

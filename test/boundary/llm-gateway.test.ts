@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -302,7 +302,7 @@ describe('llm-gateway parser: HTTP, envelope, timeout, and network errors', () =
   it('logs a safe timed Cloze stage and distinguishes timeout from connection failure', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'wordie-cloze-log-'));
     tempDirs.push(dir);
-    startDiagnostics(dir, '3.6.1', vi.fn());
+    startDiagnostics(dir, { appVersion: '3.8.1', onFailure: vi.fn() });
     const slow = await startServer(() => ({ status: 503, body: '', delayMs: 500 }));
     const failure = errVal(
       await run(slow.baseUrl + '/private-path', { timeoutMs: 80, aiKey: 'sk-private' }),
@@ -313,7 +313,9 @@ describe('llm-gateway parser: HTTP, envelope, timeout, and network errors', () =
     const offline = errVal(await run(slow.baseUrl));
     expect(offline).toMatchObject({ failure: 'network' });
     expect(offline.message).toContain('网络');
-    const log = readFileSync(join(dir, 'wordie.log'), 'utf8');
+    const logFile = readdirSync(dir).find((name) => name.endsWith('.jsonl'));
+    expect(logFile).toBeDefined();
+    const log = readFileSync(join(dir, logFile ?? ''), 'utf8');
     expect(log).toContain('"stage":"generate-revision-exercise"');
     expect(log).toContain('"failure":"timeout"');
     expect(log).toContain('"failure":"network"');

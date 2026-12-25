@@ -110,7 +110,7 @@ export function loadWindowState(
   } catch (err) {
     logger.warn('Failed to load window state; falling back to defaults', {
       filePath,
-      error: err instanceof Error ? err.message : String(err),
+      cause: err,
     });
     return defaultWindowState();
   }
@@ -125,7 +125,7 @@ export function saveWindowState(filePath: string, state: WindowState): void {
   } catch (err) {
     logger.warn('Failed to save window state', {
       filePath,
-      error: err instanceof Error ? err.message : String(err),
+      cause: err,
     });
   }
 }

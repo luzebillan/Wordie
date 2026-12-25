@@ -68,6 +68,25 @@ export type RevisionClozeEvent =
   | Readonly<{ type: 'circuit-resumed' }>;
 export type WindowMaximizedEvent = Readonly<{ isMaximized: boolean }>;
 export type PickFileMode = 'save-backup' | 'open-backup' | 'open-image';
+export type AppLogsSummary = Readonly<{
+  fileCount: number;
+  totalBytes: number;
+  retentionDays: number;
+}>;
+export type AppInfo = Readonly<{
+  appVersion: string;
+  isPackaged: boolean;
+  platform: string;
+  arch: string;
+  versions: Readonly<{
+    electron: string;
+    chrome: string;
+    node: string;
+  }>;
+  dataVersion: number;
+  embedderModel: string;
+  logs: AppLogsSummary;
+}>;
 export type UpdaterEvent = Readonly<{
   type: 'update-available' | 'download-progress' | 'update-downloaded' | 'update-error';
   version?: string;
@@ -194,6 +213,7 @@ export type IpcChannelMap = Readonly<{
     { version: string; updateAvailable?: boolean }
   >;
   'open-logs': Ipc<void, { opened: true }>;
+  'get-app-info': Ipc<void, AppInfo>;
   ping: Ipc<void, 'pong'>;
 }>;
 export type IpcChannel = keyof IpcChannelMap;

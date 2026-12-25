@@ -114,11 +114,22 @@ function createHarness() {
           })
         : ok({ models: state.models }),
     'open-logs': () => ok({ opened: true }),
+    'get-app-info': () =>
+      ok({
+        appVersion: '3.8.1',
+        isPackaged: true,
+        platform: 'win32',
+        arch: 'x64',
+        versions: { electron: '45.4.1', chrome: '134.0.0', node: '22.20.5' },
+        dataVersion: 3,
+        embedderModel: 'Xenova/paraphrase-multilingual-MiniLM-L12-v2',
+        logs: { fileCount: 2, totalBytes: 2048, retentionDays: 14 },
+      }),
     'updater-control': (p) => {
       const action = (p as ipc.IpcChannelMap['updater-control']['req']).action;
       return action === 'get-version'
-        ? ok({ version: '3.0.0' })
-        : ok({ version: '3.0.0', updateAvailable: false });
+        ? ok({ version: '3.8.1' })
+        : ok({ version: '3.8.1', updateAvailable: false });
     },
   };
   const noop = () => () => undefined;
@@ -500,17 +511,24 @@ it('SET-5: blocks Escape/Ctrl+1 from useAppShell while recording, saves chords, 
   expect(payloads(h, 'save-settings').at(-1)).toEqual({ customShortcuts: DEFAULT_SHORTCUTS });
 });
 
-it('APP-4: checks for updates manually from About and displays current version', async () => {
+it('APP-4: displays app version, environment, log summary, and checks for updates from About', async () => {
   const h = await openSettings();
   tab('About');
-  expect(await screen.findByText(/Current version: v3\.0\.0/)).toBeTruthy();
+  expect((await screen.findByTestId('about-version-badge')).textContent).toBe('v3.8.1');
+  expect(screen.getByTestId('about-environment-card').textContent).toContain('Windows (x64)');
+  expect(screen.getByTestId('about-environment-card').textContent).toContain('SQLite · Schema v3');
+  expect(screen.getByTestId('about-logs-summary').textContent).toBe(
+    '2 files · 2.0 KB · Retained 14 days',
+  );
+  expect(payloads(h, 'get-app-info')).toHaveLength(1);
+  expect(payloads(h, 'updater-control')).toHaveLength(0);
   btn('Open Logs Folder');
   expect(payloads(h, 'open-logs')).toHaveLength(1);
   btn('Check for Updates');
   await waitFor(() => {
     expect(payloads(h, 'updater-control')).toContainEqual({ action: 'check' });
   });
-  expect(await screen.findByText('Wordie v3.0.0 is up to date.')).toBeTruthy();
+  expect(await screen.findByText('Wordie v3.8.1 is up to date.')).toBeTruthy();
 });
 
 it('preserves pending AI key after Sketch verification', async () => {

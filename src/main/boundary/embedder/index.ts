@@ -26,7 +26,7 @@ function validationErr(path: string, message: string): Result<never> {
 function toEmbedderError(modelId: string, stage: 'load' | 'embed', cause: unknown): Result<never> {
   const detail = errDetail(cause);
   const message = `Embedder ${stage} failed for ${modelId}: ${detail}`;
-  logger.error(message, { modelId, stage, cause: detail });
+  logger.error('Embedder operation failed', { model: modelId, stage, cause });
   return err({ code: 'EMBEDDER_ERROR', modelId, cause: detail, message });
 }
 

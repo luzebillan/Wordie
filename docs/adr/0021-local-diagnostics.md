@@ -2,19 +2,30 @@
 
 ## Context
 
-An updater exception can reach the UI as a generic IPC error. Console output is
-usually unavailable after a packaged app restarts.
+An updater, database, embedder, or LLM failure can reach the UI as a concise error.
+Console output is unavailable after a packaged app restarts, and a single size-only
+log file mixes months of sessions and versions together while risking rename lock
+failures on Windows.
 
 ## Decision
 
 Keep console logging and install a main-process sink before database startup.
-Write bounded JSON lines under the profile's logs directory. Persist only known
-events and selected technical fields. Omit raw messages, payloads and paths.
-Allow the renderer to request opening this fixed directory without supplying a path.
+Write daily JSONL files (`wordie-YYYY-MM-DD.jsonl`, rolling to `.2.jsonl`, `.3.jsonl`
+past 2 MB without in-place renaming) under the profile's logs directory.
+Prune files older than 14 days and enforce a 20 MB total cap on startup.
+Emit one `App started` session header per launch carrying `sid`, version, platform,
+arch, Electron runtime, packaged flag, and PID; subsequent lines record compact
+`{ ts, level, sid, scope, event, ...fields }` entries.
+Persist only known events and sanitized technical fields (including DB/backup/image
+actions, `sqliteCode`, `degraded` reasons, all generation stages, and basename-only
+stack frames). Omit raw messages, payloads, credentials, and full paths.
+Expose `get-app-info` for Settings → About so version, runtime metadata, and log
+folder stats are read directly from the main process without invoking the updater.
 
 ## Trade-offs
 
-Synchronous writes for low-volume lifecycle and failure events survive abrupt
-exits but can briefly block the main thread. Skip progress ticks and successful
-routine IPC. Disable a failed sink and warn once. Retain five 2 MB files locally.
-Sanitized exception categories and frame coordinates sacrifice some detail for privacy.
+Synchronous appends for low-volume lifecycle, degraded, and failure events survive
+abrupt exits with minimal main-thread overhead. Routine fast corpus lookups and
+successful routine IPC stay at `debug` (console-only). Disable a failed sink and
+warn once. Basename-only stack frames (`file.js:line:col`) preserve privacy while
+keeping crashes traceable across bundled chunks.

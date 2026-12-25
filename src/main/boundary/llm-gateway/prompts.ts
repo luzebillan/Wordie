@@ -38,11 +38,16 @@ export async function loadDefaultPrompt(
     content = await readFile(filePath, 'utf8');
   } catch (cause) {
     const detail = cause instanceof Error ? cause.message : String(cause);
-    logger.error('Failed to read built-in prompt template', { promptId, path: filePath, detail });
+    logger.error('Failed to read built-in prompt template', {
+      stage: promptId,
+      path: filePath,
+      detail,
+      cause,
+    });
     return readErr(filePath, `Failed to read prompt template ${promptId}: ${detail}`);
   }
   if (content.trim().length === 0) {
-    logger.error('Built-in prompt template is empty', { promptId, path: filePath });
+    logger.error('Built-in prompt template is empty', { stage: promptId, path: filePath });
     return readErr(filePath, `Built-in prompt template ${promptId} is empty`);
   }
   return ok(content);

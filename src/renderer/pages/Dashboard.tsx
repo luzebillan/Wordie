@@ -35,6 +35,10 @@ function SettingsPane({ client, shell, renderSettings }: DashboardProps): ReactE
           onNotify: shell.notify,
           onRefreshStats: shell.refreshStats,
           initialTab: shell.settingsInitialTab,
+          updater: shell.updater,
+          onUpdaterAction: (action) => {
+            void shell.handleUpdaterAction(action);
+          },
         })
       ) : (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">

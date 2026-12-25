@@ -365,18 +365,25 @@ class RevisionQueue {
   ) {
     const wasPaused = lookup.paused;
     if (lookup.complete(evidence)) this.evict(temporarySketchFailure);
-    logger.info('Revision corpus lookup', {
+    const elapsedMs = Math.round(performance.now() - started);
+    const notable =
+      evidence.fallback !== undefined ||
+      lookup.paused !== undefined ||
+      evidence.lines.length === 0 ||
+      elapsedMs >= 1500;
+    const payload = {
       stage: 'sketch_engine',
-      elapsedMs: Math.round(performance.now() - started),
+      elapsedMs,
       queueMs,
       cooldownMs: lookup.cooldown,
       inFlight: lookup.active + 1,
-      paused: !!lookup.paused,
-      statusCode: evidence.statusCode,
-      attempt: 1,
+      paused: lookup.paused !== undefined,
+      ...(evidence.statusCode !== undefined ? { statusCode: evidence.statusCode } : {}),
+      ...(evidence.fallback !== undefined ? { reason: evidence.fallback } : {}),
       matched: evidence.lines.length,
-      sampled: true,
-    });
+    };
+    if (notable) logger.info('Revision corpus lookup', payload);
+    else logger.debug('Revision corpus lookup', payload);
     if (!wasPaused && !this.modelPause && this.pause) this.publishPause();
   }
 

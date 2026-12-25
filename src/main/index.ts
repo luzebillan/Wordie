@@ -1,10 +1,10 @@
-import { startDiagnostics, openLogs } from './boundary/fs-archive/diagnostics';
+import { startDiagnostics, openLogs, getLogsSummary } from './boundary/fs-archive/diagnostics';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BrowserWindow, app, dialog, ipcMain, protocol, screen, shell } from 'electron';
 import type { UpdaterEvent } from '../shared/contracts/ipc';
-import { createLogger } from '../shared/logger/index';
+import { createLogger, failureFields } from '../shared/logger/index';
 import { openDatabase, type DbHandle } from './boundary/db/connection';
 import type { EmbedderOptions } from './boundary/embedder';
 import {
@@ -181,7 +181,7 @@ app.on('will-quit', (event) => {
   dbHandle = null;
   void closing.close().then((res) => {
     if (!res.ok) {
-      logger.error('Failed to close database during shutdown', { error: res.error });
+      logger.error('Failed to close database during shutdown', failureFields(res.error));
     }
     // Defer quit past the prevented will-quit microtask so Electron does not drop re-entrant quit().
     setImmediate(() => {
@@ -198,14 +198,17 @@ function mountFullIpc(
   disposeIpc?.();
   dbHandle = db;
   const defaultBackupDir = join(userDataDir, 'backups');
+  const logsDir = join(userDataDir, 'logs');
   disposeIpc = registerIpcHandlers(ipcMain, {
     db,
     imagesDir: join(userDataDir, 'images'),
     defaultBackupDir,
-    openLogs: () => openLogs(join(userDataDir, 'logs'), (path) => shell.openPath(path)),
+    openLogs: () => openLogs(logsDir, (path) => shell.openPath(path)),
+    getLogsSummary: () => getLogsSummary(logsDir),
     windowControl: createWindowControl(),
     filePicker: createElectronFilePicker(activeMainWindow, defaultBackupDir),
     appVersion: app.getVersion(),
+    isPackaged: app.isPackaged,
     sendEvent: sendWindowEvent,
     promptsDir: resolvePromptsDir(),
     ...(embedder !== undefined ? { embedder } : {}),
@@ -251,15 +254,22 @@ function scheduleStartupUpdateCheck(db: DbHandle, win: BrowserWindow): void {
 async function bootstrap(): Promise<void> {
   await app.whenReady();
   const userDataDir = app.getPath('userData');
-  startDiagnostics(join(userDataDir, 'logs'), app.getVersion(), () => {
-    void dialog.showMessageBox({
-      type: 'warning',
-      message:
-        'Wordie could not save diagnostic logs. Check disk space and folder permissions, then restart Wordie.',
-    });
+  startDiagnostics(join(userDataDir, 'logs'), {
+    appVersion: app.getVersion(),
+    isPackaged: app.isPackaged,
+    onFailure: () => {
+      void dialog.showMessageBox({
+        type: 'warning',
+        message:
+          'Wordie could not save diagnostic logs. Check disk space and folder permissions, then restart Wordie.',
+      });
+    },
   });
   process.on('uncaughtExceptionMonitor', (cause) => {
     logger.error('Uncaught exception', { cause });
+  });
+  process.on('unhandledRejection', (cause) => {
+    logger.error('Unhandled rejection', { cause });
   });
   app.on('render-process-gone', (_event, _contents, details) => {
     logger.error('Renderer exited', { reason: details.reason });
@@ -273,7 +283,10 @@ async function bootstrap(): Promise<void> {
   const embedder = buildEmbedderOptions(userDataDir);
   const dbRes = openDatabase(dbPath);
   if (!dbRes.ok) {
-    logger.error('Failed to open SQLite database on startup', { dbPath, error: dbRes.error });
+    logger.error('Failed to open SQLite database on startup', {
+      dbPath,
+      ...failureFields(dbRes.error),
+    });
     dialog.showErrorBox(
       'Wordie could not open the database',
       dbRes.error.message + '\n\n' + dbPath,
@@ -283,7 +296,7 @@ async function bootstrap(): Promise<void> {
   }
   const seedRes = await seedDefaultTaxonomyIfNeeded(dbRes.value);
   if (!seedRes.ok) {
-    logger.warn('Failed to seed default taxonomy on startup', { error: seedRes.error });
+    logger.warn('Failed to seed default taxonomy on startup', failureFields(seedRes.error));
   }
   mountFullIpc(userDataDir, dbRes.value, embedder);
   logger.info('Main process initialized', { userDataDir });

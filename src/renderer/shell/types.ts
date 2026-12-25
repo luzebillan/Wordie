@@ -57,6 +57,8 @@ export type SettingsSlotProps = Readonly<{
   onNotify: (kind: ToastKind, message: string) => void;
   onRefreshStats?: () => Promise<void>;
   initialTab?: SettingsTabId;
+  updater?: UpdaterBarState;
+  onUpdaterAction?: (action: 'start-download' | 'cancel-download' | 'quit-and-install') => void;
 }>;
 
 export const DEGRADED_MESSAGES: Readonly<Record<DegradedReason, string>> = {

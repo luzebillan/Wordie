@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { startDiagnostics } from '../../src/main/boundary/fs-archive/diagnostics';
 import { setLogSink } from '../../src/shared/logger';
 import { tmpdir } from 'node:os';
@@ -26,7 +26,7 @@ const EXPECTED_CHANNELS = (
   'migrate-glossary-field get-orphaned-glossary-tags batch-migrate-glossary-tags ' +
   'restore-default-taxonomy export-data ' +
   'import-data pick-file clear-data ' +
-  'window-control updater-control open-logs ping'
+  'window-control updater-control open-logs get-app-info ping'
 ).split(' ') as readonly IpcChannel[];
 const LEGACY =
   'ai-rewrite-practice open-win get-card-entity get-card-entities import-v2-archive get-startup-upgrade-status retry-startup-upgrade'.split(
@@ -115,9 +115,9 @@ function createHarness(embedBatch?: H.IpcHandlerDeps['embedBatch'], filePicker?:
   return { db, handlers, call, run, fail, winState: drv.winState, pushed, tempDir, dispose, drv };
 }
 describe('IPC registration, ping, window, and updater controls', () => {
-  it('registers all 52 channels verbatim, omits legacy channels, and disposes cleanly', () => {
+  it('registers all 53 channels verbatim, omits legacy channels, and disposes cleanly', () => {
     const h = createHarness();
-    expect([H.IPC_CHANNELS.length, h.handlers.size]).toEqual([52, 52]);
+    expect([H.IPC_CHANNELS.length, h.handlers.size]).toEqual([53, 53]);
     expect([...H.IPC_CHANNELS].sort()).toStrictEqual([...EXPECTED_CHANNELS].sort());
     const p0 = { windowMaximized: 'window-maximized', updaterEvent: 'updater-event' };
     expect(H.PUSH_CHANNELS).toStrictEqual({ ...p0, revisionClozeEvent: 'revision-cloze-event' });
@@ -132,6 +132,16 @@ describe('IPC registration, ping, window, and updater controls', () => {
     );
     expect(await h.run('open-logs')).toEqual({ opened: true });
     expect(await h.fail('open-logs', { path: 'other' })).toBe('VALIDATION_ERROR');
+    const appInfo = await h.run('get-app-info');
+    expect(appInfo).toMatchObject({
+      appVersion: '3.0.0',
+      isPackaged: false,
+      platform: process.platform,
+      arch: process.arch,
+      dataVersion: 3,
+      logs: { fileCount: 0, totalBytes: 0, retentionDays: 14 },
+    });
+    expect(await h.fail('get-app-info', { extra: true })).toBe('VALIDATION_ERROR');
     const p1 = (await h.run('pick-file', { mode: 'open-image' })).filePath;
     const p2 = (await h.run('pick-file', { mode: 'save-backup' })).filePath;
     const sys = [await h.run('ping'), p1, p2];
@@ -212,15 +222,20 @@ describe('revision, cloze prefetch push events, and dashboard stats', () => {
     const undone = await h.run('undo-review', { reviewLogId: rev.reviewLogId });
     expect([undone.state, (await h.run('get-dashboard-stats')).reviewedTodayCount]).toEqual([0, 0]);
     const pf = { upcomingCardIds: [card.id], activeCardId: card.id };
-    startDiagnostics(h.tempDir, '3.6.1', () => {
-      throw new Error('Log failure');
+    startDiagnostics(h.tempDir, {
+      appVersion: '3.8.1',
+      onFailure: () => {
+        throw new Error('Log failure');
+      },
     });
     expect(await h.fail('sync-revision-prefetch', { ...pf, retryFailed: 'true' })).toBe(
       'VALIDATION_ERROR',
     );
     const snap = await h.run('sync-revision-prefetch', { ...pf, retryFailed: true });
     await Rev.flushRevisionPrefetch();
-    const log = readFileSync(join(h.tempDir, 'wordie.log'), 'utf8');
+    const logFile = readdirSync(h.tempDir).find((name) => name.endsWith('.jsonl'));
+    expect(logFile).toBeDefined();
+    const log = readFileSync(join(h.tempDir, logFile ?? ''), 'utf8');
     expect(log).toContain('"channel":"sync-revision-prefetch"');
     expect(log).toContain('"code":"LLM_UNCONFIGURED"');
     expect(log).toContain('"stage":"prefetch"');
@@ -322,13 +337,18 @@ describe('AI unconfigured errors and zod boundary payload validation', () => {
     const h = createHarness(() => {
       throw new Error('secret C:\\private\\leak.db');
     });
-    startDiagnostics(h.tempDir, '3.6.1', () => {
-      throw new Error('Log failure');
+    startDiagnostics(h.tempDir, {
+      appVersion: '3.8.1',
+      onFailure: () => {
+        throw new Error('Log failure');
+      },
     });
     await h.call('practice-rewrite', { draft: 'private draft' });
     await h.call('generate-revision-cloze', { cardId: -1 });
     const res = await h.call('create-card', UE_CARD);
-    const log = readFileSync(join(h.tempDir, 'wordie.log'), 'utf8');
+    const logFile = readdirSync(h.tempDir).find((name) => name.endsWith('.jsonl'));
+    expect(logFile).toBeDefined();
+    const log = readFileSync(join(h.tempDir, logFile ?? ''), 'utf8');
     expect(log).not.toMatch(/secret|private|leak.db|break new ground/u);
     const entries = log.trim().split('\n').slice(1);
     expect(entries).toHaveLength(3);

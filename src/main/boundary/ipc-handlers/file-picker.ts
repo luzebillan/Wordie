@@ -73,7 +73,7 @@ export function createElectronFilePicker(
       return ok({ filePath });
     } catch (cause: unknown) {
       const message = cause instanceof Error ? cause.message : 'File dialog failed';
-      log.error('File picker dialog failed', { mode: req.mode, message });
+      log.error('File picker dialog failed', { action: req.mode, message, cause });
       return err({ code: 'FS_ARCHIVE_ERROR', action: MODE_ERROR_ACTION[req.mode], message });
     }
   };
